@@ -21,7 +21,7 @@ function fixture(name: string) {
 }
 
 const cases = [
-  { map: 'chevreuse', start: 18524, lateral: 2.6, wall: '2491946994' },
+  { map: 'chevreuse', start: 18454, lateral: 2.6, wall: '2491946994' },
   { map: 'donnemarie', start: 13466, lateral: -2.1, wall: '2202050071' },
   { map: 'donnemarie', start: 13694, lateral: 2.1, wall: '2202049929' },
 ];
@@ -124,8 +124,8 @@ describe('rejeu des traversées observées', () => {
     const { route, index } = fixture('chevreuse');
     const solve = new RouteBuildingCollision(index);
     const track = new RouteTrack({ ...route, roadWidths: undefined, roadWidthM: 6 });
-    const from = { distM: 18533, lateral: 2.6, speedMs: 10 };
-    const to = { ...from, distM: 18543 };
+    const from = { distM: 18463, lateral: 2.6, speedMs: 10 };
+    const to = { ...from, distM: 18473 };
     const out = { ...from, hit: false };
     solve.resolve(track, from, to, roadHalfM(route.roadWidthM), out);
     expect(out.hit).toBe(true);
@@ -187,7 +187,7 @@ it.skipIf(!process.env.AR_COLLISION_BENCH)('mesure le solveur seul sur un et vin
   for (const [hz, riders] of [[60, 1], [10, 24]] as const) {
     const step = (i: number) => {
       for (let j = 0; j < riders; j++) {
-        from.distM = 18532 + ((i + j * 7) % 150) / 20;
+        from.distM = 18462 + ((i + j * 7) % 150) / 20;
         from.lateral = (i + j) % 2 ? half : 0;
         to.distM = from.distM + 10 / hz;
         to.lateral = from.lateral;

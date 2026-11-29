@@ -15,7 +15,7 @@ const track = new RouteTrack(route);
 const t0 = Date.UTC(2026, 10, 10);
 const profile = { id: 'test', displayName: 'Test', massKg: 75, heightCm: 178, ftpWatts: 260, bike: DEFAULT_BIKE };
 const roundCm = (n: number) => Math.round(n * 100) / 100;
-const init = (speedMs: number, lateral: number): RouteObstaclePose => ({ distM: 18524, lateral, speedMs });
+const init = (speedMs: number, lateral: number): RouteObstaclePose => ({ distM: 18454, lateral, speedMs });
 const solver = () => createPilotBuildingCollision(data.obstacles);
 
 function local(start: RouteObstaclePose, collision?: RouteBuildingCollision) {
@@ -80,7 +80,7 @@ describe('pilote intégré dans RideSession et RideSimulation', () => {
     expect(before.inside).toBe(0);
     expect(after.inside + after.unsafe + after.crossedBetweenFrames + after.offRoad).toBe(0);
     expect(after.minSpeed).toBeGreaterThan(8);
-    expect(after.pose.distM).toBeGreaterThan(18545);
+    expect(after.pose.distM).toBeGreaterThan(18475);
     console.log(JSON.stringify({ hz, before, after }));
   });
 
@@ -212,15 +212,15 @@ describe('pilote intégré dans RideSession et RideSimulation', () => {
   it('recale d’un coup un grand écart vers une pose libre (arrivée en cours de sortie)', () => {
     const guard = solver();
     const follow = new CollisionPoseFollower(track, guard);
-    const pose = { distM: 18462, lateral: 0.5, speedMs: 7 };
-    const goal = { distM: 18516, lateral: 0.5, speedMs: 7 };
+    const pose = { distM: 18392, lateral: 0.5, speedMs: 7 };
+    const goal = { distM: 18446, lateral: 0.5, speedMs: 7 };
     expect(guard.isClear(track, goal.distM, goal.lateral)).toBe(true);
     follow.follow(pose, goal, 1 / 60, true, pose);
     expect(pose).toEqual(goal);
     // Sous le seuil, rattrapage progressif borné.
-    const near = { distM: 18500, lateral: 0.5, speedMs: 7 };
+    const near = { distM: 18430, lateral: 0.5, speedMs: 7 };
     follow.follow(near, goal, 1 / 60, true, near);
-    expect(near.distM).toBeLessThan(18501);
+    expect(near.distM).toBeLessThan(18431);
   });
 
   it('contourne un angle par la voie centrale si la correction directe traverse un mur', () => {
@@ -257,7 +257,7 @@ it.skipIf(!process.env.AR_COLLISION_BENCH)('compare le coût du même déplaceme
     for (const stage of stages) {
       const step = (i: number) => {
         for (let j = 0; j < riders; j++) {
-          from.distM = 18532 + ((i + j * 7) % 150) / 20;
+          from.distM = 18462 + ((i + j * 7) % 150) / 20;
           from.lateral = (i + j) % 2 ? half : 0;
           to.distM = from.distM + 10 / hz;
           to.lateral = from.lateral;

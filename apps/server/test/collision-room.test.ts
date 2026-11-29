@@ -166,21 +166,21 @@ it('roule à plusieurs en salle expérimentale, publie des poses sûres et exige
     const room = [...activeRooms].find((r) => r.roomId === welcome.roomId)!;
     const a = room.sim.get(host.selfId)!;
     const b = room.sim.get(guest.selfId)!;
-    a.state.distM = b.state.distM = 18524;
+    a.state.distM = b.state.distM = 18454;
     a.state.speedMs = b.state.speedMs = 10;
     a.lateralM = a.lateralTarget = 2.6;
     b.lateralM = b.lateralTarget = 0;
     const seen: Array<{ distM: number; lateralM: number }> = [];
     const off = host.on('snapshot', (s) => {
       const me = s.riders.find((r) => r.id === host.selfId);
-      if (me && me.distM >= 18524) seen.push(me);
+      if (me && me.distM >= 18454) seen.push(me);
     });
     server.gameServer.simulateLatency(240);
     host.startTelemetry(() => ({ watts: 190, cadence: 90, gear: 12, steer: 2.6 }));
     guest.startTelemetry(() => ({ watts: 190, cadence: 90, gear: 12, steer: 0 }));
-    await expect.poll(() => guest.getSelfSnapshot()?.distM ?? 0, { timeout: 5000 }).toBeGreaterThan(18543);
+    await expect.poll(() => guest.getSelfSnapshot()?.distM ?? 0, { timeout: 5000 }).toBeGreaterThan(18473);
     // COLL-MURS-3d : l'hôte collé au bord contourne la façade sans s'arrêter ni quitter la chaussée.
-    await expect.poll(() => host.getSelfSnapshot()?.distM ?? 0, { timeout: 5000 }).toBeGreaterThan(18543);
+    await expect.poll(() => host.getSelfSnapshot()?.distM ?? 0, { timeout: 5000 }).toBeGreaterThan(18473);
     expect(seen.length).toBeGreaterThan(10);
     expect(seen.every((p) => guard.isClear(track, p.distM, p.lateralM))).toBe(true);
     expect(seen.every((p) => Math.abs(p.lateralM) <= corridorHalfM(track.widthAt(p.distM)) + 0.01)).toBe(true);

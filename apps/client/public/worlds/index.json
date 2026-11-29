@@ -572,24 +572,24 @@
      "id": "boucle-toussus-le-noble-villiers-le-bacle",
      "name": "Boucle de Toussus-le-Noble par Villiers-le-Bâcle et Châteaufort",
      "nameEn": "Toussus-le-Noble loop via Villiers-le-Bâcle and Châteaufort",
-     "lengthM": 32232.26,
-     "elevationGainM": 189.72,
+     "lengthM": 32162.26,
+     "elevationGainM": 189.71,
      "loop": true
     },
     {
      "id": "boucle-voisins-le-bretonneux-chevreuse",
      "name": "Boucle de Voisins-le-Bretonneux par Chevreuse et Le Mesnil-Saint-Denis",
      "nameEn": "Voisins-le-Bretonneux loop via Chevreuse and Le Mesnil-Saint-Denis",
-     "lengthM": 45974.51,
-     "elevationGainM": 379.29,
+     "lengthM": 45674.51,
+     "elevationGainM": 378.37,
      "loop": true
     },
     {
      "id": "boucle-gif-sur-yvette-gometz-la-ville",
      "name": "Boucle de Gif-sur-Yvette par Gometz-la-Ville et Limours",
      "nameEn": "Gif-sur-Yvette loop via Gometz-la-Ville and Limours",
-     "lengthM": 50122.31,
-     "elevationGainM": 517.96,
+     "lengthM": 49962.31,
+     "elevationGainM": 517.49,
      "loop": true
     },
     {
@@ -5179,8 +5179,8 @@
      "id": "butte-montmartre",
      "name": "La butte Montmartre par la rue Lepic",
      "nameEn": "Montmartre hill via rue Lepic",
-     "lengthM": 4793.6,
-     "elevationGainM": 99.82,
+     "lengthM": 5843.6,
+     "elevationGainM": 139.27,
      "loop": true
     }
    ],

@@ -9,8 +9,9 @@
  *   npx tsx src/remove-spurs.ts --only basque,longchamp
  *
  * Distances recalées : points, montées (segments), largeurs, revêtements, repères, lacets, longueur, dénivelé.
- * Une montée qui tombait dans l'impasse est retirée. Ensuite : catalogue (worlds/index.json), komIndex et envoi des
- * zones (deploy/sync-zones.sh), comme après une construction.
+ * Une montée qui tombait dans l'impasse est retirée. Ensuite : catalogue (worlds/index.json, longueur et dénivelé),
+ * komIndex, et pour une zone à données de collision (worlds/<zone>/collisions, Chevreuse) le manifeste et la fixture
+ * du serveur (build-collision-obstacles.ts), dont l'empreinte du parcours change.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -137,14 +138,16 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     if (!fs.existsSync(dir)) continue;
     // Montées célèbres (Alpe d'Huez, Tourmalet, Ventoux) : leurs allers-retours au sommet sont voulus.
     if ((CONFIG as Record<string, { kind?: string } | undefined>)[zone]?.kind === 'climb') continue;
-    // Zone pilote des collisions (COLL-MURS) : le serveur vérifie l'empreinte exacte de ses itinéraires.
-    if (fs.existsSync(path.join(WORLDS, zone, 'collisions'))) continue;
+    // La butte Montmartre monte au sommet et redescend par la même rue : c'est le dessin du parcours.
+    if (zone === 'montmartre') continue;
     for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.json') && x !== 'index.json')) {
       const file = path.join(dir, f);
       const raw = JSON.parse(fs.readFileSync(file, 'utf8')) as { pointsFlat?: unknown };
       const r = decodeRoute<RouteData>(raw);
       // VTT et gravel : sur les chemins, un aller-retour peut être voulu (point de vue, passage obligé).
-      if (!Array.isArray(r.points) || r.points.length < 10 || r.bike) continue;
+      // Parcours de moins de 5 km (montées chronométrées comme la côte de la Madeleine, circuits courts) : leurs
+      // demi-tours sont dessinés exprès (départ placé après le pied, retour par la même route).
+      if (!Array.isArray(r.points) || r.points.length < 10 || r.bike || r.lengthM < 5000) continue;
       files++;
       const spurs = findSpurs(r.points);
       if (!spurs.length) continue;
