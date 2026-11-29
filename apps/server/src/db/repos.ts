@@ -46,6 +46,8 @@ export interface ActivitySummaryRow {
   rideId: string | null;
   skipStrava: boolean;
   stravaStatus: string | null;
+  /** Activité Strava connue (envoi abouti ou sortie déjà présente) ; null sinon. */
+  stravaUrl: string | null;
   intervalsStatus: string | null;
   createdAt: Date;
   /** Fichier FIT présent (absent pour une sortie synchronisée depuis le jeu). */
@@ -361,7 +363,7 @@ export class Repos {
   async listActivities(userId: string, limit = 50, offset = 0): Promise<ActivitySummaryRow[]> {
     const r = await this.db.query(
       `SELECT id, name, started_at, duration_s, moving_s, distance_m, elevation_m, avg_watts, max_watts, hr_summary_enc, xp,
-              route_id, ride_id, skip_strava, strava_status, intervals_status, created_at, fit_size, kind, workout_name, np, tss, intensity
+              route_id, ride_id, skip_strava, strava_status, strava_ref, intervals_status, created_at, fit_size, kind, workout_name, np, tss, intensity
          FROM activities WHERE user_id = $1 ORDER BY started_at DESC LIMIT $2 OFFSET $3`,
       [userId, limit, offset],
     );
@@ -371,7 +373,7 @@ export class Repos {
   async getActivity(userId: string, id: string): Promise<ActivitySummaryRow | null> {
     const r = await this.db.query(
       `SELECT id, name, started_at, duration_s, moving_s, distance_m, elevation_m, avg_watts, max_watts, hr_summary_enc, xp,
-              route_id, ride_id, skip_strava, strava_status, intervals_status, created_at, fit_size, kind, workout_name, np, tss, intensity
+              route_id, ride_id, skip_strava, strava_status, strava_ref, intervals_status, created_at, fit_size, kind, workout_name, np, tss, intensity
          FROM activities WHERE user_id = $1 AND id = $2`,
       [userId, id],
     );
@@ -394,6 +396,7 @@ export class Repos {
       rideId: row.ride_id,
       skipStrava: !!row.skip_strava,
       stravaStatus: row.strava_status,
+      stravaUrl: typeof row.strava_ref === 'string' && row.strava_ref.startsWith('activity:') ? `https://www.strava.com/activities/${row.strava_ref.slice(9)}` : null,
       intervalsStatus: row.intervals_status,
       createdAt: toDate(row.created_at),
       hasFit: row.fit_size !== null && row.fit_size !== undefined,
@@ -425,6 +428,13 @@ export class Repos {
   async listActivityIds(userId: string): Promise<string[]> {
     const r = await this.db.query('SELECT id FROM activities WHERE user_id = $1', [userId]);
     return r.rows.map((x) => x.id as string);
+  }
+
+  /** Référence notée au dernier envoi vers un service (identifiant d'envoi Strava ou `activity:<id>`). */
+  async getUploadRef(userId: string, id: string, target: 'strava' | 'intervals'): Promise<string | null> {
+    const col = target === 'strava' ? 'strava_ref' : 'intervals_ref';
+    const r = await this.db.query(`SELECT ${col} AS ref FROM activities WHERE user_id = $1 AND id = $2`, [userId, id]);
+    return r.rows[0]?.ref ?? null;
   }
 
   async setUploadStatus(id: string, target: 'strava' | 'intervals', status: string, ref?: string): Promise<void> {

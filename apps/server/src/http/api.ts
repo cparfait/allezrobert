@@ -24,6 +24,7 @@ import { decodeFitOffThread } from '../fit/decode-pool.ts';
 import { authorizeUrl, exchangeCode, newPkce, safeRedirect } from '../auth/oauth.ts';
 import { OAUTH_COOKIE, parseCookies, serializeCookie } from './cookies.ts';
 import { createLiveKitToken, voiceRoomName } from '../integrations/livekit.ts';
+import { STRAVA_ACTIVITY_REF } from '../integrations/uploads.ts';
 import { normalizeCode } from '../ride/registry.ts';
 import { activeRooms } from '../ride/RideRoom.ts';
 import { readHeartbeat } from '../render/worker.ts';
@@ -371,13 +372,41 @@ export function mountApi(app: express.Application, ctx: AppContext): void {
     res.status(204).end();
   });
 
+  /** La sortie est-elle déjà sur Strava (notre envoi, ou une activité à la même heure) ? Lien vers l'activité si oui. */
+  const stravaPresence = async (userId: string, a: { id: string; startedAt: Date; durationS: number }) => {
+    const p = await ctx.uploads.stravaPresence(userId, { ...a, ref: await ctx.repos.getUploadRef(userId, a.id, 'strava') });
+    // Activité trouvée : notée, la prochaine question ne réinterroge pas Strava. Envoi refusé par Strava après coup : échec.
+    if (p.state === 'on_strava' && p.activityId) await ctx.repos.setUploadStatus(a.id, 'strava', 'uploaded', `${STRAVA_ACTIVITY_REF}${p.activityId}`);
+    else if (p.uploadError) await ctx.repos.setUploadStatus(a.id, 'strava', 'failed');
+    return p;
+  };
+
+  api.get('/activities/:id/strava', async (req: AuthedRequest, res) => {
+    const u = requireUser(req);
+    const a = await ctx.repos.getActivity(u.userId, String(req.params.id));
+    if (!a) throw new HttpError(404, 'Sortie introuvable', 'not_found');
+    res.json(await stravaPresence(u.userId, a));
+  });
+
   api.post('/activities/:id/upload', async (req: AuthedRequest, res) => {
     const u = requireUser(req);
-    const body = z.object({ target: z.enum(['strava', 'intervals']) }).parse(req.body);
+    // ifAbsent (historique) : rien n'est envoyé si la sortie est déjà sur Strava ; réponse `duplicate` avec le lien.
+    const body = z.object({ target: z.enum(['strava', 'intervals']), ifAbsent: z.boolean().optional() }).parse(req.body);
     const id = String(req.params.id);
     const a = await ctx.repos.getActivity(u.userId, id);
     const fit = await ctx.repos.getActivityFit(u.userId, id);
     if (!a || !fit) throw new HttpError(404, 'Sortie introuvable', 'not_found');
+    if (body.target === 'strava' && body.ifAbsent) {
+      const p = await stravaPresence(u.userId, a);
+      if (p.state === 'not_linked') {
+        res.status(409).json({ status: 'not_linked' });
+        return;
+      }
+      if (p.state === 'on_strava' || p.state === 'processing') {
+        res.status(200).json({ status: 'duplicate', ...p });
+        return;
+      }
+    }
     const result = body.target === 'strava' ? await ctx.uploads.uploadStrava(u.userId, id, fit, a.name) : await ctx.uploads.uploadIntervals(u.userId, id, fit, a.name);
     if (result.status !== 'not_linked') await ctx.repos.setUploadStatus(id, body.target, result.status, result.ref);
     res.status(result.status === 'uploaded' ? 200 : result.status === 'not_linked' ? 409 : 502).json(result);

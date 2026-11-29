@@ -29,6 +29,27 @@ export interface UploadResult {
   error?: string;
 }
 
+/**
+ * La sortie est-elle déjà sur Strava ? `same_ride` : c'est notre envoi (même identifiant) ; `same_time` : une
+ * activité Strava commence à la même heure avec une durée proche (Garmin, autre appli, ancien envoi).
+ * `unknown` : Strava n'a pas pu être interrogé (jeton relié avant la lecture des activités, service muet).
+ */
+export interface StravaPresence {
+  state: 'not_linked' | 'on_strava' | 'processing' | 'absent' | 'unknown';
+  reason?: 'same_ride' | 'same_time';
+  activityId?: string;
+  url?: string;
+  /** Notre envoi précédent a été refusé par Strava après réception (fichier, doublon non reconnu…). */
+  uploadError?: string;
+}
+
+/** Préfixe de `strava_ref` quand l'activité Strava est connue (sinon la référence est l'identifiant d'envoi). */
+export const STRAVA_ACTIVITY_REF = 'activity:';
+/** Même départ : ± 15 min ; durée proche : ± 20 % (au moins 5 min). */
+const SAME_START_S = 15 * 60;
+const sameDuration = (a: number, b: number) => Math.abs(a - b) <= Math.max(300, 0.2 * Math.max(a, b));
+const activityUrl = (id: string) => `https://www.strava.com/activities/${id}`;
+
 export class UploadService {
   constructor(
     private readonly repos: Repos,
@@ -116,6 +137,55 @@ export class UploadService {
     if (!res.ok) return { status: 'failed', error: `Strava ${res.status}` };
     const j = (await res.json()) as Record<string, any>;
     return { status: 'uploaded', ref: String(j.id_str ?? j.id ?? '') };
+  }
+
+  /**
+   * Cherche la sortie sur Strava avant un envoi : d'abord notre envoi précédent (`ref` : identifiant d'envoi ou
+   * `activity:<id>`), puis les activités du compte qui commencent à la même heure (± 15 min) avec une durée proche.
+   */
+  async stravaPresence(userId: string, a: { id: string; startedAt: Date; durationS: number; ref: string | null }): Promise<StravaPresence> {
+    let token: string | null;
+    try {
+      token = await this.stravaToken(userId);
+    } catch {
+      return { state: 'unknown' };
+    }
+    if (!token) return { state: 'not_linked' };
+    const on = (activityId: string, reason: 'same_ride' | 'same_time'): StravaPresence => ({ state: 'on_strava', reason, activityId, url: activityUrl(activityId) });
+    if (a.ref?.startsWith(STRAVA_ACTIVITY_REF)) return on(a.ref.slice(STRAVA_ACTIVITY_REF.length), 'same_ride');
+    const headers = { authorization: `Bearer ${token}` };
+    let uploadError: string | undefined;
+    if (a.ref && /^\d+$/.test(a.ref)) {
+      const res = await this.fetchFn(`https://www.strava.com/api/v3/uploads/${a.ref}`, { headers, signal: AbortSignal.timeout(OUT_TIMEOUT_MS) }).catch(() => null);
+      if (res?.ok) {
+        const j = (await res.json().catch(() => ({}))) as Record<string, any>;
+        if (j.activity_id) return on(String(j.activity_id), 'same_ride');
+        const err = typeof j.error === 'string' ? j.error : '';
+        // Strava refuse un fichier en double : « … duplicate of <a href='/activities/123'>… » ou « duplicate of activity 123 ».
+        const dup = /duplicate of\D*?(?:activities\/|activity\s+)(\d+)/i.exec(err);
+        if (dup) return on(dup[1]!, 'same_time');
+        if (!err) return { state: 'processing' };
+        uploadError = err.replace(/<[^>]+>/g, '').slice(0, 200);
+      }
+    }
+    const start = Math.floor(a.startedAt.getTime() / 1000);
+    const url = new URL('https://www.strava.com/api/v3/athlete/activities');
+    url.searchParams.set('after', String(start - SAME_START_S));
+    url.searchParams.set('before', String(start + SAME_START_S));
+    url.searchParams.set('per_page', '30');
+    const res = await this.fetchFn(url, { headers, signal: AbortSignal.timeout(OUT_TIMEOUT_MS) }).catch(() => null);
+    // 401/403 : liaison faite avant la lecture des activités (scope activity:read absent).
+    if (!res?.ok) return { state: 'unknown', ...(uploadError ? { uploadError } : {}) };
+    const list = (await res.json().catch(() => [])) as Array<Record<string, any>>;
+    const ours = `allezrobert-${a.id}`;
+    const mine = Array.isArray(list) ? list.find((x) => typeof x.external_id === 'string' && x.external_id.startsWith(ours)) : undefined;
+    if (mine?.id) return on(String(mine.id), 'same_ride');
+    const near = (Array.isArray(list) ? list : []).find((x) => {
+      const t = Date.parse(String(x.start_date ?? ''));
+      return Number.isFinite(t) && Math.abs(t / 1000 - start) <= SAME_START_S && sameDuration(Number(x.elapsed_time ?? x.moving_time ?? 0), a.durationS);
+    });
+    if (near?.id) return on(String(near.id), 'same_time');
+    return { state: 'absent', ...(uploadError ? { uploadError } : {}) };
   }
 
   async uploadIntervals(userId: string, activityId: string, fit: Uint8Array, name: string): Promise<UploadResult> {

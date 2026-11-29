@@ -1,7 +1,7 @@
 /**
  * Onglet « Historique » du menu : totaux, forme / fatigue / fraîcheur, temps par zone semaine par
  * semaine, records de puissance, historique des FTP, liste des sorties (filtres, ressenti,
- * suppression) et sorties des amis. Données : historique local (rideHistory), synchronisé avec le
+ * suppression, export .fit, envoi sur Strava sans doublon) et sorties des amis. Données : historique local (rideHistory), synchronisé avec le
  * compte quand on est connecté.
  */
 import { WORKOUT_LIBRARY, WORKOUT_TYPES, WORKOUT_TYPE_LABELS, type WorkoutType } from '@allezrobert/physics';
@@ -11,6 +11,11 @@ import { loadSeries, totals, weeklyZones, type LocalRide } from '../data/history
 import { getLang, strings } from '../i18n/index.ts';
 import { apiBase } from './account.ts';
 import { showPastRide } from './summary.ts';
+import { accountRides, fetchAccountFit, sendToStravaIfAbsent, stravaLinkState, stravaPresence, type AccountRide } from './rideExports.ts';
+import { renderStravaLink } from './stravaLink.ts';
+import { inDesktop, saveExport } from '../platform/desktop.ts';
+import { exportSaved } from './desktopUi.ts';
+import { openExternal } from '../net/desktopAuth.ts';
 import './blocks.css';
 import './historyPanel.css';
 
@@ -69,6 +74,28 @@ const S = strings(
     weekOf: 'Semaine du',
     rides1: '{n} sortie',
     ridesN: '{n} sorties',
+    exportFit: 'Exporter .fit',
+    exporting: 'Export…',
+    exported: 'Fichier enregistré',
+    downloaded: 'Fichier téléchargé',
+    fitNotFound: 'Fichier introuvable',
+    saveFailed: 'Enregistrement impossible',
+    fitSignIn: 'Connecte-toi : le fichier .fit et l’envoi sur Strava viennent de ton compte.',
+    fitNotSynced: 'Pas encore sur ton compte : le fichier .fit arrive à la prochaine synchronisation.',
+    fitMissing: 'Sortie enregistrée sans son fichier .fit : rien à exporter.',
+    sendStrava: 'Envoyer sur Strava',
+    checkingStrava: 'Vérification sur Strava…',
+    onStrava: 'Déjà sur Strava',
+    sentStrava: 'Envoyée sur Strava',
+    processingStrava: 'Strava la traite…',
+    viewOnStrava: 'Voir sur Strava',
+    stravaFailed: 'Envoi impossible',
+    stravaUnreachable: 'Strava ne répond pas',
+    tryAgain: 'Réessayer',
+    linkStrava: 'Relier Strava',
+    linkStravaTitle: 'Relier ton compte Strava',
+    linkStravaWhy: 'Pour envoyer tes sorties sur Strava, relie d’abord ton compte. Ensuite, reviens ici et appuie sur « Envoyer sur Strava ».',
+    close: 'Fermer',
   },
   {
     dec: '.',
@@ -123,6 +150,28 @@ const S = strings(
     weekOf: 'Week of',
     rides1: '{n} ride',
     ridesN: '{n} rides',
+    exportFit: 'Export .fit',
+    exporting: 'Exporting…',
+    exported: 'File saved',
+    downloaded: 'File downloaded',
+    fitNotFound: 'File not found',
+    saveFailed: 'Could not save',
+    fitSignIn: 'Sign in: the .fit file and Strava uploads come from your account.',
+    fitNotSynced: 'Not on your account yet: the .fit file arrives with the next sync.',
+    fitMissing: 'Ride saved without its .fit file: nothing to export.',
+    sendStrava: 'Send to Strava',
+    checkingStrava: 'Checking Strava…',
+    onStrava: 'Already on Strava',
+    sentStrava: 'Sent to Strava',
+    processingStrava: 'Strava is processing it…',
+    viewOnStrava: 'View on Strava',
+    stravaFailed: 'Upload failed',
+    stravaUnreachable: 'Strava is not answering',
+    tryAgain: 'Try again',
+    linkStrava: 'Link Strava',
+    linkStravaTitle: 'Link your Strava account',
+    linkStravaWhy: 'To send your rides to Strava, link your account first. Then come back here and press “Send to Strava”.',
+    close: 'Close',
   },
 );
 
@@ -169,6 +218,13 @@ function workoutLabel(r: LocalRide): string | null {
 
 type HistoryView = 'rides' | 'form' | 'records' | 'friends';
 
+/** État du bouton Strava d'une sortie, le temps d'une action (sinon : ce que dit le compte). */
+type StravaUi = { k: 'busy' } | { k: 'on'; url?: string | undefined } | { k: 'sent'; url?: string | undefined } | { k: 'processing' } | { k: 'failed'; text: string };
+
+/** Nom du fichier exporté, comme à la fin d'une sortie. */
+const fitName = (r: LocalRide) => `allez-robert-${new Date(r.startedAt).toISOString().slice(0, 16).replace(/[:T]/g, '-')}.fit`;
+const sleep = (ms: number) => new Promise((res) => setTimeout(res, ms));
+
 export class HistoryPanel {
   private kind: RideKind | '' = '';
   /** Filtre du type d'entraînement. */
@@ -183,6 +239,18 @@ export class HistoryPanel {
   private readonly selected = new Set<string>();
   /** Sous-onglet affiché (tout tient dans la fenêtre, sans faire défiler la page). */
   private view: HistoryView = 'rides';
+  /** Sorties du compte (fichier FIT, état Strava), par identifiant serveur ; null : pas encore lues ou hors ligne. */
+  private acct: Map<string, AccountRide> | null = null;
+  private acctAt = 0;
+  private acctLoading = false;
+  /** Strava proposé et relié ; null : pas encore lu. */
+  private link: { available: boolean; connected: boolean } | null = null;
+  /** Actions en cours ou terminées, par sortie (clientId). */
+  private readonly sx = new Map<string, StravaUi>();
+  private readonly fitMsg = new Map<string, string>();
+  /** Sorties de la page affichée et compte du rendu (pour redessiner une seule ligne). */
+  private pageRides: LocalRide[] = [];
+  private accountId: string | null = null;
 
   /** Remplit `box` (rappelé à chaque rendu du menu). */
   mount(box: HTMLElement | null, opts: { massKg: number; loggedIn: boolean }): void {
@@ -192,8 +260,208 @@ export class HistoryPanel {
     this.unsubscribe = null;
     if (!box) return;
     this.unsubscribe = rideHistory.subscribe(() => void this.render());
+    if (!opts.loggedIn) {
+      this.acct = null;
+      this.link = null;
+    }
+    this.acctAt = 0;
     void this.render();
-    if (opts.loggedIn) void this.friends();
+    if (opts.loggedIn) {
+      void this.friends();
+      void this.loadAccount();
+    }
+  }
+
+  /** Lit les sorties du compte (FIT présent, état Strava) et la liaison Strava, puis redessine. */
+  private async loadAccount(): Promise<void> {
+    if (this.acctLoading) return;
+    this.acctLoading = true;
+    const [acct, link] = await Promise.all([accountRides(), stravaLinkState()]);
+    this.acctLoading = false;
+    this.acctAt = Date.now();
+    if (acct) this.acct = acct;
+    if (link) this.link = link;
+    if (this.box) void this.render();
+  }
+
+
+  /** Boutons d'une sortie : export .fit et Strava (ou pourquoi ils ne sont pas proposés). */
+  private actsHtml(r: LocalRide): string {
+    const id = esc(r.clientId);
+    const a = r.serverId ? this.acct?.get(r.serverId) : undefined;
+    const hasFit = !!this.accountId && !!r.serverId && (a ? a.hasFit : !!r.hasFit);
+    const fit = `<button type="button" class="ab-btn ab-chip hp-act" data-fit="${id}" ${hasFit && !this.fitMsg.has(r.clientId) ? '' : 'disabled'}>${esc(this.fitMsg.get(r.clientId) ?? S('exportFit'))}</button>`;
+    if (!hasFit) {
+      const why = !this.accountId ? S('fitSignIn') : !r.serverId ? S('fitNotSynced') : S('fitMissing');
+      return `<div class="hp-acts" data-acts="${id}">${fit}<span class="hp-acts-note">${why}</span></div>`;
+    }
+    return `<div class="hp-acts" data-acts="${id}">${fit}${this.stravaHtml(r, a)}</div>`;
+  }
+
+  private stravaHtml(r: LocalRide, a: AccountRide | undefined): string {
+    if (this.link && !this.link.available) return '';
+    const id = esc(r.clientId);
+    const st = this.sx.get(r.clientId);
+    const state = (tone: string, text: string) => `<span class="ab-state is-${tone} hp-sxstate"><i></i>${text}</span>`;
+    const view = (url: string | null | undefined) => (url && /^https:\/\/www\.strava\.com\//.test(url) ? `<a class="hp-sxview" href="${esc(url)}" target="_blank" rel="noopener" data-ext>${S('viewOnStrava')}</a>` : '');
+    const btn = (attr: string, text: string, disabled = false) => `<button type="button" class="ab-btn ab-chip hp-act hp-sx" ${attr}="${id}" ${disabled ? 'disabled' : ''}>${text}</button>`;
+    if (st?.k === 'busy') return btn('data-sxbusy', S('checkingStrava'), true);
+    if (st?.k === 'on') return state('ok', S('onStrava')) + view(st.url);
+    if (st?.k === 'sent') return state('ok', S('sentStrava')) + view(st.url);
+    if (st?.k === 'processing') return state('info', S('processingStrava'));
+    if (st?.k === 'failed') return state('bad', st.text) + btn('data-sx', S('tryAgain'));
+    if (a?.stravaUrl) return state('ok', S('onStrava')) + view(a.stravaUrl);
+    if (this.link && !this.link.connected) return btn('data-sxlink', S('linkStrava'));
+    if (a?.stravaStatus === 'uploaded') return state('ok', S('onStrava')) + `<button type="button" class="hp-sxview" data-sxfind="${id}">${S('viewOnStrava')}</button>`;
+    return btn('data-sx', S('sendStrava'));
+  }
+
+  /** Redessine les boutons d'une seule sortie (sans perdre la position de la liste). */
+  private refreshActs(clientId: string): void {
+    const r = this.pageRides.find((x) => x.clientId === clientId);
+    const el = this.box?.querySelector<HTMLElement>(`[data-acts="${CSS.escape(clientId)}"]`);
+    if (!r || !el) return;
+    const tmp = document.createElement('div');
+    tmp.innerHTML = this.actsHtml(r);
+    const next = tmp.firstElementChild as HTMLElement;
+    el.replaceWith(next);
+    this.bindActs(next);
+  }
+
+  private setSx(clientId: string, st: StravaUi | null): void {
+    if (st) this.sx.set(clientId, st);
+    else this.sx.delete(clientId);
+    this.refreshActs(clientId);
+  }
+
+  private bindActs(root: ParentNode): void {
+    const ride = (id: string | undefined) => this.pageRides.find((x) => x.clientId === id);
+    root.querySelectorAll<HTMLElement>('[data-fit]').forEach((b) => b.addEventListener('click', () => void this.exportFit(ride(b.dataset.fit))));
+    root.querySelectorAll<HTMLElement>('[data-sx]').forEach((b) => b.addEventListener('click', () => void this.sendStrava(ride(b.dataset.sx))));
+    root.querySelectorAll<HTMLElement>('[data-sxfind]').forEach((b) => b.addEventListener('click', () => void this.findStrava(ride(b.dataset.sxfind))));
+    root.querySelectorAll<HTMLElement>('[data-sxlink]').forEach((b) => b.addEventListener('click', () => this.openStravaLink()));
+    // Application de bureau : le lien s'ouvre dans le navigateur du PC.
+    root.querySelectorAll<HTMLAnchorElement>('a[data-ext]').forEach((a) =>
+      a.addEventListener('click', (e) => {
+        if (!inDesktop) return;
+        e.preventDefault();
+        void openExternal(a.href).catch(() => undefined);
+      }),
+    );
+  }
+
+  /** Fichier FIT gardé sur le compte : enregistré (appli PC : Documents\Allez Robert\Sorties) ou téléchargé. */
+  private async exportFit(r: LocalRide | undefined): Promise<void> {
+    if (!r?.serverId) return;
+    const id = r.clientId;
+    const flash = (msg: string) => {
+      this.fitMsg.set(id, msg);
+      this.refreshActs(id);
+      setTimeout(() => {
+        this.fitMsg.delete(id);
+        this.refreshActs(id);
+      }, 3500);
+    };
+    this.fitMsg.set(id, S('exporting'));
+    this.refreshActs(id);
+    const bytes = await fetchAccountFit(r.serverId);
+    if (!bytes) return flash(S('fitNotFound'));
+    try {
+      const path = await saveExport('ride', fitName(r), bytes, 'application/vnd.ant.fit');
+      if (path) exportSaved(path);
+      flash(S(path || inDesktop ? 'exported' : 'downloaded'));
+    } catch {
+      flash(S('saveFailed'));
+    }
+  }
+
+  /** Envoi sur Strava, sauf si la sortie y est déjà (le serveur vérifie avant d'envoyer). */
+  private async sendStrava(r: LocalRide | undefined): Promise<void> {
+    if (!r?.serverId) return;
+    const id = r.clientId;
+    const sid = r.serverId;
+    this.setSx(id, { k: 'busy' });
+    const res = await sendToStravaIfAbsent(sid);
+    const a = this.acct?.get(sid);
+    if (res.kind === 'not_linked') {
+      this.link = { available: true, connected: false };
+      this.setSx(id, null);
+      this.openStravaLink();
+      return;
+    }
+    if (res.kind === 'failed') return this.setSx(id, { k: 'failed', text: S('stravaFailed') });
+    if (res.kind === 'duplicate') {
+      if (res.presence.state === 'processing') return this.setSx(id, { k: 'processing' });
+      if (a) Object.assign(a, { stravaStatus: 'uploaded', stravaUrl: res.presence.url ?? null });
+      return this.setSx(id, { k: 'on', url: res.presence.url });
+    }
+    if (a) a.stravaStatus = 'uploaded';
+    this.setSx(id, { k: 'sent' });
+    // Strava traite le fichier en quelques secondes : on relit pour le lien (ou un doublon refusé après coup).
+    for (let i = 0; i < 4; i++) {
+      await sleep(5000);
+      if (!this.box?.isConnected) return;
+      const p = await stravaPresence(sid);
+      if (p?.state === 'on_strava') {
+        if (a) a.stravaUrl = p.url ?? null;
+        return this.setSx(id, p.reason === 'same_time' ? { k: 'on', url: p.url } : { k: 'sent', url: p.url });
+      }
+      if (p?.state === 'absent') {
+        if (a) a.stravaStatus = 'failed';
+        return this.setSx(id, { k: 'failed', text: S('stravaFailed') });
+      }
+    }
+  }
+
+  /** Sortie notée « envoyée » sans lien connu : demande l'activité à Strava, puis l'ouvre. */
+  private async findStrava(r: LocalRide | undefined): Promise<void> {
+    if (!r?.serverId) return;
+    const id = r.clientId;
+    const a = this.acct?.get(r.serverId);
+    this.setSx(id, { k: 'busy' });
+    const p = await stravaPresence(r.serverId);
+    if (p?.state === 'on_strava') {
+      if (a) a.stravaUrl = p.url ?? null;
+      this.setSx(id, { k: 'on', url: p.url });
+      if (inDesktop && p.url) void openExternal(p.url).catch(() => undefined);
+      return;
+    }
+    if (p?.state === 'processing') return this.setSx(id, { k: 'processing' });
+    if (p?.state === 'absent') {
+      // Strava a refusé l'envoi après coup : on propose de renvoyer.
+      if (a) a.stravaStatus = 'failed';
+      return this.setSx(id, null);
+    }
+    if (p?.state === 'not_linked') {
+      this.link = { available: true, connected: false };
+      return this.setSx(id, null);
+    }
+    this.setSx(id, { k: 'failed', text: S('stravaUnreachable') });
+  }
+
+  /** Compte Strava non relié : fenêtre avec la liaison des Réglages ; à la fermeture, l'état est relu. */
+  private openStravaLink(): void {
+    const layer = document.createElement('div');
+    layer.className = 'hp-sxlayer';
+    layer.innerHTML = `<div class="hp-sxdlg" role="dialog" aria-modal="true" aria-labelledby="hp-sxdlg-t"><h3 id="hp-sxdlg-t">${S('linkStravaTitle')}</h3><p>${S('linkStravaWhy')}</p><div class="ab-grid hp-sxdlg-link"></div><div class="hp-sxdlg-foot"><button type="button" class="ab-btn" data-close>${S('close')}</button></div></div>`;
+    document.body.appendChild(layer);
+    renderStravaLink(layer.querySelector('.hp-sxdlg-link'), true, 'tile');
+    const close = () => {
+      document.removeEventListener('keydown', onKey, true);
+      layer.remove();
+      this.acctAt = 0;
+      void this.loadAccount();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      close();
+    };
+    document.addEventListener('keydown', onKey, true);
+    layer.addEventListener('click', (e) => {
+      if (e.target === layer || (e.target as HTMLElement).closest('[data-close]')) close();
+    });
+    layer.querySelector<HTMLElement>('[data-close]')?.focus();
   }
 
   private filter(): { kind?: RideKind; trainingType?: string } {
@@ -222,6 +490,10 @@ export class HistoryPanel {
     const today = load.at(-1);
     const st = rideHistory.status;
     const account = rideHistory.currentAccount;
+    this.pageRides = page;
+    this.accountId = account;
+    // Sortie du compte encore inconnue (synchronisée depuis) : on relit la liste, au plus toutes les 20 s.
+    if (account && Date.now() - this.acctAt > 20_000 && (!this.acct || page.some((r) => r.serverId && !this.acct!.has(r.serverId)))) void this.loadAccount();
     const syncLine = !account
       ? S('keptOnThisDevice')
       : st.state === 'syncing'
@@ -266,6 +538,7 @@ export class HistoryPanel {
             <small>${esc(extra)}</small></div>
           <div class="hp-ride-vals"><span><b>${nf(r.distanceM / 1000, 1)}</b> km</span><span><b>${hm(r.movingS)}</b></span><span><b>${power ? Math.round(power) : '—'}</b> W</span></div>
           <button class="hp-del" data-del="${esc(r.clientId)}" title="${S('deleteThisRide')}">${S('delete')}</button>
+          ${this.actsHtml(r)}
         </div>`;
       })
       .join('');
@@ -351,7 +624,7 @@ export class HistoryPanel {
         if (e.key === 'Enter' && e.target === tr) tr.click();
       });
       tr.addEventListener('click', (e) => {
-        if ((e.target as HTMLElement).closest('input, button')) return;
+        if ((e.target as HTMLElement).closest('input, button, a, .hp-acts')) return;
         const ride = page.find((x) => x.clientId === tr.dataset.ride);
         if (!ride) return;
         const layer = document.createElement('div');
@@ -377,6 +650,7 @@ export class HistoryPanel {
         await rideHistory.deleteRide(id);
       }
     };
+    this.bindActs(box);
     box.querySelectorAll<HTMLElement>('[data-del]').forEach((b) => b.addEventListener('click', () => void remove([b.dataset.del as string])));
     box.querySelector('#hp-delsel')?.addEventListener('click', () => void remove([...this.selected]));
     box.querySelectorAll<HTMLInputElement>('[data-sel]').forEach((c) =>

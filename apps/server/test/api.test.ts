@@ -23,6 +23,8 @@ let server: Server;
 let base: string;
 const sentLinks: string[] = [];
 const fetchLog: Array<{ url: string; method: string }> = [];
+/** Réponses du faux Strava pour le contrôle des doublons : activités du compte (null : scope absent, 401), état d'un envoi. */
+const stravaFake: { activities: Array<Record<string, unknown>> | null; upload: Record<string, unknown> } = { activities: [], upload: { id: 42, status: 'Your activity is still being processed.' } };
 
 /** Faux services tiers (Google, Strava, intervals.icu). */
 const fakeFetch: typeof fetch = async (input, init) => {
@@ -32,6 +34,8 @@ const fakeFetch: typeof fetch = async (input, init) => {
   if (url.startsWith('https://oauth2.googleapis.com/token')) return json({ access_token: 'g-access' });
   if (url.startsWith('https://openidconnect.googleapis.com/v1/userinfo')) return json({ sub: 'g-123', given_name: 'Gégé', email: 'gege@example.fr', email_verified: true });
   if (url.startsWith('https://www.strava.com/oauth/token')) return json({ access_token: 's-access', refresh_token: 's-refresh', expires_at: Math.floor(Date.now() / 1000) + 3600, athlete: { id: 777, firstname: 'Gégé' } });
+  if (url.startsWith('https://www.strava.com/api/v3/athlete/activities')) return stravaFake.activities ? json(stravaFake.activities) : json({ message: 'Authorization Error' }, 401);
+  if (url.startsWith('https://www.strava.com/api/v3/uploads/')) return json(stravaFake.upload);
   if (url.startsWith('https://www.strava.com/api/v3/uploads')) return json({ id: 42, id_str: '42', status: 'Your activity is still being processed.' }, 201);
   if (url.startsWith('https://intervals.icu/api/v1/athlete/0/activities')) return json({ id: 'i77' });
   if (url.startsWith('https://intervals.icu/api/v1/athlete/0')) return json({ id: 'i1' });
@@ -361,6 +365,70 @@ describe('API — sorties, segments, progression', () => {
     expect(a.body.avgHr).toBeUndefined();
     const fit2 = await s.req('GET', `/api/activities/${up.body.activity.id}/fit`);
     expect(fitHasHr(new Uint8Array(await fit2.arrayBuffer()))).toBe(false);
+  });
+
+  it('envoi Strava depuis l’historique : rien en double si la sortie y est déjà', async () => {
+    const linked = async (name: string) => {
+      const s = await devLogin(name);
+      // Pas d'envoi automatique : la sortie part seulement depuis l'historique.
+      await s.req('PUT', '/api/me/profile', { skipStrava: true });
+      const state = new URL((await s.req('GET', '/api/integrations/strava/start')).headers.get('location')!).searchParams.get('state')!;
+      await s.req('GET', `/api/integrations/strava/callback?state=${state}&code=c&scope=read,activity:write,activity:read`);
+      const up = await s.json('POST', '/api/activities', sampleFit(false));
+      expect(up.status).toBe(201);
+      return { s, id: up.body.activity.id as string };
+    };
+    const uploads = () => fetchLog.filter((f) => f.method === 'POST' && f.url === 'https://www.strava.com/api/v3/uploads').length;
+
+    // Activité Garmin à la même heure (+2 min) et durée proche : pas d'envoi, lien vers l'activité.
+    const a = await linked('Doublon');
+    stravaFake.activities = [{ id: 7001, start_date: '2026-10-20T12:00:00Z', elapsed_time: 1800 }, { id: 999, start_date: '2026-10-20T09:02:00Z', elapsed_time: 1850, external_id: 'garmin_1.fit' }];
+    let sent = uploads();
+    const dup = await a.s.json('POST', `/api/activities/${a.id}/upload`, { target: 'strava', ifAbsent: true });
+    expect(dup.status).toBe(200);
+    expect(dup.body).toMatchObject({ status: 'duplicate', state: 'on_strava', reason: 'same_time', url: 'https://www.strava.com/activities/999' });
+    expect(uploads()).toBe(sent);
+    // Notée : Strava n'est plus interrogé.
+    const n = fetchLog.length;
+    expect((await a.s.json('GET', `/api/activities/${a.id}/strava`)).body).toMatchObject({ state: 'on_strava', url: 'https://www.strava.com/activities/999' });
+    expect(fetchLog.length).toBe(n);
+    expect((await a.s.json('GET', `/api/activities/${a.id}`)).body).toMatchObject({ stravaStatus: 'uploaded', stravaUrl: 'https://www.strava.com/activities/999' });
+    expect((await a.s.json('GET', '/api/activities')).body[0]).toMatchObject({ id: a.id, stravaUrl: 'https://www.strava.com/activities/999' });
+
+    // Rien à la même heure : envoyée ; pendant le traitement, un second clic n'envoie rien ; ensuite, le lien.
+    const b = await linked('Nouveau');
+    stravaFake.activities = [{ id: 7002, start_date: '2026-10-20T11:00:00Z', elapsed_time: 1800 }];
+    stravaFake.upload = { id: 42, status: 'Your activity is still being processed.' };
+    sent = uploads();
+    const ok = await b.s.json('POST', `/api/activities/${b.id}/upload`, { target: 'strava', ifAbsent: true });
+    expect(ok.status).toBe(200);
+    expect(ok.body).toMatchObject({ status: 'uploaded', ref: '42' });
+    expect(uploads()).toBe(sent + 1);
+    expect((await b.s.json('POST', `/api/activities/${b.id}/upload`, { target: 'strava', ifAbsent: true })).body).toMatchObject({ status: 'duplicate', state: 'processing' });
+    expect(uploads()).toBe(sent + 1);
+    stravaFake.upload = { id: 42, activity_id: 555, status: 'Your activity is ready.' };
+    expect((await b.s.json('GET', `/api/activities/${b.id}/strava`)).body).toMatchObject({ state: 'on_strava', reason: 'same_ride', url: 'https://www.strava.com/activities/555' });
+
+    // Strava refuse un doublon après réception : reconnu comme déjà sur Strava.
+    const c = await linked('Refus');
+    stravaFake.activities = [];
+    await c.s.json('POST', `/api/activities/${c.id}/upload`, { target: 'strava', ifAbsent: true });
+    stravaFake.upload = { id: 42, error: "garmin.fit duplicate of <a href='/activities/321' target='_blank'>Sortie</a>", status: 'There was an error processing your activity.' };
+    expect((await c.s.json('GET', `/api/activities/${c.id}/strava`)).body).toMatchObject({ state: 'on_strava', reason: 'same_time', activityId: '321' });
+
+    // Liaison ancienne (pas de lecture des activités) : on ne sait pas, l'envoi part quand même.
+    const d = await linked('Ancien');
+    stravaFake.activities = null;
+    expect((await d.s.json('GET', `/api/activities/${d.id}/strava`)).body).toMatchObject({ state: 'unknown' });
+    expect((await d.s.json('POST', `/api/activities/${d.id}/upload`, { target: 'strava', ifAbsent: true })).body).toMatchObject({ status: 'uploaded' });
+
+    // Strava non relié : 409.
+    const e = await devLogin('SansStrava');
+    const up = await e.json('POST', '/api/activities', sampleFit(false));
+    expect((await e.json('POST', `/api/activities/${up.body.activity.id}/upload`, { target: 'strava', ifAbsent: true })).status).toBe(409);
+    expect((await e.json('GET', `/api/activities/${up.body.activity.id}/strava`)).body).toEqual({ state: 'not_linked' });
+    stravaFake.activities = [];
+    stravaFake.upload = { id: 42, status: 'Your activity is still being processed.' };
   });
 
   it('FIT invalide ou sortie en invité refusés', async () => {

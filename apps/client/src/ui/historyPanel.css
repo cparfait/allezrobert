@@ -126,3 +126,19 @@
   .hp-ride-vals { gap: 12px; }
   .hp-ride-vals b { font-size: 18px; }
 }
+
+/* Export .fit et Strava, sous chaque sortie (gros blocs). */
+.hp-acts { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; cursor: default; }
+.hp-acts .hp-act { justify-self: auto; }
+.hp-act.hp-sx { box-shadow: inset 0 0 0 2px rgba(252, 82, 0, 0.6); }
+.hp-act.hp-sx:hover:not(:disabled) { background: rgba(252, 82, 0, 0.22); }
+.hp-acts .hp-sxstate { grid-area: auto; font-size: 14px; }
+.hp-sxview { appearance: none; border: 0; background: none; padding: 0; font: inherit; font-size: 14px; font-weight: 800; color: #fc5200; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.hp-sxview:hover { color: #ff7a33; }
+.hp-acts-note { font-size: 13px; color: #9aa6b5; }
+.hp-sxlayer { position: fixed; inset: 0; z-index: 3000; display: grid; place-items: center; padding: 16px; background: rgba(4, 6, 10, 0.72); }
+.hp-sxdlg { width: min(520px, 100%); padding: 20px 22px; border-radius: 18px; border: 2px solid rgba(255, 255, 255, 0.1); background: linear-gradient(180deg, rgba(22, 29, 43, 0.98), rgba(12, 16, 25, 0.98)); color: var(--ar-fg, #f5f7fa); }
+.hp-sxdlg h3 { margin: 0 0 8px; font-size: 20px; font-weight: 800; }
+.hp-sxdlg p { margin: 0 0 14px; font-size: 15px; color: #c3cddb; }
+.hp-sxdlg-link { grid-template-columns: 1fr; margin-bottom: 14px; }
+.hp-sxdlg-foot { display: flex; justify-content: flex-end; }

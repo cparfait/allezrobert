@@ -100,3 +100,68 @@ export async function renderRideExports(box: HTMLElement, activityId: string, fr
   };
   return load();
 }
+
+/** Ce que l'historique sait d'une sortie du compte : fichier FIT présent, état de l'envoi Strava. */
+export interface AccountRide {
+  hasFit: boolean;
+  stravaStatus: string | null;
+  /** Activité Strava connue (envoi abouti ou sortie déjà présente). */
+  stravaUrl: string | null;
+}
+
+/** Sorties du compte (les plus récentes), par identifiant serveur ; `null` hors ligne ou sans compte. */
+export async function accountRides(limit = 200): Promise<Map<string, AccountRide> | null> {
+  const r = await api(`/activities?limit=${limit}`).catch(() => null);
+  if (!r?.ok) return null;
+  const list = (await r.json().catch(() => null)) as Array<{ id: string; hasFit?: boolean; stravaStatus?: string | null; stravaUrl?: string | null }> | null;
+  return Array.isArray(list) ? new Map(list.map((a) => [a.id, { hasFit: !!a.hasFit, stravaStatus: a.stravaStatus ?? null, stravaUrl: a.stravaUrl ?? null }])) : null;
+}
+
+/** Strava proposé par le serveur, et relié à ce compte ; `null` hors ligne. */
+export async function stravaLinkState(): Promise<{ available: boolean; connected: boolean } | null> {
+  const r = await api('/integrations').catch(() => null);
+  if (!r?.ok) return null;
+  const j = (await r.json().catch(() => null)) as Integrations | null;
+  return j ? { available: !!j.strava.available, connected: !!j.strava.connected } : null;
+}
+
+/** Fichier FIT gardé sur le compte ; `null` s'il n'y est pas (sortie non envoyée, hors ligne). */
+export async function fetchAccountFit(activityId: string): Promise<Uint8Array | null> {
+  const r = await api(`/activities/${encodeURIComponent(activityId)}/fit`).catch(() => null);
+  if (!r?.ok) return null;
+  const buf = await r.arrayBuffer().catch(() => null);
+  return buf && buf.byteLength > 0 ? new Uint8Array(buf) : null;
+}
+
+/**
+ * Sortie déjà sur Strava ? (réponse du serveur, voir `stravaPresence`.) `on_strava` : lien vers l'activité ;
+ * `processing` : envoyée, Strava la traite encore ; `unknown` : Strava n'a pas pu le dire.
+ */
+export interface StravaPresence {
+  state: 'not_linked' | 'on_strava' | 'processing' | 'absent' | 'unknown';
+  reason?: 'same_ride' | 'same_time';
+  url?: string;
+}
+
+export async function stravaPresence(activityId: string): Promise<StravaPresence | null> {
+  const r = await api(`/activities/${encodeURIComponent(activityId)}/strava`).catch(() => null);
+  if (!r?.ok) return null;
+  return (await r.json().catch(() => null)) as StravaPresence | null;
+}
+
+export type StravaSend =
+  | { kind: 'duplicate'; presence: StravaPresence }
+  | { kind: 'sent' }
+  | { kind: 'not_linked' }
+  | { kind: 'failed'; error?: string };
+
+/** Envoie la sortie sur Strava seulement si elle n'y est pas déjà (même envoi, ou activité à la même heure). */
+export async function sendToStravaIfAbsent(activityId: string): Promise<StravaSend> {
+  const r = await api(`/activities/${encodeURIComponent(activityId)}/upload`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ target: 'strava', ifAbsent: true }) }).catch(() => null);
+  if (!r) return { kind: 'failed' };
+  if (r.status === 409) return { kind: 'not_linked' };
+  const j = (await r.json().catch(() => null)) as ({ status?: string; error?: string } & StravaPresence) | null;
+  if (r.ok && j?.status === 'duplicate') return { kind: 'duplicate', presence: j };
+  if (r.ok && j?.status === 'uploaded') return { kind: 'sent' };
+  return { kind: 'failed', ...(j?.error ? { error: j.error } : {}) };
+}

@@ -33,7 +33,8 @@ export const PROVIDERS: Record<LoginProvider | 'strava', ProviderEndpoints> = {
   strava: {
     authorizeUrl: 'https://www.strava.com/oauth/authorize',
     tokenUrl: 'https://www.strava.com/oauth/token',
-    scope: 'activity:write,read',
+    // activity:read : vérifier qu'une sortie n'est pas déjà sur Strava avant de l'envoyer depuis l'historique.
+    scope: 'activity:write,activity:read,read',
     pkce: false,
     extraAuthParams: { approval_prompt: 'auto' },
   },
