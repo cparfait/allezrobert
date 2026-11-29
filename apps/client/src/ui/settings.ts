@@ -45,6 +45,10 @@ export interface Settings {
   soloAiRiders: number;
   /** Fantômes affichés (son meilleur tour, celui d'un ami). */
   showGhost: boolean;
+  /** Cible de tour sur une boucle : allure fixe (fraction de la FTP), son record, ou rien. */
+  lapTarget: 'off' | 'easy' | 'steady' | 'strong' | 'best';
+  /** Meneur d'allure : un coureur seul à puissance constante (W) ; 0 = aucun. */
+  pacerWatts: number;
   /** Niveau des coureurs IA en fraction de la FTP du joueur (0,8 / 1 / 1,15). */
   aiLevel: number;
   /** Sortie de groupe avec IA : vitesse moyenne visée (km/h) ; 0 = libre (allure des coureurs). */
@@ -127,6 +131,8 @@ export const DEFAULT_SETTINGS: Settings = {
   aiRiders: 4,
   soloAiRiders: 0,
   showGhost: true,
+  lapTarget: 'off',
+  pacerWatts: 0,
   aiLevel: 1,
   groupTargetKmh: 0,
   powerSource: 'pedals',

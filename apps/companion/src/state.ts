@@ -1,6 +1,6 @@
 /** État de l'appli, préférences gardées sur le téléphone, envoi des commandes au jeu. */
 import type { Room } from '@colyseus/sdk';
-import { PAIR_MSG, type Climb, type ClimbAhead, type PairMusicItem, type PairPlaceItem, type PairPresence, type PairState, type PhoneCommand } from '@allezrobert/shared';
+import { PAIR_MSG, type PairRideSummary, type Climb, type ClimbAhead, type PairMusicItem, type PairPlaceItem, type PairPresence, type PairState, type PhoneCommand } from '@allezrobert/shared';
 import { detectLang, STRINGS, type Lang, type Strings } from './i18n.ts';
 import { readTab, tabsFor, type Density, type Tab } from './logic.ts';
 import type { RouteGeo } from './map.ts';
@@ -8,7 +8,7 @@ import type { RouteGeo } from './map.ts';
 export type FieldId = keyof Strings['fields'];
 export type Metrics = NonNullable<PairState['metrics']>;
 /** Panneau ouvert par-dessus la page. */
-export type PanelId = 'camera' | 'view' | 'fan' | 'sound' | 'screen' | 'quick' | 'rideon' | 'chat' | 'search' | 'dest' | 'settings' | 'pick';
+export type PanelId = 'weather' | 'summary' | 'camera' | 'view' | 'fan' | 'sound' | 'screen' | 'quick' | 'rideon' | 'chat' | 'search' | 'dest' | 'settings' | 'pick';
 
 export const DEFAULT_FIELDS: FieldId[] = ['power3s', 'speed', 'cadence', 'hr', 'time', 'distance', 'grade'];
 export const ALL_FIELDS = Object.keys(STRINGS.fr.fields) as FieldId[];
@@ -68,6 +68,10 @@ export const S = {
   place: { query: '', state: 'idle' as SearchState, items: [] as PairPlaceItem[], error: '' },
   /** Ressenti route : un second appui est attendu pour passer en « très fort ». */
   roadArmed: false,
+  /** Bilan de la dernière sortie (événement « rideSummary »). */
+  summary: null as PairRideSummary | null,
+  /** Fichier .fit reçu en morceaux ; `blob` quand il est complet. */
+  file: null as { name: string; parts: string[]; got: number; blob: Blob | null } | null,
 };
 
 /** Valeurs tapées à l'instant : affichées tout de suite, jusqu'à ce que le jeu les renvoie. */

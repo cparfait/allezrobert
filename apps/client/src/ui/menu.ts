@@ -48,6 +48,7 @@ import { AtelierPanel, COIN } from './atelierPanel.ts';
 import type { AtelierState } from './atelier.ts';
 import { WORLD_LIST, isPolyWorld, worldAvailableInStyle } from '../world/worlds.ts';
 import { polyWorld } from '../world/polyWorlds.ts';
+import { decorateNewWorlds, markWorldSeen, maybeShowNewWorldCard } from './newWorldCard.ts';
 import { OUTFITS } from './outfits.ts';
 import type { GarageView } from './poster.ts';
 import { FriendsPanel } from './friends.ts';
@@ -806,6 +807,15 @@ const SET = strings(
   {
     ghost: 'Fantôme',
     ghostHelp: 'Ton meilleur tour (ou celui d’un ami) roule à côté de toi. Touche G en sortie.',
+    lapTarget: 'Cible de tour',
+    lapTargetHelp: 'Sur une boucle, l’écart avec cette cible s’affiche à chaque quart du tour.',
+    lapOff: 'Aucune',
+    lapEasy: 'Facile',
+    lapSteady: 'Soutenu',
+    lapStrong: 'Fort',
+    lapBest: 'Mon record',
+    pacer: 'Meneur d’allure',
+    pacerHelp: 'Un coureur qui roule seul à puissance constante, à suivre ou à battre.',
     shownOn: 'Affiché',
     shownOff: 'Masqué',
     soloAi: 'Équipiers IA en sortie libre',
@@ -890,6 +900,15 @@ const SET = strings(
   {
     ghost: 'Ghost',
     ghostHelp: 'Your best lap (or a friend’s) rides next to you. G key while riding.',
+    lapTarget: 'Lap target',
+    lapTargetHelp: 'On a loop, the gap to this target shows at each quarter of the lap.',
+    lapOff: 'None',
+    lapEasy: 'Easy',
+    lapSteady: 'Steady',
+    lapStrong: 'Strong',
+    lapBest: 'My best',
+    pacer: 'Pacer',
+    pacerHelp: 'A rider who rides alone at a steady power, to follow or to beat.',
     shownOn: 'Shown',
     shownOff: 'Hidden',
     soloAi: 'AI teammates on free rides',
@@ -4093,6 +4112,8 @@ export class MainMenu {
     const ride = `
       ${opt(SET('soloAi'), SET('soloAiHelp'), this.stepper('m-solo-ai', 0, 8, s.soloAiRiders ?? 0))}
       ${opt(SET('ghost'), SET('ghostHelp'), this.seg('m-ghost', s.showGhost === false ? '0' : '1', [['1', SET('shownOn')], ['0', SET('shownOff')]]))}
+      ${opt(SET('lapTarget'), SET('lapTargetHelp'), this.seg('m-laptarget', s.lapTarget ?? 'off', [['off', SET('lapOff')], ['easy', SET('lapEasy')], ['steady', SET('lapSteady')], ['strong', SET('lapStrong')], ['best', SET('lapBest')]]), true)}
+      ${opt(SET('pacer'), SET('pacerHelp'), this.seg('m-pacer', String(s.pacerWatts ?? 0), [['0', SET('lapOff')], ...[150, 180, 200, 220, 250, 280, 320].map((w) => [String(w), `${w} W`] as [string, string])]), true)}
       ${opt(t('season'), '', this.seg('m-season', s.season, (['spring', 'summer', 'autumn', 'winter'] as const).map((q) => [q, t(q)])), true)}
       ${opt(SET('startTime'), '', this.seg('m-realtime', s.realTime ? '1' : '0', [['1', `${SET('nowTime')} · ${this.hourLabel(nowHour())}`], ['0', SET('customTime')]]), true)}
       ${s.realTime ? '' : opt(`${t('hour')}${val('m-hourv', this.hourLabel(s.hour))}`, '', range('m-hour', 5, 22, 0.25, s.hour))}
@@ -4750,6 +4771,25 @@ export class MainMenu {
       }),
     );
     this.islandAtlas.bind(this.root, this.routeStore, getLang());
+    // Nouveau monde : pastille sur le choix du parcours, et une carte une seule fois (newWorldCard.ts).
+    {
+      const ids = WORLD_LIST.filter((w) => worldAvailableInStyle(w.id, GRAPHIC_STYLE)).map((w) => w.id);
+      markWorldSeen(this.worldId);
+      decorateNewWorlds(this.root, ids);
+      maybeShowNewWorldCard(
+        document.body,
+        ids,
+        (id) => {
+          const w = WORLD_LIST.find((x) => x.id === id);
+          return w ? { name: w.name[getLang()], hint: w.hint[getLang()] } : null;
+        },
+        (id) => {
+          (this.root.querySelector('[data-picker="zones"]') as HTMLElement | null)?.click();
+          setTimeout(() => (this.root.querySelector(`[data-poly-world="${CSS.escape(id)}"]`) as HTMLElement | null)?.click(), 300);
+        },
+        fr(),
+      );
+    }
     // Mode Poly : onglets du choix du monde (île de Robert, Pays de Robert) ; le monde choisi est chargé sur place.
     this.root.querySelectorAll<HTMLElement>('[data-poly-world]').forEach((el) =>
       el.addEventListener('click', () => {
@@ -5601,6 +5641,14 @@ export class MainMenu {
     });
     on<HTMLSelectElement>('m-ghost', 'change', (el) => {
       s.showGhost = el.value === '1';
+      changed();
+    });
+    on<HTMLSelectElement>('m-laptarget', 'change', (el) => {
+      s.lapTarget = el.value as Settings['lapTarget'];
+      changed();
+    });
+    on<HTMLSelectElement>('m-pacer', 'change', (el) => {
+      s.pacerWatts = Number(el.value);
       changed();
     });
     on<HTMLSelectElement>('m-target', 'change', (el) => {

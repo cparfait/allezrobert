@@ -150,6 +150,14 @@ export class GameAudio {
    * encouragements forts, encouragements rythmés ; boucles chargées au premier public rencontré.
    */
   private crowdRec: { gains: GainNode[]; ready: boolean } | null = null;
+  /**
+   * Ambiances enregistrées (public/audio/ambience, de Golden Hour Ride avec l'accord de son auteur) : ruisseau,
+   * alouette et cloches de vaches en boucles dont le niveau suit le lieu ; cloche d'église jouée à chaque volée.
+   * Tant qu'elles ne sont pas chargées (ou sans réseau), les sons synthétisés restent.
+   */
+  private ambRec: { loops: Partial<Record<'stream' | 'skylark' | 'cowbells', { g: GainNode; pan: StereoPannerNode }>>; church: AudioBuffer | null } | null = null;
+  /** Alouette enregistrée : niveau visé, relancé par chaque « chant » du paysage sonore, qui retombe ensuite. */
+  private skylarkLevel = 0;
   private cadence = 0;
   private sources: SoundSource[] = [];
   private readonly nextEvent = new Map<SoundSource, number>();
@@ -487,13 +495,16 @@ export class GameAudio {
 
   private updateAmbience(s: AudioState, dt: number, now: number): void {
     // Sons positionnés (OSM) : eau continue ; cloches, vaches, proximité des villages.
-    let water = 0;
-    let waterPan = 0;
     let surf = 0;
     let surfPan = 0;
     let villageNear = 0;
     const bellsOk = s.env.hour >= 7 && s.env.hour <= 21.5;
     const amb0 = this.lastAmbience;
+    this.startAmbienceRecordings();
+    let stream = 0;
+    let streamPan = 0;
+    let cows = 0;
+    let cowsPan = 0;
     if (s.x !== undefined && s.z !== undefined) {
       for (const src of this.sources) {
         const dx = src.x - s.x;
@@ -509,16 +520,23 @@ export class GameAudio {
           }
           continue;
         }
-        if (src.kind === 'water') {
-          if (gain > water) {
-            water = gain;
-            waterPan = pan;
+        if (src.kind === 'stream') {
+          if (gain > stream) {
+            stream = gain;
+            streamPan = pan;
           }
           continue;
         }
+        // Étangs et lacs : muets (voir plus bas).
+        if (src.kind === 'water') continue;
         if (src.kind === 'village') {
           villageNear = Math.max(villageNear, 1 - d / src.range);
           continue;
+        }
+        // Vaches : leurs cloches sonnent en continu tant qu'on passe près du pré.
+        if (src.kind === 'cows' && gain > cows) {
+          cows = gain;
+          cowsPan = pan;
         }
         const next = this.nextEvent.get(src);
         const herd = src.herd === true || src.kind === 'sheep' || src.kind === 'horses';
@@ -529,7 +547,7 @@ export class GameAudio {
         }
         if (now < next) continue;
         if (src.kind === 'bells') {
-          if (bellsOk) bells(ctx(this), this.buses.ambience, now + 0.05, gain, pan);
+          if (bellsOk) this.churchBells(now + 0.05, gain, pan);
           this.nextEvent.set(src, now + 90 + Math.random() * 120);
         } else if (herd) {
           // mêmes heures et saisons que les vaches ; plus bavards quand le coureur est tout près
@@ -547,7 +565,19 @@ export class GameAudio {
         }
       }
     }
-    this.set(this.L.water.gain.gain, water * 0.06, 0.5);
+    const loops = this.ambRec?.loops;
+    // Étangs et lacs : silence (le bruit filtré qui les jouait faisait un souffle). Ruisseau enregistré seulement en
+    // croisant un ruisseau ; sans l'enregistrement (pas encore chargé, hors ligne), un peu de bruit filtré à sa place.
+    this.set(this.L.water.gain.gain, loops?.stream ? 0 : stream * 0.04, 0.5);
+    if (loops?.stream) {
+      this.set(loops.stream.g.gain, Math.min(1, stream) * 0.55, 0.4);
+      this.set(loops.stream.pan.pan, streamPan * 0.8, 0.3);
+    }
+    if (loops?.cowbells) {
+      // Mêmes heures et saisons que les meuglements.
+      this.set(loops.cowbells.g.gain, (amb0?.cows ?? true) ? Math.min(1, cows) * 0.5 : 0, 0.6);
+      this.set(loops.cowbells.pan.pan, cowsPan * 0.8, 0.4);
+    }
     // Vagues toutes les 7 s environ ; mouettes et goélands au-dessus du rivage le jour.
     const swell = 0.45 + 0.55 * Math.max(0, Math.sin(now * 0.9)) ** 2 * (0.7 + 0.3 * Math.sin(now * 0.23));
     // Vagues plus fortes par vent fort (jusqu'à × 1,5 vers 9 m/s).
@@ -555,7 +585,7 @@ export class GameAudio {
     this.set(this.L.surf.filter.frequency, 420 + 520 * swell, 0.35);
     this.set(this.surfPan.pan, surfPan * 0.7, 0.4);
     if (surf > 0.12 && s.env.night < 0.5 && Math.random() < eventChance(3 * surf, dt)) bird(ctx(this), this.buses.ambience, this.buf.whiteMono, now + 0.05, 'gull', 0.5 + 0.5 * surf, Math.random() * 1.6 - 0.8, 9000);
-    this.set(this.waterPan.pan, waterPan, 0.3);
+    this.set(this.waterPan.pan, streamPan, 0.3);
 
     const a = ambienceMix({
       hour: s.env.hour,
@@ -598,7 +628,13 @@ export class GameAudio {
       const p = spot();
       bird(c, out, noiseBuf, now + 0.05, 'chip', p.gain, p.pan, p.lp);
     });
-    fire(a.skylark, () => bird(c, out, noiseBuf, now + 0.05, 'skylark', 0.6, Math.random() * 0.8 - 0.4, 9000));
+    // Alouette : l'enregistrement monte à chaque chant et retombe en une vingtaine de secondes.
+    const lark = this.ambRec?.loops.skylark;
+    fire(a.skylark, () => (lark ? (this.skylarkLevel = 1) : bird(c, out, noiseBuf, now + 0.05, 'skylark', 0.6, Math.random() * 0.8 - 0.4, 9000)));
+    if (lark) {
+      this.skylarkLevel = Math.max(0, this.skylarkLevel - dt / 20);
+      this.set(lark.g.gain, this.skylarkLevel * 0.35 * (a.skylark > 0 ? 1 : 0), 1.5);
+    }
     fire(a.cuckoo, () => bird(c, out, noiseBuf, now + 0.05, 'cuckoo', 0.5, Math.random() * 1.6 - 0.8, 5000));
     fire(a.woodpecker, () => {
       const p = spot();
@@ -608,6 +644,58 @@ export class GameAudio {
     fire(a.crows, () => bird(c, out, noiseBuf, now + 0.05, 'crow', 0.4 + Math.random() * 0.4, Math.random() * 1.8 - 0.9, 7000));
     fire(a.owl, () => bird(c, out, noiseBuf, now + 0.05, 'owl', 0.5 + Math.random() * 0.4, Math.random() * 1.6 - 0.8, 3500));
     fire(a.dogs, () => dogBark(c, out, noiseBuf, now + 0.05, 0.4 + Math.random() * 0.5, Math.random() * 1.8 - 0.9));
+  }
+
+  /** Charge les ambiances enregistrées, lancées en silence. */
+  private startAmbienceRecordings(): void {
+    const c = this.ctx;
+    if (!c || this.ambRec || typeof fetch !== 'function') return;
+    const rec: NonNullable<GameAudio['ambRec']> = { loops: {}, church: null };
+    this.ambRec = rec;
+    const load = (name: string) =>
+      fetch(`${import.meta.env.BASE_URL}audio/ambience/${name}.mp3`)
+        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+        .then((a) => c.decodeAudioData(a));
+    for (const name of ['stream', 'skylark', 'cowbells'] as const) {
+      load(name)
+        .then((buf) => {
+          const src = c.createBufferSource();
+          src.buffer = buf;
+          src.loop = true;
+          const g = c.createGain();
+          g.gain.value = 0;
+          const pan = c.createStereoPanner();
+          src.connect(g).connect(pan).connect(this.buses.ambience);
+          src.start(0, Math.random() * buf.duration);
+          rec.loops[name] = { g, pan };
+        })
+        .catch(() => undefined); // repli : son synthétisé
+    }
+    load('church')
+      .then((buf) => (rec.church = buf))
+      .catch(() => undefined);
+  }
+
+  /** Volée de cloches : l'enregistrement si chargé, sinon les cloches synthétisées. */
+  private churchBells(at: number, gain: number, pan: number): void {
+    const c = ctx(this);
+    const buf = this.ambRec?.church;
+    if (!buf) {
+      bells(c, this.buses.ambience, at, gain, pan);
+      return;
+    }
+    const src = c.createBufferSource();
+    src.buffer = buf;
+    const g = c.createGain();
+    g.gain.value = Math.min(1, gain) * 0.9;
+    const p = c.createStereoPanner();
+    p.pan.value = Math.max(-1, Math.min(1, pan));
+    // Plus l'église est loin, plus le son est sourd.
+    const lp = c.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 2500 + 9000 * Math.min(1, gain);
+    src.connect(lp).connect(g).connect(p).connect(this.buses.ambience);
+    src.start(at);
   }
 
   /** Boucles du public enregistré, lancées en silence (le niveau suit ensuite la densité du public). */

@@ -20,7 +20,7 @@ import { watchGestures } from './gestures.ts';
 import { connect, pairWith, type LinkHandlers } from './link.ts';
 import { neighbour, tabsFor } from './logic.ts';
 import { RouteGeo } from './map.ts';
-import { musicSearch, placeSearch, renderPanel, touchPanel, updatePanel } from './panels.ts';
+import { musicSearch, openPanel, placeSearch, renderPanel, touchPanel, updatePanel } from './panels.ts';
 import { PhoneMic, type PhoneMicError } from './phoneMic.ts';
 import { refresh, render, updateMic, useMic } from './shell.ts';
 import { curTab, haptic, isStale, lang, link, S, send, t } from './state.ts';
@@ -94,6 +94,25 @@ function onEvent(ev: PairEvent): void {
         showToast(ev.text, ev.who);
       }
       break;
+    case 'rideSummary':
+      S.summary = ev.summary;
+      S.file = null;
+      openPanel('summary');
+      return;
+    case 'rideFile': {
+      if (!S.file || S.file.name !== ev.name || S.file.parts.length !== ev.parts) S.file = { name: ev.name, parts: new Array<string>(ev.parts).fill(''), got: 0, blob: null };
+      const f = S.file;
+      if (ev.part < 0 || ev.part >= f.parts.length || f.parts[ev.part]) return;
+      f.parts[ev.part] = ev.data;
+      f.got++;
+      if (f.got === f.parts.length) {
+        const bin = atob(f.parts.join(''));
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        f.blob = new Blob([bytes], { type: 'application/vnd.ant.fit' });
+      }
+      return updatePanel();
+    }
     case 'toast':
     case 'rideOn': {
       const text = ev.kind === 'toast' ? ev.text : rideOnMessage(ev.from, lang);

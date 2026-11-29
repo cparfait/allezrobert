@@ -6,6 +6,7 @@ import { KERBROU_HARBOUR, ROBERTVILLE_HARBOUR, buildHarbour, harbourCorners, har
 import type { BirdPerch, LifeChunk, PersonSpot } from './roadsideLife.ts';
 import { ROBERT_ISLAND } from './worlds.ts';
 import { crossingSites, outdoorSites } from './polyOutdoor.ts';
+import { isChristmasTime } from './christmasSky.ts';
 
 /**
  * Lieux phares de l'île (mode Poly) : ports de Robertville et de Kerbrou, circuit de l'Anneau et fête en son centre,
@@ -657,7 +658,8 @@ function market(k: () => Kit): Site {
       for (let i = 0; i < 4; i++) put(t.flag, -28 + i * 2.2, 21.5, Math.PI / 2, GAY[i * 2]!, 0.75);
       // Église : statue du cycliste, sapin de Noël l'hiver (au nord-est).
       put(t.statue, 13, -12, 0.4, WHITE, 1.15, 2);
-      if (winter) put(t.fir, 20, -18, 0, WHITE, 1, 2.5);
+      // Sapin de Noël l'hiver, et pendant les fêtes quelle que soit la saison choisie (world/christmasSky.ts).
+      if (winter || isChristmasTime()) put(t.fir, 20, -18, 0, WHITE, 1, 2.5);
       for (const [a, b] of [[8, -7.5], [19, -7.5], [8, -17], [6.5, 6.4], [-6.5, 6.4], [-6.5, -6.4], [6.5, -6.4]] as const) put(t.planter, a, b, a * b);
       for (const [a, b, yaw] of [[17.5, -12, Math.PI / 2], [13, -17, 0]] as const) put(t.bench, a, b, yaw);
       spot('child', 11, -9, 2);

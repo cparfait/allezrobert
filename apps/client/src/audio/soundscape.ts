@@ -102,8 +102,8 @@ export function apparentWind(speedMs: number, windMs: number, windFrom: number, 
 /** Souffle de l'air aux oreilles : volume et brillance croissent avec la vitesse de l'air. */
 export function windMix(airMs: number): { gain: number; freq: number } {
   const a = Math.max(0, Number.isFinite(airMs) ? airMs : 0);
-  // ≈ 40 % plus doux qu'à l'origine (le souffle couvrait le reste à vitesse de course).
-  return { gain: Math.min(0.12, 0.003 + 0.085 * (a / 15) ** 2), freq: Math.min(2400, 220 + a * 70) };
+  // Moitié moins fort encore le 29/11/2026 (jugé « beaucoup trop fort » en sortie).
+  return { gain: Math.min(0.06, 0.0015 + 0.042 * (a / 15) ** 2), freq: Math.min(2400, 220 + a * 70) };
 }
 
 // ————————————————————————————————————————————— Roue libre et transmission
@@ -385,12 +385,14 @@ export function ambienceMix(a: AmbienceInput): AmbienceMix {
     dogs: 0.6 * urban * (0.5 + 0.5 * day),
     birdGain: 0.5 + 0.5 * dawn,
     crickets: 0.11 * INSECTS[s] * (0.15 * day * open + dusk) * clamp(0.3 + 0.7 * (open + 0.5 * urban), 0, 1) * (1 - rain),
-    foliage: 0.045 * forest * LEAVES[s] * smoothstep(0.5, 8, wind),
-    wind: 0.05 * smoothstep(1, 12, wind) * (0.6 + 0.4 * open),
-    village: 0.055 * urban * (0.4 + 0.6 * day),
-    rainHiss: 0.08 * rain,
-    rainDrops: 0.065 * rain ** 0.7,
-    rainLeaves: 0.06 * rain * forest,
+    // Souffles de fond moitié moins forts (29/11/2026 : « un souffle trop fort » sous l'ambiance).
+    foliage: 0.022 * forest * LEAVES[s] * smoothstep(0.5, 8, wind),
+    wind: 0.03 * smoothstep(1, 12, wind) * (0.6 + 0.4 * open),
+    village: 0.028 * urban * (0.4 + 0.6 * day),
+    // L'hiver, la pluie réglée tombe en neige (world/weather.ts) : la neige ne fait pas de bruit.
+    rainHiss: s === 'winter' ? 0 : 0.08 * rain,
+    rainDrops: s === 'winter' ? 0 : 0.065 * rain ** 0.7,
+    rainLeaves: s === 'winter' ? 0 : 0.06 * rain * forest,
     bells: hour >= 7 && hour <= 21.5,
     cows: s !== 'winter' && day > 0.3,
   };

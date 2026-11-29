@@ -228,12 +228,19 @@ describe('ambiances', () => {
 
   it('forêt : feuillage dans le vent (moins l’hiver), hulotte la nuit', () => {
     const forest = { ...base, forest: 1, open: 0, windMs: 7 };
-    expect(ambienceMix(forest).foliage).toBeGreaterThan(0.025);
+    expect(ambienceMix(forest).foliage).toBeGreaterThan(0.012);
+    expect(ambienceMix(forest).foliage).toBeLessThan(0.025);
     expect(ambienceMix({ ...forest, windMs: 0 }).foliage).toBe(0);
     expect(ambienceMix({ ...forest, season: 'winter' }).foliage).toBeLessThan(ambienceMix(forest).foliage * 0.5);
     expect(ambienceMix({ ...forest, night: 1, season: 'autumn' }).owl).toBeGreaterThan(0.3);
     expect(ambienceMix(forest).owl).toBe(0);
     expect(ambienceMix(forest).woodpecker).toBeGreaterThan(0);
+  });
+
+  it('la neige (pluie réglée l’hiver) ne fait pas de bruit de pluie', () => {
+    const m = ambienceMix({ ...base, season: 'winter', rain: 0.8 });
+    expect(m.rainHiss + m.rainDrops + m.rainLeaves).toBe(0);
+    expect(ambienceMix({ ...base, rain: 0.8 }).rainHiss).toBeGreaterThan(0);
   });
 
   it('village : rumeur plus forte le jour ; cloches pas la nuit ; vaches pas l’hiver', () => {

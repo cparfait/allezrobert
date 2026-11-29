@@ -107,7 +107,56 @@ export type PhoneCommand =
    */
   | { kind: 'phoneMic'; on: boolean; req?: string; linked?: boolean }
   /** Demande de l'état complet et de la route (arrivée, retour au premier plan). */
+  /** Ciel de la sortie (solo seulement) : préréglage soleil, couvert, pluie ou brouillard. */
+  | { kind: 'weather'; preset: PairWeather }
+  /** Le téléphone redemande le fichier de la dernière sortie (renvoyé en morceaux, événements « rideFile »). */
+  | { kind: 'rideFile' }
   | { kind: 'sync' };
+
+/** Préréglages de ciel proposés au téléphone (mêmes valeurs que ceux du menu du jeu). */
+export const PAIR_WEATHERS = ['sun', 'cloudy', 'rain', 'fog'] as const;
+export type PairWeather = (typeof PAIR_WEATHERS)[number];
+export const PAIR_WEATHER_VALUES: Record<PairWeather, { clouds: number; rain: number; fog: number }> = {
+  sun: { clouds: 0.1, rain: 0, fog: 0 },
+  cloudy: { clouds: 0.65, rain: 0, fog: 0.05 },
+  rain: { clouds: 0.9, rain: 0.7, fog: 0.1 },
+  fog: { clouds: 0.5, rain: 0, fog: 0.7 },
+};
+/** Préréglage le plus proche d'un ciel. */
+export function nearestPairWeather(w: { clouds: number; rain: number; fog: number }): PairWeather {
+  let best: PairWeather = 'sun';
+  let bd = Infinity;
+  for (const k of PAIR_WEATHERS) {
+    const v = PAIR_WEATHER_VALUES[k];
+    const d = Math.abs(v.clouds - w.clouds) + Math.abs(v.rain - w.rain) * 2 + Math.abs(v.fog - w.fog) * 2;
+    if (d < bd) {
+      bd = d;
+      best = k;
+    }
+  }
+  return best;
+}
+
+/** Bilan d'une sortie terminée, montré sur le téléphone. */
+export interface PairRideSummary {
+  routeName: string;
+  distanceM: number;
+  movingS: number;
+  elevationM: number;
+  avgWatts: number;
+  np: number;
+  avgSpeedKmh: number;
+  kcal: number;
+  /** Temps des tours complets (s). */
+  laps: number[];
+  /** Lignes de bilan (meneur d'allure, cible de tour). */
+  notes: string[];
+  /** Nom du fichier .fit disponible (absent : pas de fichier). */
+  fileName?: string;
+}
+
+/** Taille d'un morceau du fichier de sortie (caractères base64) : sous la limite des messages du serveur (16 Ko). */
+export const PAIR_FILE_CHUNK = 12_000;
 
 export interface PairJunction {
   /** Distance au carrefour (m). */
@@ -218,6 +267,8 @@ export interface PairState {
   segment?: { name: string; kind: string; progress: number; elapsedS: number } | null;
   workout?: { name: string; targetWatts: number | null; stepRemainingS: number; remainingS: number; next?: string } | null;
   riders?: PairRider[];
+  /** Ciel réglable depuis le téléphone (solo) ; absent ou null : non réglable (groupe, météo réelle). */
+  weather?: PairWeather | null;
   /** Chat vocal de la sortie : connecté (le téléphone peut prêter son micro), micro du téléphone ouvert. */
   voice?: { available: boolean; phoneMic: boolean };
 }
@@ -282,7 +333,11 @@ export type PairEvent =
   /** Réponse à « phoneMic » avec `req` : jeton LiveKit du téléphone (publication seule), ou raison de l'échec. */
   | { kind: 'voiceToken'; req: string; url?: string; token?: string; error?: string }
   /** Le jeu ouvre ou coupe le micro du téléphone (touche V quand le téléphone sert de micro). */
-  | { kind: 'phoneMic'; on: boolean };
+  | { kind: 'phoneMic'; on: boolean }
+  /** Fin de sortie : le bilan. */
+  | { kind: 'rideSummary'; summary: PairRideSummary }
+  /** Un morceau (base64) du fichier .fit de la sortie ; `part` de 0 à `parts` − 1. */
+  | { kind: 'rideFile'; name: string; part: number; parts: number; data: string };
 
 /** Identifiant d'une demande de jeton vocal du téléphone. */
 export const PAIR_VOICE_REQ_RE = /^[A-Za-z0-9_-]{8,40}$/;

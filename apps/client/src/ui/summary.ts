@@ -38,6 +38,8 @@ export interface SummaryData {
   guest: boolean;
   /** Défi KOM terminé : temps, record d'avant. */
   challenge?: { name: string; timeS: number; previousS: number | null; isRecord: boolean; counted: boolean };
+  /** Lignes de bilan des adversaires du solo (meneur d'allure, cible de tour). */
+  notes?: string[];
   /** Trophées gagnés par cette sortie. */
   trophies?: Array<{ name: string; description: string; xp: number }>;
   /** Test FTP : le bilan parle de la FTP (résultat, choix, zones) au lieu du parcours. */
@@ -397,6 +399,7 @@ export function showRideSummary(root: HTMLElement, d: SummaryData, a: SummaryAct
               }</p></section>`
             : ''
         }
+        ${d.notes?.length ? `<section class="sum-card">${blockHead(IC.flag, L ? 'Allure' : 'Pace')}${d.notes.map((n) => `<p>${esc(n)}</p>`).join('')}</section>` : ''}
         ${
           d.trophies?.length
             ? `<section class="sum-card">${blockHead(IC.cup, S('trophies'))}${d.trophies

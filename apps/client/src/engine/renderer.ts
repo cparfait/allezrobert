@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { pass, mrt, output, emissive, normalView, velocity, vec4, vec3, packNormalToRGB, unpackRGBToNormal, sample, uniform, float, saturation, vibrance, mix, smoothstep, dot, screenUV, length } from 'three/tsl';
+import { convertToTexture, hash } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { ssr } from 'three/addons/tsl/display/SSRNode.js';
@@ -227,6 +228,11 @@ export interface Engine {
   rebuildPipeline(q: QualitySettings): void;
   /** Pluie : active les reflets du décor (SSR) sur la chaussée mouillée si le préréglage les permet ; rien par temps sec. */
   setWetReflections(on: boolean): void;
+  /**
+   * Rayons du soleil bas (`sunUv` position du soleil à l'écran, `rays` 0–1). La passe n'existe que quand ils servent
+   * (reconstruite à l'activation seulement).
+   */
+  setLens(sunUv: { x: number; y: number } | null, rays: number): void;
   /** Précompile la scène pour la passe réellement dessinée (voir `compilePass`). */
   compileScene(onProgress?: (done: number, total: number) => void): Promise<void>;
   /**
@@ -311,6 +317,11 @@ export async function createEngine(canvas: HTMLCanvasElement, q: QualitySettings
   const shadowNode = uniform(new THREE.Color(1, 1, 1));
   const highlightNode = uniform(new THREE.Color(1, 1, 1));
   const vignetteNode = uniform(0.16);
+  // Rayons du soleil (idée reprise de Golden Hour Ride, MIT, Jamie Marsland), voir `setLens`.
+  const sunUvNode = uniform(new THREE.Vector2(0.5, 0.5));
+  const raysNode = uniform(0);
+  let sunRays = false;
+  const lensOff = new URLSearchParams(globalThis.location?.search ?? '').get('objectif') === '0';
   const pipeline = new THREE.RenderPipeline(renderer);
   const dynamicRes = new DynamicResolution();
   const dynEnabled = dynamicResolutionEnabled();
@@ -535,7 +546,7 @@ export async function createEngine(canvas: HTMLCanvasElement, q: QualitySettings
       const upscale = settings.taa ? taauScale() : 1;
       if (scenePass.getResolutionScale() !== upscale) scenePass.setResolutionScale(upscale);
       const useSsr = settings.ssr && wetReflections;
-      const key = `${settings.ao ? settings.aoScale : 0}|${settings.bloom ? 1 : 0}|${settings.taa ? (upscale < 1 ? 3 : 1) : settings.smaa ? 2 : 0}|${useSsr ? 1 : 0}`;
+      const key = `${settings.ao ? settings.aoScale : 0}|${settings.bloom ? 1 : 0}|${settings.taa ? (upscale < 1 ? 3 : 1) : settings.smaa ? 2 : 0}|${useSsr ? 1 : 0}|${sunRays ? 1 : 0}`;
       let result = variants.get(key);
       if (!result) {
         const sp = scenePass;
@@ -604,6 +615,7 @@ export async function createEngine(canvas: HTMLCanvasElement, q: QualitySettings
           // Sans TAA (préréglages Bas et Moyen) : SMAA, bien moins cher, pour ne pas laisser l'image crénelée.
           chain = smaa(chain) as unknown as Vec4Node;
         }
+        if (sunRays) chain = lensPass(chain, sunUvNode as unknown as THREE.Node<'vec2'>, raysNode);
         result = chain;
         variants.set(key, result);
       }
@@ -617,6 +629,16 @@ export async function createEngine(canvas: HTMLCanvasElement, q: QualitySettings
       if (on === wetReflections) return;
       wetReflections = on;
       if (current.ssr) engine.rebuildPipeline(current);
+    },
+    setLens(sunUv, rays) {
+      if (lensOff) return;
+      if (sunUv) (sunUvNode.value as THREE.Vector2).set(sunUv.x, sunUv.y);
+      raysNode.value = sunUv ? rays : 0;
+      // Hystérésis : la passe ne se refait pas à chaque nuage qui passe.
+      const shafts = sunRays ? rays > 0.02 : rays > 0.1;
+      if (shafts === sunRays) return;
+      sunRays = shafts;
+      engine.rebuildPipeline(current);
     },
     compileScene(onProgress) {
       return scenePass ? compilePass(renderer, scenePass, onProgress) : Promise.resolve();
@@ -707,4 +729,30 @@ export async function createEngine(canvas: HTMLCanvasElement, q: QualitySettings
   engine.resize();
   window.addEventListener('resize', () => engine.resize());
   return engine;
+}
+
+/**
+ * Rayons du soleil, après l'anticrénelage : les pixels lumineux sont étalés vers le soleil (20 échantillons), seulement
+ * soleil bas et dans le champ.
+ */
+function lensPass(chain: Vec4Node, sunUv: THREE.Node<'vec2'>, amount: THREE.Node<'float'>): Vec4Node {
+  const tex = convertToTexture(chain as unknown as THREE.Node<'vec4'>);
+  let col: THREE.Node<'vec3'> = tex.sample(screenUV).rgb;
+  {
+    const dir = sunUv.sub(screenUV);
+    const jitter = hash(screenUV.x.mul(1931.7).add(screenUV.y.mul(8317.3)));
+    let acc: THREE.Node<'vec3'> = vec3(0, 0, 0);
+    let w = 1;
+    let tot = 0;
+    for (let i = 0; i < 20; i++) {
+      const t = float(i).add(jitter).div(20).mul(0.9);
+      const c = tex.sample(screenUV.add(dir.mul(t))).rgb;
+      const l = dot(c, vec3(0.3, 0.6, 0.1));
+      acc = acc.add(c.mul(smoothstep(0.75, 1.6, l)).mul(w));
+      tot += w;
+      w *= 0.94;
+    }
+    col = col.add(acc.div(tot).mul(amount).mul(0.8));
+  }
+  return vec4(col, float(1)) as unknown as Vec4Node;
 }

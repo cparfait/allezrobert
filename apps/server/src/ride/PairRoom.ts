@@ -10,7 +10,7 @@
  */
 import { CloseCode, Room, ServerError, type Client, type RoomException, type RoomMethodName } from '@colyseus/core';
 import { z } from 'zod';
-import { PAIR_COORD_MAX_M, PAIR_FAN_MODES, PAIR_MAX_PHONES, PAIR_SOUND_BUSES, PAIR_MSG, PAIR_PLACE_NAME_MAX, PAIR_TOKEN_RE, PAIR_VOICE_REQ_RE, SPOTIFY_URI_RE, clampRoadFeel, type PairPresence, type PairRole, type PhoneCommand } from '@allezrobert/shared';
+import { PAIR_COORD_MAX_M, PAIR_FAN_MODES, PAIR_MAX_PHONES, PAIR_SOUND_BUSES, PAIR_MSG, PAIR_PLACE_NAME_MAX, PAIR_TOKEN_RE, PAIR_VOICE_REQ_RE, PAIR_WEATHERS, SPOTIFY_URI_RE, clampRoadFeel, type PairPresence, type PairRole, type PhoneCommand } from '@allezrobert/shared';
 
 const finite = z.number().refine(Number.isFinite, 'nombre fini attendu');
 
@@ -55,6 +55,8 @@ const PhoneCommandSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('teamPull') }),
   z.object({ kind: z.literal('formation') }),
   z.object({ kind: z.literal('phoneMic'), on: z.boolean(), req: z.string().regex(PAIR_VOICE_REQ_RE).optional(), linked: z.boolean().optional() }),
+  z.object({ kind: z.literal('weather'), preset: z.enum(PAIR_WEATHERS) }),
+  z.object({ kind: z.literal('rideFile') }),
   z.object({ kind: z.literal('sync') }),
 ]);
 

@@ -2,7 +2,7 @@ import { busOn, getMix, setBusOn } from './audio/mix.ts';
 import './net/desktopAuth.ts';
 import './hud/hud.css';
 import * as THREE from 'three/webgpu';
-import { RoadNet, rideOnMessage, snapToRoad, DEFAULT_LOOK, RouteTrack, decimateRoute, rankRouteId, ROAD_FEEL_TEXT, clampRoadFeel, roadFeelLevel, type PairState, type PhoneCommand, PAIR_SOUND_BUSES, type PairSoundBus, bikeOfLook, type AvatarLook, bikeSetupFor, weatherAt, weatherElapsedS, weatherSeed, worldToWgs84, type RideWeather, type RiderProfile, type RouteData } from '@allezrobert/shared';
+import { RoadNet, rideOnMessage, snapToRoad, DEFAULT_LOOK, PAIR_FILE_CHUNK, PAIR_WEATHER_VALUES, nearestPairWeather, type PairRideSummary, RouteTrack, decimateRoute, rankRouteId, ROAD_FEEL_TEXT, clampRoadFeel, roadFeelLevel, type PairState, type PhoneCommand, PAIR_SOUND_BUSES, type PairSoundBus, bikeOfLook, type AvatarLook, bikeSetupFor, weatherAt, weatherElapsedS, weatherSeed, worldToWgs84, type RideWeather, type RiderProfile, type RouteData } from '@allezrobert/shared';
 import { createEngine, onGpuLost, type Engine } from './engine/renderer.ts';
 import { QUALITY_PRESETS, withUrlOverrides, type QualitySettings } from './engine/quality.ts';
 import { detectHardwareQuality } from './engine/autoQuality.ts';
@@ -37,6 +37,7 @@ import { MotoSchedule, RaceMoto, gapsLine, raceGroups } from './world/raceMoto.t
 import { RaceGapsChip } from './ui/raceGaps.ts';
 import { hudHeldAtStart } from './hud/startHud.ts';
 import { StartRamp } from './world/startRamp.ts';
+import { LapPost } from './world/lapPost.ts';
 import { awaitedStart, triggerStart, waitForStart } from './ui/startButton.ts';
 import { addStage, currentStage, enrol, loadTour, nextStage, saveTour, stageResult, standings as standingsOf, tourLeaders, type StageKind, type StageResult, type Tour } from './game/stageRace.ts';
 import { raceReport } from './game/raceReport.ts';
@@ -103,6 +104,8 @@ import { ITINERARY_PREFIX } from './ui/routePlanner.ts';
 import { findRoute, routeKey } from './game/direction.ts';
 import { buildCityRoute, parseCityRouteId } from './game/tourRoutes.ts';
 import { fmtLapTime, postRideEfforts, RouteTimer } from './game/efforts.ts';
+import { LAP_TARGET_FTP, LapTarget, lapTargetName, lapTargetText, recordedLapTable, steadyLapTable } from './game/lapTarget.ts';
+import { Pacer } from './game/pacer.ts';
 import { waitBike } from './ui/waitBike.ts';
 import { openTuningPanel } from './dev/tuning.ts';
 import { frameStats } from './engine/frameStats.ts';
@@ -1846,6 +1849,44 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     if (say) hud.toast(getLang() === 'fr' ? (on ? 'Fantôme affiché' : 'Fantôme masqué') : on ? 'Ghost shown' : 'Ghost hidden', true);
   };
   ghost.setShown(s.showGhost !== false);
+  // Cible de tour (boucle en solo) et meneur d'allure (sortie libre en solo) : idées de Golden Hour Ride.
+  let lapTarget: LapTarget | null = null;
+  const lapTargetKind = s.lapTarget ?? 'off';
+  if (lapTargetKind !== 'off' && track.route.loop && !mp && !workout && !challenge && !nav) {
+    const gradeAt = (d: number) => track.sample(d).grade;
+    const best = ghost.bestLap();
+    const table =
+      lapTargetKind === 'best'
+        ? best
+          ? recordedLapTable(best.dist, best.lapTimeS, track.length)
+          : null
+        : steadyLapTable(gradeAt, track.length, Math.round(s.ftpWatts * LAP_TARGET_FTP[lapTargetKind]), ride.params);
+    if (table) {
+      lapTarget = new LapTarget(lapTargetKind, table, track.length);
+      lapTarget.begin(0, track.wrap(startD));
+      const fr = getLang() === 'fr';
+      setTimeout(() => hud.toast(`${fr ? 'Cible' : 'Target'} : ${lapTargetName(lapTargetKind, fr)} · ${fmtLapTime((lapTarget as LapTarget).lapTimeS)}`, true), 5000);
+    }
+  }
+  const pacer = s.pacerWatts > 0 && !mp && !workout && !challenge && !tour ? new Pacer(engine.scene, track, s.pacerWatts, ride.params, withHeadgear({ ...DEFAULT_LOOK, jersey: '#ff9f1c', jerseyAccent: '#1d1f22', heightCm: 178 }, myGear, 1, { keepCap: true, bikeIndex: 2 })) : null;
+  let pacerPrevD = ride.state.distM;
+  let lastRideSummary: PairRideSummary | null = null;
+  const lensSun = new THREE.Vector3();
+  const lensSunPos = new THREE.Vector3();
+  const lensFwd = new THREE.Vector3();
+  // Fichier .fit envoyé au téléphone en morceaux (le relais refuse les messages de plus de 16 Ko), un toutes les 80 ms.
+  const sendRideFileToPhone = (): void => {
+    if (!lastRideSummary?.fileName || ride.records.length < 2) return;
+    const bytes = fitBytes();
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    const b64 = btoa(bin);
+    const parts = Math.max(1, Math.ceil(b64.length / PAIR_FILE_CHUNK));
+    const name = lastRideSummary.fileName;
+    for (let part = 0; part < parts; part++) setTimeout(() => companion.sendEvent({ kind: 'rideFile', name, part, parts, data: b64.slice(part * PAIR_FILE_CHUNK, (part + 1) * PAIR_FILE_CHUNK) }), part * 80);
+  };
+  // Poteau de tour sur les boucles (pas en course : l'arche d'arrivée fait déjà ce travail).
+  const lapPost = track.route.loop && !mp && !nav && params.get('lappost') !== '0' ? new LapPost(engine.scene, track) : null;
   ghost.onNewRecord = (lapS, prev) => hud.toast(`${t('newRecord')} ${Math.floor(lapS / 60)}:${String(Math.round(lapS % 60)).padStart(2, '0')}${prev ? ` (−${Math.round(prev - lapS)} s)` : ''}`);
   const keyboard = new KeyboardControls();
   // Caméra libre : les flèches déplacent la caméra, pas le coureur.
@@ -2198,6 +2239,9 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     hud.toast(done ? `${t('lap')} ${lap - 1} · ${fmtLapTime(done.timeS)}${done.best ? (fr ? ' · meilleur tour' : ' · best lap') : ''}` : `${t('lap')} ${lap}`);
     ghost.lap(ride.elapsedS, ride.state.distM);
     friendGhost?.lap(ride.elapsedS);
+    lapPost?.lap();
+    const lt = lapTarget?.lap(ride.elapsedS);
+    if (lt && lapTarget) setTimeout(() => hud.toast(lapTargetText(lt, lapTargetName(lapTarget!.kind, fr), fr), true), 2500);
     sendEfforts();
   };
 
@@ -2233,6 +2277,8 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     raceMoto?.dispose();
     raceGaps?.dispose();
     startRamp?.dispose();
+    lapPost?.dispose();
+    pacer?.dispose(engine.scene);
     releaseNearFade();
     tutorial?.stop();
     audio.dispose();
@@ -2356,6 +2402,21 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     if (!s.guest) credited = done;
     sendEfforts();
     const stats = rideStats(ride.records, { ftp: s.ftpWatts, elevationGainM: ride.elevationGainM, elapsedS: ride.elapsedS });
+    // Téléphone compagnon : le bilan de la sortie, puis le fichier .fit à la demande (commande « rideFile »).
+    lastRideSummary = {
+      routeName: track.route.name,
+      distanceM: stats.distanceM,
+      movingS: stats.movingS,
+      elevationM: stats.elevationGainM,
+      avgWatts: stats.avgWatts,
+      np: stats.np,
+      avgSpeedKmh: stats.avgSpeedKmh,
+      kcal: stats.kcal,
+      laps: [...routeTimer.times],
+      notes: pacer ? [pacer.verdict(getLang() === 'fr')] : [],
+      ...(ride.records.length > 1 ? { fileName: `${fileStem()}.fit` } : {}),
+    };
+    companion.sendEvent({ kind: 'rideSummary', summary: lastRideSummary });
     // Invité ou simulateur : aucun record de puissance.
     const records = s.guest || ride.simulated ? { previous: recordsBefore, beaten: [] } : updatePowerRecords(stats.curve, recordsBefore);
     const previous = s.guest
@@ -2461,6 +2522,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
         saved,
         trophies: trophies.map((t) => ({ name: t.name[getLang()], description: t.description[getLang()], xp: t.xp })),
         ...(challengeResult ? { challenge: challengeResult } : {}),
+        ...(pacer ? { notes: [pacer.verdict(L)] } : {}),
         ...(ftpTestRide && workout ? { ftpTest: ftpReportOf(workout) } : {}),
         ...(xp
           ? {
@@ -2987,6 +3049,16 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
       envState.weather.fog = wNow.fog;
       envState.weather.windMs = wNow.windMs;
       envState.weather.windFrom = wNow.windFrom;
+      // Rayons quand le soleil bas est dans le champ par ciel dégagé (pas en Poly).
+      {
+        sunDirection(wNow.hour, envState.season, lensSun);
+        lensSunPos.copy(engine.camera.position).addScaledVector(lensSun, 1000).project(engine.camera);
+        engine.camera.getWorldDirection(lensFwd);
+        const inView = lensFwd.dot(lensSun) > 0 && Math.abs(lensSunPos.x) < 1.3 && Math.abs(lensSunPos.y) < 1.3;
+        const low = THREE.MathUtils.smoothstep(lensSun.y, -0.02, 0.04) * (1 - THREE.MathUtils.smoothstep(lensSun.y, 0.25, 0.42));
+        const rays = inView && !LOW_POLY ? low * (1 - wNow.clouds) * (1 - wNow.fog) : 0;
+        engine.setLens(inView ? { x: lensSunPos.x * 0.5 + 0.5, y: 0.5 - lensSunPos.y * 0.5 } : null, rays);
+      }
       // Île de Robert (mode Poly) : vent de mer plus fort près de la côte, brume du matin sur la lagune, averses
       // passagères sous un ciel chargé.
       if (LOW_POLY && source.id === 'ile-de-robert') {
@@ -3056,9 +3128,19 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
       if (hp) hud.toast(hairpinToast(hp, getLang() === 'fr'), true);
       if (!summitShown && !nav && !mp && reachedFinish(track.route.loop, ride.dir, ride.state.distM, track.length)) reachSummit();
     }
+    lapPost?.update(dt);
+    if (pacer) {
+      pacer.update(dt, ride.state.distM, ride.state.distM - pacerPrevD, ride.dir, ride.paused);
+      pacerPrevD = ride.state.distM;
+    }
     if (!ride.paused) {
       ghost.update(dt, ride.elapsedS, ride.state.distM);
       friendGhost?.update(dt, ride.elapsedS);
+      const call = lapTarget?.update(ride.elapsedS, track.wrap(ride.state.distM));
+      if (call && lapTarget) {
+        const fr = getLang() === 'fr';
+        hud.toast(lapTargetText(call, lapTargetName(lapTarget.kind, fr), fr), true);
+      }
       challenge?.update(dt, ride.state.distM - startD, ride.elapsedS);
       tutorial?.update({ shifted, gradePercent: ride.gradePercent, inSegment: !!ride.segment, draft: ride.draft, distM: ride.state.distM - startD });
       if (mp) {
@@ -3703,6 +3785,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
       hudVisible: hud.visible,
       // Fantôme : null quand cette sortie n'en a pas (le téléphone masque alors le bouton).
       ghost: ghost.hasBest || friendGhost ? s.showGhost !== false : null,
+      weather: mp || s.realWeather ? null : nearestPairWeather(rideWeather),
       ...(fullMap ? { mapOpen: (fullMap as { isOpen: boolean }).isOpen } : {}),
       muted: audio.isMuted(),
       shifter: !!devicePanel?.list().some((d) => d.ok && !d.simulated && !!d.kinds?.includes('shifter')),
@@ -3801,6 +3884,16 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
       case 'ghost':
         setGhostShown(c.on ?? s.showGhost === false, true);
         break;
+      case 'weather':
+        // Solo seulement : le ciel de la sortie change (transition douce par l'environnement), sans évolution.
+        if (!mp && !s.realWeather) {
+          rideWeather = { ...rideWeather, ...PAIR_WEATHER_VALUES[c.preset], evolving: false };
+          companion.notify();
+        }
+        break;
+      case 'rideFile':
+        sendRideFileToPhone();
+        break;
       case 'lookBack':
         rig.lookBack = c.on;
         break;
@@ -3868,7 +3961,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     const res = await fetch(`/__shot?name=${encodeURIComponent(name)}`, { method: 'POST', body: url });
     return res.text();
   };
-  (window as unknown as { __ar: unknown }).__ar = { engine, world, ride, rig, track, peloton, traffic, cyclists, input, finish, advance, hud, shot, avatar, audio, room };
+  (window as unknown as { __ar: unknown }).__ar = { engine, world, ride, rig, track, peloton, traffic, cyclists, input, finish, advance, hud, shot, avatar, audio, room, pacer, lapTarget, lapPost };
   // Contrôle visuel du monde (?worldcheck=1, développement) : une capture tous les 500 m de l'itinéraire.
   if (params.has('worldcheck')) {
     void (async () => {

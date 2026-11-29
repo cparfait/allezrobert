@@ -166,6 +166,16 @@ function parapet(): Template {
   return template([part(box(1, 0.75, 0.42, 0.5, 0.375, 0), '#ffffff', 1), part(box(1, 0.08, 0.5, 0.5, 0.79, 0), '#e9e3d6', 0)]);
 }
 
+/**
+ * Muret de pierre sèche : de x = 0 à 1 (longueur donnée par la base), 0,7 m de haut, plus large en bas, couronné de
+ * pierres posées de chant. (Idée reprise de Golden Hour Ride, MIT, Jamie Marsland.)
+ */
+function drystone(): Template {
+  const parts = [part(box(1, 0.36, 0.56, 0.5, 0.18, 0), '#ffffff', 1), part(box(1, 0.24, 0.46, 0.5, 0.48, 0), '#e8e4dc', 1)];
+  for (const [x, w, h] of [[0.12, 0.2, 0.15], [0.36, 0.24, 0.12], [0.62, 0.22, 0.16], [0.86, 0.22, 0.13]] as const) parts.push(part(box(w, h, 0.4, x, 0.6 + h / 2, 0), '#d6d0c6', 1));
+  return template(parts);
+}
+
 /** Tête d'aqueduc d'un ruisseau busé : mur en béton (3 m selon x, face +z), buse sombre. */
 function headwall(): Template {
   return template([part(box(3.0, 1.1, 0.35, 0, 0.55, 0), '#b9b6ae', 0), part(new THREE.CylinderGeometry(0.42, 0.42, 0.06, 8).rotateX(Math.PI / 2).translate(0, 0.45, 0.2), '#1c1f22', 0)]);
@@ -304,6 +314,7 @@ export function lifeTemplates() {
     bench: bench(),
     stand: stand(),
     parapet: parapet(),
+    drystone: drystone(),
     headwall: headwall(),
     trough: trough(),
     fountain: fountain(),

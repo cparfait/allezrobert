@@ -2,7 +2,7 @@ import type { LoadedTile } from '../world/types.ts';
 
 /** Source sonore positionnée, dérivée des tags OSM d'une tuile. */
 export interface SoundSource {
-  kind: 'bells' | 'cows' | 'sheep' | 'horses' | 'water' | 'village' | 'surf';
+  kind: 'bells' | 'cows' | 'sheep' | 'horses' | 'water' | 'stream' | 'village' | 'surf';
   x: number;
   z: number;
   /** Portée audible (m). */
@@ -54,8 +54,11 @@ export function soundSourcesForTile(tile: LoadedTile): SoundSource[] {
     const [x, z] = centroid(b.pts);
     out.push({ kind: 'bells', x, z, range: b.kind === 'church' ? 900 : 500 });
   }
+  // Vaches : seulement les prés (« meadow »), jamais les pelouses (« grass » : parcs, hippodromes, ronds-points) ni une
+  // tuile bâtie (un pré de banlieue entre deux lotissements n'a pas de troupeau).
+  const town = f.buildings.length > 120;
   for (const m of f.fields) {
-    if (m.kind !== 'meadow' && m.kind !== 'grass') continue;
+    if (m.kind !== 'meadow' || town) continue;
     const ring = m.rings[0];
     // Seuls les grands prés accueillent un troupeau (≈ un sur trois).
     if (!ring || ring.length < 16 || (Math.abs((ring[0] as number) * 13 + (ring[1] as number) * 7) | 0) % 3 !== 0) continue;
@@ -68,10 +71,26 @@ export function soundSourcesForTile(tile: LoadedTile): SoundSource[] {
     const [x, z] = centroid(ring);
     out.push({ kind: 'water', x, z, range: 120 });
   }
+  // Ruisseaux (pas les rivières ni les canaux, qui ne gargouillent pas) : un point tous les 30 m le long du lit, de
+  // courte portée, pour qu'on ne l'entende qu'en le croisant ou en le longeant de près.
   for (const w of f.waterways) {
-    if (w.tunnel || w.pts.length < 4) continue;
-    const mid = Math.floor(w.pts.length / 4) * 2;
-    out.push({ kind: 'water', x: w.pts[mid] as number, z: w.pts[mid + 1] as number, range: 70 });
+    if (w.tunnel || w.pts.length < 4 || (w.kind !== undefined && w.kind !== 'stream' && w.kind !== 'brook')) continue;
+    // `next` : distance le long du lit où tombe le prochain point (le premier à 15 m du début).
+    let walked = 0;
+    let next = 15;
+    for (let i = 2; i < w.pts.length; i += 2) {
+      const ax = w.pts[i - 2] as number;
+      const az = w.pts[i - 1] as number;
+      const dx = (w.pts[i] as number) - ax;
+      const dz = (w.pts[i + 1] as number) - az;
+      const len = Math.hypot(dx, dz);
+      while (len > 0 && next <= walked + len) {
+        const t = (next - walked) / len;
+        out.push({ kind: 'stream', x: ax + dx * t, z: az + dz * t, range: 40 });
+        next += 30;
+      }
+      walked += len;
+    }
   }
   for (const p of f.pois) if (p.kind === 'village' || p.kind === 'hamlet') out.push({ kind: 'village', x: p.x, z: p.z, range: 350 });
   out.push(...surfSources(tile));

@@ -1,5 +1,5 @@
 /** Ce que fait chaque touche : commande envoyée au jeu, réponse immédiate à l'écran, panneau ouvert ou refermé. */
-import { ROAD_FEEL, stepCameraTune, type CameraMode, type PairFanMode, type PairSoundBus, type PhoneCommand } from '@allezrobert/shared';
+import { ROAD_FEEL, stepCameraTune, type PairWeather, type CameraMode, type PairFanMode, type PairSoundBus, type PhoneCommand } from '@allezrobert/shared';
 import { flash, showToast } from './dom.ts';
 import { junctionArmed } from './junction.ts';
 import { unpair } from './link.ts';
@@ -11,7 +11,7 @@ import { DEFAULT_FIELDS, haptic, lang, S, send, setLang, setLocal, setTabPref, t
 import { refresh, render } from './shell.ts';
 import { syncWake } from './wake.ts';
 
-export const TOUCHABLE = '[data-act],[data-tab],[data-panel],[data-cmd],[data-cam],[data-tune],[data-turn],[data-music],[data-vol],[data-mplay],[data-pgo],[data-quick],[data-rideon],[data-fan],[data-fanmode],[data-sound],[data-dens],[data-slot],[data-pick],[data-road]';
+export const TOUCHABLE = '[data-act],[data-tab],[data-panel],[data-cmd],[data-cam],[data-tune],[data-turn],[data-music],[data-vol],[data-mplay],[data-pgo],[data-quick],[data-rideon],[data-fan],[data-fanmode],[data-weather],[data-sound],[data-dens],[data-slot],[data-pick],[data-road]';
 
 /** Change de page et referme ce qui est ouvert par-dessus. */
 export function goTab(tab: Tab): void {
@@ -99,8 +99,31 @@ function saveFields(): void {
   localStorage.setItem('ar-cmp-fields', JSON.stringify(S.fields));
 }
 
+/** Fichier de sortie : partage (téléphone) ou téléchargement. */
+async function saveRideFile(name: string, blob: Blob): Promise<void> {
+  const file = new File([blob], name, { type: 'application/vnd.ant.fit' });
+  try {
+    if (navigator.canShare?.({ files: [file] })) {
+      await navigator.share({ files: [file], title: name });
+      return;
+    }
+  } catch {
+    /* partage annulé ou refusé : téléchargement */
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+}
+
 function act(name: string, mic: PhoneMic): void {
   switch (name) {
+    case 'ride-file':
+      haptic();
+      if (S.file?.blob) void saveRideFile(S.file.name, S.file.blob);
+      else if (!S.file) send({ kind: 'rideFile' });
+      break;
     case 'lang':
       setLang(lang === 'fr' ? 'en' : 'fr');
       render();
@@ -218,6 +241,12 @@ export function press(el: HTMLElement, mic: PhoneMic): void {
     // Régler la force passe le ventilateur en mode fixe (côté jeu aussi).
     if (S.st?.fanMode) setLocal('fanMode', 'manual');
     send({ kind: 'fan', percent });
+    return refresh();
+  }
+  if (d.weather) {
+    haptic();
+    setLocal('weather', d.weather);
+    send({ kind: 'weather', preset: d.weather as PairWeather });
     return refresh();
   }
   if (d.fanmode) {

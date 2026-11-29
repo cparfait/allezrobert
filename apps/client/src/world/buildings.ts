@@ -389,7 +389,7 @@ function toGeometry(pos: number[], uvs: number[]): THREE.BufferGeometry {
  * presque rectangulaires (le faîtage suit alors un axe du rectangle orienté). Sans `chimney` (façades
  * non européennes), le faîtage seul.
  */
-function houseDetails(pts: number[], box: ReturnType<typeof orientedBox>, plan: NonNullable<ReturnType<typeof planRoof>>, wallTop: number, pitch: number, roofColour: string, slate: boolean, ridgeShort: boolean, r: () => number, density: number, chimney = true): THREE.BufferGeometry[] {
+function houseDetails(pts: number[], box: ReturnType<typeof orientedBox>, plan: NonNullable<ReturnType<typeof planRoof>>, wallTop: number, pitch: number, roofColour: string, slate: boolean, ridgeShort: boolean, r: () => number, density: number, chimney = true, tops?: number[]): THREE.BufferGeometry[] {
   const out: THREE.BufferGeometry[] = [];
   const rectangular = Math.abs(polygonArea(pts)) / (4 * box.hl * box.hw) > 0.88;
   if (!rectangular || box.hw < 2) return out;
@@ -464,6 +464,8 @@ function houseDetails(pts: number[], box: ReturnType<typeof orientedBox>, plan: 
     const lidG = toGeometry(lid.pos, lid.uv);
     paint(lidG, c.set(LOW_POLY ? '#3e3d40' : '#5d5a55'), 2, acc, 0, 0);
     out.push(lidG);
+    // Haut de la souche, pour la fumée (world/chimneySmoke.ts).
+    tops?.push(cx, topY + capH, cz);
   }
   return out;
 }
@@ -484,6 +486,8 @@ export class Buildings {
   readonly night = uniform(0);
   private readonly material: THREE.MeshStandardNodeMaterial;
   private readonly tiles = new Map<string, THREE.Mesh>();
+  /** Hauts des souches de cheminée par tuile (x, y, z à la suite), pour la fumée. */
+  readonly chimneys = new Map<string, Float32Array>();
   private eiffel?: { tileId: string; mesh: ReturnType<typeof createEiffelTower> };
   /** Hippodrome de Longchamp : volumes et lices ajoutés par tuile (voir longchampRacecourse.ts). */
   private readonly longchamp = new Map<string, { meshes: THREE.Mesh[]; buildings: boolean }>();
@@ -1065,6 +1069,7 @@ export class Buildings {
     if (this.tiles.has(tile.id) || !tile.features.buildings.length) return;
     const r = rng(tile.tx * 92821 + tile.tz * 68917);
     const parts: THREE.BufferGeometry[] = [];
+    const chimneyTops: number[] = [];
     const c = new THREE.Color();
     const wc = new THREE.Color();
     const acc = new THREE.Color();
@@ -1368,7 +1373,7 @@ export class Buildings {
         parts.push(gables);
       }
       // Terre crue et maisons de bois : ni souche de cheminée ni chapeau (le bois peint nordique garde la sienne).
-      if (plan && buf && !isChurch && !isUtility && this.props > 0) parts.push(...houseDetails(bld.pts, box, plan, wallTop, pitch, roofColour, slate, !!bld.ridgeShort, r, this.props, facadeStyle !== 'adobe' && facadeStyle !== 'asian'));
+      if (plan && buf && !isChurch && !isUtility && this.props > 0) parts.push(...houseDetails(bld.pts, box, plan, wallTop, pitch, roofColour, slate, !!bld.ridgeShort, r, this.props, facadeStyle !== 'adobe' && facadeStyle !== 'asian', chimneyTops));
       if (isChurch) {
         // Clocher : tour carrée en pierre et flèche d'ardoise à une extrémité.
         const tx = box.cx + box.ux * (box.hl - 2.5);
@@ -1385,6 +1390,7 @@ export class Buildings {
       }
     }
     if (!parts.length || this.tiles.has(tile.id)) return;
+    if (chimneyTops.length) this.chimneys.set(tile.id, new Float32Array(chimneyTops));
     yield;
     const merged = mergeGeometries(
       parts.map((p) => (p.index ? p.toNonIndexed() : p)),
@@ -1447,6 +1453,7 @@ export class Buildings {
     this.group.remove(m);
     m.geometry.dispose();
     this.tiles.delete(tile.id);
+    this.chimneys.delete(tile.id);
   }
 }
 

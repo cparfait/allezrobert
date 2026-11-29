@@ -463,3 +463,11 @@ canvas { width: 100%; height: 100%; display: block; }
   .rb div, .rb img, .junction, .scene { animation: none; }
   .toast { transition: none; }
 }
+
+/* Bilan de fin de sortie (événement « rideSummary »). */
+.sum-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); }
+.sum-big { display: flex; flex-direction: column; padding: 12px 14px; border-radius: 16px; background: rgba(255, 255, 255, 0.06); }
+.sum-big span { font-size: 14px; opacity: 0.75; }
+.sum-big b { font-size: 28px; font-variant-numeric: tabular-nums; }
+.sum-laps { margin: 0; padding-left: 22px; font-size: 20px; font-variant-numeric: tabular-nums; columns: 2; }
+#p-file { width: 100%; margin-top: 14px; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 64px; font-size: 18px; }

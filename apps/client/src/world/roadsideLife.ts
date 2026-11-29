@@ -677,6 +677,35 @@ export class RoadsideLife {
           has = true;
         }
       }
+      // Muret de pierre sèche sur une partie des côtés sans clôture ni haie (tirage à part : le reste du décor ne bouge pas).
+      if (!type && !hedge && !promenade && !circuit && rng(Math.floor(d0 / 360) * 53 + (side > 0 ? 11 : 29))() < 0.35) {
+        const wr = rng(k * 97 + (side > 0 ? 3 : 41));
+        let px = 0;
+        let py = 0;
+        let pz = 0;
+        let has = false;
+        for (let d = d0; d <= d1; d += 1.6) {
+          track.positionAt(d, side * (halfAt(d) + 2.2), s);
+          const y = ground(s.x, s.z);
+          if (!Number.isFinite(y) || inSpan(d, 2) || !probe.open(s.x, s.z) || sideRoad(s.x, s.z, s.dirX, s.dirZ, 2.2) || probe.buildingNear(s.x, s.z, 5)) {
+            has = false;
+            continue;
+          }
+          if (has && Math.hypot(s.x - px, s.z - pz) < 3) {
+            const vx = s.x - px;
+            const vy = y - py;
+            const vz = s.z - pz;
+            const hl = Math.hypot(vx, vz) || 1;
+            const g = 0.78 + wr() * 0.18;
+            const sc = 0.9 + wr() * 0.2;
+            sb.putBasis(tpl.drystone, px, py - 0.05, pz, vx, vy, vz, 0, sc, 0, -vz / hl, 0, vx / hl, STONE.r * g, STONE.g * g, STONE.b * g);
+          }
+          px = s.x;
+          py = y;
+          pz = s.z;
+          has = true;
+        }
+      }
       if (hedge && !promenade && !circuit) {
         for (let d = d0; d < d1; d += 1.7) {
           track.positionAt(d, side * (halfAt(d) + (type ? 3.4 : 2.7) + hr() * 0.3), s);

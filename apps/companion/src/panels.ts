@@ -3,7 +3,7 @@
  * son, écran, message tout prêt, Ride On (grosses touches, retour automatique au bout de 20 s sans appui). À l'arrêt :
  * réglages, chat écrit, recherche de musique ou de destination.
  */
-import { CAMERA_TUNE, PAIR_FAN_MODES, PAIR_SOUND_BUSES, ROAD_FEEL, ROAD_FEEL_SURFACE_LABEL, ROAD_FEEL_TEXT, roadFeelLevel, type CameraMode, type PairFanMode, type PairSoundBus } from '@allezrobert/shared';
+import { CAMERA_TUNE, PAIR_WEATHERS, type PairWeather, PAIR_FAN_MODES, PAIR_SOUND_BUSES, ROAD_FEEL, ROAD_FEEL_SURFACE_LABEL, ROAD_FEEL_TEXT, roadFeelLevel, type CameraMode, type PairFanMode, type PairSoundBus } from '@allezrobert/shared';
 import { $, esc, setHtml, setText } from './dom.ts';
 import { icon, tile, type IconId } from './icons.ts';
 import type { Density } from './logic.ts';
@@ -16,7 +16,7 @@ const FAN_ICONS: Record<PairFanMode, IconId> = { off: 'off', manual: 'fan', spee
 const SOUND_ICONS: Record<PairSoundBus, IconId> = { ambience: 'tree', wind: 'wind', bike: 'bike', breath: 'breath', crowd: 'crowd', traffic: 'car', voice: 'mic' };
 
 /** Panneaux utilisés en pédalant : ils se referment seuls si on les oublie. */
-const RIDE_PANELS: PanelId[] = ['camera', 'view', 'fan', 'sound', 'screen', 'quick', 'rideon'];
+const RIDE_PANELS: PanelId[] = ['weather', 'camera', 'view', 'fan', 'sound', 'screen', 'quick', 'rideon'];
 const IDLE_MS = 20_000;
 let idle: ReturnType<typeof setTimeout> | undefined;
 
@@ -59,6 +59,8 @@ export function renderPanel(): void {
 
 function titleOf(id: PanelId): string {
   const titles: Record<PanelId, string> = {
+    weather: t.weather,
+    summary: t.summaryTitle,
     camera: t.camera,
     view: t.viewTitle,
     fan: t.fan,
@@ -78,6 +80,10 @@ function titleOf(id: PanelId): string {
 function bodyOf(id: PanelId): string {
   const st = S.st;
   switch (id) {
+    case 'weather':
+      return `<div class="tiles fill">${PAIR_WEATHERS.map((w) => tile(`data-weather="${w}"`, WEATHER_ICONS[w], esc(t.weathers[w]))).join('')}</div>`;
+    case 'summary':
+      return summaryHtml();
     case 'camera':
       return `<div class="tiles fill">${CAMERAS.map((c) => tile(`data-cam="${c}"`, c === 'photo' ? 'photo' : 'camera', esc(t.cameras[c]))).join('')}${st?.cameraTune ? tile('data-panel="view"', 'gear', esc(t.viewTune), { sub: esc(t.viewSub) }) : ''}</div>`;
     case 'view':
@@ -93,7 +99,7 @@ function bodyOf(id: PanelId): string {
     case 'sound':
       return `<div class="tiles fill">${tile('data-cmd="mute"', 'mute', '', { id: 'p-mute', cls: 'wide2' })}${st?.sounds ? PAIR_SOUND_BUSES.map((b) => tile(`data-sound="${b}"`, SOUND_ICONS[b], esc(t.soundNames[b]), { sub: '' })).join('') : ''}</div>`;
     case 'screen':
-      return `<div class="tiles fill one">${tile('data-cmd="hud"', 'hud', esc(t.hudName), { id: 'p-hud', sub: '' })}${st?.ghost === undefined || st.ghost === null ? '' : tile('data-cmd="ghost"', 'ghost', esc(t.ghostName), { id: 'p-ghost', sub: '' })}${st?.mapOpen === undefined ? '' : tile('data-act="map-screen"', 'map', esc(t.mapName), { id: 'p-map', sub: '' })}</div>`;
+      return `<div class="tiles fill one">${tile('data-cmd="hud"', 'hud', esc(t.hudName), { id: 'p-hud', sub: '' })}${st?.ghost === undefined || st.ghost === null ? '' : tile('data-cmd="ghost"', 'ghost', esc(t.ghostName), { id: 'p-ghost', sub: '' })}${st?.mapOpen === undefined ? '' : tile('data-act="map-screen"', 'map', esc(t.mapName), { id: 'p-map', sub: '' })}${st?.weather ? tile('data-panel="weather"', 'sun', esc(t.weather), { sub: esc(t.weathers[st.weather]) }) : ''}</div>`;
     case 'quick':
       return `<div class="tiles fill">${t.quick.map((q) => tile(`data-quick="${esc(q)}"`, 'chat', esc(q))).join('')}</div>`;
     case 'rideon':
@@ -113,6 +119,29 @@ function bodyOf(id: PanelId): string {
     case 'pick':
       return `<div class="picks">${ALL_FIELDS.map((f) => `<button class="opt ${S.fields[S.picking] === f ? 'on' : ''}" data-pick="${f}">${esc(t.fields[f])}</button>`).join('')}</div>`;
   }
+}
+
+const WEATHER_ICONS: Record<PairWeather, IconId> = { sun: 'sun', cloudy: 'cloud', rain: 'rain', fog: 'fog' };
+
+function clock(sec: number): string {
+  const s = Math.round(sec);
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const ss = String(s % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
+}
+
+/** Bilan de fin de sortie : grands chiffres, tours, et le fichier .fit à récupérer. */
+function summaryHtml(): string {
+  const r = S.summary;
+  if (!r) return '';
+  const dec = (v: number, n: number) => v.toFixed(n).replace('.', lang === 'fr' ? ',' : '.');
+  const big = (label: string, v: string) => `<div class="sum-big"><span>${esc(label)}</span><b>${esc(v)}</b></div>`;
+  return `<p class="hint">${esc(r.routeName)}</p>
+    <div class="sum-grid">${big('Distance', `${dec(r.distanceM / 1000, 2)} km`)}${big(lang === 'fr' ? 'Temps' : 'Time', clock(r.movingS))}${big(lang === 'fr' ? 'Puissance moy.' : 'Avg power', `${Math.round(r.avgWatts)} W`)}${big(lang === 'fr' ? 'Dénivelé' : 'Climbing', `${Math.round(r.elevationM)} m`)}${big(lang === 'fr' ? 'Vitesse moy.' : 'Avg speed', `${dec(r.avgSpeedKmh, 1)} km/h`)}${big('kcal', String(Math.round(r.kcal)))}</div>
+    ${r.laps.length ? `<h2>${esc(t.summaryLaps)}</h2><ol class="sum-laps">${r.laps.map((l) => `<li>${clock(l)}</li>`).join('')}</ol>` : ''}
+    ${r.notes.map((n) => `<p class="hint">${esc(n)}</p>`).join('')}
+    ${r.fileName ? `<button class="btn go" data-act="ride-file" id="p-file">${icon('download')}<span id="p-file-tx"></span></button>` : ''}`;
 }
 
 function settingsHtml(): string {
@@ -144,6 +173,16 @@ export function updatePanel(): void {
     el?.classList.toggle('on', lit);
   };
   switch (S.panel) {
+    case 'weather': {
+      const w = withLocal('weather', st?.weather ?? null);
+      on('[data-weather]', (el) => el.dataset.weather === w);
+      break;
+    }
+    case 'summary': {
+      const f = S.file;
+      setText($('p-file-tx'), f?.blob ? t.fileSave : f ? `${t.fileLoading} ${Math.round((f.got / Math.max(1, f.parts.length)) * 100)} %` : t.fileGet);
+      break;
+    }
     case 'camera': {
       const cam = withLocal('camera', st?.camera);
       on('[data-cam]', (el) => el.dataset.cam === cam);

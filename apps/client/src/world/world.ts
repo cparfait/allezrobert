@@ -23,16 +23,20 @@ import { IslandDiscovery } from './islandDiscover.ts';
 import { polyWorld, setActivePolyWorld } from './polyWorlds.ts';
 import { getLang } from '../i18n/index.ts';
 import { RoadHeightField, setCurrentRoadHeight } from './roadHeight.ts';
-import { Rain } from './weather.ts';
+import { FallingLeaves, Rain, Snow } from './weather.ts';
 import { GrassField } from './grass.ts';
 import { WaterSystem } from './water.ts';
 import { Railways } from './railways.ts';
 import { Dust, surfaceUnder } from './dust.ts';
+import { ChimneySmoke, heatingAmount } from './chimneySmoke.ts';
+import { ChristmasSky, isChristmasTime } from './christmasSky.ts';
 import { FarTerrain } from './horizon.ts';
 import { alpineProfile } from './alpine.ts';
 import { buildRoadProximity } from './roadProximity.ts';
 import { soundSourcesForTile, type SoundSource } from '../audio/spatial.ts';
 import type { WorldSource } from './types.ts';
+
+const FX_PARAMS = new URLSearchParams(globalThis.location?.search ?? '');
 
 /** Assemble le monde : environnement, terrain streamé, route, végétation, bâtiments. */
 /** Temps accordé par image à la construction des tuiles arrivées (ms). */
@@ -48,10 +52,17 @@ export class World {
   /** Monde ouvert : hauteur de la chaussée dessinée par le réseau (roues posées dessus, main.ts) ; null sinon. */
   readonly roadHeight: RoadHeightField | null;
   readonly rain: Rain;
+  /** L'hiver, la pluie tombe en neige ; l'automne, quelques feuilles tombent (?neigetombe=0 / ?feuilles=0 pour couper). */
+  readonly snow = new Snow();
+  readonly leaves = new FallingLeaves();
   readonly grass: GrassField;
   readonly water: WaterSystem;
   readonly railways: Railways;
   readonly dust: Dust;
+  /** Fumée des cheminées proches (?fumee=0 pour couper). */
+  readonly smoke = new ChimneySmoke();
+  /** Noël (1er décembre – 6 janvier) : étoile et traîneau dans le ciel du soir. */
+  readonly christmas = isChristmasTime() ? new ChristmasSky() : null;
   /** Style jeu vidéo : abords peuplés (clôtures, poteaux, fleurs, animaux). */
   readonly life: RoadsideLife | null = null;
   /** Style jeu vidéo : marquages au sol et panneaux, d'après le graphe routier (null ailleurs). */
@@ -147,6 +158,7 @@ export class World {
     scene.add(this.network.group);
     this.rain = new Rain();
     scene.add(this.rain.mesh);
+    scene.add(this.snow.mesh, this.leaves.mesh);
     // Herbe tenue à 1 m du bord (les touffes penchées ne débordent plus sur l'enrobé).
     const onAsphalt = buildRoadProximity(route, route.roadWidthM / 2 + 1.0);
     this.grass = new GrassField(q, envState.season, (x, z) => this.terrain.getTile(...this.terrain.tileCoord(x, z)), groundAt, onAsphalt);
@@ -160,6 +172,8 @@ export class World {
     scene.add(this.railways.group);
     this.dust = new Dust(q);
     scene.add(this.dust.sprite);
+    scene.add(this.smoke.mesh);
+    if (this.christmas) scene.add(this.christmas.group);
     // Style jeu vidéo : clôtures, poteaux, fleurs et animaux le long du parcours (monde plus vivant).
     if (LOW_POLY) {
       // Tuile prise en compte une fois sa végétation plantée (les animaux évitent les arbres).
@@ -369,7 +383,12 @@ export class World {
       this.horizon.fogSunColor.value.copy(this.env.sceneFog.sunColor.value);
       (this.horizon.sunDir.value as THREE.Vector3).copy(this.env.sceneFog.sunDir.value as THREE.Vector3);
     }
-    this.rain.update(w.rain, w.windMs, w.windFrom);
+    const winter = this.env.state.season === 'winter' && FX_PARAMS.get('neigetombe') !== '0';
+    this.rain.update(winter ? 0 : w.rain, w.windMs, w.windFrom);
+    this.snow.update(winter ? w.rain : 0, w.windMs, w.windFrom);
+    this.christmas?.update(dt, focus, THREE.MathUtils.smoothstep(this.nightFactor(), 0.05, 0.6) * (1 - w.clouds * 0.8));
+    this.smoke.update(dt, focus.x, focus.z, this.buildings.chimneys.values(), FX_PARAMS.get('fumee') === '0' ? 0 : heatingAmount(this.env.state.season, this.env.state.hour) * (1 - w.rain * 0.6), w.windMs, w.windFrom);
+    this.leaves.update(this.env.state.season === 'autumn' && FX_PARAMS.get('feuilles') !== '0' ? 0.3 + Math.min(0.7, w.windMs / 10) : 0, w.windMs, w.windFrom);
     const buildingNight = this.nightFactor();
     this.buildings.night.value = THREE.MathUtils.smoothstep(buildingNight, 0.28, 0.8);
     this.railways.night.value = this.nightFactor() > 0.25 ? 1 : 0;
@@ -536,6 +555,8 @@ export class World {
     this.env.dispose();
     this.road.mesh.geometry.dispose();
     this.scene.remove(this.network.lampLights.group);
+    this.scene.remove(this.snow.mesh, this.leaves.mesh, this.smoke.mesh);
+    this.christmas?.dispose();
     this.scene.remove(this.terrain.group, this.road.mesh, this.vegetation.group, this.buildings.group, this.network.group, this.grass.mesh, this.rain.mesh, this.water.group, this.railways.group, this.dust.sprite);
     if (this.life) {
       this.scene.remove(this.life.group);
