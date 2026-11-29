@@ -36,6 +36,17 @@ import { buildRoadProximity } from './roadProximity.ts';
 import { soundSourcesForTile, type SoundSource } from '../audio/spatial.ts';
 import type { WorldSource } from './types.ts';
 
+/**
+ * Tuiles construites avant le départ, autour du coureur (rayon en tuiles de 1 km) : 1 = les 9 plus proches. Mesure du
+ * 29/11/2026 (Bêta, Longchamp, préréglage bas) : préparation de 24 à 15,5 s, et de 112 à 84 s processeur bridé ×4.
+ * ?preloadradius=N pour comparer (?preloadradius=99 : tout le voisinage, comme avant).
+ */
+const START_TILE_RADIUS = 1;
+function startTileRadius(): number {
+  const p = Number(new URLSearchParams(globalThis.location?.search ?? '').get('preloadradius') ?? NaN);
+  return Number.isFinite(p) && p >= 0 ? p : START_TILE_RADIUS;
+}
+
 const FX_PARAMS = new URLSearchParams(globalThis.location?.search ?? '');
 
 /** Assemble le monde : environnement, terrain streamé, route, végétation, bâtiments. */
@@ -280,10 +291,13 @@ export class World {
       this.terrain.work.flush();
     } else {
       // Le téléchargement et la construction se partagent l'étape de chargement des tuiles.
-      await this.terrain.update(focus, onTile && ((done, total) => onTile(total ? done / total : 1, 2)));
+      // Avant le départ, seulement les tuiles proches (START_TILE_RADIUS) : le reste se construit en roulant, dès la
+      // première image. Les 21 tuiles du préréglage bas prenaient 62 s sur une petite machine (29/11/2026).
+      await this.terrain.update(focus, onTile && ((done, total) => onTile(total ? done / total : 1, 2)), startTileRadius());
       await drainStartupQueue(this.terrain.work, onTile && ((fraction) => onTile(1 + fraction, 2)));
     }
-    this.lastFocusTile = this.focusTile.join('_');
+    // Rayon réduit au départ : le chargement complet part dès la première image de la sortie.
+    this.lastFocusTile = '';
   }
 
   /**

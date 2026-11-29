@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { detectDefaultQuality } from '../engine/quality.ts';
 
 /**
  * Fondu des coureurs proches (idée vue dans NCT Ride) : un coureur collé à la caméra, ou qui passe entre la caméra
@@ -122,7 +123,22 @@ const kept = new Map<THREE.Object3D, Twins>();
  * 130 à 440 ms quand le peloton passe autour de la caméra).
  */
 const keptOnTheWay = new Set<THREE.Object3D>();
-const enabled = typeof location === 'undefined' || new URLSearchParams(location.search).get('nearfade') !== '0';
+/**
+ * Fondu actif, sauf en préréglage bas : ses copies de matériaux se compilent avant le départ, 3 s sur une machine
+ * courante et 15 à 20 s sur une petite (mesure du 29/11/2026, Bêta, Longchamp, processeur bridé ×4). ?nearfade=0 le
+ * coupe partout, ?nearfade=1 le garde même en préréglage bas.
+ */
+const enabled = (() => {
+  if (typeof location === 'undefined') return true;
+  const p = new URLSearchParams(location.search).get('nearfade');
+  if (p === '0') return false;
+  if (p === '1') return true;
+  try {
+    return detectDefaultQuality() !== 'low';
+  } catch {
+    return true;
+  }
+})();
 
 const _cam = new THREE.Vector3();
 const _center = new THREE.Vector3();

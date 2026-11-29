@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Allez Robert !",
-  "version": "0.1.56",
+  "version": "0.1.57",
   "identifier": "fr.cparfait.allezrobert",
   "build": {
     "devUrl": "http://localhost:5173",
@@ -23,7 +23,7 @@
         "fullscreen": true,
         "center": true,
         "backgroundColor": "#0a0e16",
-        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required --force_high_performance_gpu --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows --gpu-disk-cache-size-kb=262144"
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required --force_high_performance_gpu --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows --gpu-disk-cache-size-kb=1048576"
       }
     ],
     "security": {

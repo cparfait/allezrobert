@@ -461,10 +461,11 @@ export class TerrainManager {
 
   /** Charge les tuiles proches, décharge les lointaines, ajuste les niveaux de détail. */
   /** `onTile(fait, total)` : suivi du téléchargement des tuiles manquantes (écran d'attente). */
-  async update(focus: THREE.Vector3, onTile?: (done: number, total: number) => void): Promise<void> {
+  /** `radius` : rayon en tuiles (départ : plus petit que celui du préréglage, voir World.preload). */
+  async update(focus: THREE.Vector3, onTile?: (done: number, total: number) => void, radius = this.q.tileRadius): Promise<void> {
     this.focus.copy(focus);
     const [cx, cz] = this.tileCoord(focus.x, focus.z);
-    const r = this.q.tileRadius;
+    const r = Math.min(radius, this.q.tileRadius);
     const wanted = new Set<string>();
     this.wanted = wanted;
     const jobs: Array<Promise<void>> = [];
