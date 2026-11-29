@@ -1,6 +1,7 @@
 import { deltaDecodeU16, type WorldTile } from '@allezrobert/shared';
 import type { TileFeatures } from './types.ts';
 import { roundRoads } from './roadCorners.ts';
+import { dropBuildingsOnRoads } from './roadPassage.ts';
 
 /**
  * Décodage d'une tuile (JSON des entités + grille d'altitudes Uint16), sans DOM ni three.js : exécuté dans
@@ -32,7 +33,10 @@ export function decodeHeights(tile: WorldTile, raw: Uint16Array): { n: number; h
 
 export function decodeTile(tile: WorldTile, raw: Uint16Array): DecodedTile {
   const { n, heights } = decodeHeights(tile, raw);
-  return { sourceId: tile.id, x0: tile.bounds.minX, z0: tile.bounds.minZ, n, heights, features: toFeatures(tile) };
+  const features = toFeatures(tile);
+  // Bâtiments traversés par une rue : retirés ici, dans le Web Worker (≈ 200 ms par sortie sur le fil principal sinon).
+  dropBuildingsOnRoads(features);
+  return { sourceId: tile.id, x0: tile.bounds.minX, z0: tile.bounds.minZ, n, heights, features };
 }
 
 export function toFeatures(t: WorldTile): TileFeatures {

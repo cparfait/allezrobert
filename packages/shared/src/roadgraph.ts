@@ -135,9 +135,13 @@ export class RoadNet {
     return headingAlong(pts.reverse(), 12) + Math.PI;
   }
 
-  /** Possibilités en arrivant au bout de `arrive` (demi-tour seulement en cul-de-sac). */
+  /**
+   * Possibilités en arrivant au bout de `arrive` (demi-tour seulement en cul-de-sac). Jamais d'allée de service (porche
+   * vers une cour, parking, cour de ferme : on y entrait à travers les bâtiments), sauf pour en sortir quand on y est.
+   */
   choices(arrive: EdgeStep): TurnChoice[] {
     const node = this.endNode(arrive);
+    const fromService = isServiceEdge(this.edge(arrive.edge));
     const hIn = this.heading(arrive, false);
     const out: TurnChoice[] = [];
     for (const ei of this.incident[node] ?? []) {
@@ -148,6 +152,7 @@ export class RoadNet {
       for (const st of steps) {
         if (st.edge === arrive.edge && st.forward !== arrive.forward) continue;
         if (!this.allowed(st)) continue;
+        if (!fromService && isServiceEdge(e)) continue;
         out.push(this.describe(st, hIn));
       }
     }
@@ -423,6 +428,11 @@ export interface Itinerary {
 
 const PAVED_SURFACE = /^(asphalt|paved|concrete|chipseal)/;
 
+/** Allée de service (accès, parking, cour, porche) : on n'y roule pas en monde ouvert. */
+export function isServiceEdge(e: Pick<RoadGraphEdge, 'kind'>): boolean {
+  return /^service/.test(e.kind);
+}
+
 /** Route revêtue (les chemins agricoles ne le sont jamais vraiment). */
 export function isPavedEdge(e: RoadGraphEdge): boolean {
   return PAVED_SURFACE.test(e.surface) && e.kind !== 'track';
@@ -434,7 +444,8 @@ export function isPavedEdge(e: RoadGraphEdge): boolean {
  */
 export function itineraryCost(e: RoadGraphEdge): number {
   if (!isPavedEdge(e)) return 4;
-  if (/^service/.test(e.kind)) return 1.8;
+  // Allées de service : jamais traversées par un itinéraire (seulement le bout d'arrivée ou de départ, voir snapToRoad).
+  if (isServiceEdge(e)) return Infinity;
   if (/^primary/.test(e.kind)) return 1.4;
   return 1;
 }
@@ -477,7 +488,8 @@ function pointOnEdge(e: RoadGraphEdge, along: number): { x: number; z: number } 
  * carrefour ou d'un bout de route, au nœud lui-même. `null` si rien à moins de `maxDistM`.
  */
 export function snapToRoad(net: RoadNet, x: number, z: number, maxDistM = 400, nodeSnapM = 15): RoadSnap | null {
-  const near = net.nearest(x, z);
+  // Jamais sur une allée de service (on n'y roule pas) : la vraie route la plus proche.
+  const near = net.nearest(x, z, (e) => !isServiceEdge(e)) ?? net.nearest(x, z);
   if (!near || near.dist > maxDistM) return null;
   const len = edgeLengths(net)[near.edge] as number;
   const along = near.along < nodeSnapM ? 0 : len - near.along < nodeSnapM ? len : near.along;
