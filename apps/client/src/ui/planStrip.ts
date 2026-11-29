@@ -26,6 +26,8 @@ import './planStrip.css';
 const S = strings(
   {
     myPlan: 'Mon plan',
+    chosenToday: 'choisie ✓',
+    rideIt: 'Y aller',
     riderType: 'Ton profil',
     notEnough: 'Pas encore assez de records : roule un sprint de 5 s, un effort d’1 min et un de 5 min pour connaître ton profil.',
     toWork: 'À travailler',
@@ -46,6 +48,8 @@ const S = strings(
   },
   {
     myPlan: 'My plan',
+    chosenToday: 'chosen ✓',
+    rideIt: 'Ride it',
     riderType: 'Your profile',
     notEnough: 'Not enough records yet: ride a 5 s sprint, a 1 min effort and a 5 min one to know your profile.',
     toWork: 'To work on',
@@ -135,13 +139,29 @@ export function planStripHtml(ctx: PlanStripCtx): string {
   </section>`;
 }
 
-/** Ligne « Séance du jour » sous la séance choisie (écran de départ en mode séance) ; vide sans plan ou jour de repos fait. */
-export function planTodayLineHtml(fr: boolean, a: ActivePlan | null, current: string | undefined): string {
-  if (!a || a.today.finished || !a.today.today || a.today.todayDone) return '';
+/**
+ * Rappel du plan suivi, en haut du panneau « Que veux-tu faire ? », quel que soit le mode : plan et semaine, puis la
+ * séance du jour (un clic la choisit ; hors entraînement, il passe aussi en mode Entraînement), ou « faite », « repos »
+ * avec la prochaine séance, ou « plan terminé ». Un clic ailleurs sur le rappel passe en Entraînement et ouvre la fenêtre
+ * des séances, où le plan est détaillé.
+ * Vide sans plan.
+ */
+export function planReminderHtml(fr: boolean, a: ActivePlan | null, ctx: { workoutMode: boolean; current: string | undefined }): string {
+  if (!a) return '';
   const lang = fr ? 'fr' : 'en';
-  const id = a.today.today.workoutId;
-  const w = workout(id);
-  if (!w) return '';
-  if (id === current) return `<p class="ps-line">📅 ${S('today')} · ${esc(a.plan.name[lang])}</p>`;
-  return `<button type="button" class="ps-line ps-line-btn" data-preset="${esc(id)}">📅 ${S('today')} : <b>${esc(w.name[lang])}</b> · ${a.today.today.minutes} min — ${S('choose')}</button>`;
+  const t = a.today;
+  const head = `<span class="ps-rem-h">📅 ${esc(a.plan.name[lang])} · ${S('week').replace('{n}', String(Math.min(t.week + 1, a.plan.weeks))).replace('{t}', String(a.plan.weeks))}</span>`;
+  const nm = (id: string) => esc(workout(id)?.name[lang] ?? id);
+  const next = t.next ? `${S('next')} : ${DAYS[lang][t.next.weekday] ?? ''} · ${nm(t.next.workoutId)}` : '';
+  let body: string;
+  let action = '';
+  if (t.finished) body = S('finished');
+  else if (t.today && !t.todayDone) {
+    const id = t.today.workoutId;
+    body = `${S('today')} : <b>${nm(id)}</b> · ${t.today.minutes} min`;
+    if (ctx.workoutMode && id === ctx.current) body += ` · ${S('chosenToday')}`;
+    else action = `<button type="button" class="ab-btn ab-go ps-rem-go" ${ctx.workoutMode ? `data-preset="${esc(id)}"` : `data-plan-ride="${esc(id)}"`}>${S(ctx.workoutMode ? 'choose' : 'rideIt')}</button>`;
+  } else if (t.today) body = `${S('today')} : ${S('done')}${next ? ` · ${next}` : ''}`;
+  else body = `${S('rest')}${next ? ` · ${next}` : ''}`;
+  return `<div class="ps-rem"><button type="button" class="ps-rem-txt" data-plan-open title="${S('myPlan')}">${head}<span class="ps-rem-b">${body}</span></button>${action}</div>`;
 }

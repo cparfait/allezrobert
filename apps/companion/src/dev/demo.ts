@@ -20,6 +20,7 @@ export function startDemo(kind: string, h: LinkHandlers): void {
   const sounds = Object.fromEntries(PAIR_SOUND_BUSES.map((b) => [b, b !== 'traffic'])) as NonNullable<PairState['sounds']>;
   const st: PairState = {
     phase: kind === 'menu' || kind === 'pret' ? 'menu' : 'ride',
+    ...(kind === 'menu' || kind === 'pret' ? {} : { finish: kind === 'depart' ? ('abandon' as const) : ('end' as const) }),
     ...(kind === 'depart' ? { awaitingStart: 'race' as const } : kind === 'pret' ? { awaitingStart: 'ride' as const } : {}),
     routeName: 'Tour de la Madeleine',
     road: 'Route de la Madeleine',
@@ -48,6 +49,7 @@ export function startDemo(kind: string, h: LinkHandlers): void {
     console.info('[demo]', JSON.stringify(c));
     if (c.kind === 'pause') st.phase = 'paused';
     else if (c.kind === 'resume') st.phase = 'ride';
+    else if (c.kind === 'finishRide') [st.phase, st.finish] = ['menu', undefined];
     else if (c.kind === 'camera') st.camera = c.camera;
     else if (c.kind === 'cameraTune') st.cameraTune = stepCameraTune(st.cameraTune ?? { height: 0, tilt: 0 }, c);
     else if (c.kind === 'fan') [st.fanPercent, st.fanMode] = [c.percent, 'manual'];

@@ -53,6 +53,8 @@ export type PhoneCommand =
   | { kind: 'shift'; action: 'up' | 'down' }
   | { kind: 'pause' }
   | { kind: 'resume' }
+  /** Terminer la sortie (bilan), comme « Terminer » à la pause ; en course, c'est un abandon. */
+  | { kind: 'finishRide' }
   | { kind: 'camera'; camera: CameraMode }
   /** Caméra de poursuite : un cran plus haut (+1) ou plus bas (−1), regard un cran plus plongeant (+1) ou plus levé (−1) ; `reset` : réglage d'origine. */
   | { kind: 'cameraTune'; height?: -1 | 1; tilt?: -1 | 1; reset?: boolean }
@@ -201,6 +203,8 @@ export function energyPercent(fraction: number): number {
 /** État du jeu vu par le téléphone. */
 export interface PairState {
   phase: 'menu' | 'ride' | 'paused';
+  /** La sortie peut être terminée d'ici (« Terminer la sortie », ou « Abandonner » en pleine course) ; absent sur le bilan. */
+  finish?: 'end' | 'abandon';
   /**
    * Départ en attente du joueur : course locale, contre-la-montre, ou écran « Prêt à rouler ? » (`ride`, capteurs prêts) ;
    * le téléphone montre « Lancer » / « C'est parti » (commande `startRace`), sans descendre du vélo.

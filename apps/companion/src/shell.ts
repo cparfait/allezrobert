@@ -169,7 +169,10 @@ function updateKind(kind: string, st: PairState | null, m: Metrics | undefined):
   else if (kind === 'grp') updateGroup(st);
 }
 
-/** Une seule grosse action jaune en bas : donner le départ (partout), ou reprendre quand la sortie est en pause (compteur, carte). */
+/**
+ * Une seule grosse action jaune en bas : donner le départ (partout), ou reprendre quand la sortie est en pause (compteur,
+ * carte) ; en pause, « Terminer la sortie » dessous (appui maintenu).
+ */
 function updateScene(tab: Tab): void {
   const el = $('scene');
   if (!el) return;
@@ -183,7 +186,10 @@ function updateScene(tab: Tab): void {
     start
       ? `<button class="btn go" data-cmd="start-race">${icon(start === 'ride' ? 'play' : 'flag')}${esc(start === 'tt' ? t.startTt : start === 'ride' ? t.startRide : t.startRace)}</button>`
       : paused
-        ? `<span>${esc(t.paused)}</span><button class="btn go" data-cmd="pause">${icon('play')}${esc(t.resume)}</button>`
+        ? `<span>${esc(t.paused)}</span><button class="btn go" data-cmd="pause">${icon('play')}${esc(t.resume)}</button>${
+            // Fin de la sortie (parcours pas fini, sortie libre) : appui maintenu, comme le demi-tour, pour ne pas finir par erreur.
+            st?.finish ? `<button class="btn end" data-hold="finish-ride">${icon('flag')}<span class="lbl">${esc(st.finish === 'abandon' ? t.abandonRace : t.finishRide)}<small>${esc(t.hold)}</small></span></button>` : ''
+          }`
         : '',
   );
 }

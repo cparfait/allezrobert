@@ -1,7 +1,7 @@
 import { deviceModesHtml, deviceOptionsHtml, deviceTilesHtml } from './hardware-panel.ts';
 import { ICONS as START_ICONS } from './startCheck.ts';
 import { workoutStudioHtml, type WorkoutDurFilter, type WorkoutSort } from './workoutStudio.ts';
-import { planStripHtml, planTodayLineHtml } from './planStrip.ts';
+import { planReminderHtml, planStripHtml } from './planStrip.ts';
 import { activePlan, beginPlan, currentRiderType, stopPlan, togglePlanDay } from '../game/trainingPlan.ts';
 import { clampWorkoutIntensity, ftpTestProtocolOf } from '../game/workout.ts';
 import { ftpTestChartHtml } from './ftpTestChart.ts';
@@ -2673,6 +2673,7 @@ export class MainMenu {
         )
         .join('')}</div>
       <p class="mm-hint">${s.mode === 'open' ? (S('freeRideToPick')) : esc(line[shown as Settings['mode']] ?? '')}</p>
+      ${planReminderHtml(fr(), activePlan(), { workoutMode: s.mode === 'workout', current: this.workoutFile ? undefined : s.workoutPreset })}
       <div id="m-openworld" class="ow" hidden></div>
       <hr class="mm-sep" />
       ${this.weatherHtml()}
@@ -2753,7 +2754,6 @@ export class MainMenu {
         ? workoutCard(w, true, 'workouts')
         : '';
     return `<div class="mm-wks">${current}</div>
-      ${planTodayLineHtml(fr(), activePlan(), this.workoutFile ? undefined : this.s.workoutPreset)}
       <button class="ab-btn mm-change" data-picker="workouts">${S('changeWorkout')}</button>`;
   }
 
@@ -4734,6 +4734,20 @@ export class MainMenu {
     this.root.querySelector<HTMLElement>('[data-plan-start]')?.addEventListener('click', () => {
       const pick = this.root.querySelector<HTMLSelectElement>('#plan-pick');
       if (pick?.value) beginPlan(pick.value);
+      this.render();
+    });
+    // Rappel du plan : « Y aller » passe en Entraînement avec la séance du jour ; le texte ouvre les séances (plan détaillé).
+    this.root.querySelector<HTMLElement>('[data-plan-ride]')?.addEventListener('click', (e) => {
+      s.mode = 'workout';
+      s.workoutPreset = (e.currentTarget as HTMLElement).dataset.planRide as string;
+      this.workoutFile = undefined;
+      changed();
+      this.render();
+    });
+    this.root.querySelector<HTMLElement>('[data-plan-open]')?.addEventListener('click', () => {
+      s.mode = 'workout';
+      this.picker = 'workouts';
+      changed();
       this.render();
     });
     this.root.querySelector<HTMLElement>('[data-plan-stop]')?.addEventListener('click', () => {

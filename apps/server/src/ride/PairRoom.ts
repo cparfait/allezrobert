@@ -25,6 +25,7 @@ const PhoneCommandSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('shift'), action: z.enum(['up', 'down']) }),
   z.object({ kind: z.literal('pause') }),
   z.object({ kind: z.literal('resume') }),
+  z.object({ kind: z.literal('finishRide') }),
   z.object({ kind: z.literal('camera'), camera: z.enum(['chase', 'cockpit', 'action', 'gopro', 'drone', 'tv', 'photo']) }),
   z.object({ kind: z.literal('cameraTune'), height: z.union([z.literal(-1), z.literal(1)]).optional(), tilt: z.union([z.literal(-1), z.literal(1)]).optional(), reset: z.boolean().optional() }),
   z.object({ kind: z.literal('fan'), percent: finite.transform((v) => Math.min(Math.max(Math.round(v), 0), 100)) }),

@@ -346,6 +346,7 @@ export function held(name: string, el: HTMLElement, mic: PhoneMic): void {
   haptic([30, 40, 60]);
   flash(el);
   if (name === 'uturn') send({ kind: 'uturn' });
+  else if (name === 'finish-ride') send({ kind: 'finishRide' });
   else if (name === 'unpair') {
     void mic.stop(false);
     S.panel = null;

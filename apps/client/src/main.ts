@@ -2405,7 +2405,10 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
         ...(draftRecorded !== undefined ? { recordedCount: draftRecorded } : {}),
         records: ride.records,
       }));
+  /** Bilan de fin à l'écran (« Reprendre » le referme) : la sortie ne se termine pas une seconde fois depuis le téléphone. */
+  let summaryUp = false;
   const finish = () => {
+    summaryUp = true;
     challengeEndDue = false;
     challengeEnded = !!challengeResult;
     // Test FTP quitté en cours : il se termine (la voix dit le résultat) ; sinon la voix redit le bilan.
@@ -2593,6 +2596,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
           ? {}
           : {
               onResume: () => {
+                summaryUp = false;
                 ui.innerHTML = '';
                 hud.setVisible(true);
                 ride.paused = false;
@@ -3871,6 +3875,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     const wNext = w && workout ? workout.workout.steps[w.stepIndex + 1] : undefined;
     return {
       phase: pauseOpen ? 'paused' : 'ride',
+      ...(!summaryUp && !disposed ? { finish: room?.racing ? ('abandon' as const) : ('end' as const) } : {}),
       ...(awaitedStart() ? { awaitingStart: awaitedStart()! } : checkAwaitingStart() ? { awaitingStart: 'ride' as const } : {}),
       routeName: track.route.name,
       ...(nav ? { road: nav.roadName(d), open: true } : {}),
@@ -3944,6 +3949,13 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
         break;
       case 'resume':
         if (pauseOpen) togglePause();
+        break;
+      case 'finishRide':
+        // « Terminer la sortie » du téléphone : comme « Terminer » à la pause (abandon en pleine course).
+        if (summaryUp || disposed) break;
+        sensorsCheck?.close();
+        sensorsCheck = null;
+        finish();
         break;
       case 'camera':
         rig.setMode(c.camera);
