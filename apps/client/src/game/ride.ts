@@ -108,6 +108,15 @@ export class RideSession {
   pose: 'seated' | 'standing' | 'coasting' = 'seated';
   inputs: RideInputs = { watts: 0, cadence: 0, steer: 0 };
   paused = false;
+  /**
+   * Échauffement sur place (zone d'échauffement, game/warmup.ts) : le temps passe, les jambes tournent et la roue
+   * aussi (vitesse virtuelle sur le plat, comme sur des rouleaux), mais le coureur n'avance pas et ne braque pas.
+   * L'échauffement ne compte pas dans la sortie : ni temps (`elapsedS`), ni travail, ni puissance moyenne ou NP, ni
+   * mesures enregistrées (FIT, historique, records), ni segments. Son temps est compté à part dans `warmupS`.
+   */
+  inPlace = false;
+  /** Temps passé à s'échauffer sur place (s), hors sortie. */
+  warmupS = 0;
   elapsedS = 0;
   elevationGainM = 0;
   gradePercent = 0;
@@ -338,13 +347,16 @@ export class RideSession {
       this.inputs = { ...this.inputs, cadence: target > 0 ? this.simCadence + Math.sin(this.simBeat * 0.7) * 1.5 : 0 };
     }
     if (this.paused) return;
-    this.elapsedS += dt;
+    if (this.inPlace) {
+      steer = 0;
+      this.warmupS += dt;
+    } else this.elapsedS += dt;
     // Horloge de la sortie : temps en mouvement (pauses exclues), indépendante de la cadence d'affichage.
     const now = this.startT + this.elapsedS * 1000;
     const track = this.opts.track;
     const s = track.sample(this.state.distM, this.sample);
     // Pente dans le sens de marche (inversée après un demi-tour).
-    const grade = s.grade * this.dir;
+    const grade = this.inPlace ? 0 : s.grade * this.dir;
     this.gradePercent = grade;
     this.headWindMs = this.headwind(s.dirX * this.dir, s.dirZ * this.dir);
     this.crossWindMs = this.crosswind(s.dirX * this.dir, s.dirZ * this.dir);
@@ -397,6 +409,8 @@ export class RideSession {
         this.state.speedMs = 0;
       }
     }
+    // Échauffement sur place : la vitesse reste (roue et jambes animées), la position non.
+    if (this.inPlace) this.state.distM = prevDist;
     // Direction dans le repère du tracé. La consigne reste distincte de la pose au contact.
     const half = roadHalfM(track.route.roadWidthM);
     // Quelqu'un arrive en face : on ne passe pas sur sa moitié ; déjà dessus, on la quitte à la vitesse de la direction.
@@ -437,9 +451,11 @@ export class RideSession {
       dt,
     );
 
-    this.totalWork += this.inputs.watts * dt;
-    this.power3s.push({ t: now, w: this.inputs.watts });
-    while (this.power3s.length && (this.power3s[0] as { t: number }).t < now - 3000) this.power3s.shift();
+    if (!this.inPlace) this.totalWork += this.inputs.watts * dt;
+    // Puissance 3 s (affichage) : sur l'horloge qui avance aussi pendant l'échauffement.
+    const clock = this.startT + (this.elapsedS + this.warmupS) * 1000;
+    this.power3s.push({ t: clock, w: this.inputs.watts });
+    while (this.power3s.length && (this.power3s[0] as { t: number }).t < clock - 3000) this.power3s.shift();
     const y = s.y;
     if (this.lastY !== null && y > this.lastY) this.elevationGainM += y - this.lastY;
     this.lastY = y;
@@ -474,6 +490,8 @@ export class RideSession {
     // Ventilateur : consigne calculée par la source selon le mode choisi (vitesse, FC, pente, manuel).
     source.updateFan?.({ speedKmh: this.state.speedMs * 3.6, gradePercent: s.grade, ...(this.inputs.hr !== undefined ? { heartRateBpm: this.inputs.hr } : {}) });
 
+    // Échauffement sur place : rien n'est compté ni enregistré.
+    if (this.inPlace) return;
     this.updateSegments(now);
 
     // Enregistrement 1 Hz.

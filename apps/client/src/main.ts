@@ -122,6 +122,7 @@ import { RideSequences, readZonedTime, writeZonedTime } from './game/sequences.t
 import { GuestInputSource } from './game/guest.ts';
 import { Crowd } from './world/crowd.ts';
 import { FinishBanners } from './world/finishBanners.ts';
+import { WarmupZone } from './world/warmupZone.ts';
 import { levelOfFtpWkg } from './hud/riderLevel.ts';
 import { headlightBeamTexture } from './game/headlightBeam.ts';
 import { NightLights, nightWithin } from './world/streetLamps.ts';
@@ -1403,6 +1404,21 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
   let warmup: WorkoutController | null = null;
   let warmupPending = !workout && warmupEligible(s.mode, !!(extras.publicRoom || extras.nearFriend));
   let warmupT0 = 0;
+  let warmupZone: WarmupZone | null = null;
+  /** Entrée pendant l'échauffement : départ tout de suite. */
+  let warmupSkip = false;
+  const onWarmupKey = (e: KeyboardEvent) => {
+    if (e.key === 'Enter' && warmup && !ride.paused) warmupSkip = true;
+  };
+  const endWarmup = () => {
+    warmup = null;
+    warmupSkip = false;
+    ride.inPlace = false;
+    ride.ergTarget = null;
+    hud.setWorkout(null);
+    window.removeEventListener('keydown', onWarmupKey);
+    hud.toast(getLang() === 'fr' ? 'Échauffé ! Départ, la route reprend la main.' : 'Warmed up! Off you go, the road takes over.');
+  };
   // Sortie de groupe / course : le serveur fait rouler tout le monde (IA comprises).
   // Heure et météo de la sortie : réglages du coureur ; en groupe, celles de l'hôte (partagées).
   // ?hour=<h> (essais, captures) l'emporte sur l'heure réglée, sans être enregistré dans les réglages.
@@ -3151,18 +3167,23 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     else {
       if (warmupPending && !ride.paused) {
         warmupPending = false;
-        warmup = createWarmup(warmupPref(), s.ftpWatts, getLang() === 'fr' ? 'fr' : 'en');
-        warmupT0 = ride.elapsedS;
-        if (warmup) warmup.onMessage = (m) => hud.toast(m);
+        const frW = getLang() === 'fr';
+        warmup = createWarmup(warmupPref(), s.ftpWatts, frW ? 'fr' : 'en');
+        warmupT0 = ride.warmupS;
+        if (warmup) {
+          warmup.onMessage = (m) => hud.toast(m);
+          // Zone d'échauffement (world/warmupZone.ts) : le coureur pédale sur place sous le barnum, puis s'élance.
+          ride.inPlace = true;
+          warmupZone = new WarmupZone(track, ride.state.distM, ride.lateral, ride.dir, (x, z) => world.terrain.heightAt(x, z), { label: frW ? 'ZONE D’ÉCHAUFFEMENT' : 'WARM-UP ZONE' });
+          engine.scene.add(warmupZone.group);
+          window.addEventListener('keydown', onWarmupKey);
+          setTimeout(() => warmup && hud.toast(frW ? 'Entrée : partir tout de suite' : 'Enter: start right away'), 9000);
+        }
       }
       if (warmup) {
-        ride.ergTarget = warmup.update(ride.elapsedS - warmupT0, ride.inputs.watts);
-        if (warmup.ended) {
-          warmup = null;
-          ride.ergTarget = null;
-          hud.setWorkout(null);
-          hud.toast(getLang() === 'fr' ? 'Échauffé ! La route reprend la main.' : 'Warmed up! The road takes over.');
-        }
+        // Horloge de l'échauffement : à part, hors temps de la sortie (RideSession.warmupS).
+        ride.ergTarget = warmup.update(ride.warmupS - warmupT0, ride.inputs.watts);
+        if (warmup.ended || warmupSkip) endWarmup();
       }
     }
     if (coach && workout && !ride.paused) {
@@ -3685,7 +3706,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
           stepRemainingS: w.stepRemainingS,
           remainingS: w.remainingS,
           profile: warmup.profile(s.ftpWatts),
-          elapsedS: ride.elapsedS - warmupT0,
+          elapsedS: ride.warmupS - warmupT0,
           totalS: warmup.durationS,
         });
       }
