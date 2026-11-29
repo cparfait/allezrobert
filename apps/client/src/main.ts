@@ -3660,6 +3660,16 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
   }
   // Tout est dessiné, hors du champ compris : les ombres (végétation, banderoles) se compilent ici et non en roulant.
   for (let i = 0; i < 4; i++) engine.renderUnculled();
+  // Deux images comme en jeu (tri hors champ compris), puis attente que la carte graphique ait tout fini, toujours
+  // derrière l'écran de chargement. Sans elles, la toute première image de la sortie bloquait l'affichage ≈ 2 s
+  // (1,9 à 2,8 s, tous styles et préréglages, mesuré le 29/11/2026) : le pilote finissait de la préparer pendant
+  // que l'on roulait. Coût : ≈ 3 s de chargement en plus. ?prechauffe=0 pour comparer. Plafond de 8 s.
+  if (new URLSearchParams(location.search).get('prechauffe') !== '0') {
+    for (let i = 0; i < 2; i++) engine.renderManual();
+    const gpu = (engine.renderer.backend as unknown as { device?: GPUDevice }).device;
+    if (gpu) await Promise.race([gpu.queue.onSubmittedWorkDone(), new Promise<void>((r) => setTimeout(r, 8000))]);
+    performance.mark('ar:départ : carte graphique prête');
+  }
   performance.mark('ar:départ : ombres préparées');
   performance.mark('ar:premières images');
   if (raceMoto) raceMoto.root.visible = false;
