@@ -389,7 +389,18 @@ export class DeviceManager extends Emitter<ManagerEvents> {
     if (role === 'shifter') {
       if (deviceId && !this.config.roles.shifters.includes(deviceId)) this.config.roles.shifters.push(deviceId);
     } else if (deviceId === undefined) delete this.config.roles[role];
-    else this.config.roles[role] = deviceId;
+    else {
+      // Un home trainer FTMS / FE-C ne publie sa puissance que par le canal trainer (son CPS est ignoré) :
+      // le ranger en « capteur de puissance » couperait la puissance (source « pedals » muette).
+      const asTrainer = role === 'power' && (this.devicesById.get(deviceId)?.trainer !== undefined || this.config.roles.trainer === deviceId);
+      if (asTrainer) {
+        this.config.roles.trainer = deviceId;
+        delete this.config.roles.power;
+      } else {
+        this.config.roles[role] = deviceId;
+        if (role === 'trainer' && this.config.roles.power === deviceId) delete this.config.roles.power;
+      }
+    }
     if (role === 'power' || role === 'trainer') {
       this.powerMatch.reset();
       this.smoother.reset();
@@ -426,6 +437,8 @@ export class DeviceManager extends Emitter<ManagerEvents> {
   async restore(): Promise<void> {
     const text = this.options.storage ? await this.options.storage.load() : null;
     this.config = parsePairingConfig(text ?? null);
+    // Ancien appairage : le home trainer aussi rangé en « capteur de puissance » (il n'envoie rien par là).
+    if (this.config.roles.power && this.config.roles.power === this.config.roles.trainer) delete this.config.roles.power;
     this.emit('roles', this.roles);
     this.emitDevices();
     if (this.config.adapterId) {
@@ -638,7 +651,7 @@ export class DeviceManager extends Emitter<ManagerEvents> {
 
   private updatePowerSource(): void {
     const r = this.config.roles;
-    const src: PowerSource = this.isLive(r.power) ? 'pedals' : this.isLive(r.trainer) ? 'trainer' : 'none';
+    const src: PowerSource = r.power !== r.trainer && this.isLive(r.power) ? 'pedals' : this.isLive(r.trainer) ? 'trainer' : 'none';
     if (src !== this.currentSource) {
       this.currentSource = src;
       this.smoother.reset();
