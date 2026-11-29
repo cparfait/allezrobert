@@ -38,6 +38,23 @@ export interface FtmsTrainerOptions {
   responseTimeoutMs?: number;
   /** Intervalle minimal entre deux demandes de contrôle refusées (ms). Défaut 5000. */
   controlRetryMs?: number;
+  /**
+   * Message de maintien (ms) : sans nouvelle consigne pendant ce délai, la dernière est renvoyée, pour les
+   * trainers qui lâchent le contrôle quand l'appli se tait (Van Rysel, Cycplus, idée reprise d'icTrainer :
+   * 60 s par défaut, 5 s pour le Van Rysel). Défaut 60000 ; 0 ou false pour couper.
+   */
+  keepAliveMs?: number | false;
+}
+
+/** Délai du message de maintien par défaut (ms). */
+export const FTMS_KEEPALIVE_DEFAULT_MS = 60000;
+/** Délai plus court pour les trainers connus pour lâcher vite le contrôle (nom annoncé en Bluetooth). */
+export const FTMS_KEEPALIVE_SHORT_MS = 5000;
+const SHORT_KEEPALIVE_NAMES = /van ?rysel|\brcr\b|d100|cycplus|magene/i;
+
+/** Délai du message de maintien pour un trainer d'après son nom (5 s pour les modèles qui lâchent vite). */
+export function ftmsKeepAliveFor(deviceName: string, fallbackMs = FTMS_KEEPALIVE_DEFAULT_MS): number {
+  return SHORT_KEEPALIVE_NAMES.test(deviceName) ? Math.min(fallbackMs || FTMS_KEEPALIVE_SHORT_MS, FTMS_KEEPALIVE_SHORT_MS) : fallbackMs;
 }
 
 interface QueuedCommand {
@@ -74,10 +91,44 @@ export class FtmsTrainer implements Profile, TrainerControl {
   private readonly responseTimeoutMs: number;
   private readonly controlRetryMs: number;
   private generation = 0;
+  private readonly keepAliveOption: number;
+  private keepAliveTimer: unknown;
+  /** Dernière consigne réellement écrite (ms), pour le message de maintien. */
+  private lastWriteAt = -Infinity;
 
   constructor(options: FtmsTrainerOptions = {}) {
     this.responseTimeoutMs = options.responseTimeoutMs ?? 3000;
     this.controlRetryMs = options.controlRetryMs ?? 5000;
+    this.keepAliveOption = options.keepAliveMs === false ? 0 : Math.max(0, options.keepAliveMs ?? FTMS_KEEPALIVE_DEFAULT_MS);
+  }
+
+  /** Délai du message de maintien pour le trainer attaché (0 = coupé). */
+  get keepAliveMs(): number {
+    if (!this.keepAliveOption) return 0;
+    return this.ctx ? ftmsKeepAliveFor(this.ctx.deviceName, this.keepAliveOption) : this.keepAliveOption;
+  }
+
+  private startKeepAlive(): void {
+    this.stopKeepAlive();
+    const ctx = this.ctx;
+    const period = this.keepAliveMs;
+    if (!ctx || !period) return;
+    const gen = this.generation;
+    // Vérifie quatre fois par période : la consigne part au plus un quart de période après l'échéance.
+    this.keepAliveTimer = ctx.clock.setInterval(() => {
+      if (gen !== this.generation || !this.conn) return;
+      const cmd = this.lastCmd;
+      if (!cmd || cmd.kind === 'spindown' || cmd.kind === 'reset') return;
+      if (this.inflight || this.queue.length) return;
+      if (ctx.now() - this.lastWriteAt < period) return;
+      ctx.log(`FTMS : message de maintien (${Math.round(period / 1000)} s sans consigne)`);
+      void this.send(cmd).catch(() => undefined);
+    }, Math.max(250, Math.floor(period / 4)));
+  }
+
+  private stopKeepAlive(): void {
+    if (this.keepAliveTimer !== undefined) this.ctx?.clock.clearInterval(this.keepAliveTimer);
+    this.keepAliveTimer = undefined;
   }
 
   get hasControl(): boolean {
@@ -128,9 +179,11 @@ export class FtmsTrainer implements Profile, TrainerControl {
         await this.send(this.lastCmd).catch(() => undefined);
       }
     }
+    if (gen === this.generation) this.startKeepAlive();
   }
 
   detach(): void {
+    this.stopKeepAlive();
     this.generation++;
     const err = new FtmsError('Liaison perdue');
     if (this.inflight) {
@@ -262,6 +315,7 @@ export class FtmsTrainer implements Profile, TrainerControl {
       this.pump();
     }, this.responseTimeoutMs);
     this.inflight = { ...next, timer };
+    if (next.key === 'target') this.lastWriteAt = ctx.now();
     conn.write(SERVICE.fitnessMachine, CHAR.fitnessMachineControlPoint, next.bytes, true).catch((e: unknown) => {
       if (this.inflight?.timer !== timer) return;
       ctx.clock.clearTimeout(timer);

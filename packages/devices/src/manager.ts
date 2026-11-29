@@ -102,6 +102,11 @@ export interface DeviceManagerOptions {
 type TrainerControlLike = NonNullable<Device['trainer']>;
 
 /** Profils qui émettent des commandes ou des positions de dérailleur. */
+/** Batterie faible : alerte à ce niveau ou en dessous (%). */
+export const BATTERY_LOW_PERCENT = 15;
+/** L'alerte batterie se réarme au-dessus de ce niveau (%). */
+export const BATTERY_REARM_PERCENT = 25;
+
 const SHIFTER_PROFILES = new Set(['zwift-controller', 'shimano-dfly', 'sram-axs', 'ant-controls', 'ant-shimano-di2']);
 
 const SINGLE_ROLES = ['trainer', 'power', 'heartRate', 'cadence', 'fan'] as const;
@@ -114,6 +119,8 @@ export class DeviceManager extends Emitter<ManagerEvents> {
   private config: PairingConfig = emptyPairingConfig();
   private readonly found = new Map<string, DiscoveredDevice>();
   private readonly devicesById = new Map<string, Device>();
+  /** Capteurs déjà signalés pour batterie faible (réarmés quand le niveau remonte). */
+  private readonly batteryWarned = new Set<string>();
   private readonly deviceUnsubs = new Map<string, Array<() => void>>();
   private scans: ScanHandle[] = [];
   private scanTimer: unknown;
@@ -631,6 +638,7 @@ export class DeviceManager extends Emitter<ManagerEvents> {
       dev.on('gear', (gear) => this.lastGear.set(id, gear)),
       dev.on('battery', (percent) => {
         this.emit('battery', { deviceId: id, percent });
+        this.checkBattery(dev, percent);
         this.emitDevices();
       }),
       dev.on('warning', (w) => this.emit('warning', w)),
@@ -728,6 +736,29 @@ export class DeviceManager extends Emitter<ManagerEvents> {
     this.lastErgSentW = corrected;
     this.lastErgSentAt = now;
     void this.trainerDevice?.sendTrainer({ kind: 'erg', watts: Math.round(corrected) }).catch(() => undefined);
+  }
+
+  /**
+   * Batterie faible (idée reprise d'icTrainer) : une alerte quand un capteur passe à `BATTERY_LOW_PERCENT` ou
+   * moins, une seule fois ; elle se réarme quand le niveau remonte au-dessus de `BATTERY_REARM_PERCENT`
+   * (pile changée, capteur rechargé). Le simulateur n'en émet pas.
+   */
+  private checkBattery(dev: Device, percent: number): void {
+    const id = dev.id;
+    if (percent > BATTERY_REARM_PERCENT) {
+      this.batteryWarned.delete(id);
+      return;
+    }
+    if (percent > BATTERY_LOW_PERCENT || this.batteryWarned.has(id)) return;
+    this.batteryWarned.add(id);
+    const name = dev.info.name || id;
+    this.emit('warning', {
+      t: this.clock.now(),
+      deviceId: id,
+      code: 'battery-low',
+      message: `${name} : batterie à ${Math.round(percent)} %. ${WARNING_MESSAGES['battery-low']}`,
+      details: { percent: Math.round(percent), name },
+    });
   }
 
   private emitWarning(deviceId: string, code: DeviceWarning['code']): void {

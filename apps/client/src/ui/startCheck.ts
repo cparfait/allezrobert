@@ -225,6 +225,10 @@ interface Texts {
   rideSub: string;
   rideGo: string;
   rideBack: string;
+  /** Choix de l'échauffement (sorties libres et monde ouvert). */
+  warmup: string;
+  warmupNone: string;
+  warmupHint: string;
 }
 
 const TEXTS: Record<'fr' | 'en', Texts> = {
@@ -254,6 +258,9 @@ const TEXTS: Record<'fr' | 'en', Texts> = {
     rideSub: 'La sortie reste en pause pendant que tu associes ou reconnectes tes capteurs.',
     rideGo: 'Reprendre la sortie',
     rideBack: 'Retour à la pause',
+    warmup: 'Échauffement',
+    warmupNone: 'Non',
+    warmupHint: 'Le home trainer impose une puissance douce qui monte peu à peu, puis la route reprend la main.',
   },
   en: {
     title: 'Ready to ride?',
@@ -281,6 +288,9 @@ const TEXTS: Record<'fr' | 'en', Texts> = {
     rideSub: 'The ride stays paused while you pair or reconnect your sensors.',
     rideGo: 'Resume the ride',
     rideBack: 'Back to pause',
+    warmup: 'Warm-up',
+    warmupNone: 'No',
+    warmupHint: 'The trainer sets a gentle power that slowly rises, then the road takes over.',
   },
 };
 
@@ -301,6 +311,8 @@ export interface StartCheckOptions {
    * « Retour à la pause » (et Échap) referme l'écran par `onLeave`, le bouton jaune reprend la sortie (`confirmed`).
    */
   inRide?: boolean;
+  /** Échauffement proposé avant la sortie : durée choisie (min) et enregistrement du choix (game/warmup.ts). */
+  warmup?: { minutes: number; choices: readonly number[]; onChange(minutes: number): void };
 }
 
 /** Écran de départ ouvert (pas celui de la pause), pour le bouton « C'est parti » du compagnon. */
@@ -359,6 +371,7 @@ export function openStartCheck(parent: HTMLElement, o: StartCheckOptions): Start
     <p class="sc-msg" role="status" aria-live="polite"></p>
     <footer class="sc-foot">
       ${inRide ? '' : `<div class="sc-load"><div class="sc-bar"><i></i></div><span class="sc-step"></span></div>
+      ${o.warmup && !inRide ? `<div class="sc-warm" role="radiogroup" aria-label="${T.warmup}" title="${T.warmupHint}"><span>${T.warmup}</span>${o.warmup.choices.map((m) => `<button type="button" role="radio" data-warm="${m}">${m ? `${m} min` : T.warmupNone}</button>`).join('')}</div>` : ''}
       <label class="sc-skip"><input type="checkbox" ${startCheckSkipPref() ? 'checked' : ''}/> <span>${T.skip}</span></label>`}
       <div class="sc-btns">
         <button type="button" class="sc-btn" data-act="leave">${inRide ? T.rideBack : T.leave}</button>
@@ -534,6 +547,25 @@ export function openStartCheck(parent: HTMLElement, o: StartCheckOptions): Start
         draw();
       });
   });
+  // Échauffement : un seul choix actif, gardé pour les sorties suivantes.
+  if (o.warmup) {
+    const warm = o.warmup;
+    let current = warm.minutes;
+    const marks = (): void =>
+      el.querySelectorAll<HTMLButtonElement>('[data-warm]').forEach((b) => {
+        const on = Number(b.dataset.warm) === current;
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-checked', String(on));
+      });
+    el.querySelectorAll<HTMLButtonElement>('[data-warm]').forEach((b) =>
+      b.addEventListener('click', () => {
+        current = Number(b.dataset.warm);
+        warm.onChange(current);
+        marks();
+      }),
+    );
+    marks();
+  }
   el.querySelector<HTMLInputElement>('.sc-skip input')?.addEventListener('change', (e) => writePref(PREF_KEY, (e.target as HTMLInputElement).checked ? '1' : '0'));
 
   // Avancement repris de l'écran d'attente de la sortie (barre et étape) ; son retrait marque la fin du chargement.

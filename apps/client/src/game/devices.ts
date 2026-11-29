@@ -9,6 +9,7 @@ import {
   GamepadShifter,
   KeyboardShifter,
   DEFAULT_HID_REMOTE_BINDINGS,
+  BATTERY_REARM_PERCENT,
   isTauri,
   type CalibrationEvent,
   type DeviceSummary,
@@ -244,6 +245,14 @@ export function createDeviceLayer(): DeviceLayer {
       const w = warnings[i] as DeviceWarning;
       if (w.deviceId === deviceId && (w.code === 'sensor-silent' || w.code === 'trainer-control-lost')) warnings.splice(i, 1);
     }
+    changed();
+  });
+  // Pile changée ou capteur rechargé : l'alerte de batterie faible disparaît.
+  manager.on('battery', ({ deviceId, percent }) => {
+    if (percent <= BATTERY_REARM_PERCENT) return;
+    const i = warnings.findIndex((w) => w.deviceId === deviceId && w.code === 'battery-low');
+    if (i < 0) return;
+    warnings.splice(i, 1);
     changed();
   });
   let lastCalibration: CalibrationEvent | undefined;

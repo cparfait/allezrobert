@@ -1,6 +1,8 @@
 import { deviceModesHtml, deviceOptionsHtml, deviceTilesHtml } from './hardware-panel.ts';
 import { ICONS as START_ICONS } from './startCheck.ts';
 import { workoutStudioHtml, type WorkoutDurFilter, type WorkoutSort } from './workoutStudio.ts';
+import { planStripHtml, planTodayLineHtml } from './planStrip.ts';
+import { activePlan, beginPlan, currentRiderType, stopPlan, togglePlanDay } from '../game/trainingPlan.ts';
 import { clampWorkoutIntensity, ftpTestProtocolOf } from '../game/workout.ts';
 import { ftpTestChartHtml } from './ftpTestChart.ts';
 import { crossedArmsSrc } from './waitBike.ts';
@@ -2751,6 +2753,7 @@ export class MainMenu {
         ? workoutCard(w, true, 'workouts')
         : '';
     return `<div class="mm-wks">${current}</div>
+      ${planTodayLineHtml(fr(), activePlan(), this.workoutFile ? undefined : this.s.workoutPreset)}
       <button class="ab-btn mm-change" data-picker="workouts">${S('changeWorkout')}</button>`;
   }
 
@@ -2760,6 +2763,14 @@ export class MainMenu {
     return `<div class="mm-modal mm-picker-modal" data-picker-close>
       <div class="mm-dialog mm-picker wk-dialog ws" role="dialog" aria-modal="true">
         <header><div class="pk-head"><h2 class="ab-title">${S('chooseYourWorkout')}</h2><p class="ab-sub">${S('workoutPickSub')}</p></div><label class="ab-btn ws-import" title=".zwo / .erg / .mrc">${S('orImportAWorkout')}<input id="m-workout" type="file" accept=".zwo,.erg,.mrc" hidden /><span id="m-wname">${this.workoutFile ? esc(this.workoutFile.name) : ''}</span></label><button class="mm-x" data-picker-close aria-label="${S('close')}">×</button></header>
+        ${planStripHtml({
+          fr: L,
+          plan: activePlan(),
+          rider: currentRiderType(this.s.massKg, this.s.ftpWatts),
+          typeColors: TYPE_COLORS,
+          typeLabels: WORKOUT_TYPE_LABELS,
+          current: this.workoutFile ? undefined : this.s.workoutPreset,
+        })}
         ${workoutStudioHtml({
           fr: L,
           filter: this.wkFilter,
@@ -4716,6 +4727,22 @@ export class MainMenu {
         // Longueur et pente : la plus grande d'abord au premier clic ; nom et record : ordre croissant.
         const first: 1 | -1 = key === 'length' || key === 'grade' ? -1 : 1;
         this.komSort = this.komSort?.key === key ? { key, dir: this.komSort.dir === 1 ? -1 : 1 } : { key, dir: first };
+        this.render();
+      }),
+    );
+    // Plan d'entraînement (ui/planStrip.ts) : lancer, arrêter, cocher un jour à la main.
+    this.root.querySelector<HTMLElement>('[data-plan-start]')?.addEventListener('click', () => {
+      const pick = this.root.querySelector<HTMLSelectElement>('#plan-pick');
+      if (pick?.value) beginPlan(pick.value);
+      this.render();
+    });
+    this.root.querySelector<HTMLElement>('[data-plan-stop]')?.addEventListener('click', () => {
+      stopPlan();
+      this.render();
+    });
+    this.root.querySelectorAll<HTMLElement>('[data-plan-toggle]').forEach((el) =>
+      el.addEventListener('click', () => {
+        togglePlanDay(el.dataset.planToggle as string);
         this.render();
       }),
     );

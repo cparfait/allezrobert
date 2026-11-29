@@ -29,3 +29,5 @@ export function parseWorkoutJson(content: string): Workout {
   }
   return { name: w.name, ...(w.description ? { description: w.description } : {}), ...(w.tags ? { tags: w.tags } : {}), steps: w.steps };
 }
+export * from './plans.ts';
+export * from './warmup.ts';

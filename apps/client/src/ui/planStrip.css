@@ -1,0 +1,51 @@
+/* Bandeau « Mon plan » de la fenêtre des séances (ui/planStrip.ts), dans le langage des gros blocs. */
+.ps { flex: none; display: grid; grid-template-columns: minmax(220px, 1fr) minmax(240px, 1.4fr) auto; gap: 14px 22px; align-items: center; padding: 14px 18px; border-radius: 18px; border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(255, 255, 255, 0.04); }
+.ps.on { grid-template-columns: minmax(260px, 1.3fr) minmax(300px, 1.2fr) auto; border-color: rgba(255, 210, 63, 0.45); }
+.ps small { display: block; font-size: 13px; font-weight: 700; color: #9fb0c6; }
+.ps b { display: block; font-size: clamp(18px, 1.7vw, 23px); font-weight: 800; line-height: 1.2; color: var(--ar-fg, #f5f7fa); }
+.ps-note { margin: 3px 0 0; font-size: 14px; line-height: 1.35; color: #c3cddb; }
+.ps-wk { border-left: 5px solid var(--wk, #ffd23f); padding-left: 9px; }
+.ps-main { min-width: 0; display: grid; gap: 2px; align-content: center; }
+.ps-main .ps-go { justify-self: start; margin-top: 8px; padding: 10px 20px; }
+.ps-go.is-cur { opacity: 0.7; }
+.ps-act { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.ps-pick select { font: inherit; font-size: 15px; padding: 8px 10px; border-radius: 10px; color: var(--ar-fg, #f5f7fa); background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(255, 255, 255, 0.18); }
+.ps .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+/* Profil : quatre barres (5 s, 1 min, 5 min, 20 min), la plus forte en jaune, la plus faible soulignée. */
+.ps-rider { display: grid; grid-template-columns: auto 1fr; grid-template-areas: 'lbl bars' 'name bars' 'note note'; column-gap: 14px; align-items: end; }
+.ps-rider > small { grid-area: lbl; }
+.ps-rider > b { grid-area: name; }
+.ps-rider > .ps-note { grid-area: note; }
+.ps-rider > .ps-note:only-of-type:first-of-type { grid-column: 1 / -1; }
+.ps-bars { grid-area: bars; display: flex; gap: 6px; height: 54px; justify-self: end; }
+.ps-bar { position: relative; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; width: 26px; }
+.ps-bar i { display: block; width: 100%; border-radius: 6px 6px 3px 3px; background: #5b6b82; }
+.ps-bar.strong i { background: var(--ar-accent, #ffd23f); }
+.ps-bar.weak i { background: #ef6b5b; }
+.ps-bar em { font-style: normal; font-size: 11px; font-weight: 700; color: #9fb0c6; margin-top: 3px; }
+
+/* Semaine : sept cases, cochables. */
+.ps-days { display: grid; grid-template-columns: repeat(7, minmax(38px, 1fr)); gap: 6px; margin-top: 6px; }
+.ps-day { appearance: none; display: grid; justify-items: center; gap: 2px; padding: 6px 0 7px; border-radius: 11px; border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(255, 255, 255, 0.04); color: #c3cddb; font: inherit; }
+button.ps-day { cursor: pointer; border-top: 4px solid var(--wk, #5b6b82); }
+button.ps-day:hover:not(:disabled) { border-color: rgba(255, 210, 63, 0.7); }
+.ps-day em { font-style: normal; font-size: 12px; font-weight: 700; }
+.ps-day i { font-style: normal; font-size: 15px; font-weight: 800; color: var(--ar-fg, #f5f7fa); }
+.ps-day.rest { opacity: 0.45; }
+.ps-day.done { background: rgba(34, 197, 94, 0.2); }
+.ps-day.done i { color: #4ade80; }
+.ps-day.todo { box-shadow: 0 0 0 2px var(--ar-accent, #ffd23f); }
+.ps-day.missed i { color: #ef6b5b; }
+.ps-day.skipped { opacity: 0.4; }
+
+/* Ligne « Séance du jour » sous la carte de la séance choisie. */
+.ps-line { margin: 8px 0 0; font-size: 14.5px; color: #c3cddb; }
+.ps-line-btn { appearance: none; display: block; width: 100%; text-align: left; padding: 10px 12px; border-radius: 12px; border: 1px dashed rgba(255, 210, 63, 0.55); background: rgba(255, 210, 63, 0.06); color: var(--ar-fg, #f5f7fa); font: inherit; font-size: 14.5px; cursor: pointer; }
+.ps-line-btn:hover { background: rgba(255, 210, 63, 0.14); }
+.ps-line-btn b { display: inline; font-size: inherit; }
+
+@media (max-width: 900px) {
+  .ps, .ps.on { grid-template-columns: 1fr; }
+  .ps-act { align-items: stretch; flex-direction: row; justify-content: space-between; }
+}

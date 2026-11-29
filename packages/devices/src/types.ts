@@ -120,7 +120,8 @@ export type DeviceWarningCode =
   | 'dircon-single-client'
   | 'command-failed'
   | 'zwift-controller-locked'
-  | 'sram-axs-not-bonded';
+  | 'sram-axs-not-bonded'
+  | 'battery-low';
 
 export interface DeviceWarning {
   t: number;

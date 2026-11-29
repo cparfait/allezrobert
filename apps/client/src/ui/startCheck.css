@@ -68,6 +68,13 @@
 .sc-step { font-size: 13.5px; color: #aeb7c3; }
 .sc-skip { display: flex; align-items: center; gap: 8px; font-size: 14px; color: #c3cddb; cursor: pointer; }
 .sc-skip input { width: 18px; height: 18px; accent-color: var(--ar-accent, #ffd23f); }
+/* Échauffement avant la sortie : Non, 5, 10, 15 min. */
+.sc-warm { display: flex; align-items: center; gap: 6px; font-size: 14px; color: #c3cddb; }
+.sc-warm > span { font-weight: 700; margin-right: 4px; }
+.sc-warm button { appearance: none; font: inherit; font-size: 14px; font-weight: 700; padding: 7px 12px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(255, 255, 255, 0.05); color: var(--ar-fg, #f5f7fa); cursor: pointer; }
+.sc-warm button:hover { border-color: rgba(255, 210, 63, 0.7); }
+.sc-warm button.on { background: var(--ar-accent, #ffd23f); border-color: var(--ar-accent, #ffd23f); color: #14181f; }
+.sc-warm button:focus-visible { outline: 3px solid var(--ar-accent, #ffd23f); outline-offset: 3px; }
 .sc-btns { display: flex; gap: 10px; margin-left: auto; flex-wrap: wrap; }
 .sc-btn { appearance: none; border: 0; border-radius: 14px; padding: 12px 20px; font: 700 15px var(--font, system-ui); color: var(--ar-fg, #f5f7fa); background: rgba(255, 255, 255, 0.14); cursor: pointer; }
 .sc-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.22); }

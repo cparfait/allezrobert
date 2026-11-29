@@ -26,4 +26,5 @@ export const WARNING_MESSAGES: Record<DeviceWarningCode, string> = {
   'sram-axs-not-bonded':
     'SRAM AXS non appairé : seuls des appuis anonymes sont lus (clic = monter, double clic = descendre). Pour lire le rapport engagé, ' +
     'lancez l’appairage en maintenant le bouton AXS du dérailleur jusqu’au clignotement (l’appli SRAM se ré-appairera seule ensuite).',
+  'battery-low': 'Batterie faible sur un capteur : rechargez-le ou changez la pile avant la prochaine sortie.',
 };

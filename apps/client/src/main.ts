@@ -84,6 +84,9 @@ import { uploadRideFit } from './ui/rideExports.ts';
 import { activateFocus, moveFocus } from './ui/focusNav.ts';
 import { BackgroundClock, GroupTalk, SensorLossWatch, hardwareCommand, rideKeyAction } from './game/rideControls.ts';
 import { showRideSummary } from './ui/summary.ts';
+import { recordPlanWorkout } from './game/trainingPlan.ts';
+import { createWarmup, setWarmupPref, warmupEligible, warmupPref } from './game/warmup.ts';
+import { WARMUP_CHOICES } from '@allezrobert/physics';
 import { previousComparable, readPowerRecords, rideStats, updatePowerRecords, type RideHistoryEntry } from './game/stats.ts';
 import { rideHistory } from './data/history/instance.ts';
 import { rideClientId } from './data/history/index.ts';
@@ -1246,6 +1249,8 @@ function beginStartCheck(overlay: HTMLElement, s: Settings, extras: { inviteCode
     },
     // Le coureur du joueur, debout mains sur les hanches, à gauche des blocs (photographié une fois, voir startRider.ts).
     portrait: (closed: () => boolean) => riderPortrait({ renderer: engine.renderer, look: s.look, environment: engine.scene.environment, cancelled: closed }),
+    // Échauffement avant la sortie (game/warmup.ts) : sorties libres et monde ouvert seulement.
+    ...(warmupEligible(s.mode, !!(extras.publicRoom || extras.nearFriend)) ? { warmup: { minutes: warmupPref(), choices: WARMUP_CHOICES, onChange: setWarmupPref } } : {}),
   });
 }
 
@@ -1393,6 +1398,11 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
   } catch (e) {
     console.warn('Séance illisible', e);
   }
+  // Échauffement (game/warmup.ts) : préparé au premier instant où la sortie roule, avec la durée choisie sur
+  // « Prêt à rouler ? » ; pendant ce temps le trainer est en ERG, puis la route reprend la main.
+  let warmup: WorkoutController | null = null;
+  let warmupPending = !workout && warmupEligible(s.mode, !!(extras.publicRoom || extras.nearFriend));
+  let warmupT0 = 0;
   // Sortie de groupe / course : le serveur fait rouler tout le monde (IA comprises).
   // Heure et météo de la sortie : réglages du coureur ; en groupe, celles de l'hôte (partagées).
   // ?hour=<h> (essais, captures) l'emporte sur l'heure réglée, sans être enregistré dans les réglages.
@@ -1830,6 +1840,8 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
       const w = workout;
       if (!w || !isFtpTestKind(w.kind)) {
         hud.toast(t('segmentDone'));
+        // Séance du plan d'entraînement : la case de la semaine est cochée (game/trainingPlan.ts).
+        if (w?.kind === 'library' && s.workoutPreset && recordPlanWorkout(s.workoutPreset)) hud.toast(getLang() === 'fr' ? '📅 Séance du plan cochée' : '📅 Plan workout ticked');
         return;
       }
       const L = getLang() === 'fr';
@@ -3136,6 +3148,23 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
       if (cyclists) cyclists.shadowRange = nightShadows ? 0 : engine.quality.shadowRiders >= 8 ? 35 : engine.quality.shadowRiders > 0 ? 20 : 0;
     }
     if (workout) ride.ergTarget = workout.update(ride.elapsedS, ride.inputs.watts);
+    else {
+      if (warmupPending && !ride.paused) {
+        warmupPending = false;
+        warmup = createWarmup(warmupPref(), s.ftpWatts, getLang() === 'fr' ? 'fr' : 'en');
+        warmupT0 = ride.elapsedS;
+        if (warmup) warmup.onMessage = (m) => hud.toast(m);
+      }
+      if (warmup) {
+        ride.ergTarget = warmup.update(ride.elapsedS - warmupT0, ride.inputs.watts);
+        if (warmup.ended) {
+          warmup = null;
+          ride.ergTarget = null;
+          hud.setWorkout(null);
+          hud.toast(getLang() === 'fr' ? 'Échauffé ! La route reprend la main.' : 'Warmed up! The road takes over.');
+        }
+      }
+    }
     if (coach && workout && !ride.paused) {
       const w = workout;
       coach.voice.say(coach.logic.update({ elapsedS: ride.elapsedS, position: w.position, watts: ride.inputs.watts, cadence: ride.inputs.cadence, live: () => w.liveEstimate(), ended: w.ended }));
@@ -3643,6 +3672,21 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
           profile: workout.profile(s.ftpWatts),
           elapsedS: ride.elapsedS,
           totalS: workout.durationS,
+        });
+      } else if (warmup) {
+        // Échauffement : même bandeau qu'une séance, sur son propre chrono.
+        const w = warmup.position;
+        hud.setWorkout({
+          name: warmup.workout.name,
+          targetWatts: w.targetWatts,
+          watts3s: ride.watts3s(),
+          stepIndex: w.stepIndex,
+          stepCount: warmup.workout.steps.length,
+          stepRemainingS: w.stepRemainingS,
+          remainingS: w.remainingS,
+          profile: warmup.profile(s.ftpWatts),
+          elapsedS: ride.elapsedS - warmupT0,
+          totalS: warmup.durationS,
         });
       }
       lap('affichage (HUD)');
