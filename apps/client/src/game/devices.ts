@@ -137,7 +137,10 @@ export function createDeviceLayer(): DeviceLayer {
   const prefs = loadHardwarePrefs();
   const sim = new SimulatorTransport({ rider: { powerW: 210, cadenceRpm: 88 }, seed: 7, devices: ['trainer', 'pedals', 'heartRate', 'click', 'headwind', 'dfly'] });
   const transports: Transport[] = [sim];
-  if ((navigator as Navigator & { bluetooth?: unknown }).bluetooth) transports.push(new WebBluetoothTransport());
+  // App Windows : Bluetooth natif proposé en premier (il se reconnecte tout seul au lancement) ;
+  // le Web Bluetooth de la fenêtre redemande l'appairage à chaque fois, il passe après.
+  const webBluetooth = (navigator as Navigator & { bluetooth?: unknown }).bluetooth ? new WebBluetoothTransport() : undefined;
+  if (webBluetooth && !isTauri()) transports.push(webBluetooth);
   let dircon: DirconTransport | undefined;
   if (isTauri()) {
     let networkKey: Uint8Array | undefined;
@@ -158,6 +161,7 @@ export function createDeviceLayer(): DeviceLayer {
       ...(networkKey ? { networkKey } : {}),
       ...(shimanoNetworkKey ? { shimanoNetworkKey } : {}),
     }));
+    if (webBluetooth) transports.push(webBluetooth);
   }
   const manager = new DeviceManager({
     transports,
@@ -165,11 +169,33 @@ export function createDeviceLayer(): DeviceLayer {
   });
 
   // Journal matériel : ce que le coureur copie pour signaler un problème (docs/HARDWARE_TEST.md).
+  // Les lignes du jour sont gardées d'un lancement à l'autre (localStorage) ; celles des jours précédents s'effacent.
+  const JOURNAL_KEY = 'ar.deviceLog';
+  const JOURNAL_MAX = 1500;
+  const today = new Date().toLocaleDateString('fr-FR');
   const journal: string[] = [];
+  try {
+    const old = JSON.parse(localStorage.getItem(JOURNAL_KEY) ?? '[]') as unknown;
+    const kept = Array.isArray(old) ? old.filter((x): x is string => typeof x === 'string' && x.startsWith(`${today} `)) : [];
+    if (kept.length) journal.push(...kept.slice(-JOURNAL_MAX), `${today} ———— lancement précédent ci-dessus ————`);
+  } catch {
+    // journal illisible : on repart de zéro
+  }
+  let saveTimer: ReturnType<typeof setTimeout> | undefined;
+  const saveJournal = () => {
+    saveTimer = undefined;
+    try {
+      localStorage.setItem(JOURNAL_KEY, JSON.stringify(journal.slice(-JOURNAL_MAX)));
+    } catch {
+      // stockage plein ou bloqué : le journal reste en mémoire
+    }
+  };
+  window.addEventListener('pagehide', saveJournal);
   const log = (line: string) => {
     const d = new Date();
-    journal.push(`${d.toLocaleTimeString('fr-FR')}.${String(d.getMilliseconds()).padStart(3, '0')} ${line}`);
-    if (journal.length > 600) journal.splice(0, journal.length - 600);
+    journal.push(`${d.toLocaleDateString('fr-FR')} ${d.toLocaleTimeString('fr-FR')}.${String(d.getMilliseconds()).padStart(3, '0')} ${line}`);
+    if (journal.length > JOURNAL_MAX) journal.splice(0, journal.length - JOURNAL_MAX);
+    saveTimer ??= setTimeout(saveJournal, 2000);
   };
   log(`Démarrage · ${navigator.userAgent} · ${isTauri() ? 'app Windows' : 'navigateur'}`);
   manager.on('log', (m) => log(m));
