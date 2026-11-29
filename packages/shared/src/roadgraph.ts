@@ -90,6 +90,23 @@ export class RoadNet {
     });
   }
 
+  /**
+   * Longueur (m) de route sans issue où l'on s'engage en prenant l'arête depuis le réseau maillé (elle et tout ce qui
+   * pend derrière), 0 si l'arête est sur le réseau maillé. Calculée une fois en retirant tour à tour les bouts de route.
+   * Les allées de service ne comptent pas comme issue (on n'y roule pas).
+   */
+  private deadLen: Float64Array | null = null;
+  deadEndLength(edge: number): number {
+    if (!this.deadLen) this.deadLen = deadEndLengths(this);
+    return this.deadLen[edge] ?? 0;
+  }
+
+  /** Impasse : branche sans issue de moins de `CUL_DE_SAC_M` (les longues routes sans issue, vers un col, restent). */
+  isCulDeSac(edge: number): boolean {
+    const l = this.deadEndLength(edge);
+    return l > 0 && l < CUL_DE_SAC_M;
+  }
+
   private cellKey(x: number, z: number): string {
     return `${Math.floor(x / RoadNet.CELL)},${Math.floor(z / RoadNet.CELL)}`;
   }
@@ -142,6 +159,8 @@ export class RoadNet {
   choices(arrive: EdgeStep): TurnChoice[] {
     const node = this.endNode(arrive);
     const fromService = isServiceEdge(this.edge(arrive.edge));
+    // Déjà dans une impasse : toutes les sorties restent ouvertes, pour en ressortir.
+    const fromDead = this.isCulDeSac(arrive.edge);
     const hIn = this.heading(arrive, false);
     const out: TurnChoice[] = [];
     for (const ei of this.incident[node] ?? []) {
@@ -153,6 +172,7 @@ export class RoadNet {
         if (st.edge === arrive.edge && st.forward !== arrive.forward) continue;
         if (!this.allowed(st)) continue;
         if (!fromService && isServiceEdge(e)) continue;
+        if (!fromDead && this.isCulDeSac(ei)) continue;
         out.push(this.describe(st, hIn));
       }
     }
@@ -184,7 +204,7 @@ export class RoadNet {
   }
 
   /** Arête la plus proche du point (x, z), avec la position le long d'elle (m depuis a). */
-  nearest(x: number, z: number, accept: (e: RoadGraphEdge) => boolean = () => true): { edge: number; along: number; dist: number } | null {
+  nearest(x: number, z: number, accept: (e: RoadGraphEdge, index: number) => boolean = () => true): { edge: number; along: number; dist: number } | null {
     let best: { edge: number; along: number; dist: number } | null = null;
     for (let r = 0; r <= 6 && !best; r++) {
       const cx = Math.floor(x / RoadNet.CELL);
@@ -193,7 +213,7 @@ export class RoadNet {
       for (let i = cx - r; i <= cx + r; i++) for (let j = cz - r; j <= cz + r; j++) for (const e of this.grid.get(`${i},${j}`) ?? []) cand.add(e);
       for (const ei of cand) {
         const e = this.edge(ei);
-        if (!accept(e)) continue;
+        if (!accept(e, ei)) continue;
         const p = e.pts;
         let acc = 0;
         for (let k = 0; k + 5 < p.length; k += 3) {
@@ -428,6 +448,45 @@ export interface Itinerary {
 
 const PAVED_SURFACE = /^(asphalt|paved|concrete|chipseal)/;
 
+/** Branche sans issue plus courte que ceci (m) : impasse, jamais empruntée en monde ouvert ni par un itinéraire. */
+export const CUL_DE_SAC_M = 1500;
+
+/** Voies qui ne relient rien pour un vélo : elles ne comptent pas comme issue d'une rue. */
+const NOT_A_WAY_OUT = /^(service|footway|path|steps|pedestrian|corridor|bridleway|platform|elevator)/;
+
+/** Longueur de la branche sans issue de chaque arête (0 sur le réseau maillé), voir RoadNet.deadEndLength. */
+function deadEndLengths(net: RoadNet): Float64Array {
+  const edges = net.data.edges;
+  const out = new Float64Array(edges.length);
+  const counts = (e: RoadGraphEdge) => e.a !== e.b && !NOT_A_WAY_OUT.test(e.kind);
+  const deg = new Int32Array(net.incident.length);
+  edges.forEach((e) => {
+    if (!counts(e)) return;
+    deg[e.a] = (deg[e.a] as number) + 1;
+    deg[e.b] = (deg[e.b] as number) + 1;
+  });
+  // Élagage depuis les bouts : quand une arête tombe au nœud `n`, toutes les autres arêtes mortes de `n` sont déjà
+  // tombées ; ce qu'on engage en y entrant = sa longueur + tout ce qui pend derrière `n`.
+  const dead = new Uint8Array(edges.length);
+  const behind = new Float64Array(net.incident.length);
+  const queue: number[] = [];
+  deg.forEach((d, n) => d === 1 && queue.push(n));
+  while (queue.length) {
+    const n = queue.pop() as number;
+    for (const ei of net.incident[n] ?? []) {
+      const e = edges[ei] as RoadGraphEdge;
+      if (dead[ei] || !counts(e)) continue;
+      dead[ei] = 1;
+      out[ei] = e.len + (behind[n] as number);
+      const o = e.a === n ? e.b : e.a;
+      behind[o] = (behind[o] as number) + (out[ei] as number);
+      deg[o] = (deg[o] as number) - 1;
+      if (deg[o] === 1) queue.push(o);
+    }
+  }
+  return out;
+}
+
 /** Allée de service (accès, parking, cour, porche) : on n'y roule pas en monde ouvert. */
 export function isServiceEdge(e: Pick<RoadGraphEdge, 'kind'>): boolean {
   return /^service/.test(e.kind);
@@ -489,7 +548,7 @@ function pointOnEdge(e: RoadGraphEdge, along: number): { x: number; z: number } 
  */
 export function snapToRoad(net: RoadNet, x: number, z: number, maxDistM = 400, nodeSnapM = 15): RoadSnap | null {
   // Jamais sur une allée de service (on n'y roule pas) : la vraie route la plus proche.
-  const near = net.nearest(x, z, (e) => !isServiceEdge(e)) ?? net.nearest(x, z);
+  const near = net.nearest(x, z, (e, i) => !isServiceEdge(e) && !net.isCulDeSac(i)) ?? net.nearest(x, z, (e) => !isServiceEdge(e)) ?? net.nearest(x, z);
   if (!near || near.dist > maxDistM) return null;
   const len = edgeLengths(net)[near.edge] as number;
   const along = near.along < nodeSnapM ? 0 : len - near.along < nodeSnapM ? len : near.along;
@@ -599,6 +658,8 @@ export function planItinerary(net: RoadNet, from: RoadSnap, to: RoadSnap, cost: 
         if ((forward ? e.a : e.b) !== u) continue;
         const step = { edge: ei, forward };
         if (!net.allowed(step)) continue;
+        // Jamais par une impasse, sauf pour atteindre un point qui s'y trouve.
+        if (ei !== to.edge && ei !== from.edge && net.isCulDeSac(ei)) continue;
         const v = forward ? e.b : e.a;
         const nd = d + w;
         if (nd < (dist[v] as number)) {

@@ -374,9 +374,12 @@ function buildTour(tour: OpenTour, g: RoadGraph, net: RoadNet, edgeIndex: Map<nu
   const cobbledTrack = (e: Edge) => e.road.kind === 'track' && /^(sett|cobblestone)$/.test(e.road.surface);
   const anyTrack = (e: Edge) => !!tour.allowTracks && e.road.kind === 'track' && edgeIndex.has(e.id);
   const usable = (e: Edge) => (edgeIndex.has(e.id) && e.road.paved && (/^(primary|secondary|tertiary|unclassified|residential|living_street|service|cycleway)(_link)?$/.test(e.road.kind) || cobbledTrack(e))) || anyTrack(e);
+  // Impasse (branche sans issue de moins de CUL_DE_SAC_M, voir RoadNet.isCulDeSac) : jamais empruntée, ni prise comme
+  // point de passage. Sinon un point de passage tombé au fond d'une impasse faisait faire un aller-retour au parcours.
+  const culDeSac = (e: Edge) => { const i = edgeIndex.get(e.id); return i !== undefined && net.isCulDeSac(i); };
   // piste le long d’une route : jamais un point de passage, mais gardée (très coûteuse) là où elle est le seul lien
-  const usableRoad = (e: Edge) => usable(e) && !e.sidepath;
-  const cost = (e: Edge) => (!usable(e) ? Infinity : e.sidepath ? e.len * SIDEPATH_COST : e.road.kind === 'track' && !cobbledTrack(e) ? e.len * 3 : /^(primary|secondary)/.test(e.road.kind) ? e.len * 1.6 : e.road.kind === 'service' ? e.len * 1.4 : e.len);
+  const usableRoad = (e: Edge) => usable(e) && !e.sidepath && !culDeSac(e);
+  const cost = (e: Edge) => (!usable(e) || culDeSac(e) ? Infinity : e.sidepath ? e.len * SIDEPATH_COST : e.road.kind === 'track' && !cobbledTrack(e) ? e.len * 3 : /^(primary|secondary)/.test(e.road.kind) ? e.len * 1.6 : e.road.kind === 'service' ? e.len * 1.4 : e.len);
   const place = (p: LonLat | string): [number, number] => {
     if (typeof p !== 'string') return toWorld(p);
     const poi = pois.find((q) => q.name === p && /^(village|town|hamlet|isolated_dwelling|locality)$/.test(q.kind));

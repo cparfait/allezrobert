@@ -45,9 +45,10 @@ export class OpenNavigator {
     this.path = new OpenPath(this.net);
     // Départ : la voie sous le point de départ (à moins de 15 m), sinon la route revêtue la plus
     // proche, dans le sens autorisé.
-    const paved = (e: { surface: string; kind: string }) => /^(asphalt|paved|concrete|chipseal)/.test(e.surface) && e.kind !== 'service' && e.kind !== 'track';
+    const paved = (e: { surface: string; kind: string }, i: number) => /^(asphalt|paved|concrete|chipseal)/.test(e.surface) && e.kind !== 'service' && e.kind !== 'track' && !this.net.isCulDeSac(i);
     // Pas de départ dans une allée de service (porche, parking, cour) : on n'y roule pas.
-    const under = this.net.nearest(start.x, start.z, (e) => e.kind !== 'service');
+    // Ni dans une impasse (branche sans issue courte, voir RoadNet.isCulDeSac).
+    const under = this.net.nearest(start.x, start.z, (e, i) => e.kind !== 'service' && !this.net.isCulDeSac(i));
     const near = under && under.dist < 15 ? under : (this.net.nearest(start.x, start.z, paved) ?? under);
     if (!near) throw new Error('Graphe routier vide');
     const forward = this.net.allowed({ edge: near.edge, forward: true });
