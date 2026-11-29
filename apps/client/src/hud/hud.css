@@ -885,6 +885,12 @@ body:has(.ob-preview) .subtitle { left: 2vw; right: auto; transform: none; max-w
 .pz-act.pz-go kbd { background: rgba(10, 14, 22, 0.12); border-color: rgba(10, 14, 22, 0.3); color: #0a0e16; }
 button.ab-tile.pz-go:hover { border-color: #fff; filter: brightness(1.05); }
 button.ab-tile.pz-quit:hover { border-color: rgba(239, 68, 68, 0.75); }
+/* Quatre blocs d'action (Capteurs en plus) : icône et titre plus petits pour que « Appli compagnon » tienne dans son cadre. */
+.pz-actions.ab-grid-4 .pz-act { gap: 4px 12px; padding: 14px 14px; }
+.pz-actions.ab-grid-4 .ab-ico { width: 56px; height: 56px; border-radius: 16px; }
+.pz-actions.ab-grid-4 .ab-ico svg { width: 34px; height: 34px; }
+.pz-actions.ab-grid-4 .ab-name { font-size: clamp(17px, 1.5vw, 21px); overflow-wrap: anywhere; }
+.pz-actions.ab-grid-4 .ab-detail { font-size: 13.5px; }
 .pz-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 16px; align-items: start; }
 .pz-grid > .pz-sec:only-child { grid-column: 1 / -1; }
 .pz-sec { padding: 16px 18px; border-radius: 22px; border: 2px solid rgba(255, 255, 255, 0.08); background: linear-gradient(180deg, rgba(22, 29, 43, 0.6), rgba(12, 16, 25, 0.55)); }

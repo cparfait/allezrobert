@@ -1,7 +1,7 @@
 /**
  * Sortie simulée pour travailler l'interface sans jeu ni serveur (développement seulement, jamais livré) :
  * `?demo=solo` (parcours libre, carrefours et montées), `seance`, `equipe` (coéquipiers IA), `groupe` (vrais joueurs, chat),
- * `depart` (course à lancer), `menu`. `&d=1200` : départ à 1 200 m ; `&fige=1` : le vélo n'avance pas (captures).
+ * `depart` (course à lancer), `pret` (écran « Prêt à rouler ? » du jeu, capteurs prêts), `menu`. `&d=1200` : départ à 1 200 m ; `&fige=1` : le vélo n'avance pas (captures).
  */
 import type { PairState, PhoneCommand } from '@allezrobert/shared';
 import { PAIR_SOUND_BUSES, stepCameraTune } from '@allezrobert/shared';
@@ -19,8 +19,8 @@ export function startDemo(kind: string, h: LinkHandlers): void {
   const multi = kind === 'groupe';
   const sounds = Object.fromEntries(PAIR_SOUND_BUSES.map((b) => [b, b !== 'traffic'])) as NonNullable<PairState['sounds']>;
   const st: PairState = {
-    phase: kind === 'menu' ? 'menu' : 'ride',
-    ...(kind === 'depart' ? { awaitingStart: 'race' as const } : {}),
+    phase: kind === 'menu' || kind === 'pret' ? 'menu' : 'ride',
+    ...(kind === 'depart' ? { awaitingStart: 'race' as const } : kind === 'pret' ? { awaitingStart: 'ride' as const } : {}),
     routeName: 'Tour de la Madeleine',
     road: 'Route de la Madeleine',
     multiplayer: multi,

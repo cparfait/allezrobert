@@ -16,16 +16,34 @@ export class HeartRateMonitor implements Profile {
   readonly name = 'heart-rate';
   readonly streaming = true;
   private ctx: ProfileContext | undefined;
+  /** Journal : première vraie mesure, première trame sans contact (une fois chacune par connexion). */
+  private seenBpm = false;
+  private seenNoContact = false;
 
   async attach(link: DeviceLink, ctx: ProfileContext): Promise<void> {
     if (link.type !== 'gatt') throw new Error('HRS : liaison GATT attendue');
     this.ctx = ctx;
+    this.seenBpm = false;
+    this.seenNoContact = false;
     await link.subscribe(SERVICE.heartRate, CHAR.heartRateMeasurement, (d) => {
       const c = this.ctx;
       if (!c) return;
       try {
         const m = parseHeartRateMeasurement(d);
-        if (m.bpm <= 0) return; // ceinture sans contact
+        if (m.bpm <= 0 || m.sensorContact === false) {
+          // Ceinture qui ne sent pas la peau : elle envoie des trames vides. Le capteur passera « muet » (pas de FC),
+          // mais le journal et l'alerte disent pourquoi, au lieu d'un simple « muet » qui fait croire à une coupure.
+          if (!this.seenNoContact) {
+            this.seenNoContact = true;
+            c.log(`trame sans fréquence (${m.bpm} bpm, contact ${m.sensorContact === undefined ? 'non signalé' : m.sensorContact ? 'oui' : 'non'})`);
+            c.warn('sensor-silent', 'Ceinture cardio sans contact avec la peau : mouille les électrodes et serre-la un peu.', { bpm: m.bpm });
+          }
+          if (m.bpm <= 0) return;
+        }
+        if (!this.seenBpm) {
+          this.seenBpm = true;
+          c.log(`premières mesures reçues (${m.bpm} bpm)`);
+        }
         c.emit('heartRate', { t: c.now(), bpm: m.bpm, ...(m.rrMs.length ? { rr: m.rrMs } : {}) });
       } catch {
         // trame invalide ignorée

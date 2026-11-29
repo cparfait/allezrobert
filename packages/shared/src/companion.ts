@@ -201,8 +201,11 @@ export function energyPercent(fraction: number): number {
 /** État du jeu vu par le téléphone. */
 export interface PairState {
   phase: 'menu' | 'ride' | 'paused';
-  /** Départ en attente du joueur (course locale, contre-la-montre) : le téléphone montre « Lancer ». */
-  awaitingStart?: 'race' | 'tt';
+  /**
+   * Départ en attente du joueur : course locale, contre-la-montre, ou écran « Prêt à rouler ? » (`ride`, capteurs prêts) ;
+   * le téléphone montre « Lancer » / « C'est parti » (commande `startRace`), sans descendre du vélo.
+   */
+  awaitingStart?: 'race' | 'tt' | 'ride';
   /** Nom de l'itinéraire, de la route en monde ouvert. */
   routeName?: string;
   road?: string;

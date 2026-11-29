@@ -125,6 +125,18 @@ export function startCheckModel(input: CheckInput): CheckModel {
   };
 }
 
+/** Résumé des capteurs pour le bloc « Capteurs » de la pause : ton du bloc et une ligne de texte. Fonction pure. */
+export function sensorsSummary(m: CheckModel, fr: boolean): { tone: 'ok' | 'info' | 'bad'; text: string } {
+  const names = (ts: CheckTile[]): string => ts.map((t) => TEXTS[fr ? 'fr' : 'en'].role[t.role]).join(', ');
+  if (m.powerSource === 'none') return { tone: 'bad', text: fr ? 'Aucune source de puissance : associe ton home trainer.' : 'No power source: pair your trainer.' };
+  const lost = m.tiles.filter((t) => t.state === 'lost');
+  if (lost.length) return { tone: 'bad', text: `${fr ? 'Signal perdu' : 'Signal lost'} : ${names(lost)}` };
+  const searching = m.tiles.filter((t) => t.state === 'searching');
+  if (searching.length) return { tone: 'info', text: `${fr ? 'Recherche' : 'Searching'} : ${names(searching)}` };
+  if (m.powerSource === 'simulator') return { tone: 'info', text: fr ? 'Simulateur en marche : associe tes vrais capteurs.' : 'Simulator running: pair your real sensors.' };
+  return { tone: 'ok', text: fr ? 'Connectés. Associer, reconnecter, voir l’état.' : 'Connected. Pair, reconnect, check status.' };
+}
+
 /** Faut-il sauter l'écran ? Seulement si le joueur l'a demandé et que tout ce qui est associé répond. */
 export function skipStartCheck(model: CheckModel, dontShowWhenReady: boolean): boolean {
   return dontShowWhenReady && model.allConnected;
@@ -208,6 +220,11 @@ interface Texts {
   connection: string;
   pairFailed: string;
   ready: string;
+  /** Écran ouvert depuis la pause d'une sortie. */
+  rideTitle: string;
+  rideSub: string;
+  rideGo: string;
+  rideBack: string;
 }
 
 const TEXTS: Record<'fr' | 'en', Texts> = {
@@ -233,6 +250,10 @@ const TEXTS: Record<'fr' | 'en', Texts> = {
     connection: 'Connexion',
     pairFailed: 'Association annulée ou impossible. Réessaie.',
     ready: 'Sortie prête',
+    rideTitle: 'Capteurs',
+    rideSub: 'La sortie reste en pause pendant que tu associes ou reconnectes tes capteurs.',
+    rideGo: 'Reprendre la sortie',
+    rideBack: 'Retour à la pause',
   },
   en: {
     title: 'Ready to ride?',
@@ -256,6 +277,10 @@ const TEXTS: Record<'fr' | 'en', Texts> = {
     connection: 'Connection',
     pairFailed: 'Pairing cancelled or failed. Try again.',
     ready: 'Ride ready',
+    rideTitle: 'Sensors',
+    rideSub: 'The ride stays paused while you pair or reconnect your sensors.',
+    rideGo: 'Resume the ride',
+    rideBack: 'Back to pause',
   },
 };
 
@@ -271,6 +296,26 @@ export interface StartCheckOptions {
    * Reçoit « l'écran est-il fermé ? » ; renvoie une URL d'image (libérée à la fermeture), ou null.
    */
   portrait?: (closed: () => boolean) => Promise<string | null>;
+  /**
+   * Ouvert depuis la pause d'une sortie déjà lancée : rien à charger, pas de case « ne plus afficher » ;
+   * « Retour à la pause » (et Échap) referme l'écran par `onLeave`, le bouton jaune reprend la sortie (`confirmed`).
+   */
+  inRide?: boolean;
+}
+
+/** Écran de départ ouvert (pas celui de la pause), pour le bouton « C'est parti » du compagnon. */
+let openCheck: { ready(): boolean; go(): void } | null = null;
+
+/** L'écran « Prêt à rouler ? » attend la validation du joueur et la sortie peut partir (compagnon : bouton montré). */
+export function checkAwaitingStart(): boolean {
+  return !!openCheck?.ready();
+}
+
+/** Valide l'écran « Prêt à rouler ? » (commande du compagnon). Faux s'il n'est pas ouvert ou pas prêt. */
+export function confirmCheck(): boolean {
+  if (!openCheck?.ready()) return false;
+  openCheck.go();
+  return true;
 }
 
 export interface StartCheckHandle {
@@ -285,14 +330,17 @@ export interface StartCheckHandle {
 export function openStartCheck(parent: HTMLElement, o: StartCheckOptions): StartCheckHandle {
   const T = TEXTS[o.fr ? 'fr' : 'en'];
   const panel = o.panel;
+  const inRide = !!o.inRide;
   const el = document.createElement('div');
   el.className = 'sc';
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-modal', 'true');
-  el.setAttribute('aria-label', T.title);
+  if (inRide) el.classList.add('sc-in-ride');
+  el.setAttribute('aria-label', inRide ? T.rideTitle : T.title);
   const transports = panel.transports();
   let transport = transports.find((t) => t.id === readPref(TRANSPORT_KEY))?.id ?? transports[0]?.id ?? '';
-  let loaded = false;
+  // En sortie, tout est déjà chargé : seule la source de puissance décide du bouton jaune.
+  let loaded = inRide;
   let closed = false;
   let busy: CheckRole | null = null;
   let failed: CheckRole | null = null;
@@ -301,7 +349,7 @@ export function openStartCheck(parent: HTMLElement, o: StartCheckOptions): Start
 
   el.innerHTML = `<div class="sc-box">
     <header class="sc-head">
-      <div><h1>${T.title}</h1><p>${T.sub}</p></div>
+      <div><h1>${inRide ? T.rideTitle : T.title}</h1><p>${inRide ? T.rideSub : T.sub}</p></div>
       ${transports.length > 1 ? `<div class="sc-transport" role="radiogroup" aria-label="${T.connection}">${transports.map((t) => `<button type="button" role="radio" data-transport="${esc(t.id)}">${esc(t.label)}</button>`).join('')}</div>` : ''}
     </header>
     <div class="sc-main">
@@ -310,12 +358,12 @@ export function openStartCheck(parent: HTMLElement, o: StartCheckOptions): Start
     </div>
     <p class="sc-msg" role="status" aria-live="polite"></p>
     <footer class="sc-foot">
-      <div class="sc-load"><div class="sc-bar"><i></i></div><span class="sc-step"></span></div>
-      <label class="sc-skip"><input type="checkbox" ${startCheckSkipPref() ? 'checked' : ''}/> <span>${T.skip}</span></label>
+      ${inRide ? '' : `<div class="sc-load"><div class="sc-bar"><i></i></div><span class="sc-step"></span></div>
+      <label class="sc-skip"><input type="checkbox" ${startCheckSkipPref() ? 'checked' : ''}/> <span>${T.skip}</span></label>`}
       <div class="sc-btns">
-        <button type="button" class="sc-btn" data-act="leave">${T.leave}</button>
+        <button type="button" class="sc-btn" data-act="leave">${inRide ? T.rideBack : T.leave}</button>
         <button type="button" class="sc-btn" data-act="sim" hidden>${T.useSim}</button>
-        <button type="button" class="sc-btn sc-go" data-act="go" disabled>${T.go}</button>
+        <button type="button" class="sc-btn sc-go" data-act="go" disabled>${inRide ? T.rideGo : T.go}</button>
       </div>
     </footer>
   </div>`;
@@ -324,8 +372,8 @@ export function openStartCheck(parent: HTMLElement, o: StartCheckOptions): Start
   const msg = el.querySelector('.sc-msg') as HTMLElement;
   const goBtn = el.querySelector('[data-act="go"]') as HTMLButtonElement;
   const simBtn = el.querySelector('[data-act="sim"]') as HTMLButtonElement;
-  const bar = el.querySelector('.sc-bar i') as HTMLElement;
-  const step = el.querySelector('.sc-step') as HTMLElement;
+  const bar = el.querySelector<HTMLElement>('.sc-bar i');
+  const step = el.querySelector<HTMLElement>('.sc-step');
   // Portrait du coureur : la place est gardée (pas de saut des blocs), l'image apparaît en fondu quand elle est prête.
   let portraitUrl: string | null = null;
   if (o.portrait) {
@@ -405,6 +453,7 @@ export function openStartCheck(parent: HTMLElement, o: StartCheckOptions): Start
     observer?.disconnect();
     document.removeEventListener('keydown', onKey, true);
     if (portraitUrl) URL.revokeObjectURL(portraitUrl);
+    if (openCheck === self) openCheck = null;
     el.remove();
   };
   const go = (): void => {
@@ -412,11 +461,21 @@ export function openStartCheck(parent: HTMLElement, o: StartCheckOptions): Start
     close();
     resolve();
   };
+  const self = { ready: () => !closed && model().canStart, go };
+  if (!inRide) openCheck = self;
   const onKey = (e: KeyboardEvent): void => {
     if (closed) return;
     // L'écran garde le clavier : les raccourcis du jeu ne doivent pas agir derrière lui.
     const t = e.target as HTMLElement | null;
     const onControl = !!t && el.contains(t) && (t.tagName === 'BUTTON' || t.tagName === 'INPUT');
+    // En sortie, Échap revient à la pause (sans reprendre).
+    if (inRide && e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      close();
+      o.onLeave();
+      return;
+    }
     if (e.key === 'Enter' && !(onControl && t !== goBtn && (t as HTMLElement).tagName === 'BUTTON')) {
       e.preventDefault();
       e.stopPropagation();
@@ -442,6 +501,8 @@ export function openStartCheck(parent: HTMLElement, o: StartCheckOptions): Start
       const act = actBtn.dataset.act;
       if (act === 'go') go();
       else if (act === 'sim') {
+        // Le simulateur prend le relais : l'échec d'une association précédente n'a plus lieu d'être affiché.
+        failed = null;
         panel.useSimulator(true);
         draw();
       } else if (act === 'leave') {
@@ -473,22 +534,22 @@ export function openStartCheck(parent: HTMLElement, o: StartCheckOptions): Start
         draw();
       });
   });
-  (el.querySelector('.sc-skip input') as HTMLInputElement).addEventListener('change', (e) => writePref(PREF_KEY, (e.target as HTMLInputElement).checked ? '1' : '0'));
+  el.querySelector<HTMLInputElement>('.sc-skip input')?.addEventListener('change', (e) => writePref(PREF_KEY, (e.target as HTMLInputElement).checked ? '1' : '0'));
 
   // Avancement repris de l'écran d'attente de la sortie (barre et étape) ; son retrait marque la fin du chargement.
   const syncLoad = (): void => {
     const src = o.loading;
     if (!src) return;
     const w = src.querySelector<HTMLElement>('.world-wait-bar i')?.style.width;
-    if (w) bar.style.width = w;
+    if (w && bar) bar.style.width = w;
     const label = src.querySelector<HTMLElement>('.world-wait-box > span')?.textContent ?? '';
-    if (label && step.textContent !== label) step.textContent = label;
+    if (label && step && step.textContent !== label) step.textContent = label;
   };
   const markLoaded = (): void => {
     if (loaded) return;
     loaded = true;
-    bar.style.width = '100%';
-    step.textContent = T.ready;
+    if (bar) bar.style.width = '100%';
+    if (step) step.textContent = T.ready;
     el.classList.add('is-loaded');
     draw();
   };

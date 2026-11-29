@@ -174,13 +174,14 @@ function updateScene(tab: Tab): void {
   const el = $('scene');
   if (!el) return;
   const st = S.st;
-  const start = inRide() && st?.awaitingStart;
+  // « Prêt à rouler ? » s'affiche avant que la sortie n'envoie ses compteurs : le bouton y est montré dès l'accueil.
+  const start = (inRide() || st?.awaitingStart === 'ride') && st?.awaitingStart;
   const paused = inRide() && st?.phase === 'paused' && (tab === 'dash' || tab === 'map');
   el.hidden = !start && !paused;
   setHtml(
     el,
     start
-      ? `<button class="btn go" data-cmd="start-race">${icon('flag')}${esc(start === 'tt' ? t.startTt : t.startRace)}</button>`
+      ? `<button class="btn go" data-cmd="start-race">${icon(start === 'ride' ? 'play' : 'flag')}${esc(start === 'tt' ? t.startTt : start === 'ride' ? t.startRide : t.startRace)}</button>`
       : paused
         ? `<span>${esc(t.paused)}</span><button class="btn go" data-cmd="pause">${icon('play')}${esc(t.resume)}</button>`
         : '',
@@ -196,11 +197,12 @@ function robertWait(): string {
 }
 
 const gameUp = (): boolean => S.conn === 'connected' && S.presence.game && !!S.st;
-const waitKey = (): string => `${S.conn}${gameUp()}`;
+const waitKey = (): string => `${S.conn}${gameUp()}${S.st?.awaitingStart ?? ''}`;
 
 function waitHtml(): string {
   const state = S.conn === 'connected' ? 'ok' : S.conn === 'down' ? 'bad' : 'warn';
   const word = S.conn === 'connected' ? t.linkOk : S.conn === 'down' ? t.linkDown : t.linkWait;
-  const [title, text] = S.conn !== 'connected' ? [t.waitConnTitle, S.conn === 'down' ? t.serverDown : t.connecting] : gameUp() ? [t.waitMenuTitle, t.menu] : [t.waitGameTitle, t.waitingGame];
-  return `<section class="wait">${robertWait()}<h1>${esc(title)}</h1><p>${esc(text)}</p><span class="pill ${state}"><i></i>${esc(word)}</span></section>`;
+  const [title, text] = S.conn !== 'connected' ? [t.waitConnTitle, S.conn === 'down' ? t.serverDown : t.connecting] : gameUp() ? (S.st?.awaitingStart === 'ride' ? [t.readyTitle, t.readyText] : [t.waitMenuTitle, t.menu]) : [t.waitGameTitle, t.waitingGame];
+  // Bouton de départ affiché en bas : Robert et le texte remontent au-dessus de lui.
+  return `<section class="wait${S.st?.awaitingStart ? ' has-go' : ''}">${robertWait()}<h1>${esc(title)}</h1><p>${esc(text)}</p><span class="pill ${state}"><i></i>${esc(word)}</span></section>`;
 }

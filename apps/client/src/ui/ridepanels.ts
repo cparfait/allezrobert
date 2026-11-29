@@ -14,6 +14,7 @@ import type { QualityLevel } from '../engine/quality.ts';
 import { saveExport } from '../platform/desktop.ts';
 import { exportSaved } from './desktopUi.ts';
 import { activityTitle } from '../game/virtualRide.ts';
+import { ICONS } from './startCheck.ts';
 import './blocks.css';
 
 /** Construit le fichier FIT de la sortie (positions GPS reconstruites depuis le repère monde). */
@@ -88,6 +89,8 @@ export interface PauseCallbacks {
   roomId?: string;
   /** Affiche le QR code de l'appli compagnon. */
   onCompanion?(): void;
+  /** Capteurs : ouvre leur écran (associer, reconnecter) sans quitter la sortie ; `summary` dit leur état du moment. */
+  sensors?: { onOpen(): void; summary: { tone: 'ok' | 'info' | 'bad'; text: string } };
   /** Graphismes : préréglage (appliqué à la prochaine sortie) et effets d'image (tout de suite). */
   graphics?: PauseGraphics;
   /** Panneaux affichés en sortie : blocs masqués (HUD_BLOCKS) et bascule, appliquée tout de suite. */
@@ -182,9 +185,10 @@ export function showPause(root: HTMLElement, cb: PauseCallbacks): void {
   const keys = fr ? '<kbd>Espace</kbd> ou <kbd>Échap</kbd>' : '<kbd>Space</kbd> or <kbd>Esc</kbd>';
   root.innerHTML = `<div class="pause-overlay"><div class="pause-card pz">
     <header class="pz-head"><h2 class="ab-title">${t('pause')}</h2><p class="ab-sub">${fr ? 'Le chrono et la distance attendent ton retour.' : 'Time and distance wait for you.'}</p></header>
-    <div class="ab-grid ${cb.onCompanion ? '' : 'ab-grid-2'} pz-actions">
+    <div class="ab-grid ${['ab-grid-2', '', 'ab-grid-4'][(cb.onCompanion ? 1 : 0) + (cb.sensors ? 1 : 0)]} pz-actions">
       <button type="button" class="ab-tile pz-act pz-go" id="p-resume"><span class="ab-ico">${ico('<path d="M8 5.5v13l11-6.5z" fill="currentColor"/>')}</span><span class="ab-name">${t('resume')}</span><span class="ab-detail">${keys}</span></button>
       <button type="button" class="ab-tile pz-act pz-quit" id="p-finish"><span class="ab-ico">${ico('<path d="M6 21V4"/><path d="M6 4h11l-2.2 4L17 12H6"/>')}</span><span class="ab-name">${cb.finishLabel ?? t('finish')}</span><span class="ab-detail">${fr ? 'Arrête la sortie et affiche le bilan.' : 'Ends the ride and shows the summary.'}</span></button>
+      ${cb.sensors ? `<button type="button" class="ab-tile pz-act is-${cb.sensors.summary.tone}" id="p-sensors"><span class="ab-ico">${ICONS.trainer}</span><span class="ab-name">${fr ? 'Capteurs' : 'Sensors'}</span><span class="ab-detail">${cb.sensors.summary.text}</span></button>` : ''}
       ${cb.onCompanion ? `<button type="button" class="ab-tile pz-act" id="p-companion"><span class="ab-ico">${phoneIcon(46)}</span><span class="ab-name">${fr ? 'Appli compagnon' : 'Companion app'}</span><span class="ab-detail">${fr ? 'Affiche le code à scanner avec le téléphone.' : 'Shows the code to scan with your phone.'}</span></button>` : ''}
     </div>
     <div id="p-friends"></div>
@@ -243,6 +247,8 @@ export function showPause(root: HTMLElement, cb: PauseCallbacks): void {
       finishBtn.classList.remove('pz-armed');
     }, 4000);
   };
+  const sensorsBtn = root.querySelector<HTMLElement>('#p-sensors');
+  if (sensorsBtn && cb.sensors) sensorsBtn.onclick = cb.sensors.onOpen;
   const cmp = root.querySelector<HTMLElement>('#p-companion');
   if (cmp && cb.onCompanion) cmp.onclick = cb.onCompanion;
   if (cb.roomId) void renderRideInvite(root.querySelector('#p-friends') as HTMLElement, cb.roomId);

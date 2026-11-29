@@ -49,6 +49,7 @@ useMic(mic);
 
 function onState(st: PairState): void {
   const before = S.st?.phase;
+  const startBefore = S.st?.awaitingStart;
   S.st = st;
   S.stAt = Date.now();
   mic.sync(st.phase === 'menu' ? undefined : st.voice);
@@ -60,6 +61,16 @@ function onState(st: PairState): void {
       renderPanel();
     }
     syncInstall();
+  }
+  // Départ à donner (« Prêt à rouler ? », course, chrono) : le téléphone revient de lui-même sur l'accueil, où est le
+  // bouton, panneaux refermés et petite vibration ; pas besoin de descendre du vélo pour chercher le bon écran.
+  if (st.awaitingStart && st.awaitingStart !== startBefore) {
+    S.tab = 'dash';
+    if (S.panel) {
+      S.panel = null;
+      renderPanel();
+    }
+    haptic([30, 40, 30]);
   }
   refresh();
 }

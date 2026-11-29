@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { skipStartCheck, startCheckModel, startCheckWanted, type CheckDevice, type CheckInput, type CheckRole } from '../src/ui/startCheck.ts';
+import { sensorsSummary, skipStartCheck, startCheckModel, startCheckWanted, type CheckDevice, type CheckInput, type CheckRole } from '../src/ui/startCheck.ts';
 
 const dev = (id: string, roles: CheckRole[], over: Partial<CheckDevice> = {}): CheckDevice => ({ id, name: id.toUpperCase(), roleIds: roles, ok: true, raw: 'connected', ...over });
 const sim = (id: string, roles: CheckRole[]): CheckDevice => dev(id, roles, { simulated: true });
@@ -129,5 +129,26 @@ describe('écran de départ : quand il ne s’affiche pas', () => {
     const base = { autostart: false, nointro: false, guest: false, tutorial: false, joining: false };
     expect(startCheckWanted(base)).toBe(true);
     for (const k of Object.keys(base) as Array<keyof typeof base>) expect(startCheckWanted({ ...base, [k]: true })).toBe(false);
+  });
+});
+
+describe('pause : résumé du bloc « Capteurs »', () => {
+  it('rien d’associé : bloc en rouge, il faut une source de puissance', () => {
+    expect(sensorsSummary(startCheckModel(input({})), true)).toMatchObject({ tone: 'bad', text: expect.stringContaining('source de puissance') });
+  });
+
+  it('home trainer perdu : bloc en rouge, nommé', () => {
+    const m = startCheckModel(input({ simulatorOn: true, devices: [dev('kickr', ['trainer'], { ok: false, raw: 'disconnected', canReconnect: true }), sim('sim', ['trainer', 'power'])] }));
+    expect(sensorsSummary(m, true)).toEqual({ tone: 'bad', text: 'Signal perdu : Home trainer' });
+  });
+
+  it('simulateur seul : bloc en bleu, invite à associer les vrais capteurs', () => {
+    const m = startCheckModel(input({ simulatorOn: true, devices: [sim('sim', ['trainer', 'power'])] }));
+    expect(sensorsSummary(m, false).tone).toBe('info');
+  });
+
+  it('home trainer connecté : bloc en vert', () => {
+    const m = startCheckModel(input({ devices: [dev('kickr', ['trainer'])], live: { powerFrom: 'trainer', powerName: 'KICKR', watts: 200 } }));
+    expect(sensorsSummary(m, true).tone).toBe('ok');
   });
 });

@@ -133,7 +133,7 @@ import { Multiplayer } from './game/multiplayer.ts';
 import { VoiceChat, fetchVoiceConfig } from './game/voice.ts';
 import { RideRoomUi } from './game/rideroom.ts';
 import { riderPortrait, warmRiderPortrait } from './ui/startRider.ts';
-import { openStartCheck, skipStartCheck, startCheckModel, startCheckSkipPref, startCheckWanted, type CheckDevice, type StartCheckHandle } from './ui/startCheck.ts';
+import { checkAwaitingStart, confirmCheck, openStartCheck, sensorsSummary, skipStartCheck, startCheckModel, startCheckSkipPref, startCheckWanted, type CheckDevice, type StartCheckHandle } from './ui/startCheck.ts';
 import { PlaceFinder } from './game/place.ts';
 import { buildPlaceIndex, searchPlaces, type PlaceIndex } from './game/placeSearch.ts';
 import { TILES_BASE, installedPacks, keepStorage, openGraphReady } from './world/packs.ts';
@@ -624,8 +624,12 @@ async function boot(): Promise<void> {
   // dans les Réglages et proposé au lancement d'une sortie.
   companion.connect();
   companionQr();
-  companion.provider = () => ({ phase: 'menu', music: companionMusic() });
-  companion.onCommand = (c) => void companionMusicCommand(c);
+  // « Prêt à rouler ? » : le téléphone montre « C'est parti » dès que la sortie peut partir (pas besoin de descendre du vélo).
+  companion.provider = () => ({ phase: 'menu', music: companionMusic(), ...(checkAwaitingStart() ? { awaitingStart: 'ride' as const } : {}) });
+  companion.onCommand = (c) => {
+    if (c.kind === 'startRace') confirmCheck();
+    else void companionMusicCommand(c);
+  };
   const devices = createDeviceLayer();
   devicePanel = devices.panel;
   // Menus (hors sortie) : manette, boutons du cintre et télécommande naviguent dans l'écran ouvert.
@@ -2263,6 +2267,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     // Second clic pendant l'attente de l'enregistrement.
     if (disposed) return;
     disposed = true;
+    sensorsCheck?.close();
     v3?.dispose();
     engine.renderer.setAnimationLoop(null);
     const raceHtml = room?.summaryHtml() ?? '';
@@ -2610,45 +2615,86 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
   let pauseOpen = false;
   /** Dernier freinage avant virage signalé (ms). */
   let lastBrakeT = -Infinity;
+  /** Écran des capteurs ouvert depuis la pause (mêmes blocs que « Prêt à rouler ? »). */
+  let sensorsCheck: StartCheckHandle | null = null;
+  /**
+   * Capteurs depuis la pause : associer, reconnecter, passer au simulateur sans quitter la sortie (la source de la sortie
+   * lit le même gestionnaire d'appareils, un capteur associé ici sert aussitôt). Invité : pas de capteurs, pas de bloc.
+   * En course ou en groupe, la pause n'arrête que soi : l'écran marche pareil, les autres continuent.
+   */
+  const sensorsOption = (): { onOpen(): void; summary: { tone: 'ok' | 'info' | 'bad'; text: string } } | undefined => {
+    const panel = devicePanel;
+    if (!panel || s.guest) return undefined;
+    const model = startCheckModel({ devices: panel.list() as CheckDevice[], live: panel.live?.(), simulatorOn: panel.simulatorOn(), loaded: true });
+    return {
+      summary: sensorsSummary(model, getLang() === 'fr'),
+      onOpen: () => {
+        sensorsCheck?.close();
+        const check = openStartCheck(document.body, {
+          panel,
+          fr: getLang() === 'fr',
+          inRide: true,
+          // « Retour à la pause » : la pause est redessinée, avec l'état des capteurs à jour.
+          onLeave: () => {
+            if (sensorsCheck === check) sensorsCheck = null;
+            if (pauseOpen && !disposed) showPauseScreen();
+          },
+        });
+        sensorsCheck = check;
+        // Bouton jaune : la sortie reprend tout de suite avec les capteurs associés.
+        void check.confirmed.then(() => {
+          if (sensorsCheck === check) sensorsCheck = null;
+          if (pauseOpen && !disposed) togglePause();
+        });
+      },
+    };
+  };
+  const showPauseScreen = () => {
+    const sensors = sensorsOption();
+    // En pleine course, « Terminer » = abandonner (classé DNF).
+    showPause(ui, {
+      onResume: togglePause,
+      onFinish: finish,
+      onCompanion: () => companionQr().show(),
+      ...(sensors ? { sensors } : {}),
+      graphics: {
+        level: s.quality,
+        current: engine.quality.level,
+        onLevel: (l) => {
+          s.quality = l;
+          localStorage.setItem('ar.quality', l);
+          saveSettings(s);
+        },
+        effects: { ao: engine.quality.ao, bloom: engine.quality.bloom, taa: engine.quality.taa },
+        onEffect: (k) => engine.rebuildPipeline({ ...engine.quality, [k]: !engine.quality[k] }),
+      },
+      // Panneaux montrés pendant la sortie : bascule immédiate, gardée dans les réglages (comme les boutons des panneaux).
+      display: {
+        hidden: s.hudHidden ?? [],
+        onToggle: (ids, shown) => {
+          const cur = new Set(s.hudHidden ?? []);
+          for (const id of ids) {
+            if (shown) cur.delete(id);
+            else cur.add(id);
+          }
+          s.hudHidden = [...cur];
+          saveSettings(s);
+          hud.setHidden(s.hudHidden);
+        },
+        ...(ghost.hasBest || friendGhost ? { ghost: { shown: s.showGhost !== false, onToggle: (on: boolean) => setGhostShown(on) } } : {}),
+      },
+      ...(mp?.net.roomId ? { roomId: mp.net.roomId } : {}),
+      ...(room?.racing ? { finishLabel: getLang() === 'fr' ? 'Abandonner la course' : 'Abandon the race' } : {}),
+    });
+  };
   const togglePause = () => {
     ride.paused = !ride.paused;
     pauseOpen = ride.paused;
-    // En pleine course, « Terminer » = abandonner (classé DNF).
-    if (ride.paused)
-      showPause(ui, {
-        onResume: togglePause,
-        onFinish: finish,
-        onCompanion: () => companionQr().show(),
-        graphics: {
-          level: s.quality,
-          current: engine.quality.level,
-          onLevel: (l) => {
-            s.quality = l;
-            localStorage.setItem('ar.quality', l);
-            saveSettings(s);
-          },
-          effects: { ao: engine.quality.ao, bloom: engine.quality.bloom, taa: engine.quality.taa },
-          onEffect: (k) => engine.rebuildPipeline({ ...engine.quality, [k]: !engine.quality[k] }),
-        },
-        // Panneaux montrés pendant la sortie : bascule immédiate, gardée dans les réglages (comme les boutons des panneaux).
-        display: {
-          hidden: s.hudHidden ?? [],
-          onToggle: (ids, shown) => {
-            const cur = new Set(s.hudHidden ?? []);
-            for (const id of ids) {
-              if (shown) cur.delete(id);
-              else cur.add(id);
-            }
-            s.hudHidden = [...cur];
-            saveSettings(s);
-            hud.setHidden(s.hudHidden);
-          },
-          ...(ghost.hasBest || friendGhost ? { ghost: { shown: s.showGhost !== false, onToggle: (on: boolean) => setGhostShown(on) } } : {}),
-        },
-        ...(mp?.net.roomId ? { roomId: mp.net.roomId } : {}),
-        ...(room?.racing ? { finishLabel: getLang() === 'fr' ? 'Abandonner la course' : 'Abandon the race' } : {}),
-      });
+    if (ride.paused) showPauseScreen();
     else {
+      // Reprise par une autre voie (cintre, compagnon) pendant que l'écran des capteurs est ouvert : il se referme.
+      sensorsCheck?.close();
+      sensorsCheck = null;
       ui.innerHTML = '';
       if (challengeEndDue) {
         challengeEndDue = false;
@@ -3759,7 +3805,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     const wNext = w && workout ? workout.workout.steps[w.stepIndex + 1] : undefined;
     return {
       phase: pauseOpen ? 'paused' : 'ride',
-      ...(awaitedStart() ? { awaitingStart: awaitedStart()! } : {}),
+      ...(awaitedStart() ? { awaitingStart: awaitedStart()! } : checkAwaitingStart() ? { awaitingStart: 'ride' as const } : {}),
       routeName: track.route.name,
       ...(nav ? { road: nav.roadName(d), open: true } : {}),
       multiplayer: !!mp,
@@ -3933,7 +3979,8 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
         teamAttack();
         break;
       case 'startRace':
-        triggerStart();
+        // Écran « Prêt à rouler ? » encore ouvert : « C'est parti » le valide ; sinon, départ de la course attendu.
+        if (!confirmCheck()) triggerStart();
         break;
       case 'teamPull':
         teamPull();
