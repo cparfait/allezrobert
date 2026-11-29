@@ -1,6 +1,5 @@
 import { stravaCompatibleHtml } from './stravaLink.ts';
 import { phoneIcon } from './companionQr.ts';
-import { encodeActivity, buildActivity } from '@allezrobert/fit';
 import { worldToWgs84, type ActivityRecord, type RideKind } from '@allezrobert/shared';
 import { t, getLang } from '../i18n/index.ts';
 import type { SummaryVideoPanel } from './summaryvideo.ts';
@@ -17,28 +16,7 @@ import { activityTitle } from '../game/virtualRide.ts';
 import { ICONS } from './startCheck.ts';
 import './blocks.css';
 
-/** Construit le fichier FIT de la sortie (positions GPS reconstruites depuis le repère monde). */
-/** FIT de la sortie : une `RideSession` ou un brouillon relu (départ, mesures, tours). */
-export function rideToFit(ride: Pick<RideSession, 'startT' | 'records' | 'lapTimes'>, opts: { name: string; massKg: number; ftp: number; originL93?: { x: number; y: number }; skipStrava: boolean }): Uint8Array {
-  const records: ActivityRecord[] = ride.records.map((r) => {
-    const rec = r as ActivityRecord & { x?: number; z?: number };
-    const out: ActivityRecord = { ...rec };
-    delete (out as { x?: number }).x;
-    delete (out as { z?: number }).z;
-    if (opts.originL93 && rec.x !== undefined && rec.z !== undefined) {
-      const g = worldToWgs84(rec.x, rec.z, opts.originL93);
-      out.lat = g.lat;
-      out.lon = g.lon;
-    }
-    return out;
-  });
-  const activity = buildActivity(
-    { id: `ar-${ride.startT}`, name: activityTitle(opts.name, opts.originL93), subSport: 'virtualActivity', deviceName: 'Allez Robert !', riderMassKg: opts.massKg, ftpWatts: opts.ftp, skipStrava: opts.skipStrava, startT: ride.startT },
-    records,
-    ride.lapTimes,
-  );
-  return encodeActivity(activity, { productName: 'Allez Robert !' });
-}
+export { rideToFit, rideActivity } from '../game/rideFit.ts';
 
 /** Trace GPX 1.1 de la sortie (positions, altitude, temps ; puissance, FC et cadence en extensions). */
 export function rideToGpx(ride: RideSession, opts: { name: string; originL93?: { x: number; y: number } }): Uint8Array {

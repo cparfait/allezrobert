@@ -1413,7 +1413,8 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
   const endWarmup = () => {
     warmup = null;
     warmupSkip = false;
-    ride.inPlace = false;
+    // Heure de départ recalée maintenant : le FIT et Strava commencent au vrai départ, pas à l'échauffement.
+    ride.leaveWarmup();
     ride.ergTarget = null;
     hud.setWorkout(null);
     window.removeEventListener('keydown', onWarmupKey);

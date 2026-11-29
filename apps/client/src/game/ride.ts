@@ -117,6 +117,14 @@ export class RideSession {
   inPlace = false;
   /** Temps passé à s'échauffer sur place (s), hors sortie. */
   warmupS = 0;
+  /**
+   * Mesures de l'échauffement (1 Hz), à part de `records` : hors statistiques du jeu, écrites dans le FIT comme premier
+   * tour (ui/ridepanels.ts) pour que Strava ou intervals.icu comptent l'effort. Distance virtuelle, comme sur des rouleaux.
+   */
+  readonly warmupRecords: ActivityRecord[] = [];
+  private warmupClock0: number | null = null;
+  private warmupAcc = 0;
+  private warmupDistM = 0;
   elapsedS = 0;
   elevationGainM = 0;
   gradePercent = 0;
@@ -158,7 +166,24 @@ export class RideSession {
   readonly smoothedPower = new PowerSmoother(0.5);
   lap = 1;
   readonly records: ActivityRecord[] = [];
-  readonly startT = Date.now();
+  private startMs = Date.now();
+  /** Heure de départ de la sortie (ms) : FIT, historique, Strava ; recalée à la fin d'un échauffement sur place. */
+  get startT(): number {
+    return this.startMs;
+  }
+
+  /**
+   * Fin de l'échauffement sur place : le coureur s'élance et l'heure de départ de la sortie devient maintenant,
+   * pour que le FIT (et Strava) ne commence pas au début de l'échauffement. Rien n'a été enregistré pendant
+   * l'échauffement ; si des mesures existent déjà, l'heure de départ ne bouge pas.
+   */
+  leaveWarmup(nowMs = Date.now()): void {
+    this.inPlace = false;
+    if (this.records.length || this.elapsedS > 0) return;
+    // Après la dernière mesure d'échauffement : les tours du FIT se suivent sans chevauchement.
+    const lastWarm = this.warmupRecords.at(-1)?.t;
+    this.startMs = lastWarm !== undefined ? Math.max(nowMs, lastWarm + 1) : nowMs;
+  }
   segment: SegmentEffort | null = null;
   readonly segmentResults: SegmentResult[] = [];
   /** Photos automatiques au sommet des côtes (data URL JPEG), pour l'image de partage et la vidéo résumé. */
@@ -490,8 +515,17 @@ export class RideSession {
     // Ventilateur : consigne calculée par la source selon le mode choisi (vitesse, FC, pente, manuel).
     source.updateFan?.({ speedKmh: this.state.speedMs * 3.6, gradePercent: s.grade, ...(this.inputs.hr !== undefined ? { heartRateBpm: this.inputs.hr } : {}) });
 
-    // Échauffement sur place : rien n'est compté ni enregistré.
-    if (this.inPlace) return;
+    // Échauffement sur place : rien n'est compté dans la sortie ; les mesures vont à part (premier tour du FIT).
+    if (this.inPlace) {
+      this.warmupClock0 ??= Date.now() - (this.warmupS - dt) * 1000;
+      this.warmupDistM += this.state.speedMs * dt;
+      this.warmupAcc += dt;
+      if (this.warmupAcc >= 1) {
+        this.warmupAcc -= 1;
+        this.warmupRecords.push(this.sampleRecord(this.warmupClock0 + this.warmupS * 1000, this.warmupDistM, 0, s));
+      }
+      return;
+    }
     this.updateSegments(now);
 
     // Enregistrement 1 Hz.
@@ -501,22 +535,28 @@ export class RideSession {
       this.np.add(this.inputs.watts);
       const i = this.inputs;
       if (i.cadenceSimulated) this.simulatedS++;
-      this.records.push({
-        t: now,
-        distanceM: this.state.distM - (this.opts.startDistM ?? 0),
-        speedMs: this.state.speedMs,
-        altitudeM: s.y,
-        watts: Math.round(i.watts),
-        cadence: Math.round(i.cadence),
-        ...(i.hr !== undefined ? { hr: Math.round(i.hr) } : {}),
-        ...(i.balanceLeft !== undefined ? { balanceLeft: i.balanceLeft } : {}),
-        ...(i.teLeft !== undefined ? { teLeft: i.teLeft, teRight: i.teRight } : {}),
-        ...(i.psLeft !== undefined ? { psLeft: i.psLeft, psRight: i.psRight } : {}),
-        gradePercent: grade,
-        x: s.x,
-        z: s.z,
-      } as ActivityRecord & { x: number; z: number });
+      this.records.push(this.sampleRecord(now, this.state.distM - (this.opts.startDistM ?? 0), grade, s));
     }
+  }
+
+  /** Mesure enregistrée à l'instant `t` (sortie ou échauffement). */
+  private sampleRecord(t: number, distanceM: number, grade: number, s: { x: number; z: number; y: number }): ActivityRecord & { x: number; z: number } {
+    const i = this.inputs;
+    return {
+      t,
+      distanceM,
+      speedMs: this.state.speedMs,
+      altitudeM: s.y,
+      watts: Math.round(i.watts),
+      cadence: Math.round(i.cadence),
+      ...(i.hr !== undefined ? { hr: Math.round(i.hr) } : {}),
+      ...(i.balanceLeft !== undefined ? { balanceLeft: i.balanceLeft } : {}),
+      ...(i.teLeft !== undefined ? { teLeft: i.teLeft, teRight: i.teRight } : {}),
+      ...(i.psLeft !== undefined ? { psLeft: i.psLeft, psRight: i.psRight } : {}),
+      gradePercent: grade,
+      x: s.x,
+      z: s.z,
+    } as ActivityRecord & { x: number; z: number };
   }
 
   /**
