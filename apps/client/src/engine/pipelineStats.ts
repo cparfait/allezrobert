@@ -20,6 +20,9 @@ export const pipelineStats = {
 };
 
 /** Branche les compteurs sur le device WebGPU (sans effet sur le rendu). */
+// Développement : compteurs lisibles par les bancs de mesure (window.__pipelineStats).
+if (import.meta.env.DEV) (globalThis as { __pipelineStats?: typeof pipelineStats }).__pipelineStats = pipelineStats;
+
 export function instrumentDevice(device: GPUDevice): void {
   // Méthodes du prototype relues à chaque appel : les outils de mesure qui l'enveloppent restent branchés.
   const proto = Object.getPrototypeOf(device) as GPUDevice;

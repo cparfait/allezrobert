@@ -129,6 +129,8 @@ export class PerfOverlay {
     if (other >= 5) items.push(`autre ${Math.round(other)}`);
     this.spikes.unshift({ at: performance.now(), text: `${Math.round(dt)} ms : ${items.join(' · ')}` });
     this.spikes.length = Math.min(this.spikes.length, 5);
+    // Développement : toutes les saccades gardées pour les mesures (window.__perfSpikes).
+    if (import.meta.env.DEV) ((globalThis as { __perfSpikes?: string[] }).__perfSpikes ??= []).push(`${Math.round(performance.now())} ${this.spikes[0]!.text}`);
   }
 
   /** Appelé après chaque image rendue (`dt` : ms depuis l'image précédente, 0 la première fois ; `renderCpuMs` : temps passé côté processeur à préparer et soumettre le rendu). */

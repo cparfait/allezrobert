@@ -3636,16 +3636,11 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
   // Laisse l'écran d'attente se peindre, puis fait les premières images (lentes) derrière lui : la première
   // compile la passe de scène, les suivantes les ombres (redessinées une image sur deux) et le post-traitement.
   await new Promise<void>((r) => setTimeout(r, 50));
-  // Tout est dessiné, hors du champ compris : les ombres (végétation, banderoles) se compilent ici et non en roulant.
-  for (let i = 0; i < 4; i++) engine.renderUnculled();
-  performance.mark('ar:départ : ombres préparées');
-  performance.mark('ar:premières images');
-  if (raceMoto) raceMoto.root.visible = false;
-  // Désormais, ce qui arrive dans la scène (tuiles, cyclistes) est compilé à l'avance avant d'être dessiné.
-  engine.watchNewObjects(true);
-  // Fondu des coureurs proches (game/nearFade.ts) : copies tramées compilées en arrière-plan pendant que la carte de
-  // départ attend (sans rallonger le chargement), puis gardées toute la sortie. Sinon le premier coureur estompé
-  // figeait l'image. Un coureur par matériau encore jamais vu suffit : les shaders se partagent d'une copie à l'autre.
+  // Fondu des coureurs proches (game/nearFade.ts) : copies tramées compilées derrière l'écran de chargement, puis gardées
+  // toute la sortie. Sinon le premier coureur estompé figeait l'image. Un coureur par matériau encore jamais vu suffit :
+  // les shaders se partagent d'une copie à l'autre. Compilées en arrière-plan après le départ (avant le 29/11/2026),
+  // elles faisaient tomber l'image à 2–8 images/s pendant les 6 premières secondes de la sortie (Bêta, Longchamp).
+  // Plafond de 10 s : au-delà, la sortie part quand même et la fin se compile en roulant.
   {
     const seenMats = new Set<string>();
     const fadeRoots = [...peloton.riders.map((r) => r.avatar.root), ...(cyclists ? cyclists.roots() : [])].filter((root) => {
@@ -3660,8 +3655,16 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
       });
       return fresh;
     });
-    void engine.compileDetached(nearFadeProxies(fadeRoots)).then(() => performance.mark('ar:fondu compilé'));
+    const fade = engine.compileDetached(nearFadeProxies(fadeRoots)).then(() => performance.mark('ar:fondu compilé'));
+    await Promise.race([fade, new Promise<void>((r) => setTimeout(r, 10_000))]);
   }
+  // Tout est dessiné, hors du champ compris : les ombres (végétation, banderoles) se compilent ici et non en roulant.
+  for (let i = 0; i < 4; i++) engine.renderUnculled();
+  performance.mark('ar:départ : ombres préparées');
+  performance.mark('ar:premières images');
+  if (raceMoto) raceMoto.root.visible = false;
+  // Désormais, ce qui arrive dans la scène (tuiles, cyclistes) est compilé à l'avance avant d'être dessiné.
+  engine.watchNewObjects(true);
   // Coureurs : niveau de détail choisi d'après la caméra de la sortie, niveaux masqués non recalculés.
   GltfRiderAvatar.camera = engine.camera;
   // Repère pour les outils de mesure (tools/perf) : la sortie commence.
