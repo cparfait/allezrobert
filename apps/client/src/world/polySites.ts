@@ -34,6 +34,7 @@ export function ringDistance(x: number, z: number): number {
 interface Moving {
   object: THREE.Object3D;
   step: (t: number, dt: number) => void;
+  dispose?: () => void;
 }
 
 /** Ce qu'un lieu construit : maillage fixe (via `mesh`), pièces animées, personnages et oiseaux. */
@@ -801,16 +802,24 @@ export class IslandSites {
 
   private cancel(): void {
     for (const m of this.job?.meshes ?? []) m.geometry.dispose();
+    for (const m of this.job?.context.moving ?? []) this.disposeMoving(m);
     this.job = null;
+  }
+
+  private disposeMoving(m: Moving): void {
+    this.group.remove(m.object);
+    if (m.dispose) m.dispose();
+    else m.object.traverse((q) => (q as THREE.Mesh).geometry?.dispose());
   }
 
   private drop(id: string): void {
     const b = this.built.get(id);
     if (!b) return;
-    for (const o of [...b.meshes, ...b.moving.map((m) => m.object)]) {
+    for (const o of b.meshes) {
       this.group.remove(o);
-      o.traverse((q) => (q as THREE.Mesh).geometry?.dispose());
+      o.geometry.dispose();
     }
+    for (const m of b.moving) this.disposeMoving(m);
     this.built.delete(id);
     this.version++;
   }

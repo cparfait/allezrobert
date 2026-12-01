@@ -27,6 +27,7 @@ const ROUTE = opt('route', '');
 const STYLE = opt('style', 'atlas');
 const ATLAS = STYLE !== 'relief';
 const FLAT = STYLE === 'flat';
+const ALL_ROADS = args.includes('--all-roads');
 
 const meta = JSON.parse(readFileSync(join(DIR, 'world.json'), 'utf8')) as WorldMeta;
 // --center x,z --span m : zoom sur une zone (sinon toute l'île).
@@ -42,24 +43,29 @@ const elev = new Float32Array(W * H).fill(NaN);
 const img = new Uint8Array(W * H * 3);
 const T = meta.tileSizeM;
 
-// Altitudes : grille 8 m des tuiles.
+// Altitudes : grille basse résolution propre à chaque monde.
 const inView = (t: { tx: number; tz: number }) => (t.tx + 1) * T > b.minX && t.tx * T < b.maxX && (t.tz + 1) * T > b.minZ && t.tz * T < b.maxZ;
-for (const t of meta.tiles) {
-  if (!inView(t)) continue;
-  const buf = readFileSync(join(DIR, 'tiles', `${t.id}.lo.u16`));
-  const n = 125;
+const tiles: WorldTile[] = meta.tiles.filter(inView).map((t) => JSON.parse(readFileSync(join(DIR, 'tiles', `${t.id}.json`), 'utf8')) as WorldTile);
+for (const t of tiles) {
+  const { lo, delta, baseM, stepM } = t.heights;
+  const buf = readFileSync(join(DIR, 'tiles', lo.file));
+  const n = lo.n;
   const N = n + 1;
   const q = new Uint16Array(N * N);
   for (let k = 0; k < N * N; k++) q[k] = buf.readUInt16LE(k * 2);
-  deltaDecodeU16(q, n);
+  if (delta) deltaDecodeU16(q, n);
   for (let j = 0; j < T / PX; j++)
     for (let i = 0; i < T / PX; i++) {
-      const gx = Math.min(n, Math.floor(((i + 0.5) * PX) / 8));
-      const gz = Math.min(n, Math.floor(((j + 0.5) * PX) / 8));
+      const gx = Math.min(n, ((i + 0.5) * PX) / lo.resolutionM);
+      const gz = Math.min(n, ((j + 0.5) * PX) / lo.resolutionM);
+      const x0 = Math.floor(gx), z0 = Math.floor(gz);
+      const x1 = Math.min(n, x0 + 1), z1 = Math.min(n, z0 + 1);
+      const a = q[z0 * N + x0]! + (q[z0 * N + x1]! - q[z0 * N + x0]!) * (gx - x0);
+      const c = q[z1 * N + x0]! + (q[z1 * N + x1]! - q[z1 * N + x0]!) * (gx - x0);
       const X = Math.floor((t.tx * T - b.minX) / PX) + i;
       const Z = Math.floor((t.tz * T - b.minZ) / PX) + j;
       if (X < 0 || Z < 0 || X >= W || Z >= H) continue;
-      elev[Z * W + X] = t.baseM + q[gz * N + gx]! * (t.stepM ?? 0.01);
+      elev[Z * W + X] = baseM + (a + (c - a) * (gz - z0)) * stepM;
     }
 }
 
@@ -156,7 +162,6 @@ function line(pts: number[], stride: number, c: number[], w = 1, widthM = 0, alp
 const FIELD: Record<string, number[]> = { farmland: [222, 196, 110], meadow: [150, 196, 95], orchard: [120, 170, 80], vineyard: [150, 120, 160], sand: [240, 225, 170], heath: [175, 150, 110], bare: [170, 165, 160], wetland: [120, 170, 160] };
 const LAND: Record<string, number[]> = { retail: [200, 190, 180], pitch: [90, 170, 90], cemetery: [140, 160, 130], farmyard: [190, 170, 140], golf: [110, 200, 110], park: [120, 190, 110] };
 const ROAD: Record<string, [number[], number]> = { secondary: [[200, 60, 40], 2], tertiary: [[240, 170, 40], 2], residential: [[90, 90, 90], 1], unclassified: [[255, 255, 255], 1], cycleway: [[30, 140, 60], 1], track: [[140, 90, 40], 1] };
-const tiles: WorldTile[] = meta.tiles.filter(inView).map((t) => JSON.parse(readFileSync(join(DIR, 'tiles', `${t.id}.json`), 'utf8')) as WorldTile);
 if (ATLAS) {
   for (const t of tiles) for (const f of t.forests) fill(f.rings, f.kind === 'conifer' ? [38, 72, 64] : [43, 86, 72], 0.46);
   for (const t of tiles) for (const w of t.water) fill(w.rings, [29, 65, 75], 1);
@@ -168,7 +173,7 @@ if (ATLAS) {
     }
   }
   // Le réseau principal reste visible sous le trajet sélectionné, dessiné par l'interface.
-  const major = (kind: string) => kind === 'secondary' || kind === 'tertiary';
+  const major = (kind: string) => kind === 'secondary' || kind === 'tertiary' || (ALL_ROADS && kind === 'residential');
   for (const t of tiles) for (const r of t.roads) if (major(r.kind)) line(r.pts, 3, [27, 62, 57], 2);
   for (const t of tiles) for (const r of t.roads) if (major(r.kind)) line(r.pts, 3, [203, 208, 171], 1, 0, r.kind === 'secondary' ? 0.8 : 0.59);
 } else {

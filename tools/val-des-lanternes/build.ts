@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path';
 import type { RoadGraphData, RoadGraphEdge } from '../../packages/shared/src/roadgraph.ts';
 import type { RouteData, RoutePoint, WorldMeta, WorldPlace, WorldTile } from '../../packages/shared/src/route.ts';
 import { encodeRoute } from '../../packages/shared/src/routeCodec.ts';
+import { VERRIERE_FLOOR, VERRIERE_RING as ring, VERRIERE_ROUTE } from '../../apps/client/src/world/lands/verriereTrack.ts';
 import { publishIsland } from '../island/src/catalogue.ts';
 import { chaikin, clipPolygon, clipPolyline, ellipse, orientedRect, resample, type Vec3 } from '../island/src/geom.ts';
 
@@ -11,10 +12,10 @@ type Point = [number, number];
 const id = 'val-des-lanternes';
 const name = 'Le Val des Lanternes';
 const attribution = ['© Allez Robert — monde fictif original'];
-const dir = resolve(import.meta.dirname, '../../apps/client/public/worlds', id);
+const dir = process.env.AR_VAL_OUTPUT_DIR
+  ? resolve(process.env.AR_VAL_OUTPUT_DIR) : resolve(import.meta.dirname, '../../apps/client/public/worlds', id);
 const bounds = { minX: -1500, maxX: 2000, minZ: -2000, maxZ: 1000 };
 const tileSizeM = 500;
-const ring = { x: -1040, z: 575, half: 27, radius: (250 - 108) / (2 * Math.PI) };
 const lake = { x: -935, z: -145, rx: 365, rz: 280, level: 252 };
 const round = (n: number) => Math.round(n * 100) / 100;
 const smooth = (t: number) => {
@@ -31,7 +32,7 @@ function terrain(x: number, z: number): number {
   const shore = Math.hypot((x - lake.x) / lake.rx, (z - lake.z) / lake.rz);
   const basin = (lake.level - 7) * (1 - smooth((shore - 0.65) / 0.35)) + lake.level * smooth((shore - 0.65) / 0.35);
   const land = basin + (relief - basin) * smooth((shore - 1) / 0.23);
-  return 264 + (land - 264) * smooth((Math.hypot(x - ring.x, z - ring.z) - 72) / 95);
+  return VERRIERE_FLOOR + (land - VERRIERE_FLOOR) * smooth((Math.hypot(x - ring.x, z - ring.z) - 72) / 95);
 }
 
 const start: Point = [-250, 375];
@@ -142,7 +143,8 @@ climb.segments.push({
   id: 'montee-des-lanternes', kind: 'kom', name: 'Col des Lanternes', startM: kmStart, endM: climb.lengthM,
   avgGrade: round(100 * (climb.points.at(-1)!.y - profile[1][1]) / (climb.lengthM - kmStart)),
 });
-const velodrome = route('velodrome-de-la-verriere', 'Vélodrome de la Verrière', 'Glasshouse Velodrome', [5, 6], true);
+const velodrome = route(VERRIERE_ROUTE, 'Vélodrome de la Verrière', 'Glasshouse Velodrome', [5, 6], true);
+velodrome.surfaces = [{ startM: 0, endM: velodrome.lengthM, surface: 'wood' }];
 const routes = [village, climb, velodrome];
 
 const places: WorldPlace[] = [
@@ -151,10 +153,12 @@ const places: WorldPlace[] = [
   { name: 'Vélodrome de la Verrière', kind: 'hamlet', x: ring.x, z: ring.z },
   { name: 'Lac de Verre', kind: 'lake', x: lake.x, z: lake.z },
 ];
-const edges: RoadGraphEdge[] = streets.map((road) => ({
+const trackEdge = (i: number) => i === 5 || i === 6;
+const edges: RoadGraphEdge[] = streets.map((road, i) => ({
   a: road.a, b: road.b, kind: 'residential', name: road.name, width: road.width,
   len: road.points.slice(1).reduce((d, p, i) => d + Math.hypot(p[0] - road.points[i]![0], p[2] - road.points[i]![2]), 0),
-  surface: 'asphalt', oneway: 0, pts: road.points.flat(),
+  surface: trackEdge(i) ? 'wood' : 'asphalt',
+  oneway: trackEdge(i) ? 1 : 0, pts: road.points.flat(),
 }));
 const graph: RoadGraphData = {
   formatVersion: 1, edges, attribution,
@@ -226,7 +230,8 @@ for (let tz = bounds.minZ / tileSizeM; tz < bounds.maxZ / tileSizeM; tz++) {
     const rect = { minX: tx * tileSizeM, minZ: tz * tileSizeM, maxX: (tx + 1) * tileSizeM, maxZ: (tz + 1) * tileSizeM };
     const contains = (x: number, z: number) => x >= rect.minX && x < rect.maxX && z >= rect.minZ && z < rect.maxZ;
     const tileRoads = streets.flatMap((road, i) => clipPolyline(road.points, rect).map((pts, j) => ({
-      id: `street-${i}-${j}`, kind: 'residential', name: road.name, width: road.width, surface: 'asphalt', pts: pts.flat(),
+      id: `street-${i}-${j}`, kind: 'residential', name: road.name, width: road.width,
+      surface: trackEdge(i) ? 'wood' : 'asphalt', pts: pts.flat(),
     })));
     const grid = (lod: WorldMeta['lods'][number]) => {
       const file = `${key}${lod.suffix}`;
@@ -283,5 +288,9 @@ json('world.json', meta);
 json('graph.json', graph);
 json('places.json', places);
 for (const r of routes) json(`routes/${r.id}.json`, encodeRoute(r));
-execFileSync('python', [join(import.meta.dirname, 'map.py'), dir], { stdio: 'inherit' });
+const atlas = resolve(import.meta.dirname, '../archipel-des-volcans/src/map.ts');
+for (const [file, px, style] of [['carte.png', '2.5', 'atlas'], ['vignette.png', '5', 'flat']]) {
+  execFileSync(process.execPath, ['--import', 'tsx', atlas, '--dir', dir, '--px', px!, '--style', style!,
+    '--all-roads', '--out', join(dir, file!)], { stdio: 'inherit' });
+}
 publishIsland(dir);

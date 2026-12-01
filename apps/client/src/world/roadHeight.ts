@@ -29,6 +29,8 @@ const drawn = (r: TileRoad): boolean =>
 export class RoadHeightField {
   private readonly tiles = new Map<string, Map<number, Seg[]>>();
 
+  constructor(private readonly customSurface?: (x: number, z: number) => number) {}
+
   addTile(tile: LoadedTile): void {
     const grid = new Map<number, Seg[]>();
     for (const r of tile.features.roads) {
@@ -63,6 +65,8 @@ export class RoadHeightField {
    * `nearY` (altitude attendue). NaN hors de toute route dessinée.
    */
   surfaceAt(x: number, z: number, nearY: number): number {
+    const custom = this.customSurface?.(x, z);
+    if (custom !== undefined && Number.isFinite(custom)) return custom;
     // La route la plus proche dans le plan (épingle : l'autre branche, plus haute ou plus basse, est souvent à portée) ;
     // à égalité (TIE m près : carrefour, tronçons qui se chevauchent), la plus haute, pour que rien ne dépasse du pneu.
     const minD = this.scan(x, z, nearY, Infinity);

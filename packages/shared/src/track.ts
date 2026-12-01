@@ -35,6 +35,8 @@ export class RouteTrack {
   /** Pente lissée par point (en %), calculée sur une fenêtre de ±gradeWindow mètres. */
   private grades: Float32Array;
   private readonly gradeWindowM: number;
+  /** Surface d'affichage facultative, sans effet sur la pente de simulation de l'itinéraire. */
+  displaySurfaceAt?: (x: number, z: number) => number;
 
   constructor(route: RouteData, gradeWindowM = 12) {
     if (route.points.length < 2) throw new Error('Itinéraire vide');
@@ -171,6 +173,8 @@ export class RouteTrack {
     // Droite = rotation de -90° de la direction dans le plan (x est, z sud) : (−dirZ, dirX).
     out.x += -out.dirZ * lateral;
     out.z += out.dirX * lateral;
+    const surface = this.displaySurfaceAt?.(out.x, out.z);
+    if (surface !== undefined && Number.isFinite(surface)) out.y = surface;
     return out;
   }
 
@@ -272,6 +276,8 @@ export class RouteTrack {
     }
     out.x += -out.dirZ * lateral;
     out.z += out.dirX * lateral;
+    const surface = this.displaySurfaceAt?.(out.x, out.z);
+    if (surface !== undefined && Number.isFinite(surface)) out.y = surface;
     return out;
   }
 

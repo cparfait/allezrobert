@@ -1,6 +1,7 @@
 import { withHeadgear } from '../game/headgear.ts';
 import * as THREE from 'three/webgpu';
 import { DEFAULT_BIKE, DEFAULT_LOOK, type AvatarLook, type RouteTrack } from '@allezrobert/shared';
+import { isVerriereRoute } from './lands/verriereTrack.ts';
 import { KEEP_RIGHT_M, draftReductionSingle, facingWithin, oncomingLookM, paramsFromBike, rightLaneM, sharedRoadCorridor, steadyStateSpeed, type LaneBody, type RouteBuildingCollision, type RiderPhysicsParams } from '@allezrobert/physics';
 import { createAvatar, type RiderAvatarLike } from '../rider/gltfAvatar.ts';
 import { brakeForCorners, cornerGrip } from '../game/cornerBrake.ts';
@@ -131,6 +132,11 @@ export class AmbientCyclists {
   constructor(scene: THREE.Scene, track: RouteTrack, startDistM: number) {
     this.track = track;
     this.path = track.route.roadWidthM < 4.8;
+    if (isVerriereRoute(track.route.id)) {
+      this.addUnit(scene, startDistM + 34, 1, { level: 1, size: 2, watts: 185 });
+      this.addUnit(scene, startDistM + 112, 1, { level: 2, size: 1, watts: 280 });
+      return;
+    }
     if (!this.path) {
       // Deux seulement (un par sens) : chaque cycliste est un avatar animé complet, coûteux.
       this.addUnit(scene, startDistM + 420, -1, { level: 1, size: 1, watts: 170 });

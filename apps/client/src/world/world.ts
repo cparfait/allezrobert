@@ -23,6 +23,7 @@ import { IslandDiscovery } from './islandDiscover.ts';
 import { polyWorld, setActivePolyWorld } from './polyWorlds.ts';
 import { getLang } from '../i18n/index.ts';
 import { RoadHeightField, setCurrentRoadHeight } from './roadHeight.ts';
+import { inVerriere, verriereSurfaceAt, VERRIERE_WORLD } from './lands/verriereTrack.ts';
 import { FallingLeaves, Rain, Snow } from './weather.ts';
 import { GrassField } from './grass.ts';
 import { WaterSystem } from './water.ts';
@@ -162,7 +163,10 @@ export class World {
     scene.add(this.buildings.group);
     this.network = new RoadNetwork(open ? '' : baseRouteId(route.id), groundAt, footprint, open, q.lampLights);
     // ?roadsnap=0 : roues de nouveau sur le profil de l'itinéraire (comparaison).
-    this.roadHeight = open && new URLSearchParams(globalThis.location?.search ?? '').get('roadsnap') !== '0' ? new RoadHeightField() : null;
+    const verriere = source.id === VERRIERE_WORLD;
+    track.displaySurfaceAt = verriere ? verriereSurfaceAt : undefined;
+    this.roadHeight = open && new URLSearchParams(globalThis.location?.search ?? '').get('roadsnap') !== '0'
+      ? new RoadHeightField(verriere ? verriereSurfaceAt : undefined) : null;
     setCurrentRoadHeight(this.roadHeight);
     scene.add(this.network.lampLights.group);
     this.network.setShopWalls((id) => this.buildings.shopWalls(id));
@@ -172,7 +176,8 @@ export class World {
     scene.add(this.snow.mesh, this.leaves.mesh);
     // Herbe tenue à 1 m du bord (les touffes penchées ne débordent plus sur l'enrobé).
     const onAsphalt = buildRoadProximity(route, route.roadWidthM / 2 + 1.0);
-    this.grass = new GrassField(q, envState.season, (x, z) => this.terrain.getTile(...this.terrain.tileCoord(x, z)), groundAt, onAsphalt);
+    this.grass = new GrassField(q, envState.season, (x, z) => this.terrain.getTile(...this.terrain.tileCoord(x, z)), groundAt,
+      (x, z) => (verriere && inVerriere(x, z)) || onAsphalt(x, z));
     this.grass.setWorld(source.id);
     scene.add(this.grass.mesh);
     this.water = new WaterSystem(q, envState.season, groundAt, nearRoad);

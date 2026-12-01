@@ -2,9 +2,9 @@ import { AdditiveBlending, BufferGeometry, Color, Float32BufferAttribute, Mesh, 
 import { box, part, template } from '../lowPolyKit.ts';
 import type { Site, SiteContext } from '../polySites.ts';
 import type { PolyGround, PolyLand } from './types.ts';
+import { VERRIERE_RING as ring } from './verriereTrack.ts';
+import { buildVerriere } from './verriere.ts';
 
-// Coordinates match the authored road network in tools/val-des-lanternes/build.ts.
-const ring = { x: -1040, z: 575, half: 27, radius: (250 - 108) / (2 * Math.PI) };
 const white = new Color(0xffffff);
 const block = (x: number, y: number, z: number, colour: string) => template([part(box(x, y, z), colour)]);
 const lanternPaint = new MeshBasicMaterial({
@@ -69,59 +69,6 @@ function* summit(c: SiteContext): Generator<void> {
   c.moving.push({ object: wash, step: () => undefined });
 }
 
-function* velodrome(c: SiteContext): Generator<void> {
-  const { x, z, half, radius } = ring;
-  const floor = c.probe.heightAt(x, z);
-  // The measured 250 m line stays centered on the route while the track's outside rises.
-  const strips: Array<[number, string]> = [
-    [-3.4, '#2d7377'], [-2.7, '#c58a56'], [-2.45, '#262523'], [-2.41, '#c38a56'],
-    [-1.65, '#923b36'], [-1.60, '#c8915e'], [-0.6, '#c48d57'], [0.4, '#bd8550'],
-    [0.6, '#3f6376'], [0.65, '#c58b57'], [1.6, '#be8551'], [2.4, '#c58d58'],
-    [2.75, '#d7c4a2'], [2.84, '#b37a48'], [3.42, '#b37a48'],
-  ];
-  const contour = (r: number): Array<[number, number]> => {
-    const points: Array<[number, number]> = [];
-    for (const side of [1, -1]) {
-      for (let i = 0; i <= 55; i++) {
-        const theta = Math.PI / 2 - Math.PI * i / 55 + (side < 0 ? Math.PI : 0);
-        points.push([x + side * half + r * Math.cos(theta), z + r * Math.sin(theta)]);
-      }
-    }
-    return [...points, points[0]!];
-  };
-  const peak = (offset: number) => floor + 0.16 + 0.08 * Math.max(0, offset - 2.7);
-  for (let i = 0; i < strips.length - 1; i++) {
-    const [inside, shade] = strips[i]!;
-    const [outside] = strips[i + 1]!;
-    const inner = contour(radius + inside);
-    const outer = contour(radius + outside);
-    const a = peak(inside);
-    const b = peak(outside);
-    const colour = new Color(shade);
-    inner.slice(1).forEach(([bx, bz], j) => {
-      const [ax, az] = inner[j]!;
-      const [cx, cz] = outer[j]!;
-      const [dx, dz] = outer[j + 1]!;
-      c.mesh.triUp(ax, a, az, bx, a, bz, cx, b, cz, colour);
-      c.mesh.triUp(bx, a, bz, dx, b, dz, cx, b, cz, colour);
-    });
-    yield;
-  }
-  for (const side of [-1, 1]) {
-    for (let row = 0; row < 7; row++) {
-      const step = block(76, 0.55, 1.14, row % 2 ? '#516b69' : '#6d827c');
-      c.mesh.put(step, x, floor + 0.33 + row * 0.49, z + side * (radius + 7.7 + row * 1.15), 0, 1, 1 + row * 1.85, 1, white);
-    }
-    const panel = block(9.2, 0.22, 8.8, '#5e968d');
-    const beam = block(0.24, 6.7, 0.27, '#384e4c');
-    for (let s = -37; s <= 37; s += 9.25) {
-      c.mesh.put(panel, x + s, floor + 6.55, z + side * (radius + 12), 0, 1, 1, 1, white);
-      c.mesh.put(beam, x + s, floor + 3.23, z + side * (radius + 15.6), 0, 1, 1, 1, white);
-    }
-    yield;
-  }
-}
-
 function ground(forest: string, field: string, field2: string, meadow: string): PolyGround {
   return { forest, field, field2, meadow, urban: '#a99b84', dirt: '#b2a183' };
 }
@@ -174,6 +121,6 @@ export const VAL_DES_LANTERNES: PolyLand = {
   sites: (): Site[] => [
     { id: 'saint-avel', x: -30, z: 375, reach: 360, needs: [[-217, 375], [186, 375]], build: village },
     { id: 'col-des-lanternes', x: 1015, z: -1620, reach: 175, needs: [[1015, -1670], [1010, -1508]], build: summit },
-    { id: 'verriere', x: ring.x, z: ring.z, reach: 145, needs: [[ring.x - 55, ring.z], [ring.x + 55, ring.z]], build: velodrome },
+    { id: 'verriere', x: ring.x, z: ring.z, reach: 145, needs: [[ring.x - 55, ring.z], [ring.x + 55, ring.z]], build: buildVerriere },
   ],
 };

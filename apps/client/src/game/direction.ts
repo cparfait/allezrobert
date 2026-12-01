@@ -7,12 +7,13 @@
 import { forwardRouteId, parseStartedRouteId, reversedRouteId, reverseRoute, rotateRoute, startIndex, type RoutePoint, type RouteData } from '@allezrobert/shared';
 import { ITINERARY_PREFIX } from '../ui/routePlanner.ts';
 import { parseStageRouteId, sliceRoute } from './tourPlan.ts';
+import { isVerriereRoute } from '../world/lands/verriereTrack.ts';
 
 const cache = new WeakMap<RouteData, RouteData>();
 const rotated = new WeakMap<RouteData, Map<number, RouteData>>();
 
 export function canReverse(r: RouteData): boolean {
-  return !r.id.startsWith(ITINERARY_PREFIX) && forwardRouteId(r.id) === null && parseStartedRouteId(r.id) === null;
+  return !isVerriereRoute(r.id) && !r.id.startsWith(ITINERARY_PREFIX) && forwardRouteId(r.id) === null && parseStartedRouteId(r.id) === null;
 }
 
 /** Départ déplaçable : boucles du monde seulement (un aller simple garde son départ). */
@@ -48,7 +49,7 @@ export function snapStartM(r: RouteData, d: number): number {
 /** Identifiant du parcours à rouler selon les réglages (sens et départ compris). */
 export function routeKey(s: { routeId: string; reverse?: boolean; startM?: number }): string {
   if (!s.routeId || s.routeId.startsWith(ITINERARY_PREFIX)) return s.routeId;
-  const id = s.reverse ? reversedRouteId(s.routeId) : s.routeId;
+  const id = s.reverse && !isVerriereRoute(s.routeId) ? reversedRouteId(s.routeId) : s.routeId;
   return s.startM && s.startM > 0 ? `${id}-depart-${Math.round(s.startM)}` : id;
 }
 

@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { climbCategory, climbCategoryLabel, komPoints, type RouteTrack } from '@allezrobert/shared';
 import { groundChange, settleWhileVisible } from './groundSettle.ts';
 import { raceTrussParts } from './raceTruss.ts';
+import { isVerriereRoute } from './lands/verriereTrack.ts';
 
 type Kind = 'finish' | 'start' | 'km10' | 'km1' | 'summit' | 'komStart' | 'sprintStart' | 'sprintEnd' | 'split';
 
@@ -150,6 +151,7 @@ export class FinishBanners {
    */
   constructor(track: RouteTrack, groundAt: (x: number, z: number) => number, blocked?: (ax: number, ay: number, az: number, bx: number, by: number, bz: number) => number | null, opts: { splitsM?: readonly number[] } = {}) {
     this.group.name = 'finish-banners';
+    if (isVerriereRoute(track.route.id)) return;
     const len = track.length;
     this.lapLengthM = len;
     // Boucle : une seule arche, départ et arrivée ; sinon une arche de départ 6 m après la ligne de départ.

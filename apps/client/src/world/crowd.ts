@@ -5,6 +5,7 @@ import type { RouteTrack } from '@allezrobert/shared';
 import { rng } from '../engine/noise.ts';
 import { LOW_POLY } from '../engine/style.ts';
 import { loadSettings } from '../ui/settings.ts';
+import { isVerriereRoute } from './lands/verriereTrack.ts';
 import { signDesigns, type SignDesign } from './crowdSigns.ts';
 import { CROWD_GESTURE_TRIAL, lowPolyCrowdMaterial, lowPolyPersonGeometry, lowPolySignGeometry, lowPolySignMaterial } from './crowdLowPoly.ts';
 import { loadSpectators, spectatorGeometry, spectatorLodGeometry, spectatorMaterial } from './crowdRealistic.ts';
@@ -463,9 +464,10 @@ export class Crowd {
       zones.push({ startM: seg.endM, endM: Math.min(track.length, seg.endM + 30), kom, arch: true });
     }
     // Arrivée de course : foule de FINISH_M mètres derrière les barrières (voir plus bas) ; sinon 60 m serrés.
-    const finish = opts.finish === true && track.length > 120;
+    const finish = !isVerriereRoute(track.route.id) && opts.finish === true && track.length > 120;
     if (!finish) zones.push({ startM: Math.max(0, track.length - 60), endM: track.length - 1, kom: false, arch: true });
     if (!track.route.loop) zones.push({ startM: 0, endM: 40, kom: false, arch: true });
+    if (isVerriereRoute(track.route.id)) zones.length = 0;
 
     /**
      * Pose un spectateur à `dd` (m) et `lateral` (m, signé) ; porteur de pancarte avec la probabilité `sign`.

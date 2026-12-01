@@ -6,7 +6,7 @@ Tout asset qui entre dans le dépôt ou dans le jeu est inscrit ici (source, lic
 
 | Asset | Source | Licence | Usage |
 | --- | --- | --- | --- |
-| Relief, routes, bâti, carte et décors du Val des Lanternes | Création originale procédurale Allez Robert, `tools/val-des-lanternes/` et `world/lands/val-des-lanternes.ts` | © Allez Robert | Monde fictif, atlas Poly et parcours roulables |
+| Relief, routes, bâti, carte et décors du Val des Lanternes, tribunes et matériel d’échauffement de la Verrière | Création originale procédurale Allez Robert, `tools/val-des-lanternes/`, atlas partagé `tools/archipel-des-volcans/src/map.ts` et scènes `apps/client/src/world/lands/val-des-lanternes.ts` et `verriere.ts`. Les cyclistes d’échauffement réemploient l’avatar Poly du jeu. | © Allez Robert | Monde fictif, atlas Poly et parcours roulables |
 | Altitudes (MNT LiDAR HD, RGE ALTI 1 m) | IGN — Géoplateforme | Licence Ouverte Etalab 2.0 (attribution « © IGN ») | Relief des tuiles du monde (générées, non versionnées) |
 | Orthophotos (ORTHOIMAGERY.ORTHOPHOTOS) | IGN — Géoplateforme | Licence Ouverte Etalab 2.0 | Couleur du sol (générées, non versionnées) |
 | Routes, bâtiments, forêts, eau, lieux | OpenStreetMap via Overpass | ODbL 1.0 (attribution « © les contributeurs OpenStreetMap ») | Entités des tuiles et itinéraires (`routes/*.json` versionnés) |

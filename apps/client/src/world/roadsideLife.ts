@@ -13,6 +13,7 @@ import { onQuay } from './polyHarbour.ts';
 import { IslandSites } from './polySites.ts';
 import { ROBERT_ISLAND, ROBERT_LAND } from './worlds.ts';
 import { activePolyWorld, circuitDistance, onPaysPromenade } from './polyWorlds.ts';
+import { inVerriere, isVerriereRoute, VERRIERE_WORLD } from './lands/verriereTrack.ts';
 import { PaysSites } from './paysSites.ts';
 import { polyLand } from './lands/index.ts';
 import { RobertvilleScenery, isRobertville } from './robertville.ts';
@@ -362,6 +363,7 @@ export class RoadsideLife {
       this.sitesVersion = this.sites.version;
       this.afterChange();
     }
+    if (isVerriereRoute(this.track.route.id)) return;
     const lengthChanged = this.centresLength !== this.track.length;
     // Revu tous les 15 m parcourus, ou à chaque image tant qu'un tronçon proche attend son terrain.
     if (!this.pending && !lengthChanged && this.last.distanceToSquared(focus) < 225) return;
@@ -515,7 +517,9 @@ export class RoadsideLife {
     const perches: BirdPerch[] = [];
     // Petits animaux : tirage à part, le reste du décor ne bouge pas.
     const cr = rng(k * 6133 + 29);
+    const verriere = activePolyWorld() === VERRIERE_WORLD;
     const critter = (t: keyof CritterTemplates, colours: readonly THREE.Color[], x: number, z: number, scale = 1): boolean => {
+      if (verriere && inVerriere(x, z)) return false;
       const y = this.probe.heightAt(x, z);
       if (!Number.isFinite(y) || !this.probe.read(x, z) || this.probe.water > 0.2 || this.probe.buildingNear(x, z, 0.35) || onAnyRoad(x, z, 0.5)) return false;
       const sc = scale * (0.9 + cr() * 0.25);
@@ -913,7 +917,7 @@ export class RoadsideLife {
       const cx = s.x;
       const cz = s.z;
       const cy = ground(cx, cz);
-      if (Number.isFinite(cy) && probe.clear(cx, cz, 10) && !onAnyRoad(cx, cz, 6)) {
+      if ((!verriere || !inVerriere(cx, cz)) && Number.isFinite(cy) && probe.clear(cx, cz, 10) && !onAnyRoad(cx, cz, 6)) {
         const count = kind === 'cow' ? 3 + Math.floor(r() * 5) : kind === 'sheep' ? 5 + Math.floor(r() * 9) : 2 + Math.floor(r() * 3);
         const spread = kind === 'sheep' ? 9 : 13;
         const herdCol = kind === 'cow' ? (COWS[Math.floor(r() * COWS.length)] as THREE.Color) : null;
@@ -928,7 +932,7 @@ export class RoadsideLife {
             const x = cx + Math.cos((i / 8) * Math.PI * 2) * R;
             const z = cz - Math.sin((i / 8) * Math.PI * 2) * R;
             const y = ground(x, z);
-            ok = Number.isFinite(y) && probe.clear(x, z, 3) && !onAnyRoad(x, z, 3);
+            ok = (!verriere || !inVerriere(x, z)) && Number.isFinite(y) && probe.clear(x, z, 3) && !onAnyRoad(x, z, 3);
             lo = Math.min(lo, y);
             hi = Math.max(hi, y);
           }
@@ -956,7 +960,7 @@ export class RoadsideLife {
             if (!probe.clear(x, z, 3.5) || onAnyRoad(x, z, 2)) continue;
           }
           const y = ground(x, z);
-          if (!Number.isFinite(y)) continue;
+          if (!Number.isFinite(y) || (verriere && inVerriere(x, z))) continue;
           const col =
             kind === 'cow'
               ? r() < 0.75

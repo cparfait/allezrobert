@@ -13,6 +13,7 @@ import { buildDriver, loadDriverModels } from './vehicleDriver.ts';
 import { paintedMaterial, pickPaint } from './vehiclePaint.ts';
 import { followSpeed, keepApart, keepClearOfRiders, leaderOf, oncomingInLane, RIDER_CLEAR_LAT } from './trafficSpacing.ts';
 import { circuitDistance } from './polyWorlds.ts';
+import { isVerriereRoute } from './lands/verriereTrack.ts';
 import { CAR_AXLE_M, roadPose, type RoadPose } from './roadHeight.ts';
 
 const _pose: RoadPose = { y: 0, pitch: 0 };
@@ -543,6 +544,7 @@ export class Traffic {
   constructor(track: RouteTrack, density = 1, startD = 0, lodScale = 1) {
     this.track = track;
     this.group.name = 'traffic';
+    if (isVerriereRoute(track.route.id)) return;
     const n = vehicleCount(density);
     // Un tracteur dès 3 véhicules ; le reste tiré selon les fréquences, sans répéter de suite.
     const pool = templates.filter((t) => t.spec.weight > 0);
