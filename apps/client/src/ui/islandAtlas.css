@@ -143,7 +143,7 @@ button.ia-marker:hover, .ia-marker[aria-pressed='true'] { color: var(--ia-accent
 
 /* Choix du monde Poly : une carte par monde (vignette, nom, accroche, lieux découverts), un clic charge le monde. */
 .ia-heading { margin-bottom: 14px; }
-.ia-worlds { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; margin: 0 0 14px; }
+.ia-worlds { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(94px, 1fr); gap: 8px; margin: 0 0 14px; overflow-x: auto; padding: 2px; }
 .ia-world { position: relative; display: grid; grid-template-rows: auto 1fr; min-width: 0; padding: 0; overflow: hidden; border: 2px solid var(--ia-line); border-radius: 11px; background: var(--ia-panel); color: var(--ia-fg); font: inherit; text-align: left; cursor: pointer; transition: border-color .15s, transform .15s; }
 .ia-world img { display: block; width: 100%; height: auto; aspect-ratio: 950 / 650; object-fit: cover; background: #1c2433; }
 .ia-world-text { display: grid; gap: 2px; padding: 7px 9px 9px; }
@@ -156,8 +156,14 @@ button.ia-marker:hover, .ia-marker[aria-pressed='true'] { color: var(--ia-accent
 .ia-world[aria-pressed='true'] .ia-world-text small { color: #4a4220; }
 .ia-world:focus-visible { outline: 2px solid var(--ia-accent); outline-offset: 2px; }
 @media (max-width: 520px) {
-  .ia-worlds { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .ia-worlds { grid-auto-columns: minmax(90px, 1fr); gap: 6px; }
   .ia-world-text small { display: none; }
   .ia-world-text b { font-size: .72rem; }
+}
+@media (min-width: 851px) {
+  .ia-view-local {
+    width: min(100%, calc(clamp(250px, 92dvh - 315px, 545px) * var(--ia-map-ratio)));
+    margin-inline: auto;
+  }
 }
 @media (prefers-reduced-motion: reduce) { .ia-world { transition: none; } }

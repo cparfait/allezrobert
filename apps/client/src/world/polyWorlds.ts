@@ -24,6 +24,8 @@ export interface PolyWorld {
   /** Accroche courte (onglet du choix du monde). */
   hint: { fr: string; en: string };
   map: { fr: string; en: string };
+  /** Emprise de la carte (m). Les mondes historiques utilisent l'emprise de l'île. */
+  atlasBounds?: { minX: number; minZ: number; width: number; height: number };
   /** Parcours en tête de liste, dans cet ordre. */
   priority: readonly string[];
   places: readonly MapPlace[];

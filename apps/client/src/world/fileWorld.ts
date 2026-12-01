@@ -51,7 +51,7 @@ export async function createFileWorld(id: string, meta: WorldMeta): Promise<Worl
   const b = meta.bounds;
   const inBounds = (tx: number, tz: number) => tx * T >= b.minX && (tx + 1) * T <= b.maxX && tz * T >= b.minZ && (tz + 1) * T <= b.maxZ;
   const missing = new Set<string>();
-  const loadBuildingVisual = meta.id === id ? buildingVisualLoader(id) : undefined;
+  const loadBuildingVisual = meta.id === id && !meta.fictional ? buildingVisualLoader(id) : undefined;
 
   return {
     id,
@@ -59,8 +59,8 @@ export async function createFileWorld(id: string, meta: WorldMeta): Promise<Worl
     tileSize: T,
     bounds: b,
     routes,
-    attribution: [...meta.attribution, ...apurVegetationCredit(meta.originL93, b)],
-    originL93: meta.originL93,
+    attribution: meta.fictional ? meta.attribution : [...meta.attribution, ...apurVegetationCredit(meta.originL93, b)],
+    ...(meta.fictional ? {} : { originL93: meta.originL93 }),
     ...(open ? { open } : {}),
     ...(meta.sea ? { sea: meta.sea } : {}),
     hasTile(tx, tz) {
@@ -96,7 +96,7 @@ export async function createFileWorld(id: string, meta: WorldMeta): Promise<Worl
       // Style jeu vidéo : aplats de couleur, l'orthophoto n'est pas téléchargée.
       const hasOrtho = !LOW_POLY && (idx ? idx.lods.includes('ortho') : true);
       const orthoReady = hasOrtho ? orthoSource(`${base}/tiles/${key}.ortho.jpg`) : Promise.resolve(null);
-      const vegetationReady = loadApurVegetation(meta.originL93.x + tx * T, meta.originL93.y - tz * T, T);
+      const vegetationReady = meta.fictional ? undefined : loadApurVegetation(meta.originL93.x + tx * T, meta.originL93.y - tz * T, T);
       const res = await worldFetch(`${base}/tiles/${key}.json`);
       // 404 : tuile hors du monde, on n'y revient plus ; autre erreur (génération en cours) : on réessaiera.
       if (res.status === 404 || (res.ok && !(res.headers.get('content-type') ?? '').includes('json'))) {

@@ -195,6 +195,8 @@ export interface WorldMeta {
   formatVersion: 1;
   id: string;
   name: string;
+  /** Le repère sert au moteur et n'est pas géoréférencé dans le monde réel. */
+  fictional?: true;
   crs: 'EPSG:2154';
   /** Origine du repère monde en Lambert-93 (EPSG:2154) : x = E − origin.x, z = −(N − origin.y). */
   originL93: { x: number; y: number };

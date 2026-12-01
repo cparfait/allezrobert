@@ -6,7 +6,6 @@ import './islandAtlas.css';
 
 const ISLAND_BOUNDS = { minX: -19000, minZ: -13000, width: 38000, height: 26000 };
 const MAP_W = 1520;
-const MAP_H = 1040;
 const COPY = {
   fr: { title: 'L’Île de Robert', mode: 'MODE POLY', coast: 'Front de mer', ring: 'Circuit vélo', climb: 'Montée', loop: 'Boucle', oneWay: 'Point à point', free: 'Roulage libre', draw: 'Tracer un parcours', pick: 'Choisir ce parcours', details: 'Voir la fiche', unavailable: 'Aucun parcours disponible pour ce vélo.', previewError: 'Aperçu indisponible.', close: 'Fermer', island: 'Vue d’ensemble', zoom: 'Zoom parcours', map: 'Carte topographique de l’Île de Robert', north: 'Nord', start: 'Départ', trace: 'Parcours sélectionné', about: 'environ', paved: 'bitume', boards: 'planches', offroad: 'chemins', bikes: { road: 'Parcours route', gravel: 'Parcours gravel', mtb: 'Parcours VTT' }, withBike: 'Autre vélo au garage :', other: { road: '# parcours route', gravel: '# gravel', mtb: '# VTT' }, climbs: 'côte', sprints: 'sprint', found: 'Lieux découverts', foundHint: 'Passe près d’un lieu pour le découvrir', worlds: 'Choix du monde', daily: 'Défi du jour', beat: 'temps à battre', classic: 'Classique', chrono: 'Contre-la-montre', discovery: 'Découverte · 10 min', night: 'Montée de nuit' },
   en: { title: 'Robert’s Island', mode: 'POLY MODE', coast: 'Seafront', ring: 'Circuit', climb: 'Climb', loop: 'Loop', oneWay: 'Point to point', free: 'Free ride', draw: 'Draw a route', pick: 'Choose this route', details: 'View route details', unavailable: 'No routes are available for this bike.', previewError: 'Preview unavailable.', close: 'Close', island: 'Overview', zoom: 'Zoom to route', map: 'Topographic map of Robert’s Island', north: 'North', start: 'Start', trace: 'Selected route', about: 'about', paved: 'tarmac', boards: 'boardwalk', offroad: 'off-road', bikes: { road: 'Road routes', gravel: 'Gravel routes', mtb: 'MTB trails' }, withBike: 'With another garage bike:', other: { road: '# road', gravel: '# gravel', mtb: '# MTB' }, climbs: 'climb', sprints: 'sprint', found: 'Places discovered', foundHint: 'Ride near a place to discover it', worlds: 'World choice', daily: 'Daily challenge', beat: 'time to beat', classic: 'Classic', chrono: 'Time trial', discovery: 'Discovery · 10 min', night: 'Night climb' },
@@ -26,8 +25,8 @@ interface AtlasOptions {
 }
 
 const esc = (value: string): string => value.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
-const mapX = (x: number) => (x - ISLAND_BOUNDS.minX) / ISLAND_BOUNDS.width;
-const mapZ = (z: number) => (z - ISLAND_BOUNDS.minZ) / ISLAND_BOUNDS.height;
+const mapX = (x: number, b: typeof ISLAND_BOUNDS) => (x - b.minX) / b.width;
+const mapZ = (z: number, b: typeof ISLAND_BOUNDS) => (z - b.minZ) / b.height;
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 
 function routeLabel(id: string, lang: AtlasOptions['lang']): string | undefined {
@@ -68,10 +67,10 @@ function routeTag(route: WorldRouteRef, lang: AtlasOptions['lang'], world: PolyW
   return route.loop ? copy.loop : copy.oneWay;
 }
 
-function paintRoute(canvas: HTMLCanvasElement, route: RouteData): void {
+function paintRoute(canvas: HTMLCanvasElement, route: RouteData, bounds: typeof ISLAND_BOUNDS): void {
   const ctx = canvas.getContext('2d');
   if (!ctx || !route.points.length) return;
-  const point = (p: RoutePoint) => [mapX(p.x) * MAP_W, mapZ(p.z) * MAP_H] as const;
+  const point = (p: RoutePoint) => [mapX(p.x, bounds) * canvas.width, mapZ(p.z, bounds) * canvas.height] as const;
   ctx.beginPath();
   ctx.moveTo(...point(route.points[0]!));
   const stride = Math.max(1, Math.floor(route.points.length / 1800));
@@ -150,11 +149,11 @@ export function dailyChallenge(routes: readonly WorldRouteRef[], date = new Date
   return { route, targetS };
 }
 
-function mapFocus(route: RouteData | undefined): { scale: number; x: number; z: number } {
+function mapFocus(route: RouteData | undefined, bounds: typeof ISLAND_BOUNDS): { scale: number; x: number; z: number } {
   if (!route?.points.length) return { scale: 1, x: 0, z: 0 };
   let lx = 1, lz = 1, hx = 0, hz = 0;
   for (const p of route.points) {
-    const x = mapX(p.x), z = mapZ(p.z);
+    const x = mapX(p.x, bounds), z = mapZ(p.z, bounds);
     lx = Math.min(lx, x); hx = Math.max(hx, x);
     lz = Math.min(lz, z); hz = Math.max(hz, z);
   }
@@ -174,8 +173,11 @@ function worldCard(w: PolyWorld, active: boolean, lang: AtlasOptions['lang']): s
 
 export class IslandAtlas {
   private activeId = '';
+  private bounds = ISLAND_BOUNDS;
 
   html({ routes, all, bike, lang, allowDraw, allowFree, packAction, world }: AtlasOptions): string {
+    const bounds = this.bounds = world.atlasBounds ?? ISLAND_BOUNDS;
+    const mapHeight = Math.round(MAP_W * bounds.height / bounds.width);
     const copy = COPY[lang];
     const available = new Set(routes.map(({ id }) => id));
     const order = (id: string) => world.priority.includes(id) ? world.priority.indexOf(id) : world.priority.length;
@@ -185,17 +187,17 @@ export class IslandAtlas {
     const daily = dailyChallenge(sorted);
     const dailyHtml = daily ? `<button type="button" class="ia-daily" data-ia-choice="${esc(daily.route.id)}"><small>${copy.daily}</small><b>${esc(routeLabel(daily.route.id, lang) ?? daily.route.name)}</b><span class="num">${copy.beat} ${Math.floor(daily.targetS / 3600) ? `${Math.floor(daily.targetS / 3600)} h ` : ''}${String(Math.floor((daily.targetS % 3600) / 60)).padStart(2, '0')} min</span></button>` : '';
     const found = foundPlaces(world.foundKey);
-    const stars = world.discover.map((p) => `<span class="ia-star${found.has(p.id) ? ' is-found' : ''}" style="left:${(mapX(p.x) * 100).toFixed(2)}%;top:${(mapZ(p.z) * 100).toFixed(2)}%" title="${found.has(p.id) ? esc(p.name[lang]) : '?'}" aria-hidden="true">${found.has(p.id) ? '★' : '·'}</span>`).join('');
+    const stars = world.discover.map((p) => `<span class="ia-star${found.has(p.id) ? ' is-found' : ''}" style="left:${(mapX(p.x, bounds) * 100).toFixed(2)}%;top:${(mapZ(p.z, bounds) * 100).toFixed(2)}%" title="${found.has(p.id) ? esc(p.name[lang]) : '?'}" aria-hidden="true">${found.has(p.id) ? '★' : '·'}</span>`).join('');
     const marker = world.places.map((p) => {
       const name = lang === 'fr' ? p.label : p.labelEn;
-      const at = `left:${(mapX(p.x) * 100).toFixed(2)}%;top:${(mapZ(p.z) * 100).toFixed(2)}%`;
+      const at = `left:${(mapX(p.x, bounds) * 100).toFixed(2)}%;top:${(mapZ(p.z, bounds) * 100).toFixed(2)}%`;
       const id = bike === 'road' ? p.route : p[bike];
       if (id && available.has(id)) return `<button type="button" class="ia-marker" style="${at}" data-ia-choice="${id}" aria-pressed="false"><span>${name}</span></button>`;
       return `<span class="ia-marker ia-marker-static" style="${at}"><span>${name}</span></span>`;
     }).join('');
     const rows = sorted.map((r) => `<button type="button" class="ia-route" data-ia-choice="${esc(r.id)}" data-ia-row aria-pressed="${r.id === this.activeId}">
       <span class="ia-route-mark" aria-hidden="true"></span><span class="ia-route-main"><b>${esc(routeLabel(r.id, lang) ?? r.name)}</b><small>${routeTag(r, lang, world)}</small></span>
-      <span class="ia-route-metric"><b>${km.format(r.lengthM / 1000)} km</b><small>+${Math.round(r.elevationGainM)} m</small></span>
+      <span class="ia-route-metric"><b>${r.lengthM < 1000 ? `${Math.round(r.lengthM)} m` : `${km.format(r.lengthM / 1000)} km`}</b><small>+${Math.round(r.elevationGainM)} m</small></span>
     </button>`).join('');
     // Parcours des autres vélos : ils s'affichent dès qu'un vélo de ce type est équipé au garage.
     const counts = (['road', 'gravel', 'mtb'] as const).filter((b) => b !== bike).map((b) => [b, all.filter((r) => routeBike(r) === b).length] as const).filter(([, n]) => n > 0);
@@ -205,11 +207,11 @@ export class IslandAtlas {
         <div class="ia-map-panel">
           <header class="ia-heading"><div><span class="ia-mode">${copy.mode}</span><h2 id="ia-title">${esc(world.title[lang])}</h2></div></header>
           <nav class="ia-worlds" aria-label="${copy.worlds}">${POLY_WORLDS.map((w) => worldCard(w, w.id === world.id, lang)).join('')}</nav>
-          <div class="ia-view" role="region" aria-label="${esc(world.map[lang])}">
-            <div class="ia-plane"><img src="/worlds/${world.id}/carte.png" alt="" width="${MAP_W}" height="${MAP_H}"><canvas class="ia-trace" width="${MAP_W}" height="${MAP_H}" aria-hidden="true"></canvas>${stars}${marker}</div>
+          <div class="ia-view${world.atlasBounds ? ' ia-view-local' : ''}" style="aspect-ratio:${MAP_W}/${mapHeight};--ia-map-ratio:${MAP_W / mapHeight}" role="region" aria-label="${esc(world.map[lang])}">
+            <div class="ia-plane"><img src="/worlds/${world.id}/carte.png" alt="" width="${MAP_W}" height="${mapHeight}"><canvas class="ia-trace" width="${MAP_W}" height="${mapHeight}" aria-hidden="true"></canvas>${stars}${marker}</div>
             <div class="ia-compass" title="${copy.north}" aria-label="${copy.north}">N<span aria-hidden="true">▲</span></div>
             <div class="ia-map-tools"><button type="button" data-ia-zoom aria-pressed="false" disabled>${copy.zoom}</button></div>
-            <span class="ia-scale" aria-hidden="true">5 km</span>
+            <span class="ia-scale" aria-hidden="true"></span>
           </div>
           <div class="ia-legend"><span class="ia-line-key">${copy.trace}</span><span class="ia-start-key">${copy.start}</span><span class="ia-found" title="${copy.foundHint}">★ ${copy.found} ${found.size}/${world.discover.length}</span><span class="ia-load" data-ia-status role="status"></span></div>
         </div>
@@ -227,6 +229,7 @@ export class IslandAtlas {
   bind(root: HTMLElement, store: WorldRoutes, lang: AtlasOptions['lang']): void {
     const atlas = root.querySelector<HTMLElement>('[data-island-atlas]');
     if (!atlas || !this.activeId) return;
+    const bounds = this.bounds;
     const canvas = atlas.querySelector<HTMLCanvasElement>('.ia-trace')!;
     const profile = atlas.querySelector<HTMLCanvasElement>('.ia-profile')!;
     const plane = atlas.querySelector<HTMLElement>('.ia-plane')!;
@@ -241,12 +244,12 @@ export class IslandAtlas {
     let zoomed = false;
     let request = 0;
     const scopeMap = () => {
-      const view = mapFocus(zoomed ? current : undefined);
+      const view = mapFocus(zoomed ? current : undefined, bounds);
       plane.style.transform = `translate(${view.x * 100}%,${view.z * 100}%) scale(${view.scale})`;
       plane.style.setProperty('--ia-inverse-scale', String(1 / view.scale));
-      const scaleKm = view.scale > 2.5 ? 2 : 5;
-      scaleBar.textContent = `${scaleKm} km`;
-      scaleBar.style.width = `${scaleKm * 1000 / ISLAND_BOUNDS.width * view.scale * 100}%`;
+      const scaleM = bounds.width < 10000 ? (view.scale > 2.5 ? 200 : 500) : (view.scale > 2.5 ? 2000 : 5000);
+      scaleBar.textContent = scaleM >= 1000 ? `${scaleM / 1000} km` : `${scaleM} m`;
+      scaleBar.style.width = `${scaleM / bounds.width * view.scale * 100}%`;
       zoom.setAttribute('aria-pressed', String(zoomed));
       zoom.textContent = zoomed ? COPY[lang].island : COPY[lang].zoom;
       for (const marker of atlas.querySelectorAll<HTMLButtonElement>('button.ia-marker')) {
@@ -279,7 +282,7 @@ export class IslandAtlas {
         if (token !== request || !atlas.isConnected) return;
         current = route;
         zoom.disabled = false;
-        paintRoute(canvas, route);
+        paintRoute(canvas, route, bounds);
         paintProfile(profile, route);
         facts.textContent = routeFacts(route, lang);
         scopeMap();

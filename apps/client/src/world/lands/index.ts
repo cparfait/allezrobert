@@ -6,8 +6,9 @@ import { ARCHIPEL } from './archipel-des-volcans.ts';
 import { GRAND_NORD } from './grand-nord.ts';
 import { DESERT_ROUGE } from './desert-rouge.ts';
 import { RIZIERES } from './rizieres.ts';
+import { VAL_DES_LANTERNES } from './val-des-lanternes.ts';
 
-export const POLY_LANDS: readonly PolyLand[] = [ARCHIPEL, GRAND_NORD, DESERT_ROUGE, RIZIERES];
+export const POLY_LANDS: readonly PolyLand[] = [ARCHIPEL, GRAND_NORD, DESERT_ROUGE, RIZIERES, VAL_DES_LANTERNES];
 
 /** Monde supplémentaire de cet identifiant ; undefined pour l'île, le Pays de Robert et les zones réelles. */
 export function polyLand(id: string): PolyLand | undefined {

@@ -6108,6 +6108,50 @@
    "open": true
   },
   {
+   "id": "val-des-lanternes",
+   "name": "Le Val des Lanternes",
+   "region": "Monde imaginaire · Jeu vidéo",
+   "routes": [
+    {
+     "id": "criterium-de-saint-avel",
+     "name": "Critérium de Saint-Avel",
+     "nameEn": "Saint-Avel Criterium",
+     "lengthM": 2753.82,
+     "elevationGainM": 20.43,
+     "loop": true
+    },
+    {
+     "id": "col-des-lanternes",
+     "name": "Col des Lanternes",
+     "nameEn": "Lantern Pass",
+     "lengthM": 5224.99,
+     "elevationGainM": 369.08,
+     "loop": false
+    },
+    {
+     "id": "velodrome-de-la-verriere",
+     "name": "Vélodrome de la Verrière",
+     "nameEn": "Glasshouse Velodrome",
+     "lengthM": 249.99,
+     "elevationGainM": 0,
+     "loop": true
+    }
+   ],
+   "pack": {
+    "version": "b270fc174857",
+    "bytes": 916774,
+    "files": 102,
+    "gzBytes": 484425
+   },
+   "l93": {
+    "minE": 90500,
+    "minN": 6808000,
+    "maxE": 94000,
+    "maxN": 6811000
+   },
+   "open": true
+  },
+  {
    "id": "verrieres-velizy",
    "name": "Verrières -Vélizy",
    "region": "Essonne · Île-de-France",

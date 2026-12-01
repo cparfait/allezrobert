@@ -6,6 +6,7 @@ Tout asset qui entre dans le dépôt ou dans le jeu est inscrit ici (source, lic
 
 | Asset | Source | Licence | Usage |
 | --- | --- | --- | --- |
+| Relief, routes, bâti, carte et décors du Val des Lanternes | Création originale procédurale Allez Robert, `tools/val-des-lanternes/` et `world/lands/val-des-lanternes.ts` | © Allez Robert | Monde fictif, atlas Poly et parcours roulables |
 | Altitudes (MNT LiDAR HD, RGE ALTI 1 m) | IGN — Géoplateforme | Licence Ouverte Etalab 2.0 (attribution « © IGN ») | Relief des tuiles du monde (générées, non versionnées) |
 | Orthophotos (ORTHOIMAGERY.ORTHOPHOTOS) | IGN — Géoplateforme | Licence Ouverte Etalab 2.0 | Couleur du sol (générées, non versionnées) |
 | Routes, bâtiments, forêts, eau, lieux | OpenStreetMap via Overpass | ODbL 1.0 (attribution « © les contributeurs OpenStreetMap ») | Entités des tuiles et itinéraires (`routes/*.json` versionnés) |
@@ -24,8 +25,6 @@ L'attribution est affichée en jeu (bas de l'écran) et dans `world.json` (`attr
 valeurs publiées utilisées pour valider les montées (longueur, dénivelé, pente) ne sont que citées dans
 `tools/terrain/src/config.ts` (`reference.sources`) : aucune donnée n'en est reprise.
 
-Caravanes, camping-cars et accessoires du public Poly (`apps/client/src/world/spectatorCampers.ts`) — géométries procédurales originales sous la licence du code du jeu, utilisées près des spectateurs dans les mondes Poly. Références documentaires de stationnement et de silhouette au [col de Joux Plane](https://www.ledauphine.com/tour-de-france/2023/07/14/le-col-de-joux-plane-pris-d-assaut-par-les-camping-caristes) et au [col des Chevrères](https://www.estrepublicain.fr/edition-de-vesoul-haute-saone/2019/07/11/les-camping-caristes-prets-a-savourer-le-spectacle-au-col-des-chevreres).
-
 ## Polices
 
 | Asset | Source | Licence | Usage |
@@ -34,6 +33,12 @@ Caravanes, camping-cars et accessoires du public Poly (`apps/client/src/world/sp
 | JetBrains Mono (variable, latin) | `@fontsource-variable/jetbrains-mono` | SIL Open Font License 1.1 | Chiffres tabulaires des séquences et du HUD |
 
 ## Modèles 3D, textures, sons
+
+Prairies des mondes Poly (`apps/client/src/world/grass.ts`, `terrain.ts` et `lands/`) — géométrie des brins et nuances du sol calculées à l’exécution à partir des palettes de chaque monde. Référence visuelle des bas-côtés du [mode course de Gruvetto](https://gruvetto.com/#/race). Création originale sous la licence du code du jeu.
+
+Caravanes, camping-cars et accessoires du public Poly (`apps/client/src/world/spectatorCampers.ts`) — géométries procédurales originales sous la licence du code du jeu, utilisées près des spectateurs dans les mondes Poly. Références documentaires de stationnement et de silhouette au [col de Joux Plane](https://www.ledauphine.com/tour-de-france/2023/07/14/le-col-de-joux-plane-pris-d-assaut-par-les-camping-caristes) et au [col des Chevrères](https://www.estrepublicain.fr/edition-de-vesoul-haute-saone/2019/07/11/les-camping-caristes-prets-a-savourer-le-spectacle-au-col-des-chevreres).
+
+Portiques de course en treillis (`apps/client/src/world/raceTruss.ts`, `finishBanners.ts` et départ de Bois-Joli dans `polyOutdoor.ts`) — géométrie en mètres et panneaux dessinés à l’exécution pour Allez Robert. Référence visuelle du portique sportif fournie par le joueur, issue de [Gruvetto](https://gruvetto.com/). Création originale sous la licence du code du jeu.
 
 Le décor et les maisons de Robertville (`apps/client/src/world/robertville.ts` et `robertvilleBuildings.ts`), le public Poly (`crowdLowPoly.ts`) et les enseignes parodiques (`polySponsors.ts`) sont des créations originales du jeu. Les accessoires, les bâtiments et les personnages sont construits à l’exécution. Les affiches sont dessinées sur canevas avec des noms, palettes et graphismes propres au jeu. `tools/island/src/map.ts` dessine `carte.png` et `vignette.png` à partir des données fictives de l’île. Ces éléments relèvent de la licence du code du jeu.
 
