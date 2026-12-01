@@ -24,6 +24,8 @@ L'attribution est affichée en jeu (bas de l'écran) et dans `world.json` (`attr
 valeurs publiées utilisées pour valider les montées (longueur, dénivelé, pente) ne sont que citées dans
 `tools/terrain/src/config.ts` (`reference.sources`) : aucune donnée n'en est reprise.
 
+Caravanes, camping-cars et accessoires du public Poly (`apps/client/src/world/spectatorCampers.ts`) — géométries procédurales originales sous la licence du code du jeu, utilisées près des spectateurs dans les mondes Poly. Références documentaires de stationnement et de silhouette au [col de Joux Plane](https://www.ledauphine.com/tour-de-france/2023/07/14/le-col-de-joux-plane-pris-d-assaut-par-les-camping-caristes) et au [col des Chevrères](https://www.estrepublicain.fr/edition-de-vesoul-haute-saone/2019/07/11/les-camping-caristes-prets-a-savourer-le-spectacle-au-col-des-chevreres).
+
 ## Polices
 
 | Asset | Source | Licence | Usage |

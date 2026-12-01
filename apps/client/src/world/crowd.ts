@@ -356,6 +356,7 @@ export class Crowd {
   /** Barrières de l'arrivée de course (null hors course). */
   readonly barriers: THREE.InstancedMesh | null;
   readonly group = new THREE.Group();
+  readonly spectatorPlaces: Array<{ distance: number; side: number }> = [];
   /**
    * Style jeu vidéo : position du coureur (x, z). Le public ne s'anime qu'à son approche (voir
    * crowdLowPoly.ts). Mise à jour par `update` ; tant qu'elle ne l'est pas, la caméra en tient lieu.
@@ -436,6 +437,7 @@ export class Crowd {
       const yaw = Math.atan2(p.dirX, p.dirZ) + (side > 0 ? -Math.PI / 2 : Math.PI / 2) + (r() - 0.5) * 2 * yawJitter;
       q.setFromAxisAngle(up, yaw);
       spots.push(p.x, p.z, Math.cos(yaw), Math.sin(yaw));
+      if (LOW_POLY) this.spectatorPlaces.push({ distance: dd, side });
       const s = 0.9 + r() * 0.2;
       orient.push(Math.cos(yaw), Math.sin(yaw), s);
       m.compose(new THREE.Vector3(p.x, y, p.z), q, new THREE.Vector3(s, s, s));

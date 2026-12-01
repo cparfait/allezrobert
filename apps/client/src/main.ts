@@ -121,6 +121,7 @@ import { sendRideInvites } from './ui/friends.ts';
 import { RideSequences, readZonedTime, writeZonedTime } from './game/sequences.ts';
 import { GuestInputSource } from './game/guest.ts';
 import { Crowd } from './world/crowd.ts';
+import { SpectatorCampers } from './world/spectatorCampers.ts';
 import { FinishBanners } from './world/finishBanners.ts';
 import { WarmupZone } from './world/warmupZone.ts';
 import { levelOfFtpWkg } from './hud/riderLevel.ts';
@@ -1630,6 +1631,13 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
   const polyFans = s.mode !== 'race' && LOW_POLY && !nav && params.get('crowd') !== '0';
   const crowd = s.mode === 'race' || polyFans ? new Crowd(track, crowdGround, { riderName: s.name, density: engine.quality.crowdDensity * (polyFans ? 0.35 : 1), finish: !polyFans, inBuilding: (x, z) => world.buildings.footprints.contains(x, z, 0.4) }) : null;
   if (crowd) engine.scene.add(crowd.group);
+  const campers = LOW_POLY && crowd?.spectatorPlaces.length
+    ? new SpectatorCampers(track, crowd.spectatorPlaces,
+        (x, z) => world.terrain.getTile(...world.terrain.tileCoord(x, z)),
+        (x, z) => world.terrain.heightAt(x, z),
+        (minX, minZ, maxX, maxZ) => world.treesIn(minX, minZ, maxX, maxZ))
+    : null;
+  if (campers) engine.scene.add(campers.group);
   engine.scene.add(new TownSigns(track, (x, z) => world.terrain.heightAt(x, z)).group);
   const banners = new FinishBanners(track, (x, z) => world.terrain.heightAt(x, z), (ax, ay, az, bx, by, bz) => world.buildings.footprints.firstHit(ax, ay, az, bx, by, bz), {
     // Contre-la-montre : arches des intermédiaires (1/3, 2/3), aux mêmes distances que les temps annoncés plus bas.
@@ -2301,6 +2309,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     engine.renderer.setAnimationLoop(null);
     const raceHtml = room?.summaryHtml() ?? '';
     room?.dispose();
+    campers?.dispose();
     clearInterval(sourcesTimer);
     clearInterval(sensorTimer);
     background.stop();
@@ -3533,6 +3542,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     lap('poussière, caméra');
     // Les tuiles se chargent autour de la caméra libre, où qu'elle aille ; sinon autour du coureur.
     world.update(dt, rig.mode === 'free' ? engine.camera.position : pos);
+    campers?.update(dt, rig.mode === 'free' ? engine.camera.position : pos);
     // Le monde mesure lui-même ses postes (tuiles, végétation) : pas de total ici, pour ne pas compter deux fois.
     lap(null);
     // 80 (et non plus 120) : avec la décroissance plus douce, la même puissance éblouissait au pied du vélo.

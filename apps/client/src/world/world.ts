@@ -494,7 +494,7 @@ export class World {
    * Arbres et buissons plantés par la végétation dans un rectangle : (x, z, rayon du tronc et des basses
    * branches) à la suite, lus dans les matrices des instances (repère monde).
    */
-  private treesIn(minX: number, minZ: number, maxX: number, maxZ: number): number[] {
+  treesIn(minX: number, minZ: number, maxX: number, maxZ: number): number[] {
     const out: number[] = [];
     for (const o of this.vegetation.group.children) {
       const im = o as THREE.InstancedMesh;
