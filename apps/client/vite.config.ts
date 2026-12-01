@@ -1,5 +1,5 @@
 import { defineConfig, loadEnv, type Plugin } from 'vite';
-import { mkdirSync, writeFileSync, rmSync, existsSync, readdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync, existsSync, readdirSync, statSync, copyFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { networkInterfaces } from 'node:os';
 import { extractMedia, pruneDist } from './scripts/installerDiet.ts';
@@ -73,20 +73,39 @@ function screenshots(): Plugin {
   };
 }
 
+/** Copie récursive comme celle de Vite (liens suivis), sans `skip` ni écraser ce que le bundle a déjà écrit. */
+function copyPublic(src: string, dest: string, skip: (rel: string) => boolean, rel = ''): void {
+  mkdirSync(dest, { recursive: true });
+  for (const name of readdirSync(src)) {
+    const r = rel ? `${rel}/${name}` : name;
+    if (skip(r)) continue;
+    const from = resolve(src, name);
+    const to = resolve(dest, name);
+    if (statSync(from).isDirectory()) copyPublic(from, to, skip, r);
+    else if (!existsSync(to)) copyFileSync(from, to);
+  }
+}
+
 /**
- * Build : les tuiles du monde (≈ 150 Mo) ne sont pas embarquées dans le bundle web — Caddy les
+ * Build : les tuiles du monde (≈ 22 Go) ne sont pas embarquées dans le bundle web — Caddy les
  * sert depuis un volume (docs/DEPLOY.md). AR_BUNDLE_TILES=1 les garde (app Windows hors ligne).
+ * Vite copierait tout public/ avant qu'on efface les tuiles : on copie donc public/ soi-même, sans elles.
  */
 function excludeWorldTiles(): Plugin {
+  const bundleTiles = process.env.AR_BUNDLE_TILES === '1';
+  let publicDir = '';
+  let outDir = '';
   return {
     name: 'ar-exclude-world-tiles',
     apply: 'build',
-    closeBundle() {
-      if (process.env.AR_BUNDLE_TILES === '1') return;
-      const worlds = resolve(import.meta.dirname, 'dist/worlds');
-      if (!existsSync(worlds)) return;
-      // dossiers seulement : worlds/index.json est un fichier (ENOTDIR sous Linux)
-      for (const w of readdirSync(worlds, { withFileTypes: true })) if (w.isDirectory()) rmSync(resolve(worlds, w.name, 'tiles'), { recursive: true, force: true });
+    config: () => (bundleTiles ? undefined : { build: { copyPublicDir: false } }),
+    configResolved(c) {
+      publicDir = c.publicDir;
+      outDir = resolve(c.root, c.build.outDir);
+    },
+    writeBundle() {
+      if (bundleTiles || !publicDir || !existsSync(publicDir)) return;
+      copyPublic(publicDir, outDir, (rel) => /^worlds\/[^/]+\/tiles$/.test(rel));
     },
   };
 }
