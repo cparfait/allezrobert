@@ -145,7 +145,8 @@ export default defineConfig(({ command, mode }) => {
     plugins: [screenshots(), excludeWorldTiles(), installerDiet(), lanAddress(), v3Access(code), v3Assets()],
     server: { port: 5173, strictPort: true, host: true, hmr },
     // Deux pages : le jeu et l'administration ; les applications de bureau n'embarquent pas l'administration.
-    build: { target: 'es2022', sourcemap: true, chunkSizeWarningLimit: 2500, rollupOptions: { input: { main: resolve(import.meta.dirname, 'index.html'), ...(process.env.AR_DESKTOP === '1' ? {} : { admin: resolve(import.meta.dirname, 'admin.html') }) } } },
+    // Cartes de source : servies publiquement sinon (≈ 8 Mo) et lues par personne ; AR_SOURCEMAP=1 pour analyser le poids des lots.
+    build: { target: 'es2022', sourcemap: process.env.AR_SOURCEMAP === '1', chunkSizeWarningLimit: 2500, rollupOptions: { input: { main: resolve(import.meta.dirname, 'index.html'), ...(process.env.AR_DESKTOP === '1' ? {} : { admin: resolve(import.meta.dirname, 'admin.html') }) } } },
     clearScreen: false,
   };
 });
