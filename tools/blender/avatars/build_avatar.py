@@ -62,26 +62,16 @@ ap.add_argument('--height', type=float, default=-1.0)   # macro MPFB « height �
 ap.add_argument('--cup', type=float, default=-1.0)      # macro MPFB « cupsize »
 ap.add_argument('--humerus', type=float, default=-1.0)  # remplace HUMERUS_SCALE
 ap.add_argument('--reach', type=float, default=-1.0)     # remplace ARM_REACH
-ap.add_argument('--forearm', type=float, default=-1.0)  # facteur de longueur de l'avant-bras ; par défaut 0,855 homme (0,267 → 0,228 m), 1,04 femme (0,232 → 0,241 m), mesures de référence du 26/11/2026
-ap.add_argument('--neck', type=float, default=0.0)      # intensité de FEMALE_NECK (variante féminine) ; 0 depuis le 26/11/2026 (3 avant : cou trop fin, tête en avant)
+ap.add_argument('--forearm', type=float, default=1.0)   # facteur de longueur de l'avant-bras
+ap.add_argument('--neck', type=float, default=3.0)      # intensité de FEMALE_NECK (variante féminine)
 ap.add_argument('--glute-flat', type=float, default=-1.0)   # remplace GLUTE_FLAT
 ap.add_argument('--glute-start', type=float, default=-1.0)  # remplace GLUTE_START
 ap.add_argument('--glute-pelvis', type=float, default=-1.0)  # remplace GLUTE_PELVIS
 ap.add_argument('--glute-fold', type=float, default=-1.0)    # remplace GLUTE_FOLD
 ap.add_argument('--glute-side', type=float, default=-1.0)    # remplace GLUTE_SIDE
 ap.add_argument('--reduce-body', action='store_true')  # corps de près (niveau 0) simplifié à BODY_RATIO (avant le 28/10/2026 : pli en V derrière le genou, facettes aux fesses)
-ap.add_argument('--fit', type=float, default=1.0)  # ajustement aux mesures du modèle de référence (reference_body.json, fit_reference), 0 : sans
-ap.add_argument('--torso-fill', type=float, default=0.0)  # intensité de TORSO_FILL (premier essai de buste plein, remplacé par --fit), 0 par défaut
-ap.add_argument('--bust-smooth', type=int, default=12)  # passes de lissage du devant du buste (variante féminine), 0 : sans
-ap.add_argument('--lumbar', type=float, default=-1.0)  # remplace LUMBAR_FILL (m)
 ap.add_argument('--skull', type=float, default=0.8)     # arrière du crâne moins profond (SKULL_BACK), 0 : base MPFB
 args = ap.parse_args(argv)
-# Longueurs des bras des corps de référence (26/11/2026) : homme humérus 0,244 / avant-bras 0,228 (HUMERUS_SCALE, 0,855),
-# femme 0,252 / 0,241 (humérus MPFB 0,262 × 0,962, avant-bras 0,232 × 1,04 ; 0,330 / 0,260 avant).
-if args.forearm <= 0:
-    args.forearm = 1.04 if args.variant == 'female' else 0.855
-if args.humerus <= 0 and args.variant == 'female':
-    args.humerus = 0.962
 OUT = os.path.abspath(args.out)
 os.makedirs(OUT, exist_ok=True)
 
@@ -106,36 +96,26 @@ REST_PITCH = 0.35            # talon levé (rad), comme les pédales de bike_fam
 BIND_PHASE = 0.0
 ANKLE_FLAT = Vector((0.0, 0.095, -0.13))  # cheville / axe de pédale, pied à plat
 HIP = Vector((0.0, 1.02, -0.215))          # centre des hanches, assis sur la selle
-HOOD = Vector((0.2, 0.916, 0.59))         # prise des mains sur les cocottes (cintre décalé : client cockpitFit.ts, MPFB_REST_HAND)
+HOOD = Vector((0.2, 0.958, 0.54))         # prise des mains sur les cocottes
 SOLE = 0.03                               # épaisseur semelle + cale
-KNEE_OUT = 0.005                          # genou en dehors de l'axe hanche → cheville (m), pas de jambes en X
-BACK_SAG = 0.008                          # creux du bas du dos toléré sous la droite fesses → haut du dos, en selle (m)
 
 # Profil du buste (pose_rider), relevé sur des photos de coureurs de profil (screen/) : dos arrondi,
 # raide au bassin, presque à plat aux épaules ; oreille à peu près à la hauteur du haut du dos.
-SPINE_SHAPE = {'pelvis': 6.0, 'spine_01': 3.0, 'spine_02': -4.0, 'spine_03': -11.0}  # ° autour de l'inclinaison ; haut du dos arrondi (modèle de référence de l'utilisateur, 26/11/2026 ; −1 et −5 avant)
+SPINE_SHAPE = {'pelvis': 3.0, 'spine_01': 2.0, 'spine_02': 0.0, 'spine_03': -6.0}  # ° autour de l'inclinaison
 # Cou, épaules et coudes repris du coureur acheté (build_boutique.py), validés en jeu : cou plus
 # redressé (menton non écrasé), épaules avancées et basses (moins carrées), coudes vers l'arrière.
-NECK_DEG = 40.0  # 46 avant le 26/11/2026 : cou dans le prolongement du dos arrondi
-_NECK_DEG_OLD = 46.0                           # cou au-dessus de l'horizontale (°)
-SHOULDER_PROTRACT = 17.0                  # épaules avancées vers le guidon (°, clavicules)
+NECK_DEG = 44.0                           # cou au-dessus de l'horizontale (°)
+SHOULDER_PROTRACT = 24.0                  # épaules avancées vers le guidon (°, clavicules)
 SHOULDER_RAISE = -6.0                     # épaules un peu abaissées (°)
 HEAD_PITCH = 8.0                          # tête inclinée vers la route (°)
-ARM_REACH = 0.93                          # épaule → poignet / longueur du bras : coudes fléchis (0,86 avant les bras courts du 26/11/2026)
+ARM_REACH = 0.83                          # épaule → poignet / longueur du bras : coudes fléchis
 BACK_DAMP = {'sex-': 1.0, 'muscle+': 0.7, 'age+': 0.7}  # atténuation de ces cibles sur le haut du dos (0 à 1)
 GLUTE_START = 0.06                        # saillie des fesses comptée à partir de 6 cm derrière l'os du bassin (m)
-GLUTE_FLAT = 0.15                          # part de cette saillie supprimée (0 à 1) ; 0,35 avant le 26/11/2026 (fessiers ronds du modèle de référence)
-GLUTE_LOBE = 0.007                        # galbe de chaque fesse (m), une fois la saillie d'ensemble réduite
-GLUTE_CLEFT = 0.007                       # sillon entre les fesses (m)
-HIP_NARROW = 0.008                        # côté des hanches rentré (m) : il bosselait de dos, cuisse levée
-LUMBAR_FILL = 0.026                       # creux lombaire comblé (m) : la base est modelée debout, à vélo la cambrure s'efface
+GLUTE_FLAT = 0.6                          # part de cette saillie supprimée (0 à 1)
 GLUTE_PELVIS = 0.0                        # part du poids de cuisse reportée sur le bassin pour le haut des fesses (0 à 1) ; 0 depuis le 28/10/2026 : à 1, le bas de la fesse suit le bassin penché et pointe vers l'arrière
 GLUTE_FOLD = 0.19                         # le report s'étend de la hanche jusqu'à ce point sous elle, pli fessier (m)
 GLUTE_SIDE = 0.24                         # demi-largeur où le report s'annule (m) : le côté de la hanche reste à la cuisse
-# Mains (modèle de référence, 26/11/2026) : paume 11,2 → 9,5 cm (poignet → base du majeur), pouce 3,4/4,0 → 2,8/2,8 cm.
-HAND_PALM = 0.85
-HAND_THUMB = (0.83, 0.8)
-HUMERUS_SCALE = 0.97                      # humérus 0,25 → 0,244 m, bras courts du modèle de référence de l'utilisateur (1,28 avant le 26/11/2026)
+HUMERUS_SCALE = 1.28                      # humérus × 1,28 : 0,25 → 0,32 m (adulte de 1,75 m ≈ 0,33 m)
 BELLY_DAMP = {'sex-': 0.6}   # atténuation du ventre rentré (déplacement vers le dos) des cibles, 0 à 1
 NECK_DAMP = {'sex-': 0.6}                 # atténuation de la cible « sex− » sur le cou (0 à 1)
 NECK_KEY_SCALE = {'neckWidth-': 0.5}      # « neckWidth− » : moitié de l'amplitude
@@ -144,24 +124,8 @@ NECK_KEY_SCALE = {'neckWidth-': 0.5}      # « neckWidth− » : moitié de l'am
 FEMALE_NECK = [('neck/neck-double-decr', 1.0), ('neck/neck-scale-depth-decr', 0.6), ('neck/neck-scale-horiz-decr', 0.4)]
 # Arrière du crâne de la base MPFB trop profond (forme de casque, tête nue) : ramené vers l'avant, hommes et femmes.
 SKULL_BACK = [('head/head-back-scale-depth-decr', 1.0)]
-# Morphologie de cycliste : l'humain moyen MPFB a 97,5 cm de hanches, 52 de cuisse et 37 de mollet (1,75 m) ; visé d'après des cyclistes entraînés
-# (doi 10.3390/app13010224 : hanches ≈ 87, cuisse 49-52, mollet 34-36) : ≈ 89, 49,5 et 35,5. Cibles MPFB (CC0) figées dans le maillage de base.
-CYCLIST_FIX = [('torso/measure-hips-circ-decr', 1.0), ('hip/hip-scale-horiz-decr', 0.2), ('legs/measure-thigh-circ-decr', 0.3),
-               ('legs/measure-calf-circ-decr', 0.15), ('torso/measure-bust-circ-decr', 0.2)]
-# Corps du modèle de référence de l'utilisateur (25-26/11/2026, comparé à taille égale, coupes tous les 4 cm) : buste plein,
-# plus large à la poitrine (≈ 37 cm) qu'à la taille (≈ 30 cm), dos et dorsaux pleins (pas de creux derrière les épaules),
-# bassin plus profond, cuisses et mollets plus forts. Épaisseur répartie sur tout le tronc, pas de ventre (le tour de taille seul
-# faisait une bedaine). S'ajoute à CYCLIST_FIX. Facteur : --torso-fill (0 = corps d'avant le 25/11/2026).
-TORSO_FILL = [('torso/torso-scale-depth-incr', 0.45), ('torso/measure-shoulder-dist-incr', 0.5), ('torso/torso-muscle-dorsi-incr', 0.3), ('neck/neck-back-scale-depth-incr', 0.8), ('neck/measure-neck-circ-incr', 0.35),
-              ('torso/torso-muscle-pectoral-decr', 0.45),
-              ('torso/torso-vshape-incr', 0.1), ('torso/measure-bust-circ-incr', 0.2), ('torso/measure-waist-circ-incr', 0.4),
-              ('hip/hip-scale-depth-incr', 0.3), ('torso/measure-hips-circ-incr', 0.5), ('stomach/stomach-pregnant-decr', 0.65),
-              ('legs/measure-thigh-circ-incr', 0.5), ('legs/measure-calf-circ-incr', 0.35)]
-# Poids du squelette adoucis autour des articulations (os, rayon en m) : bosse de hanche cuisse levée, creux sous le bras.
-SOFT_JOINTS = [('thigh_l', 0.17), ('thigh_r', 0.17), ('upperarm_l', 0.13), ('upperarm_r', 0.13)]
-SOFT_PASSES = 12
 # Nuque creusée sous l'occiput (m) : la base masculine y fait une pente droite et bombée jusqu'au dos.
-NAPE_DEPTH = {'male': 0.0, 'female': 0.0}   # 0,004 chez l'homme avant le 26/11/2026 : creux derrière les épaules à vélo
+NAPE_DEPTH = {'male': 0.014, 'female': 0.0}
 ELBOW_POLE = Vector((0.36, 1.05, 0.30))   # direction des coudes (repère client, côté gauche)
 
 # Curseurs de forme (docs/AVATARS.md § 4) : nom → (cibles « + », cibles « − »), chemins relatifs
@@ -218,7 +182,7 @@ SLIDERS = {
 BASE_MACRO = {'gender': 1.0, 'age': 0.5, 'muscle': 0.55, 'weight': 0.5, 'proportions': 0.5, 'height': 0.5,
               'cupsize': 0.5, 'firmness': 0.5, 'race': {'asian': 0.33, 'caucasian': 0.34, 'african': 0.33}}
 MACRO_SLIDERS = {
-    'sex': {'-': {'gender': 0.0, 'cupsize': 0.45}},
+    'sex': {'-': {'gender': 0.0, 'cupsize': 0.75}},
     'age': {'+': {'age': 0.9}, '-': {'age': 0.37}},          # ≈ 77 ans / ≈ 19 ans (base 25 ans)
     'weight': {'+': {'weight': 0.9}, '-': {'weight': 0.15}},
     'muscle': {'+': {'muscle': 1.0}, '-': {'muscle': 0.15}},
@@ -231,7 +195,7 @@ MACRO_SLIDERS = {
 if args.variant == 'female':
     # Modèle féminin : base entièrement féminine ; le curseur « sex » n'existe plus (ni ses atténuations).
     BASE_MACRO['gender'] = 0.0
-    BASE_MACRO['cupsize'] = 0.3   # 0,5 avant le 26/11/2026 : poitrine trop marquée sous le maillot
+    BASE_MACRO['cupsize'] = 0.5
     if args.height >= 0:
         BASE_MACRO['height'] = args.height
     if args.cup >= 0:
@@ -479,308 +443,6 @@ def flatten_glutes(body, base_m):
     body.data.update()
 
 
-def shape_glutes(body, base_m):
-    """Fesses vues de dos : un galbe de chaque côté, un sillon au milieu, côtés des hanches rentrés ;
-    même déplacement dans toutes les cibles."""
-    pel = base_m['pelvis'][0].translation
-    mw = body.matrix_world
-    imw = mw.inverted()
-    blocks = list(body.data.shape_keys.key_blocks)
-    shifts = []
-    for v in blocks[0].data:
-        c = mw @ v.co
-        dz = c.z - (pel.z - 0.045)
-        if abs(dz) > 0.26:
-            shifts.append(None)
-            continue
-        x = abs(c.x)
-        back = smoothstep(0.0, 0.06, c.y - pel.y)                  # +Y : vers le dos
-        lobe = GLUTE_LOBE * math.exp(-((x - 0.075) / 0.04) ** 2 - (dz / 0.06) ** 2)
-        cleft = GLUTE_CLEFT * math.exp(-(x / 0.016) ** 2 - (dz / 0.07) ** 2)
-        hip = HIP_NARROW * smoothstep(0.10, 0.18, x) * math.exp(-((dz + 0.035) / 0.10) ** 2)
-        shifts.append(Vector((-math.copysign(hip, c.x), (lobe - cleft) * back, 0.0)))
-    for kb in blocks:
-        for d, sh in zip(kb.data, shifts):
-            if sh is not None:
-                d.co = d.co + imw.to_3x3() @ sh
-    body.data.update()
-
-
-def fill_lumbar(body, base_m, depth):
-    """Bas du dos sans cambrure : les sommets du dos entre le bassin et le haut des lombaires sont ressortis
-    au plus de `depth` (mesuré sur des photos de cyclistes de profil) ; même déplacement dans toutes les cibles."""
-    if depth <= 0:
-        return
-    lo = base_m['pelvis'][0].translation.z - 0.03
-    hi = base_m['spine_03'][0].translation.z + 0.02
-    axis_y = base_m['spine_01'][0].translation.y
-    mw = body.matrix_world
-    imw = mw.inverted()
-    blocks = list(body.data.shape_keys.key_blocks)
-    shifts = []
-    n = 0
-    for v in blocks[0].data:
-        c = mw @ v.co
-        t = (c.z - lo) / max(hi - lo, 1e-6)
-        if not 0.0 < t < 1.0:
-            shifts.append(None)
-            continue
-        prof = math.sin(math.pi * t ** 0.8) ** 2
-        back = smoothstep(-0.02, 0.05, c.y - axis_y)               # +Y : vers le dos, fondu sur les flancs
-        side = 1.0 - smoothstep(0.10, 0.19, abs(c.x))
-        w = prof * back * side
-        n += w > 0.05
-        shifts.append(Vector((0.0, depth * w, 0.0)) if w > 0 else None)
-    print(f'lombaires : {n} sommets, ressortis de {100 * depth:.1f} cm au plus')
-    for kb in blocks:
-        for d, sh in zip(kb.data, shifts):
-            if sh is not None:
-                d.co = d.co + imw.to_3x3() @ sh
-    body.data.update()
-
-
-REFERENCE_BODY = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'reference_body.json')
-REFERENCE_SHAPES = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'reference_shapes.json')
-# Cibles de carrure ajustées aux corps mince et costaud (curseur « carrure » du jeu : weight − / +).
-SHAPE_KEY_REFS = {'male': {'weight-': 'male_skinny', 'weight+': 'male_big'},
-                  'female': {'weight-': 'female_skinny', 'weight+': 'female_big'}}
-
-
-def reference_for(name):
-    """Mesures d'un corps de référence : « male » (reference_body.json) ou une entrée de reference_shapes.json."""
-    import json
-    path = REFERENCE_BODY if name == 'male' else REFERENCE_SHAPES
-    with open(path, encoding='utf-8') as f:
-        data = json.load(f)
-    return data if name == 'male' else data[name]
-ARM_GROUPS = ('clavicle_', 'upperarm_', 'lowerarm_', 'hand_', 'thumb_', 'index_', 'middle_', 'ring_', 'pinky_')
-HEAD_GROUPS = ('head',)
-LEG_GROUPS = ('thigh_', 'calf_', 'foot_', 'ball_')
-
-
-def fit_reference(body, rig, strength=1.0, ref_name='male', key=None):
-    """Corps ajusté aux mesures du modèle de référence (reference_body.json) : le tronc tranche par tranche
-    (largeur et profondeur des sections horizontales, hauteurs ramenées aux articulations de la hanche et de
-    l'épaule), puis cuisses, mollets, bras et avant-bras section par section le long de leur os. Chaque sommet
-    est rapproché ou écarté du centre de sa section, en proportion de son poids sur le tronc ou sur l'os du
-    membre ; le squelette ne bouge pas. Même déplacement dans toutes les cibles ; avec `key`, seule cette cible est
-    mesurée et ajustée (cibles de carrure : corps mince ou costaud au curseur à fond)."""
-    ref = reference_for(ref_name)
-    mw = body.matrix_world
-    imw3 = mw.inverted().to_3x3()
-    blocks = list(body.data.shape_keys.key_blocks) if body.data.shape_keys else None
-    if key is not None:
-        if not blocks or key not in body.data.shape_keys.key_blocks:
-            print(f'ajustement {ref_name} : cible {key} absente')
-            return
-        blocks = [body.data.shape_keys.key_blocks[key]]
-    src = blocks[0].data if blocks else body.data.vertices
-    co = [mw @ v.co for v in src]
-    names = {g.index: g.name for g in body.vertex_groups}
-    bones = set(rig.data.bones.keys())
-    in_body = vgroup_members(body, 'body')
-    weights = []
-    dom = []
-    for v in body.data.vertices:
-        w = {names[g.group]: g.weight for g in v.groups if names[g.group] in bones and g.weight > 0}
-        tot = sum(w.values()) or 1.0
-        w = {k: x / tot for k, x in w.items()}
-        weights.append(w)
-        dom.append(max(w, key=w.get) if w else '')
-    polys = [list(p.vertices) for p in body.data.polygons if all(i in in_body for i in p.vertices)]
-    R = lambda b, end: rig.matrix_world @ (rig.data.bones[b].tail_local if end else rig.data.bones[b].head_local)
-    stature = max(c.z for c in co if True) - min(c.z for c in co)
-    s = stature / ref['stature']
-
-    def section(origin, normal, keep):
-        pts = []
-        for poly in polys:
-            if not keep(poly):
-                continue
-            n = len(poly)
-            for e in range(n):
-                a, b = co[poly[e]], co[poly[(e + 1) % n]]
-                da, db = (a - origin).dot(normal), (b - origin).dot(normal)
-                if (da < 0) != (db < 0):
-                    pts.append(a.lerp(b, da / (da - db)))
-        return pts
-
-    def smooth(vals, k=1):
-        out = []
-        for i in range(len(vals)):
-            win = [vals[j] for j in range(max(0, i - k), min(len(vals), i + k + 1))]
-            out.append(sum(win) / len(win))
-        return out
-
-    # ── Tronc ──
-    hip_ref, sh_ref = ref['joints']['hip'][1], ref['joints']['shoulder'][1]
-    hip_z = (R('thigh_l', False).z + R('thigh_r', False).z) / 2
-    sh_z = (R('upperarm_l', False).z + R('upperarm_r', False).z) / 2
-    to_z = lambda h: hip_z + (h - hip_ref) * (sh_z - hip_z) / (sh_ref - hip_ref)
-    def torso_poly(z):
-        def keep(poly):
-            for i in poly:
-                d = dom[i]
-                if d.startswith(ARM_GROUPS) or d.startswith(HEAD_GROUPS) or (z < hip_z + 0.036 * s and d.startswith(LEG_GROUPS)):
-                    return False
-            return True
-        return keep
-    rows = []
-    # Zone comparable : de 5 cm au-dessus des hanches à l'aisselle (au-delà, entrejambe et épaules ne sont pas découpés
-    # pareil dans les deux modèles) ; fondu de 4 cm au-delà.
-    for h, w_ref, d_ref in ref['torso']:
-        if not hip_ref + 0.045 <= h <= sh_ref - 0.05:
-            continue
-        z = to_z(h)
-        pts = section(Vector((0, 0, z)), Vector((0, 0, 1)), torso_poly(z))
-        if len(pts) < 6:
-            continue
-        xs, ys = [p.x for p in pts], [p.y for p in pts]
-        w, d = max(xs) - min(xs), max(ys) - min(ys)
-        rx = min(max(w_ref * s / max(w, 1e-4), 0.75), 1.35)
-        ry = min(max(d_ref * s / max(d, 1e-4), 0.75), 1.35)
-        rows.append([z, (max(xs) + min(xs)) / 2, (max(ys) + min(ys)) / 2, rx, ry, w, d, w_ref * s, d_ref * s])
-    rows.sort()
-    rxs, rys = smooth([r[3] for r in rows]), smooth([r[4] for r in rows])
-    print('ajustement tronc : ' + ', '.join(f'{100 * r[0]:.0f} cm {100 * r[5]:.1f}→{100 * r[7]:.1f}/{100 * r[6]:.1f}→{100 * r[8]:.1f}' for r in rows[::4]))
-
-    def torso_at(z):
-        if not rows:
-            return None
-        if z <= rows[0][0] or z >= rows[-1][0]:
-            edge = rows[0] if z <= rows[0][0] else rows[-1]
-            i = 0 if edge is rows[0] else len(rows) - 1
-            # Sous le bassin, fondu long (12 cm) : un arrêt net faisait un bourrelet en ceinture au-dessus des cuisses.
-            fade = 1.0 - smoothstep(0.0, 0.12 if z <= rows[0][0] else 0.04, abs(z - edge[0]))
-            return edge[1], edge[2], 1 + (rxs[i] - 1) * fade, 1 + (rys[i] - 1) * fade
-        for i in range(len(rows) - 1):
-            a, b = rows[i], rows[i + 1]
-            if a[0] <= z <= b[0]:
-                t = (z - a[0]) / max(b[0] - a[0], 1e-6)
-                return (a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, rxs[i] + (rxs[i + 1] - rxs[i]) * t, rys[i] + (rys[i + 1] - rys[i]) * t)
-        return None
-
-    hip_band = lambda z: smoothstep(hip_z - 0.10, hip_z + 0.02, z)
-    shifts = [Vector() for _ in co]
-    for i, c in enumerate(co):
-        if i not in in_body:
-            continue
-        w = weights[i]
-        wt = sum(x for k, x in w.items() if not k.startswith(ARM_GROUPS + HEAD_GROUPS + LEG_GROUPS))
-        wt += 0.5 * sum(x for k, x in w.items() if k.startswith('clavicle_'))
-        # Haut des cuisses : suit le bassin (même élargissement), sinon marche entre tronc et cuisse.
-        wt += sum(x for k, x in w.items() if k.startswith('thigh_')) * hip_band(c.z)
-        if wt <= 0:
-            continue
-        p = torso_at(c.z)
-        if not p:
-            continue
-        cx, cy, rx, ry = p
-        k = strength * wt
-        shifts[i] += Vector(((c.x - cx) * (rx - 1) * k, (c.y - cy) * (ry - 1) * k, 0.0))
-
-    # ── Membres ──
-    for part, bone, lateral in (('thigh', 'thigh', True), ('calf', 'calf', True), ('upperarm', 'upperarm', False), ('forearm', 'lowerarm', False)):
-        rr = ref[part]['rows']
-        for side in ('l', 'r'):
-            b = f'{bone}_{side}'
-            A, B = R(b, False), R(b, True)
-            axis = (B - A)
-            ln = axis.length
-            axis.normalize()
-            u = Vector((1, 0, 0)) if lateral else Vector((0, 0, 1))
-            u = (u - axis * u.dot(axis)).normalized()
-            wv = axis.cross(u).normalized()
-            ratios = []
-            for t, hu_ref, hw_ref in rr:
-                o = A + axis * (t * ln)
-                pts = [p for p in section(o, axis, lambda poly, b=b: any(dom[i] == b for i in poly)) if (p - o).length < 0.2]
-                if len(pts) < 4:
-                    ratios.append((t, 1.0, 1.0))
-                    continue
-                us, ws = [(p - o).dot(u) for p in pts], [(p - o).dot(wv) for p in pts]
-                hu, hw = (max(us) - min(us)) / 2, (max(ws) - min(ws)) / 2
-                ratios.append((t, min(max(hu_ref * s / max(hu, 1e-4), 0.75), 1.35), min(max(hw_ref * s / max(hw, 1e-4), 0.75), 1.35)))
-            # Racine de la cuisse : la section du modèle de référence y englobe l'aine (rapport faussé, cuisse gonflée) ;
-            # le premier quart prend le rapport mesuré plus bas.
-            if part == 'thigh':
-                base_r = next((r for r in ratios if r[0] >= 0.25), ratios[0])
-                ratios = [(r[0], base_r[1], base_r[2]) if r[0] < 0.25 else r for r in ratios]
-            ru, rw = smooth([r[1] for r in ratios]), smooth([r[2] for r in ratios])
-            if side == 'l':
-                print(f'ajustement {part} : ' + ', '.join(f'{r[0]:.2f} ×{u_:.2f}/×{w_:.2f}' for r, u_, w_ in list(zip(ratios, ru, rw))[::3]))
-            for i, c in enumerate(co):
-                wb = weights[i].get(b, 0.0)
-                if wb <= 0 or i not in in_body:
-                    continue
-                d = c - A
-                t = d.dot(axis) / ln
-                tt = min(max(t, ratios[0][0]), ratios[-1][0])
-                j = min(range(len(ratios) - 1), key=lambda j: abs((ratios[j][0] + ratios[j + 1][0]) / 2 - tt)) if len(ratios) > 1 else 0
-                a_, b_ = ratios[j], ratios[min(j + 1, len(ratios) - 1)]
-                f = (tt - a_[0]) / max(b_[0] - a_[0], 1e-6)
-                f = min(max(f, 0.0), 1.0)
-                fu = ru[j] + (ru[min(j + 1, len(ru) - 1)] - ru[j]) * f
-                fw = rw[j] + (rw[min(j + 1, len(rw) - 1)] - rw[j]) * f
-                # Fondu aux bouts de l'os (articulations : le voisin prend le relais).
-                edge = smoothstep(-0.05, 0.08, t) * (1.0 - smoothstep(0.92, 1.05, t))
-                if part == 'thigh':
-                    edge *= 1.0 - hip_band(c.z)   # haut de la cuisse : déjà ajusté avec le bassin
-                k = strength * wb * edge
-                du, dw = d.dot(u), d.dot(wv)
-                shifts[i] += u * (du * (fu - 1) * k) + wv * (dw * (fw - 1) * k)
-    moved = 0
-    for kb_data in ([kb.data for kb in blocks] if blocks else [body.data.vertices]):
-        for i, v in enumerate(kb_data):
-            if shifts[i].length_squared > 0:
-                v.co = v.co + imw3 @ shifts[i]
-    moved = sum(1 for sh in shifts if sh.length > 1e-4)
-    print(f'ajustement {ref_name}{" / " + key if key else ""} : {moved} sommets déplacés, stature {stature:.3f} m (× {s:.3f})')
-    body.data.update()
-
-
-def soften_joints(body, rig):
-    """Poids du squelette lissés de proche en proche autour des hanches et des épaules (SOFT_JOINTS) : le passage
-    d'un os à l'autre s'étale au lieu de faire un pli ou une bosse. Au-delà du rayon, poids inchangés."""
-    me = body.data
-    names = {g.index: g.name for g in body.vertex_groups if g.name in rig.data.bones}
-    w = [{g.group: g.weight for g in v.groups if g.group in names} for v in me.vertices]
-    near = [[] for _ in me.vertices]
-    for e in me.edges:
-        a, b = e.vertices
-        near[a].append(b)
-        near[b].append(a)
-    joints = [(rig.matrix_world @ rig.data.bones[n].head_local, r) for n, r in SOFT_JOINTS if n in rig.data.bones]
-    mw = body.matrix_world
-    soft = {}
-    for v in me.vertices:
-        c = mw @ v.co
-        k = max((1.0 - smoothstep(0.45 * r, r, (c - j).length)) for j, r in joints)
-        if k > 0.01 and near[v.index]:
-            soft[v.index] = k
-    for _ in range(SOFT_PASSES):
-        new = {}
-        for i, k in soft.items():
-            mean = {}
-            for n in near[i]:
-                for g, x in w[n].items():
-                    mean[g] = mean.get(g, 0.0) + x / len(near[i])
-            keys = set(mean) | set(w[i])
-            mix = {g: w[i].get(g, 0.0) * (1.0 - 0.6 * k) + mean.get(g, 0.0) * 0.6 * k for g in keys}
-            # Quatre os au plus par sommet (glTF).
-            top = sorted(mix.items(), key=lambda t: -t[1])[:4]
-            total = sum(x for _, x in top) or 1.0
-            new[i] = {g: x / total for g, x in top if x / total > 1e-3}
-        w = [new.get(i, x) for i, x in enumerate(w)] if new else w
-    for i in soft:
-        for g in list(me.vertices[i].groups):
-            if g.group in names and g.group not in w[i]:
-                body.vertex_groups[g.group].remove([i])
-        for g, x in w[i].items():
-            body.vertex_groups[g].add([i], x, 'REPLACE')
-    print(f'articulations : poids adoucis pour {len(soft)} sommets')
-
-
 def stabilize_glutes(body, rig):
     """Fessiers qui restent des fessiers : dans la base MPFB le haut de la fesse est surtout porté par
     la cuisse. À la flexion de hanche de la position de course (~100°) et à chaque coup de pédale, la
@@ -817,237 +479,6 @@ def stabilize_glutes(body, rig):
         body.vertex_groups[pelvis_idx].add([v.index], w_pel + w_th * f, 'REPLACE')
         moved += 1
     print(f'fessiers : poids de cuisse reporté sur le bassin pour {moved} sommets')
-
-
-BUST_GROUP = 'tmp_bust_smooth'
-
-
-def fill_back_posed(body, rig, sag=BACK_SAG):
-    """Bas du dos comblé sur la pose de course figée. Profil arrière mesuré le long de la ligne hanches → cou :
-    le corps de référence (debout) descend d'une traite du haut des fesses au creux des reins puis reste plat ;
-    le nôtre, penché et dos arrondi, garde entre la bosse des fesses et le haut du dos un creux qui fait une
-    marche. Le creux est ramené à `sag` (m) sous la droite haut des fesses → haut du dos, fondu sur la largeur
-    du dos et vers l'intérieur ; même déplacement dans toutes les cibles."""
-    me = body.data
-    mw = body.matrix_world
-    imw3 = mw.inverted().to_3x3()
-    mw_r = rig.matrix_world
-    bones = rig.data.bones
-    hip = (mw_r @ bones['thigh_l'].head_local + mw_r @ bones['thigh_r'].head_local) / 2
-    neck = mw_r @ bones['neck_01'].head_local
-    u = (neck - hip).normalized()
-    fwd = Vector((0.0, -1.0, 0.0))
-    n = -(fwd - u * fwd.dot(u)).normalized()
-    keys = list(me.shape_keys.key_blocks) if me.shape_keys else None
-    src = keys[0].data if keys else me.vertices
-    P = [mw @ v.co for v in src]
-    S = [(p - hip).dot(u) for p in P]
-    R = [(p - hip).dot(n) for p in P]
-    step = 0.01
-    lo, hi = -0.05, 0.45
-    nb = int(round((hi - lo) / step)) + 1
-    e = [-1.0] * nb
-    for i, p in enumerate(P):
-        if abs(p.x) < 0.06 and lo <= S[i] <= hi:
-            b = int(round((S[i] - lo) / step))
-            e[b] = max(e[b], R[i])
-    idx = lambda s: int(round((s - lo) / step))
-    b0 = max(range(idx(0.0), idx(0.14) + 1), key=lambda b: e[b])
-    b1 = idx(0.36)
-    if e[b0] < 0 or e[b1] < 0:
-        return
-    deficit = [0.0] * nb
-    for b in range(b0 + 1, b1):
-        t = (b - b0) / (b1 - b0)
-        target = e[b0] + (e[b1] - e[b0]) * t - sag
-        deficit[b] = max(0.0, target - e[b]) if e[b] >= 0 else 0.0
-    for _ in range(3):
-        deficit = [deficit[b] if b in (0, nb - 1) else (deficit[b - 1] + 2 * deficit[b] + deficit[b + 1]) / 4 for b in range(nb)]
-    # Poids par sommet : fondu en cloche sur la largeur du dos (pas de bord net qui ferait des pointes sur les
-    # hanches), seulement les faces tournées vers l'arrière ; puis le champ de déplacement est lissé sur le maillage.
-    nrm = [(mw.to_3x3() @ v.normal).normalized() for v in me.vertices]
-    amt = [0.0] * len(P)
-    for i, p in enumerate(P):
-        if not (lo <= S[i] <= hi):
-            continue
-        b = int(round((S[i] - lo) / step))
-        d = deficit[b]
-        if d <= 1e-5 or e[b] < 0:
-            continue
-        wl = math.exp(-(p.x / 0.09) ** 2)
-        wn = min(max((nrm[i].dot(n) - 0.2) / 0.5, 0.0), 1.0)
-        wb = min(max((R[i] - (e[b] - 0.09)) / 0.06, 0.0), 1.0)
-        amt[i] = d * wl * wn * wb
-    near = [[] for _ in me.vertices]
-    for ed in me.edges:
-        a, c = ed.vertices
-        near[a].append(c)
-        near[c].append(a)
-    zone = {i for i, a in enumerate(amt) if a > 1e-5}
-    for i in list(zone):
-        zone.update(near[i])
-    for _ in range(3):
-        grown = set(zone)
-        for i in zone:
-            grown.update(near[i])
-        zone = grown
-    for _ in range(12):
-        amt = [amt[i] if i not in zone or not near[i] else 0.5 * amt[i] + 0.5 * sum(amt[j] for j in near[i]) / len(near[i]) for i in range(len(amt))]
-    shift = {i: imw3 @ (n * amt[i]) for i in zone if amt[i] > 1e-5}
-    moved = len(shift)
-    mv = max((amt[i] for i in shift), default=0.0)
-    for data in ([kb.data for kb in keys] if keys else [me.vertices]):
-        for i, dv in shift.items():
-            data[i].co = data[i].co + dv
-    me.update()
-    print(f'bas du dos (pose de course) : creux max {100 * max(deficit):.1f} cm comblé, {moved} sommets, déplacement max {100 * mv:.1f} cm '
-          f'(haut des fesses à {100 * (lo + b0 * step):.0f} cm au-dessus des hanches)')
-
-
-def smooth_bust_posed(body, passes):
-    """Second lissage de la poitrine, sur la pose de course figée (voir smooth_bust) ; retire le groupe de sommets."""
-    g = body.vertex_groups.get(BUST_GROUP)
-    if g is None:
-        return
-    me = body.data
-    wt = {}
-    for v in me.vertices:
-        for ge in v.groups:
-            if ge.group == g.index and ge.weight > 0.01:
-                wt[v.index] = ge.weight
-    body.vertex_groups.remove(g)
-    if passes <= 0 or not wt:
-        return
-    near = [[] for _ in me.vertices]
-    for e in me.edges:
-        a, b = e.vertices
-        near[a].append(b)
-        near[b].append(a)
-    keys = list(me.shape_keys.key_blocks) if me.shape_keys else None
-    src = keys[0].data if keys else me.vertices
-    co = [v.co.copy() for v in src]
-    cur = [c.copy() for c in co]
-    zone = [i for i in wt if near[i]]
-    # Pointes isolées (tétons) : un sommet nettement au-dessus de la moyenne de ses voisins y est ramené.
-    spiky = 0
-    for _ in range(20):
-        hit = 0
-        for i in zone:
-            m = sum((cur[j] for j in near[i]), Vector()) / len(near[i])
-            if (cur[i] - m).length > 0.0015:
-                cur[i] = m
-                hit += 1
-        spiky += hit
-        if not hit:
-            break
-    print(f'poitrine (pose de course) : {spiky} pointes ramenées, {len(zone)} sommets dans la zone, {len(wt)} dans le groupe')
-    for _ in range(passes):
-        nxt = {i: cur[i].lerp(sum((cur[j] for j in near[i]), Vector()) / len(near[i]), 0.5 * wt[i]) for i in zone}
-        for i, c in nxt.items():
-            cur[i] = c
-    for data in ([kb.data for kb in keys] if keys else [me.vertices]):
-        for i in zone:
-            data[i].co = data[i].co + (cur[i] - co[i])
-    me.update()
-    mv = max(((cur[i] - co[i]).length for i in zone), default=0.0)
-    print(f'poitrine lissée (pose de course) : {len(zone)} sommets, déplacement max {100 * mv:.2f} cm')
-
-
-def smooth_bust(body, base_m, passes):
-    """Poitrine lissée (variante féminine) : sous le maillot, une forme ronde, sans tétons. Lissage laplacien des
-    sommets du devant du buste (de spine_03 à la base du cou), fondu sur les bords ; même déplacement
-    dans toutes les cibles."""
-    if passes <= 0:
-        return
-    lo = base_m['spine_03'][0].translation.z - 0.09   # sous la poitrine : les tétons (≈ spine_03 + 6 cm) en plein dans la zone
-    hi = base_m['spine_03'][0].translation.z + 0.16   # jusqu'au haut de la poitrine (pas les clavicules)
-    front_y = base_m['spine_03'][0].translation.y
-    mw = body.matrix_world
-    imw3 = mw.inverted().to_3x3()
-    me = body.data
-    blocks = list(me.shape_keys.key_blocks)
-    co = [mw @ v.co for v in blocks[0].data]
-    near = [[] for _ in co]
-    for e in me.edges:
-        a, b = e.vertices
-        near[a].append(b)
-        near[b].append(a)
-    wt = []
-    for c in co:
-        h = smoothstep(lo, lo + 0.04, c.z) * (1.0 - smoothstep(hi - 0.05, hi, c.z))
-        front = smoothstep(0.0, 0.04, front_y - c.y)              # −Y : vers l'avant
-        side = 1.0 - smoothstep(0.11, 0.17, abs(c.x))
-        wt.append(h * front * side)
-    zone = [i for i, w in enumerate(wt) if w > 0.01 and near[i]]
-    cur = [c.copy() for c in co]
-    # Lissage laplacien simple : arrondit et aplatit un peu la pointe (cône de la poitrine MPFB, tétons) ; un lissage
-    # de Taubin, qui garde le volume, gardait aussi la pointe.
-    # Surface avant lissée (comme un maillot tendu) : sur une grille de 1 cm (x, z), le point le plus en avant de
-    # chaque case, flouté (gaussienne ≈ 2,5 cm) ; les sommets du devant y sont ramenés. Le repli sous les seins se
-    # referme et les tétons disparaissent dans le flou ; la forme ronde reste.
-    cell = 0.01
-    grid = {}
-    for i in zone:
-        c = co[i]
-        if c.y < front_y:
-            k = (round(c.x / cell), round(c.z / cell))
-            grid[k] = min(grid.get(k, 1.0), c.y)
-    if grid:
-        xs = [k[0] for k in grid]
-        zs_ = [k[1] for k in grid]
-        def blur(g):
-            out = {}
-            for kx in range(min(xs), max(xs) + 1):
-                for kz in range(min(zs_), max(zs_) + 1):
-                    tot = wsum = 0.0
-                    for dx in range(-5, 6):
-                        for dz in range(-5, 6):
-                            v = g.get((kx + dx, kz + dz))
-                            if v is not None:
-                                w_ = math.exp(-(dx * dx + dz * dz) / (2 * 2.5 * 2.5))
-                                tot += v * w_
-                                wsum += w_
-                    if wsum > 0.5:
-                        out[(kx, kz)] = tot / wsum
-            return out
-        H = blur(grid)
-        def h_at(x, z):
-            fx, fz = x / cell, z / cell
-            x0, z0 = math.floor(fx), math.floor(fz)
-            tx, tz = fx - x0, fz - z0
-            vals = [(H.get((x0 + a_, z0 + b_)), (tx if a_ else 1 - tx) * (tz if b_ else 1 - tz)) for a_ in (0, 1) for b_ in (0, 1)]
-            vals = [(v, w_) for v, w_ in vals if v is not None and w_ > 0]
-            ws = sum(w_ for _, w_ in vals)
-            return sum(v * w_ for v, w_ in vals) / ws if ws > 0 else None
-        for i in zone:
-            c = cur[i]
-            if c.y < front_y + 0.03:
-                h = h_at(c.x, c.z)
-                if h is not None and h < front_y:
-                    # Devant : sur la surface lisse ; en retrait (dessous des seins), ramené vers elle.
-                    cur[i].y = c.y + (h - c.y) * wt[i]
-    for k in range(passes):
-        f = 0.5
-        nxt = {}
-        for i in zone:
-            m = sum((cur[j] for j in near[i]), Vector()) / len(near[i])
-            nxt[i] = cur[i] + (m - cur[i]) * (f * wt[i])
-        for i, c in nxt.items():
-            cur[i] = c
-    moved = [i for i in range(len(co)) if (cur[i] - co[i]).length_squared > 0]
-    for kb in blocks:
-        for i in moved:
-            kb.data[i].co = kb.data[i].co + imw3 @ (cur[i] - co[i])
-    me.update()
-    # Zone gardée pour un second lissage une fois la pose de course appliquée (smooth_bust_posed) : la peau de la
-    # poitrine, liée en partie aux clavicules et aux bras, se pince en pointe quand les bras partent vers le cintre.
-    g = body.vertex_groups.new(name=BUST_GROUP)
-    for i in zone:
-        g.add([i], wt[i], 'REPLACE')
-    mv = max(((cur[i] - co[i]).length for i in zone), default=0.0)
-    full = sum(1 for i in zone if wt[i] > 0.5)
-    tip = min(zone, key=lambda i: co[i].y) if zone else None
-    print(f'poitrine lissée : {len(zone)} sommets ({full} à plus de 50 %), {passes} passes, déplacement max {100 * mv:.2f} cm' + (f', pointe {tuple(round(x, 3) for x in co[tip])} poids {wt[tip]:.2f}' if tip is not None else '') + f', zone z {lo:.3f}–{hi:.3f}, y avant {front_y:.3f}')
 
 
 def hollow_nape(body, base_m, depth):
@@ -1109,9 +540,6 @@ def build_base(HS, TS, LS):
     TS.bake_targets(body)
     targets_dir = LS.get_mpfb_data('targets')
     base_fix = [(p, w * args.skull) for p, w in SKULL_BACK if args.skull > 0]
-    if args.variant == 'male':
-        base_fix += CYCLIST_FIX
-        base_fix += [(p, w * args.torso_fill) for p, w in TORSO_FILL if args.torso_fill > 0]
     if args.variant == 'female' and args.neck > 0:
         base_fix += [(p, w * args.neck) for p, w in FEMALE_NECK]
     if args.variant == 'female':
@@ -1204,15 +632,7 @@ def build_base(HS, TS, LS):
         k.value = 0.0
     expression_shapes(body, TS, LS)
     flatten_glutes(body, base_m)
-    shape_glutes(body, base_m)
-    fill_lumbar(body, base_m, args.lumbar if args.lumbar >= 0 else (0.065 if args.variant == 'female' else LUMBAR_FILL))   # femme : 6,5 cm (dos creusé à 2,6 ; 26/11/2026)
     hollow_nape(body, base_m, NAPE_DEPTH[args.variant])
-    if args.variant == 'female':
-        smooth_bust(body, base_m, args.bust_smooth)
-    if args.fit > 0:
-        fit_reference(body, rig, args.fit, args.variant)
-        for kname, rname in SHAPE_KEY_REFS[args.variant].items():
-            fit_reference(body, rig, args.fit, rname, kname)
     for m in list(body.modifiers):
         if m.type == 'MASK':
             body.modifiers.remove(m)
@@ -1543,24 +963,7 @@ def pose_rider(rig, body):
             score = knee.z - abs(knee.x - ank.x) * 2
             if score > best_z:
                 best_pa, best_z = pa, score
-        # Genou à l'aplomb, un peu en dehors de l'axe hanche → cheville (KNEE_OUT) : sans cela, hanches larges
-        # (femme) et pédales à l'écartement fixe donnent des jambes en X. Recherche fine autour du meilleur angle,
-        # le genou restant devant (hauteur à moins de 1 cm de l'optimum).
-        hip = cl(world('thigh_' + s))
-        side = 1.0 if ank.x > 0 else -1.0
-        cands = []
-        for k in range(-60, 61):
-            pa = best_pa + k * 0.5
-            c.pole_angle = math.radians(pa)
-            bpy.context.view_layer.update()
-            knee = cl(world('calf_' + s))
-            t_h = (hip.y - knee.y) / max(hip.y - ank.y, 1e-6)
-            want = hip.x + (ank.x - hip.x) * t_h + side * KNEE_OUT
-            cands.append((pa, knee.z, abs(knee.x - want), knee.x - (hip.x + (ank.x - hip.x) * t_h)))
-        top = max(z for _, z, _, _ in cands)
-        pa, _, _, off = min((cd for cd in cands if cd[1] > top - 0.01), key=lambda cd: cd[2])
-        c.pole_angle = math.radians(pa)
-        print(f'genou {s} : {100 * side * off:+.1f} cm hors de l\'axe hanche-cheville (pôle {pa:.1f}°)')
+        c.pole_angle = math.radians(best_pa)
         # Pied : pointé vers le dessus de la pédale (cale sous l'avant-pied).
         dt = pb['foot_' + s].constraints.new('DAMPED_TRACK')
         dt.target = empty('pedal_' + s, pedal + Vector((0, SOLE, 0.012)))
@@ -1668,111 +1071,6 @@ def lengthen_humerus(body, rig):
             eb[n].tail = eb[n].tail + dl2
     bpy.ops.object.mode_set(mode='OBJECT')
     body.data.update()
-
-
-def fit_neck(body, eyes, rig):
-    """Cou à la longueur du corps de référence (os du cou, base du cou → base du crâne), ramenée à la stature :
-    la tête et les yeux descendent le long du cou, sans en changer l'épaisseur. Les cous MPFB, homme et femme, sont
-    nettement plus longs que ceux des corps de référence (homme : modèle de l'utilisateur, reference_body.json)."""
-    import json
-    if args.variant == 'female':
-        with open(REFERENCE_SHAPES, encoding='utf-8') as f:
-            ref = json.load(f)['female']
-    else:
-        with open(REFERENCE_BODY, encoding='utf-8') as f:
-            ref = json.load(f)
-    rn, rh = Vector(ref['joints']['neck']), Vector(ref['joints']['head'])
-    ref_len = (rh - rn).length / ref['stature']
-    bones = rig.data.bones
-    mw_r = rig.matrix_world
-    zs = [(body.matrix_world @ v.co).z for v in body.data.vertices]
-    stature = max(zs) - min(zs)
-    a = mw_r @ bones['neck_01'].head_local
-    d = (mw_r @ bones['head'].head_local) - a
-    factor = min(max(ref_len * stature / max(d.length, 1e-6), 0.5), 1.0)
-    print(f'cou : {100 * d.length:.1f} cm → {100 * d.length * factor:.1f} cm (référence {100 * ref_len * stature:.1f})')
-    if factor > 0.999:
-        return
-    delta = d * (factor - 1.0)
-    head = {'head': 1.0}
-    for b in bones['head'].children_recursive:
-        head[b.name] = 1.0
-    shorten_segment(body, rig, 'neck_01', 'head', factor, head)
-    # Repère de la bouche (casque, lunettes, coiffures, intérieur de la bouche) : suit la tête.
-    if MOUTH:
-        MOUTH[0] = MOUTH[0] + body.matrix_world.inverted().to_3x3() @ delta
-    sh = eyes.matrix_world.inverted().to_3x3() @ delta
-    for v in eyes.data.vertices:
-        v.co = v.co + sh
-    if eyes.data.shape_keys:
-        for kb in eyes.data.shape_keys.key_blocks:
-            for dd in kb.data:
-                dd.co = dd.co + sh
-
-
-def shorten_segment(body, rig, base, child, factor, distal):
-    """Raccourcit (ou allonge) l'os `base` jusqu'à la tête de l'os `child` d'un facteur `factor` : les os `distal`
-    (nom → part du déplacement, 1 = entier) et leurs sommets suivent, les sommets de `base` s'étirent linéairement.
-    Même déplacement dans toutes les cibles (comme lengthen_humerus)."""
-    if abs(factor - 1.0) < 1e-4:
-        return
-    mw_b, mw_r = body.matrix_world, rig.matrix_world
-    bones = rig.data.bones
-    a = mw_r @ bones[base].head_local
-    d = (mw_r @ bones[child].head_local) - a
-    delta = d * (factor - 1.0)
-    names = {g.index: g.name for g in body.vertex_groups}
-    shifts = []
-    for v in body.data.vertices:
-        co = mw_b @ v.co
-        tot = Vector()
-        for ge in v.groups:
-            n = names[ge.group]
-            if n == base:
-                t = min(max((co - a).dot(d) / max(d.length_squared, 1e-12), 0.0), 1.0)
-                tot += delta * (t * ge.weight)
-            elif n in distal:
-                tot += delta * (distal[n] * ge.weight)
-        shifts.append(mw_b.inverted().to_3x3() @ tot)
-    if body.data.shape_keys:
-        for kb in body.data.shape_keys.key_blocks:
-            for dd, sh in zip(kb.data, shifts):
-                dd.co = dd.co + sh
-    for v, sh in zip(body.data.vertices, shifts):
-        v.co = v.co + sh
-    set_active(rig)
-    bpy.ops.object.mode_set(mode='EDIT')
-    eb = rig.data.edit_bones
-    dl = mw_r.inverted().to_3x3() @ delta
-    if (eb[base].tail - eb[child].head).length < 1e-4:
-        eb[base].tail = eb[base].tail + dl
-    for n, f in distal.items():
-        if n in eb:
-            eb[n].head = eb[n].head + dl * f
-            eb[n].tail = eb[n].tail + dl * f
-    bpy.ops.object.mode_set(mode='OBJECT')
-    body.data.update()
-
-
-def fit_hands(body, rig):
-    """Mains aux proportions du modèle de référence (reference_body.json, « hand ») : paume raccourcie (les doigts
-    reculent vers le poignet), première et deuxième phalanges du pouce raccourcies."""
-    for s in ('l', 'r'):
-        bones = rig.data.bones
-        fingers = {}
-        for f in ('index', 'middle', 'ring', 'pinky'):
-            for k in (1, 2, 3):
-                fingers[f'{f}_0{k}_{s}'] = 1.0
-        # Pouce : il part près du poignet, il ne recule qu'en proportion de sa base le long de la paume.
-        a = bones[f'hand_{s}'].head_local
-        d = bones[f'middle_01_{s}'].head_local - a
-        t_th = min(max((bones[f'thumb_01_{s}'].head_local - a).dot(d) / max(d.length_squared, 1e-12), 0.0), 1.0)
-        for k in (1, 2, 3):
-            fingers[f'thumb_0{k}_{s}'] = t_th
-        shorten_segment(body, rig, f'hand_{s}', f'middle_01_{s}', HAND_PALM, fingers)
-        shorten_segment(body, rig, f'thumb_01_{s}', f'thumb_02_{s}', HAND_THUMB[0], {f'thumb_02_{s}': 1.0, f'thumb_03_{s}': 1.0})
-        shorten_segment(body, rig, f'thumb_02_{s}', f'thumb_03_{s}', HAND_THUMB[1], {f'thumb_03_{s}': 1.0})
-    print(f'mains : paume × {HAND_PALM}, pouce × {HAND_THUMB[0]} / × {HAND_THUMB[1]}')
 
 
 def apply_pose_as_rest(rig, meshes):
@@ -3206,12 +2504,7 @@ def main():
     assign_kit(body, rig)
     assign_eyes(eyes, rig)
     lengthen_humerus(body, rig)
-    if args.fit > 0:
-        fit_hands(body, rig)
-    if args.fit > 0:
-        fit_neck(body, eyes, rig)
     stabilize_glutes(body, rig)
-    soften_joints(body, rig)
     for o in (eyes,):
         o.parent = rig
         if not any(m.type == 'ARMATURE' for m in o.modifiers):
@@ -3223,8 +2516,6 @@ def main():
     gear = build_headgear(body, eyes, rig, styles)
     pose_rider(rig, body)
     apply_pose_as_rest(rig, [body, eyes] + styles + gear)
-    smooth_bust_posed(body, args.bust_smooth // 2)
-    fill_back_posed(body, rig)
     settle_straps(gear[1], body, next(o for o in styles if o.name == 'rider_hairs_slick'), gear[2])
     acc = import_accessories(rig, body)
     transfer_keys(body, acc + gear + [o for o in styles if o.name.startswith('rider_hair')])
