@@ -206,10 +206,15 @@ async function loadScene(settings: Settings): Promise<Scene3D> {
   const track = new RouteTrack(route);
   const world = new World(engine.scene, source, route, track, q, {
     hour: Number(params.get('hour') ?? settings.hour),
-    season: (params.get('season') as Settings['season'] | null) ?? settings.season,
+    season: rideSeason(params, settings.season),
     weather: { clouds: settings.clouds, rain: settings.rain, fog: settings.fog, windMs: settings.windMs, windFrom: 4.4 },
   });
   return { quality: (params.get('quality') as Settings['quality'] | null) ?? settings.quality, q, engine, source, world, route, track };
+}
+
+function rideSeason(params: URLSearchParams, fallback: Settings['season']): Settings['season'] {
+  const season = params.get('season');
+  return season === 'spring' || season === 'summer' || season === 'autumn' || season === 'winter' ? season : fallback;
 }
 
 /**
@@ -651,11 +656,12 @@ async function boot(): Promise<void> {
   /** Ciel et lumière de la sortie (réglages du coureur) ; l'environnement suit le monde courant. */
   const applyEnv = (s: Settings) => {
     const env = scene.world.env.state;
+    const season = autostart ? rideSeason(new URLSearchParams(location.search), s.season) : s.season;
     env.hour = s.hour;
     env.weather.clouds = s.clouds;
     env.weather.rain = s.rain;
     env.weather.fog = s.fog;
-    if (env.season !== s.season) scene.world.setSeason(s.season);
+    if (env.season !== season) scene.world.setSeason(season);
   };
 
   // Image d'accueil fixe : un lieu ouvert de l'itinéraire, soleil du matin, le groupe face à l'objectif.
@@ -1427,6 +1433,8 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
   const hourParam = Number(params.get('hour') ?? NaN);
   // Parcours de nuit des mondes Poly (identifiant en « -de-nuit », comme la montée du Phare) : toujours à 23 h.
   const startHour = Number.isFinite(hourParam) ? hourParam : track.route.id.endsWith('-de-nuit') ? 23 : s.hour;
+  const season = rideSeason(params, s.season);
+  if (world.env.state.season !== season) world.setSeason(season);
   const myWeather: RideWeather = { hour: startHour, clouds: s.clouds, rain: s.rain, fog: s.fog, windMs: s.windMs, evolving: s.weatherEvolves, seed: weatherSeed(`${Date.now()}`) };
   // Météo réelle du jour au départ, à l'heure choisie (Open-Meteo) ; sans réseau : conditions réglées.
   if (s.realWeather && source.originL93) {
@@ -1451,6 +1459,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     );
   }
   let rideWeather = myWeather;
+  let weatherOverridden = false;
   let mp: Multiplayer | null = null;
   let voice: VoiceChat | null = null;
   /** Micro de l'appli compagnon : téléphone relié à la voix de la sortie (`linked`), micro ouvert (`on`). */
@@ -2305,6 +2314,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     if (disposed) return;
     disposed = true;
     sensorsCheck?.close();
+    rig.dispose();
     v3?.dispose();
     engine.renderer.setAnimationLoop(null);
     const raceHtml = room?.summaryHtml() ?? '';
@@ -2691,14 +2701,35 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
       },
     };
   };
+  const setRideWeatherPreset = (preset: keyof typeof PAIR_WEATHER_VALUES) => {
+    if (mp) return;
+    rideWeather = { ...rideWeather, ...PAIR_WEATHER_VALUES[preset], evolving: false };
+    weatherOverridden = true;
+    condAcc = Infinity;
+    companion.notify();
+  };
   const showPauseScreen = () => {
     const sensors = sensorsOption();
+    const elapsed = weatherElapsedS(rideWeather, ride.elapsedS, mp?.net.serverNow());
+    const weather = weatherAt(rideWeather, elapsed);
     // En pleine course, « Terminer » = abandonner (classé DNF).
     showPause(ui, {
       onResume: togglePause,
       onFinish: finish,
       onCompanion: () => companionQr().show(),
       ...(sensors ? { sensors } : {}),
+      weather: {
+        hour: weather.hour,
+        preset: nearestPairWeather(weather),
+        ...(!mp ? {
+          onHour: (hour: number) => {
+            // L'heure saisie s'applique maintenant, le temps déjà roulé reste compté.
+            rideWeather = { ...rideWeather, hour: hour - ride.elapsedS / 3600 };
+            condAcc = Infinity;
+          },
+          onPreset: setRideWeatherPreset,
+        } : {}),
+      },
       graphics: {
         level: s.quality,
         current: engine.quality.level,
@@ -3925,7 +3956,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
       hudVisible: hud.visible,
       // Fantôme : null quand cette sortie n'en a pas (le téléphone masque alors le bouton).
       ghost: ghost.hasBest || friendGhost ? s.showGhost !== false : null,
-      weather: mp || s.realWeather ? null : nearestPairWeather(rideWeather),
+      weather: mp || (s.realWeather && !weatherOverridden) ? null : nearestPairWeather(rideWeather),
       ...(fullMap ? { mapOpen: (fullMap as { isOpen: boolean }).isOpen } : {}),
       muted: audio.isMuted(),
       shifter: !!devicePanel?.list().some((d) => d.ok && !d.simulated && !!d.kinds?.includes('shifter')),
@@ -4033,10 +4064,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
         break;
       case 'weather':
         // Solo seulement : le ciel de la sortie change (transition douce par l'environnement), sans évolution.
-        if (!mp && !s.realWeather) {
-          rideWeather = { ...rideWeather, ...PAIR_WEATHER_VALUES[c.preset], evolving: false };
-          companion.notify();
-        }
+        if (!s.realWeather || weatherOverridden) setRideWeatherPreset(c.preset);
         break;
       case 'rideFile':
         sendRideFileToPhone();

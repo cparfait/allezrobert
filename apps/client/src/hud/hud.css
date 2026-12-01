@@ -907,6 +907,8 @@ button.ab-tile.pz-quit:hover { border-color: rgba(239, 68, 68, 0.75); }
 .pz-seg button:hover { color: #fff; background: rgba(255, 255, 255, 0.08); }
 .pz-seg button.on { background: var(--ar-accent); color: #0a0e16; }
 .pz-seg button:focus-visible, .pz-more summary:focus-visible, .pz-keys summary:focus-visible { outline: 3px solid var(--ar-accent); outline-offset: 2px; }
+#p-weather-hour { color-scheme: dark; font: 700 16px var(--font); color: var(--ar-fg); border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 9px; background: rgba(255, 255, 255, 0.06); padding: 6px 8px; }
+#p-weather-hour:focus-visible { outline: 3px solid var(--ar-accent); outline-offset: 2px; }
 .pz-sound #p-music { margin-bottom: 10px; }
 .pz-sound #p-sound .grid3 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 18px; }
 .pz-sound .field { font-size: 14px; }

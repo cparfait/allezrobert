@@ -83,13 +83,15 @@ export class FreeFlyCamera {
     this.pitchTarget = THREE.MathUtils.clamp(this.pitchTarget - e.movementY * 0.0028, -1.5, 1.5);
   };
   private readonly onWheel = (e: WheelEvent) => {
+    const delta = e.deltaY || (this.shiftWheel && e.shiftKey ? e.deltaX : 0);
+    if (e.ctrlKey || !delta || (this.shiftWheel && !e.shiftKey)) return;
     e.preventDefault();
-    this.speed = THREE.MathUtils.clamp(this.speed * (e.deltaY < 0 ? 1.2 : 1 / 1.2), SPEED_MIN, SPEED_MAX);
+    this.speed = THREE.MathUtils.clamp(this.speed * (delta < 0 ? 1.2 : 1 / 1.2), SPEED_MIN, SPEED_MAX);
     this.renderHint();
   };
   private readonly onContextMenu = (e: Event) => e.preventDefault();
 
-  constructor(camera: THREE.PerspectiveCamera, dom: HTMLElement, groundAt: (x: number, z: number) => number) {
+  constructor(camera: THREE.PerspectiveCamera, dom: HTMLElement, groundAt: (x: number, z: number) => number, private readonly shiftWheel = false) {
     this.camera = camera;
     this.dom = dom;
     this.groundAt = groundAt;
@@ -217,9 +219,10 @@ export class FreeFlyCamera {
     const l = this.labels ?? (fr ? { KeyW: 'Z', KeyA: 'Q', KeyS: 'S', KeyD: 'D', KeyQ: 'A', KeyE: 'E' } : { KeyW: 'W', KeyA: 'A', KeyS: 'S', KeyD: 'D', KeyQ: 'Q', KeyE: 'E' });
     const move = `${l.KeyW}${l.KeyA}${l.KeyS}${l.KeyD}`;
     const speed = `${Math.round(this.speed)} m/s`;
+    const modifier = this.shiftWheel ? (fr ? 'Maj + ' : 'Shift + ') : '';
     const items = fr
-      ? [`<kbd>${move}</kbd> / <kbd>←↑↓→</kbd> se déplacer`, `<kbd>${l.KeyQ}</kbd> <kbd>${l.KeyE}</kbd> descendre / monter`, '<kbd>Maj</kbd> rapide', '<kbd>clic maintenu</kbd> regarder', `<kbd>molette</kbd> vitesse (${speed})`]
-      : [`<kbd>${move}</kbd> / <kbd>←↑↓→</kbd> move`, `<kbd>${l.KeyQ}</kbd> <kbd>${l.KeyE}</kbd> down / up`, '<kbd>Shift</kbd> fast', '<kbd>hold click</kbd> look', `<kbd>wheel</kbd> speed (${speed})`];
+      ? [`<kbd>${move}</kbd> / <kbd>←↑↓→</kbd> se déplacer`, `<kbd>${l.KeyQ}</kbd> <kbd>${l.KeyE}</kbd> descendre / monter`, '<kbd>Maj</kbd> rapide', '<kbd>clic maintenu</kbd> regarder', `<kbd>${modifier}molette</kbd> vitesse (${speed})`]
+      : [`<kbd>${move}</kbd> / <kbd>←↑↓→</kbd> move`, `<kbd>${l.KeyQ}</kbd> <kbd>${l.KeyE}</kbd> down / up`, '<kbd>Shift</kbd> fast', '<kbd>hold click</kbd> look', `<kbd>${modifier}wheel</kbd> speed (${speed})`];
     if (this.exitHint) items.push(this.exitHint);
     this.hint.innerHTML = `<b>${t('freeCam')}</b>${items.map((i) => `<span>${i}</span>`).join('')}`;
   }

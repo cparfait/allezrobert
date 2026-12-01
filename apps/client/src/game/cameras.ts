@@ -63,6 +63,10 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
 // Plus près et plus bas qu'à l'origine (3,5 m / 1,75 m) : le sol défile au premier plan, la vitesse se sent.
 const CHASE_BACK = 3.0;
 const CHASE_UP = 1.5;
+const CHASE_MIN_ZOOM = 0.62;
+const CHASE_MAX_ZOOM = 4;
+const WHEEL_VIEWS: readonly RigMode[] = ['cockpit', 'gopro', 'action', 'chase', 'photo', 'drone', 'tv', 'free'];
+const WHEEL_VIEW_STEP = 90;
 /** Orbite de la caméra photo et du drone : toujours dans l'arc derrière le coureur (rad de part et d'autre). */
 const PHOTO_MAX_YAW = 1.2;
 /**
@@ -96,7 +100,16 @@ export class CameraRig {
   private uturnPull = 0;
   private readonly aheadSample = { x: 0, y: 0, z: 0, dirX: 1, dirZ: 0, grade: 0, d: 0 };
   private photo = { yaw: 0, pitch: 0.15, dist: 3 };
-  private dragging = false;
+  private readonly chaseMouse = { yaw: 0, pitch: 0, zoom: 1 };
+  private readonly chaseView = { yaw: 0, pitch: 0, zoom: 1 };
+  private readonly mouseEvents = new AbortController();
+  private readonly dom: HTMLElement;
+  private dragId: number | null = null;
+  private pointerX = 0;
+  private pointerY = 0;
+  private wheelTravel = 0;
+  private lastWheelAt = -Infinity;
+  private lastWheelModeAt = -Infinity;
   /** Regarder derrière soi (touche X maintenue) : caméra devant le coureur, tournée vers l'arrière. */
   lookBack = false;
   /** Objets qui bloquent la vue (bâtiments) : la caméra TV cherche un plan dégagé. */
@@ -141,22 +154,101 @@ export class CameraRig {
     this.camera = camera;
     this.track = track;
     this.groundAt = groundAt;
-    this.free = new FreeFlyCamera(camera, dom, groundAt);
-    this.free.exitHint = getLang() === 'fr' ? '<kbd>C</kbd> caméra suivante · <kbd>1</kbd> poursuite' : '<kbd>C</kbd> next camera · <kbd>1</kbd> chase';
-    dom.addEventListener('pointerdown', () => (this.dragging = this.mode === 'photo'));
-    window.addEventListener('pointerup', () => (this.dragging = false));
-    window.addEventListener('pointermove', (e) => {
-      if (!this.dragging) return;
-      this.photo.yaw = THREE.MathUtils.clamp(this.photo.yaw - e.movementX * 0.005, -PHOTO_MAX_YAW, PHOTO_MAX_YAW);
-      this.photo.pitch = THREE.MathUtils.clamp(this.photo.pitch + e.movementY * 0.004, -0.2, 1.3);
-    });
-    dom.addEventListener('wheel', (e) => {
-      if (this.mode !== 'photo') return;
-      this.photo.dist = THREE.MathUtils.clamp(this.photo.dist * (1 + Math.sign(e.deltaY) * 0.1), 0.8, 25);
-    });
+    this.dom = dom;
+    this.free = new FreeFlyCamera(camera, dom, groundAt, true);
+    this.free.exitHint = getLang() === 'fr'
+      ? '<kbd>molette</kbd> changer de vue · <kbd>1</kbd> poursuite'
+      : '<kbd>wheel</kbd> change view · <kbd>1</kbd> chase';
+    const { signal } = this.mouseEvents;
+    dom.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || !e.isPrimary || (this.mode !== 'chase' && this.mode !== 'photo')) return;
+      this.dragId = e.pointerId;
+      this.pointerX = e.clientX;
+      this.pointerY = e.clientY;
+      dom.setPointerCapture(e.pointerId);
+    }, { signal });
+    dom.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== this.dragId) return;
+      if (e.pointerType === 'mouse' && !(e.buttons & 1)) {
+        this.endDrag();
+        return;
+      }
+      const dx = e.clientX - this.pointerX;
+      const dy = e.clientY - this.pointerY;
+      this.pointerX = e.clientX;
+      this.pointerY = e.clientY;
+      if (this.mode === 'photo') {
+        this.photo.yaw = THREE.MathUtils.clamp(this.photo.yaw - dx * 0.005, -PHOTO_MAX_YAW, PHOTO_MAX_YAW);
+        this.photo.pitch = THREE.MathUtils.clamp(this.photo.pitch + dy * 0.004, -0.2, 1.3);
+      } else {
+        const sensitivity = 1 / Math.sqrt(Math.max(1, this.chaseMouse.zoom));
+        this.chaseMouse.yaw -= dx * 0.005 * sensitivity;
+        this.chaseMouse.pitch = THREE.MathUtils.clamp(this.chaseMouse.pitch + dy * 0.004 * sensitivity, -0.45, 0.9);
+      }
+    }, { signal });
+    for (const event of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
+      dom.addEventListener(event, (e) => {
+        if (e.pointerId === this.dragId) this.endDrag();
+      }, { signal });
+    }
+    window.addEventListener('blur', () => this.endDrag(), { signal });
+    dom.addEventListener('dblclick', (e) => {
+      if (e.button !== 0 || this.mode !== 'chase') return;
+      this.chaseMouse.yaw = Math.round(this.chaseView.yaw / (2 * Math.PI)) * 2 * Math.PI;
+      this.chaseMouse.pitch = 0;
+      this.chaseMouse.zoom = 1;
+    }, { signal });
+    dom.addEventListener('wheel', (e) => this.onWheel(e), { signal, passive: false });
+  }
+
+  private onWheel(e: WheelEvent): void {
+    const delta = e.deltaY || (e.shiftKey ? e.deltaX : 0);
+    if (e.ctrlKey || !delta || (!e.shiftKey && Math.abs(e.deltaX) > Math.abs(delta))) return;
+    if (e.shiftKey && this.mode !== 'photo') return;
+    e.preventDefault();
+    const pixels = delta * (e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? this.dom.clientHeight : 1);
+    const factor = Math.exp(THREE.MathUtils.clamp(pixels, -240, 240) * 0.0016);
+    if (this.mode === 'photo' && e.shiftKey) {
+      this.photo.dist = THREE.MathUtils.clamp(this.photo.dist * factor, 0.8, 25);
+      return;
+    }
+
+    const outward = pixels > 0;
+    const limit = outward ? CHASE_MAX_ZOOM : CHASE_MIN_ZOOM;
+    if (this.mode === 'chase' && this.chaseMouse.zoom !== limit) {
+      this.chaseMouse.zoom = THREE.MathUtils.clamp(this.chaseMouse.zoom * factor, CHASE_MIN_ZOOM, CHASE_MAX_ZOOM);
+      this.wheelTravel = 0;
+      return;
+    }
+    // Un geste de pavé tactile produit plusieurs événements, parfois après le premier changement de vue.
+    if (e.timeStamp - this.lastWheelAt > 420 || Math.sign(this.wheelTravel) !== Math.sign(pixels)) this.wheelTravel = 0;
+    this.lastWheelAt = e.timeStamp;
+    this.wheelTravel += pixels;
+    if (Math.abs(this.wheelTravel) < WHEEL_VIEW_STEP || e.timeStamp - this.lastWheelModeAt < 140) return;
+
+    const index = WHEEL_VIEWS.indexOf(this.mode);
+    const next = WHEEL_VIEWS[(index + (outward ? 1 : -1) + WHEEL_VIEWS.length) % WHEEL_VIEWS.length]!;
+    if (next === 'photo' && this.mode === 'chase') this.photo.dist = CHASE_BACK * CHASE_MAX_ZOOM;
+    if (next === 'chase') this.chaseMouse.zoom = outward ? CHASE_MIN_ZOOM : CHASE_MAX_ZOOM;
+    this.setMode(next);
+    this.lastWheelModeAt = e.timeStamp;
+  }
+
+  private endDrag(): void {
+    const id = this.dragId;
+    this.dragId = null;
+    if (id !== null && this.dom.hasPointerCapture(id)) this.dom.releasePointerCapture(id);
+  }
+
+  dispose(): void {
+    this.endDrag();
+    this.mouseEvents.abort();
+    this.free.disable();
   }
 
   setMode(mode: RigMode): void {
+    this.endDrag();
+    this.wheelTravel = 0;
     if (mode === 'free') this.free.enable();
     else this.free.disable();
     this.mode = mode;
@@ -270,7 +362,15 @@ export class CameraRig {
         // Arrivée : orbite d'environ 110° vers l'avant gauche en ≈ 3 s, regard sur le coureur.
         this.arrivalBlend += ((this.arrival ? 1 : 0) - this.arrivalBlend) * (1 - Math.exp(-dt * 0.8));
         const side = this.arrivalBlend;
-        const orbit = this.chaseYaw + ARRIVAL_YAW * side;
+        const mouse = this.chaseMouse;
+        const view = this.chaseView;
+        const mouseBlend = this.initialized ? 1 - Math.exp(-dt * 16) : 1;
+        view.yaw += (mouse.yaw - view.yaw) * mouseBlend;
+        view.pitch += (mouse.pitch - view.pitch) * mouseBlend;
+        view.zoom += (mouse.zoom - view.zoom) * mouseBlend;
+        const manual = (1 - side) * (1 - this.uturnPull);
+        const mouseYaw = Math.atan2(Math.sin(view.yaw), Math.cos(view.yaw)) * manual;
+        const orbit = this.chaseYaw + ARRIVAL_YAW * side + mouseYaw;
         const tp = this.turnPull;
         const back = CHASE_BACK * (1 + 0.7 * this.uturnPull + 0.5 * tp) + (ARRIVAL_BACK - CHASE_BACK) * side;
         // Réglage du téléphone : hauteur en plus (retirée à l'arrivée, qui a son propre plan).
@@ -280,9 +380,13 @@ export class CameraRig {
         this.tuneUp += (tune.upM - this.tuneUp) * kTune;
         this.tuneTilt += (tune.tiltRad - this.tuneTilt) * kTune;
         const up = CHASE_UP + this.tuneUp * (1 - side) + 0.9 * this.uturnPull + 0.45 * tp + (ARRIVAL_UP - CHASE_UP) * side;
-        desired.set(t.position.x - Math.sin(orbit) * back, t.position.y + up, t.position.z - Math.cos(orbit) * back);
+        const radius = Math.hypot(back, up - 0.9) * (1 + (view.zoom - 1) * manual);
+        const pitch = THREE.MathUtils.clamp(Math.atan2(up - 0.9, back) + view.pitch * manual, -0.2, 1.3);
+        const reach = radius * Math.cos(pitch);
+        desired.set(t.position.x - Math.sin(orbit) * reach, t.position.y + 0.9 + radius * Math.sin(pitch), t.position.z - Math.cos(orbit) * reach);
         // En virage, le regard se pose un peu plus sur le coureur (moins sur la sortie) : il reste au centre du cadre.
-        look.set(ahead.x, ahead.y + 1.0, ahead.z).lerp(_tmp.copy(t.position).setY(t.position.y + 1.1), Math.min(1, 0.55 + 0.15 * tp + 0.45 * side));
+        const offAxis = THREE.MathUtils.smoothstep(1 - Math.cos(mouseYaw), 0.01, 0.28);
+        look.set(ahead.x, ahead.y + 1.0, ahead.z).lerp(_tmp.copy(t.position).setY(t.position.y + 1.1), Math.min(1, 0.55 + 0.15 * tp + 0.45 * side + 0.45 * offAxis));
         if (t.uturn && t.subject) look.set(t.subject.x, t.subject.y + 1.0, t.subject.z);
         stiffness = 5;
         // Retard du lissage compensé (16/11/2026) : à vitesse v, une poursuite lissée au taux 5 traîne de v / 5 m derrière
@@ -381,7 +485,7 @@ export class CameraRig {
       }
       case 'photo': {
         // Sans main sur la souris, la caméra revient derrière le coureur.
-        if (!this.dragging) {
+        if (this.dragId === null) {
           this.photo.yaw -= this.photo.yaw * (1 - Math.exp(-dt * 1.5));
           this.photo.pitch += (0.15 - this.photo.pitch) * (1 - Math.exp(-dt * 0.8));
         }

@@ -45,6 +45,7 @@ export interface EnvironmentState {
 // 0,105 et appoint à 0,78 : +0,01.
 /** Pas de rotation de la lumière des ombres (rad) : 0,25°, soit environ une minute de course du soleil. */
 const SHADOW_DIR_STEP = (0.25 * Math.PI) / 180;
+const POLY_SHADOW_DIR_STEP = (0.08 * Math.PI) / 180;
 const HEMI_WITH_SKY = LOW_POLY ? 0.3 : 0.78;
 /** Intensité de la lumière du ciel (réglée à l'œil : au-delà, les ombres se délavent sous le ciel physique, très lumineux). */
 const SKY_LIGHT_INTENSITY = LOW_POLY ? 0.35 : 0.105;
@@ -59,6 +60,10 @@ const SAT_K = tune('image.saturation', 'Saturation', 1, 0.5, 1.5, 0.01);
 const EXPO_K = tune('image.exposition', 'Exposition', 1, 0.5, 1.6, 0.01);
 /** ?skylight=0 : sans carte d'environnement du ciel (comparaison avant / après). */
 const SKY_LIGHT = typeof location === 'undefined' || new URLSearchParams(location.search).get('skylight') !== '0';
+/** ?polyshadows=0 : éclairage Poly précédent, pour comparer au même endroit et à la même heure. */
+const POLY_SHADOWS = LOW_POLY && (typeof location === 'undefined' || new URLSearchParams(location.search).get('polyshadows') !== '0');
+const POLY_FINE_SHADOWS = POLY_SHADOWS && (typeof location === 'undefined' || new URLSearchParams(location.search).get('polyfineshadows') !== '0');
+const POLY_SUN_WARMTH: Record<Season, number> = { spring: 0.88, summer: 1, autumn: 0.96, winter: 0.68 };
 /** ?mist=0 : brume uniforme d'avant, sans brume de vallée ni teinte vers le soleil (comparaison). */
 const VALLEY_MIST = typeof location === 'undefined' || new URLSearchParams(location.search).get('mist') !== '0';
 /** Météo vue du ciel : la pluie impose des nuages (au moins 55 %, couvert complet sous l'averse). */
@@ -88,7 +93,7 @@ const LATITUDE = 48.7 * (Math.PI / 180);
 export function sunDirection(hour: number, season: Season, out = new THREE.Vector3()): THREE.Vector3 {
   const day = SEASON_DAY[season];
   const decl = -23.44 * (Math.PI / 180) * Math.cos(((2 * Math.PI) / 365) * (day + 10));
-  // Heure solaire ≈ heure locale − 1,5 h en été / − 0,9 h en hiver (France, longitude 2°E).
+  // Heure solaire ≈ heure locale − 1,9 h à l'heure d'été / − 0,9 h à l'heure d'hiver.
   const solar = hour - (season === 'summer' || season === 'spring' ? 1.9 : 0.9);
   const ha = ((solar - 12) / 12) * Math.PI;
   const sinEl = Math.sin(LATITUDE) * Math.sin(decl) + Math.cos(LATITUDE) * Math.cos(decl) * Math.cos(ha);
@@ -120,6 +125,8 @@ export function altitudeClarity(altitudeM: number): number {
 const hex = (h: string): THREE.Color => new THREE.Color(h);
 const PAL_C = {
   sunGold: new THREE.Color(1, 0.62, 0.32),
+  polySunGold: new THREE.Color(1, 0.68, 0.39),
+  polyShadowSky: hex('#8cb2e8'),
   sunWinter: new THREE.Color(0.9, 0.95, 1),
   sky: hex('#9cc3ec'),
   skyHigh: hex('#6f9fdc'),
@@ -263,15 +270,19 @@ export class Environment {
 
   applyQuality(q: QualitySettings): void {
     this.sun.shadow.mapSize.set(q.shadowMapSize, q.shadowMapSize);
-    this.sun.shadow.bias = -0.0003;
-    this.sun.shadow.normalBias = 0.04;
+    this.sun.shadow.bias = POLY_SHADOWS ? -0.00025 : -0.0003;
+    this.sun.shadow.normalBias = POLY_SHADOWS ? 0.022 : 0.04;
+    // Le filtre en tente doit superposer ses lectures : un rayon plus large sépare les contours fins du vélo.
+    this.sun.shadow.radius = POLY_SHADOWS && !POLY_FINE_SHADOWS ? (q.shadowMapSize <= 1024 ? 1.35 : 1.7) : 1;
     this.csm?.dispose();
-    this.csm = new CSMShadowNode(this.sun, { cascades: q.shadowCascades, maxFar: q.shadowFar, mode: 'practical', lightMargin: 120 });
+    // Avec une seule cascade, resserrer sa couverture donne plus de texels au cycliste sans ajouter de passe.
+    const shadowFar = POLY_FINE_SHADOWS && q.shadowCascades === 1 ? q.shadowFar * 0.62 : q.shadowFar;
+    this.csm = new CSMShadowNode(this.sun, { cascades: q.shadowCascades, maxFar: shadowFar, mode: 'practical', lightMargin: 120 });
     this.csm.fade = true;
     this.sun.shadow.shadowNode = this.csm;
     // Sans TAA, le grain du PCF de three.js reste à l'écran et grésille sous l'ombre du coureur : filtre à angle
     // fixe (stableShadowFilter.ts). Posé sur les ombres des cascades, créées (par clonage) à la première compilation.
-    if (!q.taa && !SHADOW_DITHER) {
+    if ((POLY_FINE_SHADOWS || !q.taa) && !SHADOW_DITHER) {
       const csmInit = this.csm as unknown as { _init: (builder: unknown) => void; lights: Array<{ shadow: { filterNode?: unknown } }> };
       const init = csmInit._init.bind(csmInit);
       csmInit._init = (builder) => {
@@ -334,22 +345,22 @@ export class Environment {
     // Le soleil passe sous l'horizon : la lune prend le relais (lumière froide et faible).
     const isNight = this.sunDir.y < -0.02;
     // Passage soleil → lune progressif (pas de saut de direction ni d'intensité au coucher : l'ombre ne « saute » plus).
-    const moonK = 1 - THREE.MathUtils.smoothstep(this.sunDir.y, -0.08, 0.04);
+    const moonK = 1 - THREE.MathUtils.smoothstep(this.sunDir.y, POLY_SHADOWS ? -0.11 : -0.08, POLY_SHADOWS ? 0 : 0.04);
     const moonDir = envMoonDir.set(-this.sunDir.x, 0.6, -this.sunDir.z).normalize();
     const lightDir = envLightDir.copy(this.sunDir).lerp(moonDir, moonK).normalize();
-    // Soleil rasant : les ombres de la carte d'ombres grésillent (acné, plis qui bougent) ; la direction de la lumière
-    // qui les porte ne descend jamais sous ~8° au-dessus de l'horizon.
-    if (lightDir.y < 0.14) {
+    // Garder les ombres longues au soleil rasant, avec un plancher pour la stabilité de la carte d'ombre.
+    const shadowMinUp = POLY_SHADOWS ? 0.085 : 0.14;
+    if (lightDir.y < shadowMinUp) {
       const h = Math.hypot(lightDir.x, lightDir.z) || 1;
-      const k = Math.sqrt(1 - 0.14 * 0.14) / h;
-      lightDir.set(lightDir.x * k, 0.14, lightDir.z * k);
+      const k = Math.sqrt(1 - shadowMinUp * shadowMinUp) / h;
+      lightDir.set(lightDir.x * k, shadowMinUp, lightDir.z * k);
     }
     // L'heure avance pendant la sortie : la direction était reprise 4 fois par seconde. Chaque reprise fait tourner
     // la grille des cartes d'ombre autour de l'origine du monde ; à 8,6 km de l'origine (Boulogne), elle glissait
     // de 20 cm (~2 texels) au niveau du coureur et toutes les ombres étaient redessinées un peu ailleurs : rien ne
-    // restait fixe (19/11/2026). La lumière des ombres ne tourne plus que par pas (~1 min de soleil) ; le ciel suit
-    // l'heure en continu.
-    if (!this.shadowDirSet || this.shadowDir.angleTo(lightDir) > SHADOW_DIR_STEP) {
+    // restait fixe (19/11/2026). Les ombres Poly tournent par pas plus fins ; le ciel suit l'heure en continu.
+    const shadowStep = POLY_SHADOWS ? POLY_SHADOW_DIR_STEP : SHADOW_DIR_STEP;
+    if (!this.shadowDirSet || this.shadowDir.angleTo(lightDir) > shadowStep) {
       this.shadowDir.copy(lightDir);
       this.shadowDirSet = true;
     }
@@ -365,6 +376,14 @@ export class Environment {
     this.sun.color.copy(pal.sunColor).lerp(PAL_C.moon, moonK);
     this.hemi.color.copy(pal.hemiSky);
     this.hemi.groundColor.copy(pal.hemiGround);
+    // La lumière se réchauffe quand le soleil approche de l'horizon, avec une teinte plus froide en hiver.
+    const golden = POLY_SHADOWS
+      ? THREE.MathUtils.smoothstep(el, 0, 0.14) * (1 - THREE.MathUtils.smoothstep(el, 0.16, 0.53))
+        * (1 - overcast) * POLY_SUN_WARMTH[season]
+      : 0;
+    this.sun.color.lerp(PAL_C.polySunGold, golden * 0.52);
+    this.sun.intensity *= 1 + golden * 0.24;
+    this.hemi.color.lerp(PAL_C.polyShadowSky, golden * 0.60);
     const nightK = 1 - THREE.MathUtils.smoothstep(this.sunDir.y, -0.18, 0.02);
     this.nightSky.night.value = nightK;
     // Nuit : clair de lune bleuté (lisibilité de la route), jamais le noir complet.
@@ -373,7 +392,7 @@ export class Environment {
     const renderer = mainRenderer();
     // Avec la carte d'environnement, le ciel éclaire déjà les ombres : l'hémisphère ne garde qu'un appoint.
     if (renderer && SKY_LIGHT) this.updateSkyLight(renderer, pal);
-    this.hemi.intensity = ambient * (this.scene.environment ? HEMI_WITH_SKY : 1) * HEMI_K.value + nightK * 0.35;
+    this.hemi.intensity = ambient * (this.scene.environment ? HEMI_WITH_SKY : 1) * HEMI_K.value * (1 - golden * 0.24) + nightK * 0.35;
     // Ciel couvert : la carte du ciel est grise, plus bleue ; elle retrouve son intensité d'avant (ombres moins noires sous la pluie).
     if (this.scene.environment) this.scene.environmentIntensity = SKY_LIGHT_INTENSITY * (LOW_POLY ? 1 : 1 + overcast * 2.3 * (1 - nightK)) * SKY_K.value;
     if (nightK > 0) this.hemi.color.lerp(PAL_C.hemiNight, nightK * 0.8);

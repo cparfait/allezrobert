@@ -1,6 +1,6 @@
 import { stravaCompatibleHtml } from './stravaLink.ts';
 import { phoneIcon } from './companionQr.ts';
-import { worldToWgs84, type ActivityRecord, type RideKind } from '@allezrobert/shared';
+import { PAIR_WEATHERS, worldToWgs84, type ActivityRecord, type PairWeather, type RideKind } from '@allezrobert/shared';
 import { t, getLang } from '../i18n/index.ts';
 import type { SummaryVideoPanel } from './summaryvideo.ts';
 import { apiBase, fetchMe } from './account.ts';
@@ -71,8 +71,47 @@ export interface PauseCallbacks {
   sensors?: { onOpen(): void; summary: { tone: 'ok' | 'info' | 'bad'; text: string } };
   /** Graphismes : préréglage (appliqué à la prochaine sortie) et effets d'image (tout de suite). */
   graphics?: PauseGraphics;
+  weather?: {
+    hour: number;
+    preset: PairWeather;
+    onHour?(hour: number): void;
+    onPreset?(preset: PairWeather): void;
+  };
   /** Panneaux affichés en sortie : blocs masqués (HUD_BLOCKS) et bascule, appliquée tout de suite. */
   display?: { hidden: readonly string[]; onToggle(ids: string[], shown: boolean): void; ghost?: { shown: boolean; onToggle(shown: boolean): void } };
+}
+
+function renderPauseWeather(box: HTMLElement, weather: NonNullable<PauseCallbacks['weather']>, fr: boolean): void {
+  const mins = Math.floor(weather.hour * 60) % (24 * 60);
+  const time = `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
+  const labels = fr ? { sun: 'Soleil', cloudy: 'Couvert', rain: 'Pluie', fog: 'Brouillard' }
+    : { sun: 'Sunny', cloudy: 'Cloudy', rain: 'Rain', fog: 'Fog' };
+  box.innerHTML = `<h3 class="ab-section">${fr ? 'Heure et météo' : 'Time and weather'}</h3>`;
+  if (!weather.onHour || !weather.onPreset) {
+    box.insertAdjacentHTML('beforeend', `<p class="pz-help">${time} · ${labels[weather.preset]} · ${fr ? 'Conditions partagées par la salle.' : 'Conditions shared by the room.'}</p>`);
+    return;
+  }
+  box.insertAdjacentHTML('beforeend', `
+    <div class="mm-opt mm-opt-first"><label class="mm-opt-l" for="p-weather-hour"><b>${fr ? 'Heure dans le jeu' : 'In-game time'}</b></label>
+      <input id="p-weather-hour" type="time" value="${time}" step="60"></div>
+    <div class="pz-seg" role="group" aria-label="${fr ? 'Météo' : 'Weather'}">${PAIR_WEATHERS.map(preset =>
+      `<button type="button" class="${preset === weather.preset ? 'on' : ''}" aria-pressed="${preset === weather.preset}" data-weather="${preset}">${labels[preset]}</button>`
+    ).join('')}</div>`);
+  const hour = box.querySelector<HTMLInputElement>('#p-weather-hour')!;
+  hour.addEventListener('change', () => {
+    const value = hour.valueAsNumber / 3600000;
+    if (Number.isFinite(value)) weather.onHour?.(value);
+  });
+  const buttons = box.querySelectorAll<HTMLButtonElement>('[data-weather]');
+  buttons.forEach((button, i) => button.addEventListener('click', () => {
+    const preset = PAIR_WEATHERS[i];
+    if (!preset) return;
+    weather.onPreset?.(preset);
+    for (const other of buttons) {
+      other.classList.toggle('on', other === button);
+      other.setAttribute('aria-pressed', String(other === button));
+    }
+  }));
 }
 
 /** Panneaux de la sortie proposés dans la pause, avec les blocs du HUD qu'ils regroupent. */
@@ -172,6 +211,7 @@ export function showPause(root: HTMLElement, cb: PauseCallbacks): void {
     <div id="p-friends"></div>
     <div class="pz-grid">
       <div class="pz-col">
+        ${cb.weather ? '<section class="pz-sec" id="p-weather"></section>' : ''}
         ${cb.graphics ? '<section class="pz-sec" id="p-graphics"></section>' : ''}
         ${cb.display ? `<section class="pz-sec" id="p-display"><h3 class="ab-section">${fr ? 'Affichage' : 'Display'}</h3><p class="pz-help">${fr ? 'Panneaux montrés pendant la sortie (H masque tout).' : 'Panels shown while riding (H hides everything).'}</p><div class="pz-toggles">${PAUSE_PANELS.map(([ids, f, e], i) => `<label class="pz-toggle"><input type="checkbox" data-panel="${i}" ${ids.some((id) => !cb.display!.hidden.includes(id)) ? 'checked' : ''}/> <span>${fr ? f : e}</span></label>`).join('')}${cb.display.ghost ? `<label class="pz-toggle"><input type="checkbox" id="p-ghost" ${cb.display.ghost.shown ? 'checked' : ''}/> <span>${fr ? 'Fantôme (G)' : 'Ghost (G)'}</span></label>` : ''}</div></section>` : ''}
         <section class="pz-sec"><h3 class="ab-section">${fr ? 'Roue libre et sortie audio' : 'Freewheel and audio output'}</h3><div id="p-sound-more"></div></section>
@@ -181,6 +221,7 @@ export function showPause(root: HTMLElement, cb: PauseCallbacks): void {
     <details class="pz-sec pz-keys"><summary>${fr ? 'Raccourcis clavier' : 'Keyboard shortcuts'}</summary>${shortcutsHtml()}</details>
   </div></div>`;
   if (cb.graphics) renderGraphics(root.querySelector('#p-graphics'), cb.graphics);
+  if (cb.weather) renderPauseWeather(root.querySelector('#p-weather')!, cb.weather, fr);
   renderMusicControls(root.querySelector('#p-music'));
   renderSoundSettings(root.querySelector('#p-sound'));
   // Choix rares (roue libre, micro, sortie audio) : déplacés tels quels dans la colonne de gauche, écouteurs compris.
