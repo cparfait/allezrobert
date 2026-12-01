@@ -6,6 +6,7 @@ import type { Site, SiteContext } from './polySites.ts';
 import { GAY, RING, meshOf, strollPath } from './polySites.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { KERBROU_HARBOUR, ROBERTVILLE_HARBOUR, harbourTemplates, type HarbourSite } from './polyHarbour.ts';
+import { raceTrussParts } from './raceTruss.ts';
 
 /**
  * Lieux de plein air de l'île (mode Poly) : cyclo-cross de Bois-Joli, bike park des Bois, écluse de la Robe,
@@ -30,11 +31,15 @@ function kit() {
     /** Ruban rouge et blanc de 1 m (étiré selon l'écart des piquets). */
     tape: template([part(box(1, 0.07, 0.015, 0.5, 0.95), '#e2443a'), part(box(1, 0.07, 0.016, 0.5, 0.82), '#ffffff')]),
     bale: template([part(box(1.2, 0.55, 0.55, 0, 0.28), '#e3c46a'), part(box(1.22, 0.05, 0.57, 0, 0.2), '#b58f3c')]),
-    /** Arche de départ gonflable, 6 m. */
+    /** Portique de départ du cyclo-cross, 6 m entre les montants. */
     arch: template([
-      ...[-3, 3].map((x) => part(prism(0.45, 0.45, 0, 4, 8, x, 0), '#ffffff', 1)),
-      part(box(6.9, 0.9, 0.9, 0, 4.1), '#ffffff', 1),
-      part(box(4.4, 0.6, 0.05, 0, 4.1, 0.47), '#17181b'),
+      ...[-3, 3].flatMap((x) => [
+        part(box(0.8, 0.25, 0.75, x, 0.125), '#60666b'),
+        ...raceTrussParts(3.9, 0.44, 0.44).map((g) => part(g.translate(x, 0.25, 0), '#aabac4')),
+      ]),
+      ...raceTrussParts(6.48, 0.6, 0.48).map((g) => part(g.rotateZ(Math.PI / 2).translate(3.24, 4.15, 0), '#aabac4')),
+      part(box(5.42, 0.66, 0.53, 0, 4.15), '#211c33'),
+      part(box(5.42, 0.055, 0.54, 0, 3.86), '#ffffff', 1),
     ]),
     /** Barnum, tente d'équipe. */
     tent: template([

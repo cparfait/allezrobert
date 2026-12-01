@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { climbCategory, climbCategoryLabel, komPoints, type RouteTrack } from '@allezrobert/shared';
 import { groundChange, settleWhileVisible } from './groundSettle.ts';
+import { raceTrussParts } from './raceTruss.ts';
 
 type Kind = 'finish' | 'start' | 'km10' | 'km1' | 'summit' | 'komStart' | 'sprintStart' | 'sprintEnd' | 'split';
 
@@ -24,20 +25,29 @@ function bannerTexture(kind: Kind, ratio: number, summit?: Summit, label = 'ARRI
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   if (kind === 'finish' || kind === 'start') {
-    // Damier noir et blanc aux deux bouts, « ARRIVÉE » sur fond jaune.
-    ctx.fillStyle = '#ffd23f';
+    ctx.fillStyle = '#111c2c';
     ctx.fillRect(0, 0, W, H);
-    const sq = H / 4;
-    for (let i = 0; i < 4; i++) {
-      for (let j = 0; j < 4; j++) {
-        ctx.fillStyle = (i + j) % 2 ? '#111' : '#fff';
-        ctx.fillRect(j * sq, i * sq, sq, sq);
-        ctx.fillRect(W - (j + 1) * sq, i * sq, sq, sq);
-      }
+    ctx.fillStyle = '#f6c642';
+    ctx.fillRect(0, H - 11, W, 11);
+    ctx.fillRect(W * 0.035, H * 0.18, 8, H * 0.61);
+    for (let i = 0; i < 3; i++) {
+      const x = W * 0.91 + i * W * 0.019;
+      ctx.beginPath();
+      ctx.moveTo(x, H * 0.24);
+      ctx.lineTo(x + 9, H * 0.24);
+      ctx.lineTo(x - 25, H * 0.73);
+      ctx.lineTo(x - 34, H * 0.73);
+      ctx.fill();
     }
-    ctx.fillStyle = '#c8102e';
-    ctx.font = font(150);
-    ctx.fillText(label, W / 2, H / 2 + 6, W - 2 * H - 20);
+    ctx.font = font(40);
+    ctx.fillText('ALLEZ ROBERT !', W * 0.16, H * 0.48, W * 0.2);
+    ctx.fillStyle = '#f8f6ec';
+    ctx.font = font(summit ? 115 : 151);
+    ctx.fillText(label, W * 0.56, H * (summit ? 0.37 : 0.5), W * 0.56);
+    if (summit) {
+      ctx.font = font(48);
+      ctx.fillText(`${summit.name.toUpperCase()} · ${summit.category.toUpperCase()} · ${summit.points}`, W * 0.56, H * 0.75, W * 0.59);
+    }
   } else if (kind === 'summit' && summit) {
     // Maillot à pois : fond blanc, pois rouges, bandeau central lisible.
     ctx.fillStyle = '#fff';
@@ -110,8 +120,8 @@ function flameGeometry(): THREE.BufferGeometry {
 
 /**
  * Portiques en travers de la route comme dans les vraies courses : banderole « 10 km » et
- * banderole « 1 km » avec la flamme rouge au-dessus de la chaussée, puis l'arche d'arrivée en
- * damier. Posés sur la route, face aux coureurs qui arrivent ; un seul appel de dessin par pièce.
+ * banderole « 1 km » avec la flamme rouge au-dessus de la chaussée, puis le portique d'arrivée.
+ * Posés sur la route, face aux coureurs qui arrivent.
  */
 export class FinishBanners {
   readonly group = new THREE.Group();
@@ -130,7 +140,7 @@ export class FinishBanners {
     if (text === lf.text) return;
     lf.text = text;
     lf.mat.map?.dispose();
-    lf.mat.map = bannerTexture('finish', lf.ratio, undefined, text);
+    lf.mat.map = lf.mat.emissiveMap = bannerTexture('finish', lf.ratio, undefined, text);
     lf.mat.needsUpdate = true;
   }
 
@@ -155,9 +165,12 @@ export class FinishBanners {
       if (seg.kind !== 'kom') continue;
       const cat = climbCategory(seg);
       const pts = komPoints(cat);
-      spots.push({ d: seg.endM, kind: 'summit', summit: { name: seg.name, category: climbCategoryLabel(cat), points: `GRIMPEUR : ${pts.join(' · ')} PTS` } });
+      const summit = { name: seg.name, category: climbCategoryLabel(cat), points: `GRIMPEUR : ${pts.join(' · ')} PTS` };
+      const finish = spots[0]!;
+      if (!loop && Math.abs(seg.endM - finish.d) < 1.5 && !finish.summit) finish.summit = summit;
+      else spots.push({ d: seg.endM, kind: 'summit', summit });
     }
-    // Départ des KOM, départ et ligne des sprints (arches gonflables rouges et vertes).
+    // Départ des KOM, départ et ligne des sprints.
     for (const seg of track.route.segments) {
       if (seg.kind === 'kom' && seg.startM > 8) spots.push({ d: seg.startM, kind: 'komStart', label: seg.name });
       if (seg.kind === 'sprint') {
@@ -168,53 +181,55 @@ export class FinishBanners {
     const half = track.route.roadWidthM / 2;
     const span = half + 1.2; // poteaux à 1,2 m du bord de la chaussée
     const flameMat = new THREE.MeshStandardNodeMaterial({ color: '#d4141c', roughness: 0.6, side: THREE.DoubleSide });
-    const TUBE = 0.5; // rayon du boudin gonflable
-    // Fût d'un montant : hauteur 1 (mise à l'échelle), haut en y = 0 ; socle noir de 25 cm, bas en y = 0.
-    const legGeo = new THREE.CylinderGeometry(TUBE, TUBE, 1, 14).translate(0, -0.5, 0);
-    const footGeo = new THREE.CylinderGeometry(TUBE * 1.1, TUBE * 1.1, 0.25, 14).translate(0, 0.125, 0);
-    const footMat = new THREE.MeshStandardNodeMaterial({ color: '#222', roughness: 0.8 });
-    const tubeColor: Record<Kind, string> ={ finish: '#1f5fbf', start: '#1f5fbf', km1: '#c8102e', km10: '#1f5fbf', summit: '#f4f4f4', komStart: '#f4f4f4', sprintStart: '#f4f4f4', sprintEnd: '#22a04b', split: '#f4f4f4' };
+    const legLength = 5;
+    const beamDepth = 0.54;
+    const footHeight = 0.28;
+    const footHalf = 0.45;
+    const legGeo = mergeGeometries(raceTrussParts(legLength, 0.48, 0.48))!;
+    const footGeo = new THREE.BoxGeometry(2 * footHalf, footHeight, 0.88).translate(0, footHeight / 2, 0);
+    const footMat = new THREE.MeshStandardNodeMaterial({ color: '#63676b', roughness: 0.9 });
+    const steel = new THREE.MeshStandardNodeMaterial({ color: '#aabac4', metalness: 0.5, roughness: 0.48 });
+    const housing = new THREE.MeshStandardNodeMaterial({ color: '#20262b', roughness: 0.72 });
+    const lens = new THREE.MeshStandardNodeMaterial({ color: '#e8e2c9', emissive: '#ad9053', emissiveIntensity: 0.28, roughness: 0.5 });
     for (const { d, kind, summit, label, backLabel } of spots) {
       const p = track.positionAt(d, 0);
       const ground = groundAt(p.x, p.z);
       const y = Number.isFinite(ground) ? ground : p.y;
       const g = new THREE.Group();
-      const H = kind === 'km1' || kind === 'km10' ? 5.4 : 6.0; // hauteur du sommet de l'arche
-      let hw = span + TUBE; // demi-largeur au centre des boudins
+      g.name = `race-gantry-${kind}`;
+      const H = kind === 'km1' || kind === 'km10' ? 5.05 : 5.2;
+      const roadHalf = track.widthAt(d) / 2;
+      const len2 = Math.hypot(p.dirX, p.dirZ) || 1;
+      let hw = roadHalf + 1.1;
       if (blocked) {
-        // Largeur libre de chaque côté à 1,5 m du sol : le montant (rayon TUBE + 0,15 m de marge) reste devant la façade.
-        const reach = hw + 0.5;
+        const reach = hw + footHalf + 0.1;
         for (const side of [-1, 1]) {
-          const e = track.positionAt(d, side * reach);
-          const hit = blocked(p.x, y + 1.5, p.z, e.x, y + 1.5, e.z);
-          if (hit !== null) hw = Math.min(hw, Math.max(hit * reach - TUBE - 0.15, half + TUBE + 0.1));
+          // La façade peut être en biais : vérifier aux deux extrémités du socle.
+          for (const along of [-footHalf, footHalf]) {
+            const x = p.x + (along * p.dirX) / len2;
+            const z = p.z + (along * p.dirZ) / len2;
+            const hit = blocked(x, y + 1.5, z, x - (side * reach * p.dirZ) / len2, y + 1.5, z + (side * reach * p.dirX) / len2);
+            if (hit !== null) hw = Math.min(hw, Math.max(hit * reach - footHalf - 0.08, roadHalf + footHalf + 0.06));
+          }
         }
       }
-      // Arche gonflable : boudin continu, montants verticaux et haut arrondi (carré à coins ronds).
-      const path: THREE.Vector3[] = [];
-      for (let k = 0; k <= 48; k++) {
-        const t = (k / 48) * Math.PI;
-        const c = Math.cos(t);
-        path.push(new THREE.Vector3(hw * Math.sign(c) * Math.abs(c) ** 0.4, TUBE + (H - 2 * TUBE) * Math.sin(t) ** 0.3, 0));
-      }
-      const tubeMat = new THREE.MeshStandardNodeMaterial({ color: tubeColor[kind], roughness: 0.55 });
-      const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path), 96, TUBE, 14), tubeMat);
-      tube.castShadow = true;
-      g.add(tube);
-      // Pieds : socles noirs posés sur le sol affiché sous chaque montant (talus, dévers, pente). Le boudin
-      // s'arrête à TUBE (0,5 m) au-dessus du centre de la chaussée : un fût le prolonge TOUJOURS jusqu'au socle,
-      // même en terrain plat (sinon le montant flottait 25 cm au-dessus de son pied).
-      const len2 = Math.hypot(p.dirX, p.dirZ) || 1;
+      const beamY = H - 0.47;
+      const beam = new THREE.Mesh(mergeGeometries(raceTrussParts(2 * hw + 0.53, 0.8, beamDepth))!, steel);
+      beam.position.set(hw + 0.265, beamY, 0);
+      beam.rotation.z = Math.PI / 2;
+      beam.castShadow = true;
+      g.add(beam);
       const feet: Array<{ x: number; z: number; leg: THREE.Mesh; foot: THREE.Mesh }> = [];
       for (const sx of [-1, 1]) {
         // Axe x local de l'arche après rotation (voir g.rotation.y plus bas) : (−dirZ, dirX) normalisé.
         const fx = p.x + (sx * hw * -p.dirZ) / len2;
         const fz = p.z + (sx * hw * p.dirX) / len2;
-        const leg = new THREE.Mesh(legGeo, tubeMat);
-        leg.position.set(sx * hw, TUBE, 0);
+        const leg = new THREE.Mesh(legGeo, steel);
+        leg.position.x = sx * hw;
         leg.castShadow = true;
         const foot = new THREE.Mesh(footGeo, footMat);
         foot.position.x = sx * hw;
+        foot.receiveShadow = true;
         g.add(leg, foot);
         feet.push({ x: fx, z: fz, leg, foot });
       }
@@ -225,29 +240,49 @@ export class FinishBanners {
         if (yc !== null) g.position.y = yc;
         for (const f of feet) {
           const fg = groundAt(f.x, f.z);
-          const drop = Number.isFinite(fg) ? Math.min(Math.max(g.position.y - fg, 0), 30) : 0;
-          f.leg.scale.y = TUBE + drop;
-          f.foot.position.y = -drop;
+          const base = Number.isFinite(fg) ? THREE.MathUtils.clamp(fg - g.position.y, -30, beamY - footHeight - 0.1) : 0;
+          f.foot.position.y = base;
+          f.leg.position.y = base + footHeight;
+          f.leg.scale.y = (beamY - f.leg.position.y) / legLength;
         }
       };
-      settleWhileVisible(tube, settle);
-      // Panneau d'inscription tendu sous le haut de l'arche, lisible des deux côtés.
-      const bw = hw * 1.6;
-      const bh = kind === 'km1' || kind === 'km10' ? 1.3 : 1.5;
-      const bannerMat = new THREE.MeshStandardNodeMaterial({ map: bannerTexture(kind, bw / bh, summit, label), roughness: 0.7 });
+      settleWhileVisible(beam, settle);
+      const bw = 2 * hw - 0.8;
+      const bh = 1.06;
+      const fascia = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, beamDepth + 0.06), housing);
+      fascia.position.y = beamY;
+      fascia.castShadow = true;
+      g.add(fascia);
+      const makePanel = (text?: string): THREE.MeshStandardNodeMaterial => {
+        const map = bannerTexture(kind, bw / bh, summit, text);
+        const lit = kind === 'start' || kind === 'finish';
+        return new THREE.MeshStandardNodeMaterial({
+          map, roughness: 0.7,
+          ...(lit ? { emissiveMap: map, emissive: 0xffffff, emissiveIntensity: 0.32 } : {}),
+        });
+      };
+      const bannerMat = makePanel(label);
       if (kind === 'finish' && loop) this.loopFront = { mat: bannerMat, ratio: bw / bh, text: label ?? '' };
       // Verso : sur une boucle, les coureurs qui viennent de partir voient « DÉPART », ceux qui arrivent « ARRIVÉE ».
-      const backMat = backLabel && backLabel !== label ? new THREE.MeshStandardNodeMaterial({ map: bannerTexture(kind, bw / bh, summit, backLabel), roughness: 0.7 }) : bannerMat;
-      const py = H - TUBE - bh / 2 - 0.1;
+      const backMat = backLabel && backLabel !== label ? makePanel(backLabel) : bannerMat;
       const front = new THREE.Mesh(new THREE.PlaneGeometry(bw, bh), bannerMat);
-      front.position.set(0, py, TUBE + 0.02);
+      front.position.set(0, beamY, beamDepth / 2 + 0.034);
       const back = new THREE.Mesh(new THREE.PlaneGeometry(bw, bh), backMat);
-      back.position.set(0, py, -TUBE - 0.02);
+      back.position.set(0, beamY, -beamDepth / 2 - 0.034);
       back.rotation.y = Math.PI;
       g.add(front, back);
+      if (kind === 'start' || kind === 'finish') {
+        const mounts: THREE.BufferGeometry[] = [];
+        const lenses: THREE.BufferGeometry[] = [];
+        for (const fraction of [-0.77, -0.26, 0.26, 0.77]) {
+          mounts.push(new THREE.BoxGeometry(0.31, 0.17, 0.24).translate(hw * fraction, beamY - bh / 2 - 0.055, 0.14));
+          lenses.push(new THREE.BoxGeometry(0.24, 0.025, 0.18).translate(hw * fraction, beamY - bh / 2 - 0.144, 0.14));
+        }
+        g.add(new THREE.Mesh(mergeGeometries(mounts)!, housing), new THREE.Mesh(mergeGeometries(lenses)!, lens));
+      }
       if (kind === 'km1') {
         const flame = new THREE.Mesh(flameGeometry(), flameMat);
-        flame.position.set(0, py - bh / 2 - 0.1, 0);
+        flame.position.set(0, beamY - bh / 2 - 0.1, 0);
         g.add(flame);
       }
       g.position.set(p.x, y, p.z);

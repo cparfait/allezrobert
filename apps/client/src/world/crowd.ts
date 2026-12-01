@@ -6,7 +6,7 @@ import { rng } from '../engine/noise.ts';
 import { LOW_POLY } from '../engine/style.ts';
 import { loadSettings } from '../ui/settings.ts';
 import { signDesigns, type SignDesign } from './crowdSigns.ts';
-import { lowPolyCrowdMaterial, lowPolyPersonGeometry, lowPolySignGeometry, lowPolySignMaterial } from './crowdLowPoly.ts';
+import { CROWD_GESTURE_TRIAL, lowPolyCrowdMaterial, lowPolyPersonGeometry, lowPolySignGeometry, lowPolySignMaterial } from './crowdLowPoly.ts';
 import { loadSpectators, spectatorGeometry, spectatorLodGeometry, spectatorMaterial } from './crowdRealistic.ts';
 import type { Season } from './environment.ts';
 import { POLY_SPONSOR_COLS, POLY_SPONSOR_COUNT, POLY_SPONSOR_ROWS, polySponsorAtlas, polySponsorUv } from './polySponsors.ts';
@@ -150,6 +150,57 @@ const FINISH_BARRIER_M = 200;
 /** Barrière de foule : longueur d'un élément, écart au bord de la chaussée (m). */
 const BARRIER_LEN = 2;
 const BARRIER_GAP = 0.6;
+
+/** Fanions et câble léger au-dessus de la chaussée, ancrés à deux poteaux. */
+function polyBunting(track: RouteTrack, distances: number[], groundAt: (x: number, z: number) => number): THREE.Mesh {
+  const positions: number[] = [];
+  const colours: number[] = [];
+  const palette = ['#b74636', '#ecd8a5', '#2f7063', '#d2a148', '#415781'].map((hex) => new THREE.Color(hex));
+  const rope = new THREE.Color('#4b4235');
+  const triangle = (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, tint: THREE.Color): void => {
+    for (const p of [a, b, c]) {
+      positions.push(p.x, p.y, p.z);
+      colours.push(tint.r, tint.g, tint.b);
+    }
+  };
+  for (const d of distances) {
+    const center = track.positionAt(d, 0);
+    const width = track.widthAt(d) + 2.8;
+    const ends = [-width / 2, width / 2].map((side) => track.positionAt(d, side));
+    const [left, right] = ends.map((end) => new THREE.Vector3(end.x, center.y + 5.7, end.z)) as [THREE.Vector3, THREE.Vector3];
+    const span = (t: number): THREE.Vector3 => left.clone().lerp(right, t).addScaledVector(THREE.Object3D.DEFAULT_UP, -2.7 * t * (1 - t));
+    for (const end of [left, right]) {
+      const base = groundAt(end.x, end.z);
+      if (!Number.isFinite(base) || base >= end.y) continue;
+      const pole = new THREE.CylinderGeometry(0.032, 0.052, end.y - base, 5).toNonIndexed()
+        .translate(end.x, (end.y + base) / 2, end.z);
+      const points = pole.getAttribute('position');
+      for (let i = 0; i < points.count; i++) {
+        positions.push(points.getX(i), points.getY(i), points.getZ(i));
+        colours.push(rope.r, rope.g, rope.b);
+      }
+      pole.dispose();
+    }
+    const flags = Math.max(4, Math.floor(width / 0.6));
+    for (let i = 0; i < flags; i++) {
+      const a = span(i / flags);
+      const b = span((i + 1) / flags);
+      const lowA = a.clone().addScaledVector(THREE.Object3D.DEFAULT_UP, -0.024);
+      const lowB = b.clone().addScaledVector(THREE.Object3D.DEFAULT_UP, -0.024);
+      triangle(a, b, lowB, rope);
+      triangle(a, lowB, lowA, rope);
+      const tip = a.clone().lerp(b, 0.48).addScaledVector(THREE.Object3D.DEFAULT_UP, -0.38);
+      triangle(a, a.clone().lerp(b, 0.78), tip, palette[i % palette.length]!);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardNodeMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.94 }));
+  mesh.name = 'poly-course-bunting';
+  return mesh;
+}
 
 /**
  * Barrière de foule (repère : longueur le long de x, centrée ; pieds en y = 0 ; face côté route vers −z) :
@@ -357,6 +408,7 @@ export class Crowd {
   readonly barriers: THREE.InstancedMesh | null;
   readonly group = new THREE.Group();
   readonly spectatorPlaces: Array<{ distance: number; side: number }> = [];
+  readonly runnerCount: number;
   /**
    * Style jeu vidéo : position du coureur (x, z). Le public ne s'anime qu'à son approche (voir
    * crowdLowPoly.ts). Mise à jour par `update` ; tant qu'elle ne l'est pas, la caméra en tient lieu.
@@ -419,15 +471,15 @@ export class Crowd {
      * Pose un spectateur à `dd` (m) et `lateral` (m, signé) ; porteur de pancarte avec la probabilité `sign`.
      * `yawJitter` : écart d'orientation (rad) pour une foule moins alignée.
      */
-    const put = (dd: number, lateral: number, kom: boolean, sign: number, yawJitter = 0): void => {
+    const put = (dd: number, lateral: number, kom: boolean, sign: number, yawJitter = 0, runner = false, tight = false): void => {
       const side = Math.sign(lateral);
       let p = track.positionAt(dd, lateral);
       // Dans un mur (rue étroite, trottoir court) : rapproché de la route par pas de 0,5 m, sinon retiré.
       if (opts.inBuilding?.(p.x, p.z)) {
         let lat = lateral;
         do {
-          lat -= side * 0.5;
-          if (Math.abs(lat) < roadHalf(dd) + 0.9) return;
+          lat -= side * (tight ? 0.22 : 0.5);
+          if (Math.abs(lat) < roadHalf(dd) + (tight ? 0.6 : 0.9)) return;
           p = track.positionAt(dd, lat);
         } while (opts.inBuilding(p.x, p.z));
       }
@@ -444,7 +496,7 @@ export class Crowd {
       mats.push(m.clone());
       bins.push(Math.floor(dd / CHUNK_M));
       const holder = r() < sign;
-      still.push(holder ? 1 : 0);
+      still.push(holder ? 1 : runner ? (side > 0 ? 2 : 3) : 0);
       if (!holder) return;
       // Pancarte tournée vers la route et vers les coureurs qui arrivent.
       const c = track.positionAt(dd, 0);
@@ -458,15 +510,31 @@ export class Crowd {
 
     for (const seg of zones) {
       const kom = seg.kom;
-      for (let d = seg.startM; d < seg.endM; d += (seg.arch ? 2.4 : kom ? 3.25 : 4) / density) {
+      const step = (seg.arch ? 2.4 : kom ? 3.25 : 4) / density;
+      const festivalStep = (seg.arch ? 1.15 : 1.5) / Math.max(0.65, density);
+      const festivalM = seg.arch ? 46 : kom ? 80 : 48;
+      let nextRunner = seg.endM - 64;
+      for (let d = seg.startM; d < seg.endM;) {
+        const festival = LOW_POLY && CROWD_GESTURE_TRIAL && seg.endM - d < festivalM;
+        if (festival && kom && !seg.arch && d >= nextRunner && d < seg.endM - 12) {
+          const side = r() < 0.5 ? -1 : 1;
+          put(d, side * (roadHalf(d) + 2.8), true, 0, 0, true);
+          nextRunner = d + 18 + r() * 7;
+        }
         for (const side of [-1, 1]) {
-          if (r() < (seg.arch ? 0.15 : kom ? 0.35 : 0.5)) continue;
+          if (r() < (festival ? 0.13 : seg.arch ? 0.15 : kom ? 0.35 : 0.5)) continue;
           const width = roadHalf(d);
+          if (festival) {
+            put(d + r() * 0.55, side * (width + 1.15 + r() * 0.58), kom, 0.09, 0.29, false, true);
+            if (r() < 0.32) put(d + r() * 0.7, side * (width + 2.04 + r() * 0.82), kom, 0, 0.46);
+            continue;
+          }
           const lateral = side * (width + 1.6 + r() * 3);
           // Premier rang, dans les 150 derniers mètres (KOM) : une pancarte de temps en temps.
           const front = Math.abs(lateral) < width + 3;
           put(d + r() * 2, lateral, kom, front && seg.endM - d < (kom ? 150 : 120) ? 0.32 : 0, LOW_POLY ? 0.45 : 0);
         }
+        d += festival ? festivalStep : step;
       }
     }
 
@@ -483,7 +551,8 @@ export class Crowd {
           for (let row = 0; row < rows; row++) {
             if (r() < 0.12) continue;
             const lateral = side * (roadHalf(d) + BARRIER_GAP + 0.55 + row * 0.7 + (r() - 0.5) * 0.25);
-            put(d + (r() - 0.5) * 0.8, lateral, false, row === 0 ? 0.08 + 0.17 * c : 0, 0.35);
+            const signChance = LOW_POLY && CROWD_GESTURE_TRIAL ? 0.035 + 0.065 * c : 0.08 + 0.17 * c;
+            put(d + (r() - 0.5) * 0.8, lateral, false, row === 0 ? signChance : 0, 0.35);
           }
         d += (2.6 - 1.7 * c) / density;
       }
@@ -501,6 +570,7 @@ export class Crowd {
         }
     }
     // Style jeu vidéo : spectateurs à facettes, animés seulement à l'approche du coureur (crowdLowPoly.ts).
+    this.runnerCount = still.reduce((count, action) => count + Number(action > 1), 0);
     const season = LOW_POLY ? crowdSeason() : 'summer';
     const mat = LOW_POLY ? lowPolyCrowdMaterial(padded(spots, 4), padded(still, 1), this.rider, season) : realCrowdMaterial(still);
     this.mesh = new THREE.InstancedMesh(LOW_POLY ? lowPolyPersonGeometry(season) : personGeometry(), mat, Math.max(mats.length, 1));
@@ -616,6 +686,15 @@ export class Crowd {
       this.barriers = barriers;
       this.group.add(barriers);
     } else this.barriers = null;
+    if (LOW_POLY && CROWD_GESTURE_TRIAL) {
+      const anchors = finish ? [track.length - 66, track.length - 42, track.length - 18] : [];
+      for (const seg of zones) {
+        if (!seg.arch || seg.endM - seg.startM < 24) continue;
+        const d = seg.endM - 14;
+        if (d >= 10 && d <= track.length - 10 && anchors.every((prev) => Math.abs(prev - d) > 20)) anchors.push(d);
+      }
+      if (anchors.length) this.group.add(polyBunting(track, anchors, groundAt));
+    }
   }
 
   /**
