@@ -1055,8 +1055,8 @@ export class TerrainManager {
     return m;
   }
   /**
-   * Style jeu vidéo : aplats francs par occupation du sol (limites nettes, pas d'orthophoto ni de grain),
-   * grandes taches de teinte en 3 paliers pour casser les aplats, facettes du maillage visibles.
+   * Style Poly : couleurs saisonnières par occupation du sol, nuances continues sur les prairies
+   * et facettes du maillage visibles.
    */
   private createLowPolyMaterial(textures: THREE.DataTexture[]): THREE.MeshStandardNodeMaterial {
     const m = new THREE.MeshStandardNodeMaterial();
@@ -1066,9 +1066,9 @@ export class TerrainManager {
     const s2 = texture(textures[2] as THREE.Texture, uv());
     const c = this.seasonColors;
     const wp = positionWorld.xz;
-    // Taches de teinte (parcelles, prés plus ou moins verts) : 3 paliers, pas de dégradé.
+    // Les plages de teinte modulent les couleurs saisonnières du monde.
     const n1 = mx_noise_float(wp.mul(0.006)).mul(0.5).add(0.5);
-    const patch = n1.mul(3).floor().div(3).mul(0.14).add(0.9);
+    const patch = n1.mul(0.32).add(0.84);
     const alt = positionWorld.y;
     const alpine = smoothstep(ALPINE_GROUND_M - 200, ALPINE_GROUND_M + 200, alt);
     const meadow = mix(c.meadow.node, this.alpineMeadow.node, alpine);
@@ -1100,6 +1100,14 @@ export class TerrainManager {
     const north = smoothstep(0.0, 0.5, normalWorld.z.negate());
     const line = this.snowLine.sub(north.mul(200));
     const snow = smoothstep(line.sub(10), line.add(10), alt).mul(float(1).sub(smoothstep(0.5, 0.55, slope))).mul(float(1).sub(roadMask));
+    const vegetation = Math.min(polyLand(this.source.id)?.biome?.grass ?? 1, 1);
+    const grass = float(1).sub(roadMask.max(sharp(s0.a)).max(sharp(s2.r)).max(rockMask).max(snow).max(sharp(s1.r).mul(float(1).sub(park))));
+    const distance = positionView.length();
+    const patches = mx_noise_float(wp.mul(0.075)).mul(0.34);
+    const fibres = fadedNoise(distance, 64, 0, () => mx_noise_float(wp.mul(vec2(10, 4.5))).mul(0.18)
+      .mul(float(1).sub(smoothstep(15, 64, distance)))).mul(Math.max(vegetation, 0.25));
+    const soil = smoothstep(0.06, 0.32, mx_noise_float(wp.mul(0.29))).mul(0.23);
+    col = mix(col.mul(float(1).add(patches.add(fibres).mul(grass))), c.dirt.node, soil.mul(grass));
     col = mix(col, vec3(0.93, 0.95, 0.98), snow);
     col = col.mul(float(1).sub(this.wetness.mul(0.2)));
     col = mix(col, vec3(0.9, 0.93, 0.96), this.frost.mul(0.5).mul(smoothstep(0.9, 0.98, normalWorld.y)));

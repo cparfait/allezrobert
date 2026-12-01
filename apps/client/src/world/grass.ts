@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { LOW_POLY } from '../engine/style.ts';
-import { attribute, positionLocal, positionWorld, time, sin, vec3, float, uniform, mix, fract, floor, mx_noise_float, varying, transformNormalToView } from 'three/tsl';
+import { attribute, positionLocal, positionWorld, time, sin, vec3, float, uniform, mix, fract, mx_noise_float, varying, transformNormalToView, smoothstep } from 'three/tsl';
 import { colorUniform } from '../engine/tsl.ts';
 import { rng } from '../engine/noise.ts';
 import type { QualitySettings } from '../engine/quality.ts';
@@ -15,8 +15,9 @@ import { GRASS_BLOCK, GRASS_RADIUS, appendGrassBlock, generateGrassBlock, grassB
 const GRASS_TRIES_PER_FRAME = 6000;
 /** Coût compté (en essais) d'un bloc repris du cache : une simple copie. */
 const CACHED_BLOCK_COST = 40;
-/** Les blocs gardés en mémoire sont ceux du disque d'herbe et une marge de quelques blocs autour. */
-const KEEP_RADIUS = GRASS_RADIUS + GRASS_BLOCK * 4;
+const MEADOW_FADE_END = 84;
+/** Préparer les touffes au-delà de la zone visible, avant le prochain déplacement du disque. */
+const MEADOW_PREPARE_RADIUS = 104;
 /** Clé d'un bloc dans le cache (indices de bloc : |indice| < 2^19). */
 const BLOCK_KEY = 1_048_576;
 /** Base (pied, ombragé) et pointe des brins par saison : verts sourds, pointes olive (pas de jaune vif). */
@@ -41,8 +42,7 @@ const SEASON_GRASS: Record<Season, [string, string]> = LOW_POLY
  * 1 à la pointe (couleur et balancement).
  */
 /**
- * Style jeu vidéo : touffe de 5 larges brins triangulaires, coudés une fois (deux facettes chacun), plus
- * trapus que les brins fins et courbés du rendu réaliste. `tip` = 0 au pied, 1 à la pointe.
+ * Style Poly : touffe de cinq brins fins, coudés une fois. `tip` = 0 au pied, 1 à la pointe.
  */
 function lowPolyClumpGeometry(): THREE.BufferGeometry {
   const pos: number[] = [];
@@ -53,8 +53,8 @@ function lowPolyClumpGeometry(): THREE.BufferGeometry {
     const a = (k / blades) * Math.PI * 2 + r() * 0.8;
     const ox = Math.cos(a) * (0.015 + r() * 0.04);
     const oz = Math.sin(a) * (0.015 + r() * 0.04);
-    const h = 0.2 + r() * 0.22;
-    const w = 0.035 + r() * 0.025;
+    const h = 0.1 + r() * 0.22;
+    const w = 0.009 + r() * 0.012;
     const px = -Math.sin(a) * w;
     const pz = Math.cos(a) * w;
     // coude à mi-hauteur, pointe penchée vers l'extérieur
@@ -116,7 +116,7 @@ function clumpGeometry(): THREE.BufferGeometry {
  * 12 m ; balancement au vent sur le GPU. Densité selon la qualité graphique.
  */
 export class GrassField {
-  readonly mesh: THREE.InstancedMesh;
+  readonly mesh: THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshStandardNodeMaterial>;
   readonly wind = uniform(0.3);
   /** Direction vers laquelle souffle le vent (x, z), unitaire. */
   readonly windDir = uniform(new THREE.Vector2(0.6, 0.8));
@@ -125,7 +125,9 @@ export class GrassField {
   private readonly max: number;
   private readonly center = new THREE.Vector3(1e9, 0, 1e9);
   private readonly env: GrassEnv;
-  private readonly tries: number;
+  private readonly focus = uniform(new THREE.Vector2());
+  private readonly radius = LOW_POLY ? MEADOW_PREPARE_RADIUS : GRASS_RADIUS;
+  private tries: number;
   private season: Season = 'summer';
   private grassFields = false;
   /** Quantité d'herbe du monde (biome Poly). */
@@ -165,7 +167,7 @@ export class GrassField {
       },
     };
     this.max = Math.floor(60000 * q.grassDensity);
-    this.tries = grassTriesPerBlock(this.max);
+    this.tries = grassTriesPerBlock(this.max, this.radius);
     const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide });
     const tip = attribute<'float'>('tip');
     // Graine par touffe tirée de sa position (attribut `seed`, voir update) : les touffes sont renumérotées à
@@ -179,9 +181,9 @@ export class GrassField {
     // une touffe sur huit plus sèche (paille), variation de teinte par touffe
     const dry = fract(h.mul(7.13).add(0.31)).greaterThan(0.875).select(float(1), float(0));
     const tipCol = mix(this.tipCol.node, vec3(0.42, 0.38, 0.22), dry.mul(0.7));
-    // Style jeu vidéo : pied de la touffe à la couleur du pré, avec les mêmes taches en paliers que le sol
+    // Style Poly : pied de la touffe à la couleur du pré, avec les mêmes grandes nuances que le sol
     // (terrain.ts, createLowPolyMaterial), pointe plus claire ; réaliste : variation douce par touffe.
-    const patch = floor(mx_noise_float(positionWorld.xz.mul(0.006)).mul(0.5).add(0.5).mul(3)).div(3).mul(0.14).add(0.9);
+    const patch = mx_noise_float(positionWorld.xz.mul(0.006)).mul(0.16).add(1);
     const shade = LOW_POLY ? patch.mul(h.mul(0.08).add(0.96)) : h.mul(0.25).add(0.82);
     m.colorNode = varying(mix(this.base.node, tipCol, tip.pow(0.8)).mul(shade)).mul(cloudShade());
     m.roughnessNode = float(0.85);
@@ -189,8 +191,13 @@ export class GrassField {
     m.envMapIntensity = 0.5;
     // Normale verticale des deux côtés : les brins sont éclairés comme le sol (pas de faces sombres).
     // Style jeu vidéo : facettes visibles (aplats par face) ; réaliste : normale verticale, éclairage doux.
-    if (LOW_POLY) m.flatShading = true;
-    else m.normalNode = transformNormalToView(vec3(0, 1, 0));
+    if (LOW_POLY) {
+      m.flatShading = true;
+      const distance = positionWorld.xz.sub(this.focus).length();
+      const coverage = float(1).sub(smoothstep(GRASS_RADIUS, MEADOW_FADE_END, distance));
+      m.opacityNode = coverage.greaterThan(varying(h)).select(float(1), float(0));
+      m.alphaTest = 0.5;
+    } else m.normalNode = transformNormalToView(vec3(0, 1, 0));
     const geo = LOW_POLY ? lowPolyClumpGeometry() : clumpGeometry();
     this.seeds = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(this.max, 1)), 1);
     this.seeds.setUsage(THREE.DynamicDrawUsage);
@@ -212,6 +219,8 @@ export class GrassField {
     this.grassFields = grassFieldsFor(id);
     const biome = LOW_POLY ? polyLand(id)?.biome : undefined;
     this.amount = biome?.grass ?? 1;
+    // Réserver de la place aux blocs lointains même dans les biomes les plus denses.
+    if (LOW_POLY) this.tries = grassTriesPerBlock(this.max * 0.65 / Math.max(1, this.amount), this.radius);
     this.colours = biome?.grassColours;
     this.setSeason(this.season);
   }
@@ -229,6 +238,7 @@ export class GrassField {
 
   update(focus: THREE.Vector3): void {
     if (!this.max) return;
+    if (LOW_POLY) this.focus.value.set(focus.x, focus.z);
     if (!this.job && Math.hypot(focus.x - this.center.x, focus.z - this.center.z) >= 12) {
       this.center.copy(focus);
       // Les touffes sont ancrées au monde : blocs fixes de GRASS_BLOCK m, chacun avec sa graine. Une regénération
@@ -236,9 +246,9 @@ export class GrassField {
       // bordure du rayon change. Blocs triés du plus proche au plus loin : si le plafond est atteint, ce
       // sont les plus lointains qui manquent.
       for (const [key, b] of this.blocks) {
-        if (Math.hypot((b.bx + 0.5) * GRASS_BLOCK - focus.x, (b.bz + 0.5) * GRASS_BLOCK - focus.z) > KEEP_RADIUS) this.blocks.delete(key);
+        if (Math.hypot((b.bx + 0.5) * GRASS_BLOCK - focus.x, (b.bz + 0.5) * GRASS_BLOCK - focus.z) > this.radius + GRASS_BLOCK * 4) this.blocks.delete(key);
       }
-      this.job = { focus: focus.clone(), blocks: grassBlocksAround(focus.x, focus.z), bi: 0, n: 0 };
+      this.job = { focus: focus.clone(), blocks: grassBlocksAround(focus.x, focus.z, this.radius), bi: 0, n: 0 };
       this.staging ??= new Float32Array(this.max * 16);
       // Premier remplissage (départ, changement de saison) : tout de suite, sous l'écran d'attente.
       if (this.mesh.count === 0) return this.advance(Infinity);
@@ -265,7 +275,7 @@ export class GrassField {
         // Un bloc écarté faute de tuile (pas encore chargée) est refait à la prochaine regénération.
         if (block.complete) this.blocks.set(key, block);
       }
-      n = appendGrassBlock(block, focus.x, focus.z, staging, n, this.max);
+      n = appendGrassBlock(block, focus.x, focus.z, staging, n, this.max, this.radius);
       job.bi++;
     }
     job.n = n;

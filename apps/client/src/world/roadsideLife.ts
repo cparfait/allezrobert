@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { abs, attribute, cos, float, floor, length, mix, mod, positionLocal, sin, smoothstep, step, time, uniform, uniformArray, vec2, vec3 } from 'three/tsl';
+import { abs, attribute, cameraPosition, cos, float, floor, length, mix, mod, positionLocal, positionWorld, sin, smoothstep, step, time, uniform, uniformArray, vec2, vec3 } from 'three/tsl';
 import { baseRouteId, type RouteTrack, type TrackSample } from '@allezrobert/shared';
 import { polygonArea, rng } from '../engine/noise.ts';
 import type { SoundSource } from '../audio/spatial.ts';
@@ -41,6 +41,9 @@ const BUILD_M = 650;
 const FORGET_M = 900;
 /** Ombres portées du décor à moins de cette distance (m) du tronçon. */
 const SHADOW_M = 60;
+const FENCE_FADE_START = 55;
+const FENCE_FADE_END = 140;
+const FENCE_FADE = typeof location === 'undefined' || new URLSearchParams(location.search).get('fencefade') !== '0';
 /** Manèges de chevaux animés en même temps (tableau d'uniformes). */
 const TROT_SLOTS = 16;
 
@@ -107,6 +110,7 @@ interface Chunk extends LifeChunk {
   line: Float32Array;
   objects: THREE.Object3D[];
   casters: THREE.Mesh[];
+  fence: THREE.Mesh | null;
   near: boolean;
   herd: Herd | null;
   sources: SoundSource[];
@@ -256,6 +260,7 @@ export class RoadsideLife {
   private readonly chunks = new Map<number, Chunk>();
   private readonly list: LifeChunk[] = [];
   private readonly staticMat = flatVertexMaterial(0.9);
+  private readonly fenceMat = flatVertexMaterial(0.9);
   private readonly robertville: RobertvilleScenery;
   /** Lieux phares du monde Poly chargé : île de Robert ou Pays de Robert. */
   private readonly sites: IslandSites | PaysSites;
@@ -265,6 +270,7 @@ export class RoadsideLife {
   private readonly animalMat = animalMaterial();
   private readonly trotOwner: Array<Herd | null> = new Array<Herd | null>(TROT_SLOTS).fill(null);
   private readonly sb = new MeshBuilder(16384);
+  private readonly fb = new MeshBuilder(2048);
   private readonly ab = new MeshBuilder(4096, 4);
   private readonly wb = new MeshBuilder(512);
   private readonly lines: number[] = [];
@@ -294,6 +300,9 @@ export class RoadsideLife {
     private season: Season = 'summer',
   ) {
     this.track = track;
+    this.fenceMat.transparent = true;
+    this.fenceMat.depthWrite = false;
+    this.fenceMat.opacityNode = float(1).sub(smoothstep(FENCE_FADE_START, FENCE_FADE_END, positionWorld.xz.sub(cameraPosition.xz).length()));
     this.probe = new LandProbe(tileAt, heightAt);
     this.robertville = new RobertvilleScenery(this.probe, this.staticMat, season);
     const land = polyLand(activePolyWorld());
@@ -391,7 +400,9 @@ export class RoadsideLife {
       }
     }
     for (const c of this.chunks.values()) {
-      const near = lineDistance(c.line, focus.x, focus.z) < SHADOW_M;
+      const distance = lineDistance(c.line, focus.x, focus.z);
+      if (c.fence) c.fence.visible = distance < FENCE_FADE_END + 45;
+      const near = distance < SHADOW_M;
       if (near === c.near) continue;
       c.near = near;
       for (const m of c.casters) m.castShadow = near;
@@ -492,6 +503,7 @@ export class RoadsideLife {
     const ab = this.ab;
     const wb = this.wb;
     sb.reset();
+    this.fb.reset();
     ab.reset();
     wb.reset();
     const lines = this.lines;
@@ -642,6 +654,7 @@ export class RoadsideLife {
     const inSpan = (d: number, m = 0) => spans.some((sp) => d > sp.a - m && d < sp.b + m);
 
     // ── Clôtures : même type sur de longues portions (par tranches de 360 m et par côté), haies ──
+    const fenceBuilder = FENCE_FADE ? this.fb : sb;
     for (const side of [-1, 1]) {
       const pr = rng(Math.floor(d0 / 360) * 31 + (side > 0 ? 7 : 3));
       const pick = pr();
@@ -663,13 +676,13 @@ export class RoadsideLife {
             has = false;
             continue;
           }
-          sb.put(tpl.post, s.x, y, s.z, Math.atan2(-s.dirZ, s.dirX), 1, 1, 1, col);
+          fenceBuilder.put(tpl.post, s.x, y, s.z, Math.atan2(-s.dirZ, s.dirX), 1, 1, 1, col);
           if (has && Math.hypot(s.x - px, s.z - pz) < 4) {
             const vx = s.x - px;
             const vy = y - py;
             const vz = s.z - pz;
             const hl = Math.hypot(vx, vz) || 1;
-            for (const h of type === 1 ? [0.55, 0.95] : [0.4, 0.75, 1.05]) sb.putBasis(tpl.rail, px, py + h, pz, vx, vy, vz, 0, 1, 0, -vz / hl, 0, vx / hl, col.r, col.g, col.b);
+            for (const h of type === 1 ? [0.55, 0.95] : [0.4, 0.75, 1.05]) fenceBuilder.putBasis(tpl.rail, px, py + h, pz, vx, vy, vz, 0, 1, 0, -vz / hl, 0, vx / hl, col.r, col.g, col.b);
           }
           px = s.x;
           py = y;
@@ -1288,6 +1301,14 @@ export class RoadsideLife {
     // ── Maillages du tronçon ──
     const objects: THREE.Object3D[] = [];
     const casters: THREE.Mesh[] = [];
+    const fg = this.fb.geometry();
+    const fence = fg ? new THREE.Mesh(fg, this.fenceMat) : null;
+    if (fence) {
+      fence.name = `life-fence-${k}`;
+      fence.receiveShadow = true;
+      objects.push(fence);
+      casters.push(fence);
+    }
     const sg = sb.geometry();
     if (sg) {
       const m = new THREE.Mesh(sg, this.staticMat);
@@ -1327,7 +1348,7 @@ export class RoadsideLife {
       o.matrixAutoUpdate = false;
       o.updateMatrix();
     }
-    return { k, d0, d1, sig, line: new Float32Array(lineXZ), objects, casters, near: false, herd, sources, animals, spots, flowers: new Float32Array(flowers), perches };
+    return { k, d0, d1, sig, line: new Float32Array(lineXZ), objects, casters, fence, near: false, herd, sources, animals, spots, flowers: new Float32Array(flowers), perches };
   }
 
   /** Abreuvoir : bac galvanisé et son eau. */
@@ -1564,6 +1585,7 @@ export class RoadsideLife {
     for (const k of [...this.chunks.keys()]) this.drop(k);
     this.farm.dispose();
     this.staticMat.dispose();
+    this.fenceMat.dispose();
     this.animalMat.dispose();
     this.wetMat.dispose();
     this.wireMat.dispose();

@@ -148,21 +148,21 @@ export interface GrassBlock {
 }
 
 /** Essais par bloc : 2 × le plafond réparti sur l'aire du disque (comme avant, où les essais étaient tirés au hasard). */
-export function grassTriesPerBlock(max: number): number {
-  return Math.ceil((2 * max * GRASS_BLOCK * GRASS_BLOCK) / (Math.PI * GRASS_RADIUS * GRASS_RADIUS));
+export function grassTriesPerBlock(max: number, radius = GRASS_RADIUS): number {
+  return Math.ceil((2 * max * GRASS_BLOCK * GRASS_BLOCK) / (Math.PI * radius * radius));
 }
 
 /** Blocs du disque d'herbe autour de `focus`, du plus proche au plus loin. */
-export function grassBlocksAround(fx: number, fz: number): Array<{ bx: number; bz: number; d: number }> {
+export function grassBlocksAround(fx: number, fz: number, radius = GRASS_RADIUS): Array<{ bx: number; bz: number; d: number }> {
   const blocks: Array<{ bx: number; bz: number; d: number }> = [];
-  const bx0 = Math.floor((fx - GRASS_RADIUS) / GRASS_BLOCK);
-  const bx1 = Math.floor((fx + GRASS_RADIUS) / GRASS_BLOCK);
-  const bz0 = Math.floor((fz - GRASS_RADIUS) / GRASS_BLOCK);
-  const bz1 = Math.floor((fz + GRASS_RADIUS) / GRASS_BLOCK);
+  const bx0 = Math.floor((fx - radius) / GRASS_BLOCK);
+  const bx1 = Math.floor((fx + radius) / GRASS_BLOCK);
+  const bz0 = Math.floor((fz - radius) / GRASS_BLOCK);
+  const bz1 = Math.floor((fz + radius) / GRASS_BLOCK);
   for (let bx = bx0; bx <= bx1; bx++)
     for (let bz = bz0; bz <= bz1; bz++) {
       const d = Math.hypot((bx + 0.5) * GRASS_BLOCK - fx, (bz + 0.5) * GRASS_BLOCK - fz);
-      if (d <= GRASS_RADIUS + GRASS_BLOCK * 0.71) blocks.push({ bx, bz, d });
+      if (d <= radius + GRASS_BLOCK * 0.71) blocks.push({ bx, bz, d });
     }
   return blocks.sort((a, b) => a.d - b.d);
 }
@@ -279,9 +279,9 @@ export function generateGrassBlock(bx: number, bz: number, tries: number, env: G
  * Ajoute à `out` (à partir de la touffe `n`) les touffes du bloc qui sont dans le rayon autour de `focus`, sans
  * dépasser `max` au total. Renvoie le nouveau nombre de touffes.
  */
-export function appendGrassBlock(block: GrassBlock, fx: number, fz: number, out: Float32Array, n: number, max: number): number {
+export function appendGrassBlock(block: GrassBlock, fx: number, fz: number, out: Float32Array, n: number, max: number, radius = GRASS_RADIUS): number {
   for (let i = 0; i < block.count && n < max; i++) {
-    if (Math.hypot((block.xz[i * 2] as number) - fx, (block.xz[i * 2 + 1] as number) - fz) > GRASS_RADIUS) continue;
+    if (Math.hypot((block.xz[i * 2] as number) - fx, (block.xz[i * 2 + 1] as number) - fz) > radius) continue;
     out.set(block.mats.subarray(i * 16, i * 16 + 16), n * 16);
     n++;
   }
