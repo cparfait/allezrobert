@@ -40,6 +40,8 @@ OUT = arg('--out')
 MARK = arg('--mark', 'LIMOGES By Robert')
 TEXT_SIZE = float(arg('--text-size', '0.045'))
 COVER = float(arg('--cover', '0.62'))           # part de la longueur du tube occupée par l'inscription
+MARK_RISE = float(arg('--mark-rise', '0.009'))  # remontée de l'inscription vers le haut du tube (m)
+MARK_TILT = float(arg('--mark-tilt', '-3.5'))   # correction d'inclinaison par rapport à l'axe du tube (°)
 COLOR = hex_rgb(arg('--color', '#d1d4d9'))     # peinture du cadre, gris clair
 RIM = (0.05, 0.05, 0.06, 1.0)                  # jantes unies, très foncées
 CARBON = (0.085, 0.085, 0.095, 1.0)             # carbone uni : cintre, potence, pédalier, sans marque
@@ -367,7 +369,11 @@ if DO_MARK:
                 return False
         return True
 
-    centre = mid
+    # L'inscription se lit le long du tube, un peu au-dessus de son axe (le long du bord haut) et un peu
+    # moins inclinée que l'axe : collée à l'axe, elle paraissait plonger d'un bout à l'autre (le haut du
+    # tube est plus long que son axe, qui coupe la courbure du bas).
+    centre = mid - lat_dir * MARK_RISE
+    plate_angle = angle + MARK_TILT
     tube_half = (top - bb).length / 2.0
     steps = [round(-0.24 + 0.01 * i, 3) for i in range(49)]
     covered = sum(1 for s in steps if supported(s))
@@ -396,7 +402,7 @@ if DO_MARK:
         # dans le même sens vu de l'autre côté, et reste couché le long du tube. Un demi-tour autour de
         # Z (spin) le redressait en travers du tube : la plaque sortait du cadre (27 points sur 27 dans
         # le vide sur le vélo de base). Vérifié par tools/blender/bikes/inspect_marks.py.
-        flat = Euler((math.radians(90), math.radians(-angle), 0.0), 'XYZ').to_matrix()
+        flat = Euler((math.radians(90), math.radians(-plate_angle), 0.0), 'XYZ').to_matrix()
         facing = flat if sign < 0 else flat @ Matrix.Diagonal((-1.0, 1.0, -1.0)).to_4x4().to_3x3()
         tobj.rotation_mode = 'XYZ'
         tobj.rotation_euler = facing.to_euler('XYZ')
