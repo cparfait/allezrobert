@@ -166,6 +166,32 @@ blender -b --factory-startup --python tools/blender/bikes/inspect_zone_color.py 
     --bike apps/client/public/models/avatar/v3/bike/base-mtb.glb
 ```
 
+## Importer tout le catalogue Zwift (tools/import_v3_bikes.ps1)
+
+Le style Réel livre **tout le catalogue de vélos Zwift sauf les vélos de la marque Zwift** (`zwiftcarbon`,
+`zwiftaero`… modèles fictifs du jeu d'origine) : 154 modèles, plus les quatre vélos d'équipe bâtis plus haut,
+soit 158 entrées dans `catalogue.json`.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/import_v3_bikes.ps1
+# une seule famille, pour essayer :
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/import_v3_bikes.ps1 -Only alliedable2022
+```
+
+Le dossier d'étude contient 491 fichiers GLB pour 175 familles : chaque vélo existe en plusieurs variantes
+(livrées d'équipe), et certaines sont incomplètes (le Colnago V3RS existe en huit fichiers dont trois « cadre
+seul »). Le script choisit **une variante complète par famille** — cintre large, pédalier, cadre, fourche,
+roues, trois niveaux de détail — puis :
+
+1. `tools/import_v3_bikes.py` réduit les textures à 512 px et les ré-encode en **WebP** (`EXT_texture_webp`,
+   déclaré sur chaque texture comme le lit three.js), et écrit `catalogue.json` à partir des fiches d'étude
+   (`<étude>/v3/velos/index.json` : nom, marque, type, année, poids total, traînée) ;
+2. `tools/blender/avatars/compress.mjs` quantifie la géométrie et la compresse (**meshopt**, `EXT_meshopt_
+   compression`) : le chargeur V3 enregistre `MeshoptDecoder` pour cela.
+
+Un vélo passe ainsi de 6,2 Mo à **1,2 Mo** (2,7 Mo sans la compression meshopt), et les 148 vélos importés
+pèsent 174 Mo au total. Sans ces deux étapes, le même import pèserait plus de 700 Mo.
+
 ## Le piège des variantes « cadre seul »
 
 Le dossier des modèles Zwift contient, pour un même vélo, **plusieurs variantes** dont certaines sont

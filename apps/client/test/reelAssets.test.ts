@@ -13,7 +13,7 @@
  *  - les cinq corps que `resolvedBody` et `riderId` peuvent demander existent, avec leur casque ;
  *  - le catalogue (`catalogue.json`) ne liste que des vélos réellement livrés.
  */
-import { existsSync, readFileSync } from 'node:fs';
+import { closeSync, existsSync, openSync, readFileSync, readSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
@@ -145,6 +145,20 @@ describe('catalogue des vélos', () => {
     for (const id of ids) expect(has('bike/' + id + '.glb'), id).toBe(true);
   });
 
+  /**
+   * Le catalogue Réel reprend tout le catalogue Zwift sauf les vélos de la marque Zwift (`zwiftcarbon`,
+   * `zwiftaero`…), modèles fictifs du jeu d'origine : ils sont importés par `tools/import_v3_bikes.ps1`, une
+   * variante complète par famille.
+   */
+  it('importe tout le catalogue Zwift, sauf les vélos de la marque Zwift', () => {
+    const ids = catalog.bikes.map(bike => bike.id);
+    expect(ids.length).toBeGreaterThan(100);
+    expect(ids.some(id => id.startsWith('zwift'))).toBe(false);
+    // Les quatre familles de base sont en tête : le garage ouvre sur les vélos du joueur.
+    expect(ids.slice(0, 4).sort()).toEqual(['base', 'base-gravel', 'base-mtb', 'base-tt']);
+    for (const id of ids) expect(id).toMatch(/^[a-z0-9-]+$/);
+  });
+
   it('donne des coloris de cadre génériques, sans fichier par couleur', () => {
     expect(V3_BIKE_COLORS.length).toBeGreaterThan(1);
     for (const color of V3_BIKE_COLORS) {
@@ -208,16 +222,31 @@ describe('catalogue des vélos', () => {
   });
 });
 
-/** JSON d'un GLB du dossier V3 (bloc « JSON » de l'en-tête, sans lire la géométrie). */
+/**
+ * JSON d'un GLB du dossier V3 : on ne lit que l'en-tête et le bloc « JSON ». Le catalogue compte 150 vélos de
+ * 1 à 3 Mo ; les charger en entier dans les tests coûterait des centaines de mégaoctets pour rien.
+ */
 function glbJson(rel: string): unknown {
-  const buffer = readFileSync(V3 + rel);
-  expect(buffer.toString('ascii', 0, 4), `${rel} : en-tête GLB`).toBe('glTF');
-  let offset = 12;
-  while (offset < buffer.length) {
-    const length = buffer.readUInt32LE(offset);
-    const type = buffer.readUInt32LE(offset + 4);
-    if (type === 0x4e4f534a) return JSON.parse(buffer.toString('utf8', offset + 8, offset + 8 + length)); // « JSON »
-    offset += 8 + length;
+  const handle = openSync(V3 + rel, 'r');
+  try {
+    const header = Buffer.alloc(12);
+    readSync(handle, header, 0, 12, 0);
+    expect(header.toString('ascii', 0, 4), `${rel} : en-tête GLB`).toBe('glTF');
+    let offset = 12;
+    for (let guard = 0; guard < 8; guard++) {
+      const chunk = Buffer.alloc(8);
+      if (readSync(handle, chunk, 0, 8, offset) < 8) break;
+      const length = chunk.readUInt32LE(0);
+      const type = chunk.readUInt32LE(4);
+      if (type === 0x4e4f534a) { // « JSON »
+        const block = Buffer.alloc(length);
+        readSync(handle, block, 0, length, offset + 8);
+        return JSON.parse(block.toString('utf8'));
+      }
+      offset += 8 + length;
+    }
+  } finally {
+    closeSync(handle);
   }
   throw new Error(`${rel} : bloc JSON absent`);
 }

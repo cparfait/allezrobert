@@ -1,86 +1,1270 @@
 {
-  "bikes": [
-    {
-      "id": "base",
-      "name": "Route",
-      "brand": "Limoges By Robert",
-      "type": "route",
-      "weightG": 7500,
-      "cdaBias": 0
-    },
-    {
-      "id": "base-tt",
-      "name": "Chrono",
-      "brand": "Limoges By Robert",
-      "type": "chrono",
-      "weightG": 8200,
-      "cdaBias": 0
-    },
-    {
-      "id": "base-gravel",
-      "name": "Gravel",
-      "brand": "Limoges By Robert",
-      "type": "gravel",
-      "weightG": 8300,
-      "cdaBias": 0
-    },
-    {
-      "id": "base-mtb",
-      "name": "VTT",
-      "brand": "Limoges By Robert",
-      "type": "vtt",
-      "weightG": 10300,
-      "cdaBias": 0
-    },
-    {
-      "id": "pinarellodogmaf122020",
-      "name": "Dogma F12",
-      "brand": "Pinarello",
-      "type": "route",
-      "weightG": 7500,
-      "cdaBias": 0
-    },
-    {
-      "id": "colnagov3rs2020",
-      "name": "V3RS",
-      "brand": "Colnago",
-      "type": "route",
-      "weightG": 7500,
-      "cdaBias": 0
-    },
-    {
-      "id": "specializedtarmacpro",
-      "name": "Tarmac Pro",
-      "brand": "Specialized",
-      "type": "route",
-      "weightG": 7500,
-      "cdaBias": 0
-    },
-    {
-      "id": "ridleyhelium",
-      "name": "Helium",
-      "brand": "Ridley",
-      "type": "route",
-      "weightG": 7500,
-      "cdaBias": 0
-    },
-    {
-      "id": "cervelor5",
-      "name": "R5",
-      "brand": "Cervélo",
-      "type": "route",
-      "weightG": 7500,
-      "cdaBias": 0
-    },
-    {
-      "id": "gianttcradvancedsl2021",
-      "name": "TCR Advanced SL",
-      "brand": "Giant",
-      "type": "route",
-      "weightG": 7500,
-      "cdaBias": 0
-    }
-  ],
-  "objects": [],
-  "wheels": []
+ "bikes": [
+  {
+   "id": "base",
+   "name": "Route",
+   "brand": "Limoges By Robert",
+   "type": "route",
+   "weightG": 7500,
+   "cdaBias": 0
+  },
+  {
+   "id": "base-tt",
+   "name": "Chrono",
+   "brand": "Limoges By Robert",
+   "type": "chrono",
+   "weightG": 8200,
+   "cdaBias": 0
+  },
+  {
+   "id": "base-gravel",
+   "name": "Gravel",
+   "brand": "Limoges By Robert",
+   "type": "gravel",
+   "weightG": 8300,
+   "cdaBias": 0
+  },
+  {
+   "id": "base-mtb",
+   "name": "VTT",
+   "brand": "Limoges By Robert",
+   "type": "vtt",
+   "weightG": 10300,
+   "cdaBias": 0
+  },
+  {
+   "id": "bmcroadmachine2021",
+   "name": "Road Machine 2021",
+   "brand": "BMC",
+   "type": "route",
+   "weightG": 7080,
+   "cdaBias": 0
+  },
+  {
+   "id": "bmcslr01",
+   "name": "SLR01 2015",
+   "brand": "BMC",
+   "type": "route",
+   "weightG": 6670,
+   "cdaBias": 0.0015
+  },
+  {
+   "id": "bmcteammachine2022",
+   "name": "Team Machine 2022",
+   "brand": "BMC",
+   "type": "route",
+   "weightG": 6720,
+   "cdaBias": -0.001
+  },
+  {
+   "id": "bridgestoneovs2021",
+   "name": "OVS 2021",
+   "brand": "Bridgestone",
+   "type": "route",
+   "weightG": 6350,
+   "cdaBias": 0.0015
+  },
+  {
+   "id": "cannondalecaad12",
+   "name": "CAAD12 2015",
+   "brand": "Cannondale",
+   "type": "route",
+   "weightG": 7410,
+   "cdaBias": 0.0015
+  },
+  {
+   "id": "cannondalecaad132023",
+   "name": "CAAD13 2023",
+   "brand": "Cannondale",
+   "type": "route",
+   "weightG": 6950,
+   "cdaBias": -0.0021
+  },
+  {
+   "id": "cannondaleevo",
+   "name": "EVO 2015",
+   "brand": "Cannondale",
+   "type": "route",
+   "weightG": 6270,
+   "cdaBias": 0.0015
+  },
+  {
+   "id": "cannondalepong",
+   "name": "R 4000Roller Blade 1995",
+   "brand": "Cannondale",
+   "type": "route",
+   "weightG": 5400,
+   "cdaBias": -0.007
+  },
+  {
+   "id": "cannondalesupersixevolab712024",
+   "name": "Super Six EVO LAB 71 2024",
+   "brand": "Cannondale",
+   "type": "route",
+   "weightG": 6400,
+   "cdaBias": -0.0041
+  },
+  {
+   "id": "cannondalesupersixevo2020",
+   "name": "Super Six Evo 2020",
+   "brand": "Cannondale",
+   "type": "route",
+   "weightG": 6640,
+   "cdaBias": -0.001
+  },
+  {
+   "id": "cannondalesupersixevo2026",
+   "name": "Super Six Evo 2026",
+   "brand": "Cannondale",
+   "type": "route",
+   "weightG": 6350,
+   "cdaBias": -0.0043
+  },
+  {
+   "id": "canyonaeroad",
+   "name": "Aeroad 2015",
+   "brand": "Canyon",
+   "type": "route",
+   "weightG": 7150,
+   "cdaBias": -0.0025
+  },
+  {
+   "id": "canyonaeroad2021",
+   "name": "Aeroad 2021",
+   "brand": "Canyon",
+   "type": "route",
+   "weightG": 6750,
+   "cdaBias": -0.0042
+  },
+  {
+   "id": "canyonaeroad2024",
+   "name": "Aeroad 2024",
+   "brand": "Canyon",
+   "type": "route",
+   "weightG": 6650,
+   "cdaBias": -0.0047
+  },
+  {
+   "id": "canyonaeroadalpecinpremiertech2026",
+   "name": "Aeroad Alpecin 2026",
+   "brand": "Canyon",
+   "type": "route",
+   "weightG": 6650,
+   "cdaBias": -0.0047
+  },
+  {
+   "id": "canyonaeroadcs2026",
+   "name": "Aeroad CS 2026",
+   "brand": "Canyon",
+   "type": "route",
+   "weightG": 6650,
+   "cdaBias": -0.0047
+  },
+  {
+   "id": "canyonaeroadfabrio2025",
+   "name": "Aeroad Fabrio 2025",
+   "brand": "Canyon",
+   "type": "route",
+   "weightG": 6650,
+   "cdaBias": -0.0047
+  },
+  {
+   "id": "canyonaeroadgreen2026",
+   "name": "Aeroad Green 2026",
+   "brand": "Canyon",
+   "type": "route",
+   "weightG": 6650,
+   "cdaBias": -0.0047
+  },
+  {
+   "id": "canyonaeroadmano2025",
+   "name": "Aeroad Mano 2025",
+   "brand": "Canyon",
+   "type": "route",
+   "weightG": 6650,
+   "cdaBias": -0.0047
+  },
+  {
+   "id": "canyonaeroadpantone2025",
+   "name": "Aeroad Pantone 2025",
+   "brand": "Canyon",
+   "type": "route",
+   "weightG": 6650,
+   "cdaBias": -0.0047
+  },
+  {
+   "id": "canyonaeroadsram2024",
+   "name": "Aeroad SRAM 2024",
+   "brand": "Canyon",
+   "type": "route",
+   "weightG": 6650,
+   "cdaBias": -0.0047
+  },
+  {
+   "id": "canyonaeroadsalmistraro2025",
+   "name": "Aeroad Salmistraro 2025",
+   "brand": "Canyon",
+   "type": "route",
+   "weightG": 6650,
+   "cdaBias": -0.0047
+  },
+  {
+   "id": "canyonaeroadteamedition",
+   "name": "Aeroad Team Edition 2021",
+   "brand": "Canyon",
+   "type": "route",
+   "weightG": 6750,
+   "cdaBias": -0.0042
+  },
+  {
+   "id": "canyonsramultimate2022",
+   "name": "SRAMUltimate 2022",
+   "brand": "Canyon",
+   "type": "route",
+   "weightG": 6460,
+   "cdaBias": 0
+  },
+  {
+   "id": "canyonultimate",
+   "name": "Ultimate 2015",
+   "brand": "Canyon",
+   "type": "route",
+   "weightG": 6420,
+   "cdaBias": 0.0015
+  },
+  {
+   "id": "canyonultimate2021",
+   "name": "Ultimate 2021",
+   "brand": "Canyon",
+   "type": "route",
+   "weightG": 6460,
+   "cdaBias": 0
+  },
+  {
+   "id": "cello",
+   "name": "Team 2015",
+   "brand": "Cello",
+   "type": "route",
+   "weightG": 6560,
+   "cdaBias": 0.0015
+  },
+  {
+   "id": "cervelor5",
+   "name": "R5 2016",
+   "brand": "Cervelo",
+   "type": "route",
+   "weightG": 6470,
+   "cdaBias": 0.0015
+  },
+  {
+   "id": "cervelos3d",
+   "name": "S3D 2015",
+   "brand": "Cervelo",
+   "type": "route",
+   "weightG": 7660,
+   "cdaBias": -0.0035
+  },
+  {
+   "id": "cervelos5",
+   "name": "S5 2015",
+   "brand": "Cervelo",
+   "type": "route",
+   "weightG": 6800,
+   "cdaBias": -0.0032
+  },
+  {
+   "id": "cervelos52021",
+   "name": "S5 2021",
+   "brand": "Cervelo",
+   "type": "route",
+   "weightG": 6980,
+   "cdaBias": -0.0047
+  },
+  {
+   "id": "cervelos52026",
+   "name": "S5 2026",
+   "brand": "Cervelo",
+   "type": "route",
+   "weightG": 6780,
+   "cdaBias": -0.0049
+  },
+  {
+   "id": "chapter2koko2022",
+   "name": "KOKO 2022",
+   "brand": "Chapter2",
+   "type": "route",
+   "weightG": 6780,
+   "cdaBias": -0.0005
+  },
+  {
+   "id": "chapter2rere2019",
+   "name": "Rere 2019",
+   "brand": "Chapter2",
+   "type": "route",
+   "weightG": 7220,
+   "cdaBias": -0.0005
+  },
+  {
+   "id": "chapter2toa2021",
+   "name": "TOA 2021",
+   "brand": "Chapter2",
+   "type": "route",
+   "weightG": 6780,
+   "cdaBias": -0.004
+  },
+  {
+   "id": "chapter2tere2019",
+   "name": "Tere 2019",
+   "brand": "Chapter2",
+   "type": "route",
+   "weightG": 6470,
+   "cdaBias": 0.0015
+  },
+  {
+   "id": "colnagov3rs2020",
+   "name": "V3RS 2020",
+   "brand": "Colnago",
+   "type": "route",
+   "weightG": 6960,
+   "cdaBias": 0
+  },
+  {
+   "id": "cubelitening2018",
+   "name": "Litening 2018",
+   "brand": "Cube",
+   "type": "route",
+   "weightG": 6520,
+   "cdaBias": 0.0015
+  },
+  {
+   "id": "cubelitening2021",
+   "name": "Litening 2021",
+   "brand": "Cube",
+   "type": "route",
+   "weightG": 6480,
+   "cdaBias": 0
+  },
+  {
+   "id": "factorone2026",
+   "name": "ONE 2026",
+   "brand": "Factor",
+   "type": "route",
+   "weightG": 3330,
+   "cdaBias": 0
+  },
+  {
+   "id": "factorone2020",
+   "name": "One 2020",
+   "brand": "Factor",
+   "type": "route",
+   "weightG": 7480,
+   "cdaBias": -0.0033
+  },
+  {
+   "id": "feltar2018",
+   "name": "AR 2018",
+   "brand": "Felt",
+   "type": "route",
+   "weightG": 6800,
+   "cdaBias": -0.0032
+  },
+  {
+   "id": "feltfr2022",
+   "name": "FR 2022",
+   "brand": "Felt",
+   "type": "route",
+   "weightG": 6630,
+   "cdaBias": -0.001
+  },
+  {
+   "id": "focusizalcomax2020",
+   "name": "Izalco Max 2020",
+   "brand": "Focus",
+   "type": "route",
+   "weightG": 6980,
+   "cdaBias": -0.0036
+  },
+  {
+   "id": "giantpropeladvancedsl2026",
+   "name": "Propel Advanced SL 2026",
+   "brand": "Giant",
+   "type": "route",
+   "weightG": 6650,
+   "cdaBias": -0.0046
+  },
+  {
+   "id": "giantdefy",
+   "name": "TCR Advanced SL 2015",
+   "brand": "Giant",
+   "type": "route",
+   "weightG": 6610,
+   "cdaBias": 0.0015
+  },
+  {
+   "id": "gianttcradvancedsl2021",
+   "name": "TCRAdvanced SL 2021",
+   "brand": "Giant",
+   "type": "route",
+   "weightG": 7230,
+   "cdaBias": -0.001
+  },
+  {
+   "id": "gianttcradvancedsl2023",
+   "name": "TCRAdvanced SL 2023 2025",
+   "brand": "Giant",
+   "type": "route",
+   "weightG": 6600,
+   "cdaBias": -0.0041
+  },
+  {
+   "id": "livlangma2021",
+   "name": "Langma 2021",
+   "brand": "Liv",
+   "type": "route",
+   "weightG": 6780,
+   "cdaBias": -0.001
+  },
+  {
+   "id": "livlangmaadvsl",
+   "name": "Langma Advanced SL 2018",
+   "brand": "Liv",
+   "type": "route",
+   "weightG": 6610,
+   "cdaBias": 0.0015
+  },
+  {
+   "id": "livlangmaadvancedsl2023",
+   "name": "Langma Advanced SL 2023 2025",
+   "brand": "Liv",
+   "type": "route",
+   "weightG": 6700,
+   "cdaBias": -0.0039
+  },
+  {
+   "id": "meridascultura2020",
+   "name": "Scultura 2020",
+   "brand": "Merida",
+   "type": "route",
+   "weightG": 6920,
+   "cdaBias": -0.0015
+  },
+  {
+   "id": "mootsvamoots2021",
+   "name": "Vamoots 2021",
+   "brand": "Moots",
+   "type": "route",
+   "weightG": 7730,
+   "cdaBias": 0
+  },
+  {
+   "id": "mosaicrt12022",
+   "name": "RT1 2022",
+   "brand": "Mosaic",
+   "type": "route",
+   "weightG": 7730,
+   "cdaBias": 0
+  },
+  {
+   "id": "parleeesx",
+   "name": "ESX 2015",
+   "brand": "Parlee",
+   "type": "route",
+   "weightG": 7070,
+   "cdaBias": 0.0005
+  },
+  {
+   "id": "parleerz72020",
+   "name": "RZ7 2020",
+   "brand": "Parlee",
+   "type": "route",
+   "weightG": 7340,
+   "cdaBias": -0.0025
+  },
+  {
+   "id": "dogma65-1",
+   "name": "Dogma 65.1 2015",
+   "brand": "Pinarello",
+   "type": "route",
+   "weightG": 7470,
+   "cdaBias": 0.0005
+  },
+  {
+   "id": "pinarellodogmaf102019",
+   "name": "Dogma F 10 2019",
+   "brand": "Pinarello",
+   "type": "route",
+   "weightG": 6840,
+   "cdaBias": -0.001
+  },
+  {
+   "id": "pinarellodogmaf122020",
+   "name": "Dogma F 12 2020",
+   "brand": "Pinarello",
+   "type": "route",
+   "weightG": 6940,
+   "cdaBias": -0.0033
+  },
+  {
+   "id": "pinarellodogmaf142021",
+   "name": "Dogma F 2021",
+   "brand": "Pinarello",
+   "type": "route",
+   "weightG": 6630,
+   "cdaBias": -0.0035
+  },
+  {
+   "id": "pinarellodogmaf2024",
+   "name": "Dogma F 2024",
+   "brand": "Pinarello",
+   "type": "route",
+   "weightG": 6520,
+   "cdaBias": -0.0044
+  },
+  {
+   "id": "pinarellodogmax2024",
+   "name": "Dogma X 2024 2023",
+   "brand": "Pinarello",
+   "type": "route",
+   "weightG": 6900,
+   "cdaBias": 0
+  },
+  {
+   "id": "pinarellof8",
+   "name": "F8 2015",
+   "brand": "Pinarello",
+   "type": "route",
+   "weightG": 6910,
+   "cdaBias": 0.0005
+  },
+  {
+   "id": "ribbleendurance2019",
+   "name": "Endurance 2019",
+   "brand": "Ribble",
+   "type": "route",
+   "weightG": 7470,
+   "cdaBias": -0.0025
+  },
+  {
+   "id": "ridleyhelium",
+   "name": "Helium 2018",
+   "brand": "Ridley",
+   "type": "route",
+   "weightG": 7020,
+   "cdaBias": 0.0015
+  },
+  {
+   "id": "ridleynoahfast2019",
+   "name": "Noah Fast 2019",
+   "brand": "Ridley",
+   "type": "route",
+   "weightG": 7440,
+   "cdaBias": -0.0033
+  },
+  {
+   "id": "scottaddict2021",
+   "name": "Addict 2021",
+   "brand": "Scott",
+   "type": "route",
+   "weightG": 6520,
+   "cdaBias": -0.003
+  },
+  {
+   "id": "scottfoil",
+   "name": "Foil 2015",
+   "brand": "Scott",
+   "type": "route",
+   "weightG": 6870,
+   "cdaBias": -0.0005
+  },
+  {
+   "id": "scottfoil2022",
+   "name": "Foil 2022",
+   "brand": "Scott",
+   "type": "route",
+   "weightG": 7070,
+   "cdaBias": -0.0038
+  },
+  {
+   "id": "specializedaethos2021",
+   "name": "Aethos 2021",
+   "brand": "Specialized",
+   "type": "route",
+   "weightG": 6280,
+   "cdaBias": 0
+  },
+  {
+   "id": "specializedallez",
+   "name": "Allez 2015",
+   "brand": "Specialized",
+   "type": "route",
+   "weightG": 7490,
+   "cdaBias": 0.0015
+  },
+  {
+   "id": "specializedallezsprint2019",
+   "name": "Allez Sprint 2019",
+   "brand": "Specialized",
+   "type": "route",
+   "weightG": 6890,
+   "cdaBias": -0.002
+  },
+  {
+   "id": "specializedamira",
+   "name": "Amira 2015",
+   "brand": "Specialized",
+   "type": "route",
+   "weightG": 6610,
+   "cdaBias": 0.0015
+  },
+  {
+   "id": "specializedamirasworks",
+   "name": "Amira S-Works",
+   "brand": "Specialized",
+   "type": "route",
+   "weightG": 6430,
+   "cdaBias": 0.0015
+  },
+  {
+   "id": "specializedproject74",
+   "name": "Project 74 2024",
+   "brand": "Specialized",
+   "type": "route",
+   "weightG": 5600,
+   "cdaBias": -0.006
+  },
+  {
+   "id": "specializedroubaix",
+   "name": "Roubaix 2015",
+   "brand": "Specialized",
+   "type": "route",
+   "weightG": 7110,
+   "cdaBias": 0
+  },
+  {
+   "id": "specializedroubaixsworks",
+   "name": "Roubaix S-Works",
+   "brand": "Specialized",
+   "type": "route",
+   "weightG": 7110,
+   "cdaBias": 0
+  },
+  {
+   "id": "specializedruby",
+   "name": "Ruby 2015",
+   "brand": "Specialized",
+   "type": "route",
+   "weightG": 7110,
+   "cdaBias": 0
+  },
+  {
+   "id": "specializedrubysworks",
+   "name": "Ruby S-Works",
+   "brand": "Specialized",
+   "type": "route",
+   "weightG": 7110,
+   "cdaBias": 0
+  },
+  {
+   "id": "sworkstarmacsl82024",
+   "name": "SWorks Tarmac SL8 2024",
+   "brand": "Specialized",
+   "type": "route",
+   "weightG": 6300,
+   "cdaBias": -0.0042
+  },
+  {
+   "id": "specializedtarmac",
+   "name": "Tarmac 2015",
+   "brand": "Specialized",
+   "type": "route",
+   "weightG": 6470,
+   "cdaBias": 0.0015
+  },
+  {
+   "id": "specializedtarmacmixtape",
+   "name": "Tarmac Mixtape 2015",
+   "brand": "Specialized",
+   "type": "route",
+   "weightG": 6470,
+   "cdaBias": 0.0015
+  },
+  {
+   "id": "specializedtarmacpro",
+   "name": "Tarmac Pro 2019",
+   "brand": "Specialized",
+   "type": "route",
+   "weightG": 6300,
+   "cdaBias": 0.0015
+  },
+  {
+   "id": "specializedtarmac2021",
+   "name": "Tarmac SL7 2021",
+   "brand": "Specialized",
+   "type": "route",
+   "weightG": 7360,
+   "cdaBias": -0.003
+  },
+  {
+   "id": "specializedtarmacsram2021",
+   "name": "Tarmac SL7 Sram 2021",
+   "brand": "Specialized",
+   "type": "route",
+   "weightG": 7360,
+   "cdaBias": -0.003
+  },
+  {
+   "id": "specializedtarmacsl82024",
+   "name": "Tarmac SL8 2024",
+   "brand": "Specialized",
+   "type": "route",
+   "weightG": 6500,
+   "cdaBias": -0.004
+  },
+  {
+   "id": "specializedtarmacsl92026",
+   "name": "Tarmac SL9 2026",
+   "brand": "Specialized",
+   "type": "route",
+   "weightG": 6300,
+   "cdaBias": -0.0043
+  },
+  {
+   "id": "specializedvenge",
+   "name": "Venge 2015",
+   "brand": "Specialized",
+   "type": "route",
+   "weightG": 7340,
+   "cdaBias": -0.003
+  },
+  {
+   "id": "specializedvengesworks",
+   "name": "Venge S-Works 2019",
+   "brand": "Specialized",
+   "type": "route",
+   "weightG": 6860,
+   "cdaBias": -0.0048
+  },
+  {
+   "id": "trekemonda",
+   "name": "Emonda",
+   "brand": "Trek",
+   "type": "route",
+   "weightG": 6350,
+   "cdaBias": 0.0015
+  },
+  {
+   "id": "trekemondasl",
+   "name": "Emonda SL",
+   "brand": "Trek",
+   "type": "route",
+   "weightG": 6520,
+   "cdaBias": 0.0015
+  },
+  {
+   "id": "trekmadone",
+   "name": "Madone 2015",
+   "brand": "Trek",
+   "type": "route",
+   "weightG": 7040,
+   "cdaBias": -0.0032
+  },
+  {
+   "id": "trek",
+   "name": "Team",
+   "brand": "Trek",
+   "type": "route",
+   "weightG": 7010,
+   "cdaBias": 0.0015
+  },
+  {
+   "id": "uraniumnuclear2021",
+   "name": "Nuclear 2021",
+   "brand": "Uranium",
+   "type": "route",
+   "weightG": 6980,
+   "cdaBias": -0.0047
+  },
+  {
+   "id": "vanryseledr2021",
+   "name": "EDR 2021",
+   "brand": "VanRysel",
+   "type": "route",
+   "weightG": 7040,
+   "cdaBias": 0.0015
+  },
+  {
+   "id": "vanryselrcrf2026",
+   "name": "RCRF2026 2025",
+   "brand": "VanRysel",
+   "type": "route",
+   "weightG": 6750,
+   "cdaBias": -0.0047
+  },
+  {
+   "id": "vanryselrcrpro2023",
+   "name": "RCRPro 2023 2024",
+   "brand": "VanRysel",
+   "type": "route",
+   "weightG": 6500,
+   "cdaBias": -0.004
+  },
+  {
+   "id": "ventumns12022",
+   "name": "NS1 2022",
+   "brand": "Ventum",
+   "type": "route",
+   "weightG": 7480,
+   "cdaBias": -0.003
+  },
+  {
+   "id": "wilierfilantepsg2026",
+   "name": "Filante PSG 2026",
+   "brand": "Wilier",
+   "type": "route",
+   "weightG": 6680,
+   "cdaBias": -0.0046
+  },
+  {
+   "id": "wilierfilanteslrid22026",
+   "name": "Filante SLRID2 2026",
+   "brand": "Wilier",
+   "type": "route",
+   "weightG": 6680,
+   "cdaBias": -0.0046
+  },
+  {
+   "id": "bmctimemachine01",
+   "name": "Timemachine 01 2015",
+   "brand": "BMC",
+   "type": "chrono",
+   "weightG": 9270,
+   "cdaBias": -0.0285
+  },
+  {
+   "id": "cadextri2022",
+   "name": "Tri 2022",
+   "brand": "Cadex",
+   "type": "chrono",
+   "weightG": 9230,
+   "cdaBias": -0.036
+  },
+  {
+   "id": "cannondalesuperslicelab712026",
+   "name": "Super Slice LAB 71 2026",
+   "brand": "Cannondale",
+   "type": "chrono",
+   "weightG": 9100,
+   "cdaBias": -0.0358
+  },
+  {
+   "id": "canyonspeedmax",
+   "name": "Speedmax 2015",
+   "brand": "Canyon",
+   "type": "chrono",
+   "weightG": 9270,
+   "cdaBias": -0.0285
+  },
+  {
+   "id": "canyonspeedmaxcfr2026",
+   "name": "Speedmax CFR 2026",
+   "brand": "Canyon",
+   "type": "chrono",
+   "weightG": 9000,
+   "cdaBias": -0.037
+  },
+  {
+   "id": "canyonspeedmaxcrslxdisc2021",
+   "name": "Speedmax CRSLXDisc 2021",
+   "brand": "Canyon",
+   "type": "chrono",
+   "weightG": 9280,
+   "cdaBias": -0.035
+  },
+  {
+   "id": "canyonspeedmaxteamedition",
+   "name": "Speedmax Team Edition 2015",
+   "brand": "Canyon",
+   "type": "chrono",
+   "weightG": 9270,
+   "cdaBias": -0.0285
+  },
+  {
+   "id": "cervelop5",
+   "name": "P5 2015",
+   "brand": "Cervelo",
+   "type": "chrono",
+   "weightG": 9030,
+   "cdaBias": -0.0305
+  },
+  {
+   "id": "cervelop52026",
+   "name": "P5 2026",
+   "brand": "Cervelo",
+   "type": "chrono",
+   "weightG": 9080,
+   "cdaBias": -0.0365
+  },
+  {
+   "id": "cervelop5x",
+   "name": "PX-Series 2017",
+   "brand": "Cervelo",
+   "type": "chrono",
+   "weightG": 9320,
+   "cdaBias": -0.034
+  },
+  {
+   "id": "cubeaerium2019",
+   "name": "Aerium 2019",
+   "brand": "Cube",
+   "type": "chrono",
+   "weightG": 9230,
+   "cdaBias": -0.0285
+  },
+  {
+   "id": "cubeaeriumc68x2026",
+   "name": "Aerium C 68X 2026",
+   "brand": "Cube",
+   "type": "chrono",
+   "weightG": 9280,
+   "cdaBias": -0.0355
+  },
+  {
+   "id": "diamondbackandean",
+   "name": "Andean 2017",
+   "brand": "DiamondBack",
+   "type": "chrono",
+   "weightG": 9180,
+   "cdaBias": -0.03
+  },
+  {
+   "id": "factorhanzo2026",
+   "name": "Hanzo 2026",
+   "brand": "Factor",
+   "type": "chrono",
+   "weightG": 9500,
+   "cdaBias": -0.038
+  },
+  {
+   "id": "feltia2019",
+   "name": "IA 2019",
+   "brand": "Felt",
+   "type": "chrono",
+   "weightG": 9320,
+   "cdaBias": -0.034
+  },
+  {
+   "id": "felttt2021",
+   "name": "TT 2021",
+   "brand": "Felt",
+   "type": "chrono",
+   "weightG": 9050,
+   "cdaBias": -0.034
+  },
+  {
+   "id": "gianttrinityadvancedsl2026",
+   "name": "Trinity Advanced SL 2026",
+   "brand": "Giant",
+   "type": "chrono",
+   "weightG": 9200,
+   "cdaBias": -0.0353
+  },
+  {
+   "id": "livavowadvancedsl2026",
+   "name": "Avow Advanced SL 2026",
+   "brand": "Liv",
+   "type": "chrono",
+   "weightG": 9200,
+   "cdaBias": -0.0353
+  },
+  {
+   "id": "pinarellott",
+   "name": "Bolide 2015",
+   "brand": "Pinarello",
+   "type": "chrono",
+   "weightG": 9520,
+   "cdaBias": -0.0285
+  },
+  {
+   "id": "pinarellobolidett2018",
+   "name": "Bolide TT 2018",
+   "brand": "Pinarello",
+   "type": "chrono",
+   "weightG": 9570,
+   "cdaBias": -0.0285
+  },
+  {
+   "id": "pinarelloespada",
+   "name": "Espada 1995",
+   "brand": "Pinarello",
+   "type": "chrono",
+   "weightG": 6560,
+   "cdaBias": -0.033
+  },
+  {
+   "id": "quintanavpr2022",
+   "name": "Quintana VPR 2022",
+   "brand": "QuintanaRoo",
+   "type": "chrono",
+   "weightG": 9280,
+   "cdaBias": -0.03
+  },
+  {
+   "id": "quintanaroovpri2026",
+   "name": "VPri 2026",
+   "brand": "QuintanaRoo",
+   "type": "chrono",
+   "weightG": 9200,
+   "cdaBias": -0.0356
+  },
+  {
+   "id": "scottplasma2019",
+   "name": "Plasma 2019",
+   "brand": "Scott",
+   "type": "chrono",
+   "weightG": 8980,
+   "cdaBias": -0.0285
+  },
+  {
+   "id": "scottplasma2022",
+   "name": "Plasma 2022",
+   "brand": "Scott",
+   "type": "chrono",
+   "weightG": 9030,
+   "cdaBias": -0.034
+  },
+  {
+   "id": "specializedshiv",
+   "name": "Shiv 2015",
+   "brand": "Specialized",
+   "type": "chrono",
+   "weightG": 9130,
+   "cdaBias": -0.0285
+  },
+  {
+   "id": "specializedshiv2019",
+   "name": "Shiv Disc 2019",
+   "brand": "Specialized",
+   "type": "chrono",
+   "weightG": 9330,
+   "cdaBias": -0.0355
+  },
+  {
+   "id": "specializedshivsworks",
+   "name": "Shiv S-Works",
+   "brand": "Specialized",
+   "type": "chrono",
+   "weightG": 9130,
+   "cdaBias": -0.0285
+  },
+  {
+   "id": "trekspeedconcept2021",
+   "name": "Speed Concept 2021",
+   "brand": "Trek",
+   "type": "chrono",
+   "weightG": 10330,
+   "cdaBias": -0.034
+  },
+  {
+   "id": "vanryselrcrx2026",
+   "name": "RCRX2026 2025",
+   "brand": "VanRysel",
+   "type": "chrono",
+   "weightG": 9350,
+   "cdaBias": -0.0357
+  },
+  {
+   "id": "ventumone",
+   "name": "One 2018",
+   "brand": "Ventum",
+   "type": "chrono",
+   "weightG": 10030,
+   "cdaBias": -0.03
+  },
+  {
+   "id": "alliedable2022",
+   "name": "Able 2022 2021",
+   "brand": "Allied",
+   "type": "gravel",
+   "weightG": 7460,
+   "cdaBias": 0
+  },
+  {
+   "id": "cannondalesuperxbikelab712025",
+   "name": "Super X Bike LAB 71 2024",
+   "brand": "Cannondale",
+   "type": "gravel",
+   "weightG": 7050,
+   "cdaBias": -0.0008
+  },
+  {
+   "id": "canyongrailgravel",
+   "name": "Grail 2019",
+   "brand": "Canyon",
+   "type": "gravel",
+   "weightG": 7130,
+   "cdaBias": -0.0005
+  },
+  {
+   "id": "canyongrail2025",
+   "name": "Grail 2025",
+   "brand": "Canyon",
+   "type": "gravel",
+   "weightG": 7200,
+   "cdaBias": -0.0007
+  },
+  {
+   "id": "canyoninflite2019",
+   "name": "Inflite 2019",
+   "brand": "Canyon",
+   "type": "gravel",
+   "weightG": 8030,
+   "cdaBias": 0
+  },
+  {
+   "id": "cerveloaspero2020",
+   "name": "Aspero 2020",
+   "brand": "Cervelo",
+   "type": "gravel",
+   "weightG": 7580,
+   "cdaBias": -0.0015
+  },
+  {
+   "id": "cerveloaspero2026",
+   "name": "Aspero 2026",
+   "brand": "Cervelo",
+   "type": "gravel",
+   "weightG": 7500,
+   "cdaBias": -0.0018
+  },
+  {
+   "id": "giantrevolt2022",
+   "name": "Revolt 2022",
+   "brand": "Giant",
+   "type": "gravel",
+   "weightG": 7680,
+   "cdaBias": -0.0005
+  },
+  {
+   "id": "lauftruegrit2021",
+   "name": "True Grit 2021",
+   "brand": "Lauf",
+   "type": "gravel",
+   "weightG": 8130,
+   "cdaBias": 0
+  },
+  {
+   "id": "livdevote2022",
+   "name": "Devote 2022 2021",
+   "brand": "Liv",
+   "type": "gravel",
+   "weightG": 7680,
+   "cdaBias": -0.0005
+  },
+  {
+   "id": "pinarellodogmagr2026",
+   "name": "Dogma GR 2026",
+   "brand": "Pinarello",
+   "type": "gravel",
+   "weightG": 7100,
+   "cdaBias": -0.0008
+  },
+  {
+   "id": "specializedcrux2022",
+   "name": "Crux 2022",
+   "brand": "Specialized",
+   "type": "gravel",
+   "weightG": 7080,
+   "cdaBias": 0
+  },
+  {
+   "id": "specializeddiverge2022",
+   "name": "Diverge 2022",
+   "brand": "Specialized",
+   "type": "gravel",
+   "weightG": 7980,
+   "cdaBias": -0.0001
+  },
+  {
+   "id": "specializeddiverge2025",
+   "name": "Diverge 2025",
+   "brand": "Specialized",
+   "type": "gravel",
+   "weightG": 7800,
+   "cdaBias": -0.0001
+  },
+  {
+   "id": "bromptonpline2025",
+   "name": "PLine 2025",
+   "brand": "Brompton",
+   "type": "vtt",
+   "weightG": 10000,
+   "cdaBias": 0.0125
+  },
+  {
+   "id": "canyonluxmountainbike2019",
+   "name": "Lux 2019",
+   "brand": "Canyon",
+   "type": "vtt",
+   "weightG": 11000,
+   "cdaBias": 0.0022
+  },
+  {
+   "id": "scottsparkmtb2022",
+   "name": "Spark MTB 2022",
+   "brand": "Scott",
+   "type": "vtt",
+   "weightG": 12260,
+   "cdaBias": 0.0019
+  },
+  {
+   "id": "scottsparkmountainbike2019",
+   "name": "Spark RC 2019",
+   "brand": "Scott",
+   "type": "vtt",
+   "weightG": 10700,
+   "cdaBias": 0.0022
+  },
+  {
+   "id": "specializedepic2020",
+   "name": "Epic S-Works 2020",
+   "brand": "Specialized",
+   "type": "vtt",
+   "weightG": 10700,
+   "cdaBias": 0.0022
+  },
+  {
+   "id": "treksupercaliber2020",
+   "name": "Super Caliber 2020",
+   "brand": "Trek",
+   "type": "vtt",
+   "weightG": 12150,
+   "cdaBias": 0.0021
+  },
+  {
+   "id": "buffalofahrrad",
+   "name": "Buffalo Fahrrad 2015",
+   "brand": "Zwift",
+   "type": "cruiser",
+   "weightG": 9940,
+   "cdaBias": 0.0035
+  },
+  {
+   "id": "buffaloqhubeka",
+   "name": "Buffalo Qhubeka 2015",
+   "brand": "Zwift",
+   "type": "cruiser",
+   "weightG": 9940,
+   "cdaBias": 0.0035
+  },
+  {
+   "id": "defaultorange",
+   "name": "Default Orange",
+   "brand": "Zwift",
+   "type": "cruiser",
+   "weightG": 3040,
+   "cdaBias": 0
+  }
+ ],
+ "objects": [],
+ "wheels": []
 }

@@ -15,6 +15,8 @@ const TIMING = import.meta.env.DEV || (typeof location !== 'undefined' && new UR
 const CACHE = 'ar-v3-vignettes-6';
 /** Version des photos gardées sur le serveur (out/v3/studio/<version>) : à changer avec CACHE quand le rendu change. */
 const STUDIO = v3Resource('studio/v6/');
+/** Nombre de vélos photographiés d'avance (voir prewarm) : le reste se prend à l'affichage de la ligne. */
+const PREWARM_BIKES = 12;
 
 /** Vignette photographiée par le studio (sinon icône du catalogue, ou pastille de couleur pour les chaussettes). */
 /**
@@ -144,7 +146,11 @@ export class V3ThumbnailStudio {
         const key = photoKey(item, sex);
         if (!stored.has(key)) this.background.push(() => (this.done.has(key) ? Promise.resolve() : this.remember(key, this.shoot(item, key))));
       }
-      for (const bike of catalog.bikes) {
+      // Vélos : seulement les premiers du catalogue (les quatre vélos d'équipe et les six vélos pros, qui
+      // arrivent en tête). Le catalogue en compte 150 : les photographier d'avance prendrait des minutes de
+      // rendu pour rien, et la vignette d'un vélo est de toute façon prise à l'affichage (photoBike, qui passe
+      // avant la file de fond).
+      for (const bike of catalog.bikes.slice(0, PREWARM_BIKES)) {
         const key = 'bike-' + bike.id;
         if (!stored.has(key)) this.background.push(() => (this.done.has(key) ? Promise.resolve() : this.remember(key, this.shootBike(bike.id, key))));
       }

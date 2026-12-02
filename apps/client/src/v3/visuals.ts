@@ -2,6 +2,7 @@ import { V3_SWAY } from './sway.ts';
 import { lookSex, type AvatarLook } from '@allezrobert/shared';
 import { Box3, BufferAttribute, Color, FrontSide, Group, Matrix4, MeshStandardMaterial, MeshStandardNodeMaterial, Quaternion, type Raycaster, Sphere, SRGBColorSpace, Texture, TextureLoader, Vector3, type Bone, type Material, type Mesh, type Object3D, type SkinnedMesh } from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { RefCache } from './assetCache.ts';
 import { abs, clamp, float, materialColor, mix, positionGeometry, step, uniform, vec3 } from 'three/tsl';
@@ -27,6 +28,12 @@ const TEAM_V3_BIKES = [
   'ridleyhelium', 'cervelor5', 'gianttcradvancedsl2021',
 ] as const;
 const SHIPPED_V3_BIKES = new Set<string>([...Object.values(REAL_V3_BIKES), ...TEAM_V3_BIKES]);
+/**
+ * Vélos réellement livrés, catalogue compris : en Réel, tout vélo du catalogue a son GLB dans public. La liste
+ * ci-dessus ne couvre que les quatre vélos d'équipe et les six vélos pros écrits à la main ; les autres
+ * arrivent avec le catalogue (150 modèles Zwift importés par tools/import_v3_bikes.ps1).
+ */
+let catalogueBikes: Set<string> | undefined;
 /**
  * Coloris génériques des vélos du style Réel : la peinture du cadre (matériau PAINT) est teintée par le
  * moteur, comme les pièces de tenue — aucune texture ni variante de fichier par couleur.
@@ -737,7 +744,9 @@ function withRealBaseKit(equipment: V3Equipment, sex: 'male' | 'female'): V3Equi
   };
   // Vélo gardé s'il fait partie des vélos V3 livrés (un par type) ; les profils IA pointent vers des vélos
   // non livrés : on les ramène au vélo route livré.
-  const bike = SHIPPED_V3_BIKES.has(equipment.bike) ? equipment.bike : defaultBike;
+  // Le garde-fou s'appuie sur le catalogue dès qu'il est chargé (catalogueBikes), sinon sur la liste statique.
+const known = catalogueBikes ? catalogueBikes.has(equipment.bike) : SHIPPED_V3_BIKES.has(equipment.bike);
+const bike = known ? equipment.bike : defaultBike;
   // Maillot à manches courtes (groupe 3) : c'est le seul dont la cartographie place le cuissard sur la
   // zone sombre de la texture. Le maillot manches longues (groupe 40) mappe le bassin sur la zone claire et
   // donnerait un cuissard jaune. Le col en V du maillot court est comblé au coloris (closableSkin).
@@ -778,9 +787,16 @@ async function get<T>(path: string): Promise<T> {
 let catalog: Promise<V3Catalog> | undefined;
 let clips: Promise<V3Clip[]> | undefined;
 let gear: Promise<V3Gear[]> | undefined;
-// Style Réel : catalogue livré en public, réduit à nos objets (quatre vélos d'équipe, aucune roue) — le
-// catalogue Zwift (vêtements, casques, roues) reste au style Bêta.
+// Style Réel : catalogue livré en public — les quatre vélos d'équipe, les six vélos pros et les 148 modèles
+// du catalogue Zwift importés par tools/import_v3_bikes.ps1 (aucune roue ni objet). Le catalogue Zwift complet
+// (vêtements, casques, roues, décors) reste au style Bêta.
 export const getV3Catalog = () => catalog ??= get<V3Catalog>(REAL_V3 ? 'catalogue.json' : 'catalogue')
+  .then((value) => {
+    // Tout vélo du catalogue est livré : il passe le garde-fou de withRealBaseKit sans liste écrite à la main.
+    catalogueBikes = new Set(value.bikes.map((bike) => bike.id));
+    for (const id of catalogueBikes) SHIPPED_V3_BIKES.add(id);
+    return value;
+  })
   .catch(error => { catalog = undefined; throw error; });
 export const getV3Clips = () => clips ??= get<V3Clip[]>(REAL_V3 ? 'clips.json' : 'clips').catch(error => { clips = undefined; throw error; });
 export const getV3Gear = () => gear ??= (REAL_V3
@@ -870,7 +886,7 @@ function releaseTexture(map: Texture | undefined): void {
 }
 
 async function loadTemplate(path: string): Promise<Group> {
-  const result = await new GLTFLoader().loadAsync(base + path);
+  const result = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(base + path);
   result.scene.traverse(node => {
     const mesh = node as Mesh;
     if (!mesh.isMesh) return;

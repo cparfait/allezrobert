@@ -128,6 +128,16 @@ mesuré : 0 et 1 points de contrôle sur 27 hors du cadre, 2,8 mm de dégagement
 | gravel | `bike/base-gravel.glb` | Canyon Inflite 2019 |
 | VTT | `bike/base-mtb.glb` | Scott Spark MTB 2022 |
 
+**Le reste du catalogue Zwift est livré aussi.** Cent cinquante-quatre modèles supplémentaires (tout le
+catalogue Zwift sauf les vélos de la marque Zwift — `zwiftcarbon`, `zwiftaero`… modèles fictifs du jeu
+d'origine) sont importés par `tools/import_v3_bikes.ps1` : **158 vélos** au total dans `catalogue.json`, avec
+les noms, marques, types, poids et traînée de l'étude Zwift (`<étude>/v3/velos/index.json`). Pour
+chaque famille, une seule variante **complète** est retenue (certaines variantes sont des cadres seuls, sans
+cintre ni pédalier). Les textures sont réduites à 512 px et passées en WebP, la géométrie quantifiée et
+compressée en meshopt : 6,2 Mo par vélo deviennent 1,2 Mo, et les 148 vélos importés pèsent 174 Mo au lieu de
+700 Mo. Comme `SHIPPED_V3_BIKES` ne peut plus être une liste écrite à la main, le garde-fou de
+`withRealBaseKit` s'appuie sur le catalogue chargé.
+
 **Couleur des éléments du vélo.** Le jeu teinte le matériau nommé exactement `PAINT` : sur le gravel et le
 VTT ce matériau s'appelait `carbone|Canyon…` et `carbone|ScottSparkMTB2022_D`, donc ces deux familles ne
 changeaient jamais de coloris. `bike_team.py` le renomme `PAINT` (les décalques texturés du gravel deviennent
