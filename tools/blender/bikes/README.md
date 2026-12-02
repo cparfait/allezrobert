@@ -229,6 +229,39 @@ dépasse 30 cm de large est un vélo sans poste de pilotage.
 `inspect_objects.py` liste, une ligne par objet, le nom du maillage, les faces et l'emprise — c'est ce qui
 montre d'un coup d'œil qu'un fichier n'a pas de `Crank` ni de `Handlebars`.
 
+## Le coureur doit attraper le guidon (fit_cockpit.py)
+
+Les mains du coureur V3 sont posées par les clips du garage, pas par le vélo : leur largeur est donc fixe —
+**±0,20 m** sur la posture route (`cyclistSeatedHoods`) et **±0,35 m** sur la posture VTT
+(`CyclistSeatedHoodsMountain`). Un cintre plat de 84 cm laissait donc les mains 8 cm à l'intérieur des
+poignées, avec la barre et les leviers qui dépassaient de chaque côté : « le perso n'attrape pas le guidon ».
+
+`fit_cockpit.py` comprime latéralement la partie « cintre » de la fourche (au-dessus de z 0,86 m et au-delà
+de |y| 0,06 m : barre, poignées, leviers, gaines) pour que son extrémité tombe à la largeur des mains. Rien
+d'autre ne bouge.
+
+```powershell
+blender -b --factory-startup --python tools/blender/bikes/fit_cockpit.py -- `
+    --bike apps/client/public/models/avatar/v3/bike/base-mtb.glb `
+    --out out/bikes/fit/base-mtb.glb --half-width 0.35
+```
+
+Appliqué aux cinq VTT livrés (base-mtb, scottsparkmtb2022, treksupercaliber2020, bromptonpline2025) : 84 cm
+→ 70 cm, une largeur de VTT réaliste, poignées sous les mains. Pour un vélo importé, l'ordre est important :
+**fit Blender → textures (import_v3_bikes.py) → compression meshopt**, sinon la compression refuse le fichier.
+
+Trois vélos du catalogue Zwift sont **écartés** du catalogue pour cette raison : le Canyon Lux, le Scott Spark
+2019 et le Specialized Epic n'ont pas de cintre du tout (deux fils de 23 cm de demi-largeur), le coureur y
+roule les mains dans le vide.
+
+Pour mesurer où tombent les mains d'une posture, sans Blender :
+
+```powershell
+node tools/blender/measure_hands.mjs CyclistSeatedHoodsMountain Male
+# os_50   avant 0.509 | latéral -0.331 | haut 0.972   (repère du vélo : x avant, y latéral, z haut)
+```
+
+
 ## Le VTT : un modèle qui a un cintre
 
 Le VTT de base était bâti sur le **Canyon Lux Mountain Bike 2019** du catalogue Zwift, qui **n'a pas de
@@ -238,9 +271,10 @@ sans guidon, avec le compteur posé sur le vide au-dessus du pivot. Une barre de
 (`add_bar.py`, supprimé depuis) ne faisait pas un VTT non plus.
 
 Le VTT est désormais bâti sur le **Scott Spark MTB 2022** (`out/v3/bike/scottsparkmtb2022-0-*.glb`), du même
-catalogue Zwift : cintre plat de **84 cm** (`y ±0,427`) avec poignées, leviers de frein et gaines, fourche
-suspendue à plongeurs dorés, amortisseur intégré, tige de selle télescopique, dérailleur arrière. Ces pièces
-gardent leur matière d'origine (donc noires), seul le cadre prend le coloris.
+catalogue Zwift : cintre plat de 84 cm ramené à **70 cm** par `fit_cockpit.py` pour que les mains l'attrapent,
+avec poignées, leviers de frein et gaines, fourche suspendue à plongeurs dorés, amortisseur intégré, tige de
+selle télescopique, dérailleur arrière. Ces pièces gardent leur matière d'origine (donc noires), seul le cadre
+prend le coloris.
 
 Repère du compteur : le jeu repère l'écran du compteur par le nom de matière **exact** `computer_screen` ;
 `add_computer.py` ramène désormais `computer` et `computer_screen` à ces noms après un second passage (il

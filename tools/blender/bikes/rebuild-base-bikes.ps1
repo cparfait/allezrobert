@@ -27,10 +27,10 @@ function Src($family) { (Get-ChildItem out/v3/bike -Filter "$family-0-*.glb" | S
 #  - VTT : ni l'un ni l'autre, mais --inner-parts (amortisseur et biellettes), et le modèle est le Scott Spark
 #    MTB 2022, le seul du catalogue Zwift avec un vrai cintre plat (le Canyon Lux n'a que deux fils de 45 cm).
 $jobs = @(
-  @{ id = 'base';        family = 'canyonaeroad2024';      mark = $true;  opts = @('--no-pieces') },
-  @{ id = 'base-tt';     family = 'canyonspeedmaxcfr2026'; mark = $false; opts = @('--no-pieces', '--cockpit-carbon', '0.79') },
-  @{ id = 'base-gravel'; family = 'canyoninflite2019';     mark = $false; opts = @('--no-pieces') },
-  @{ id = 'base-mtb';    family = 'scottsparkmtb2022';     mark = $false; opts = @('--inner-parts') }
+  @{ id = 'base';        family = 'canyonaeroad2024';      mark = $true;  opts = @('--no-pieces'); cockpit = '' },
+  @{ id = 'base-tt';     family = 'canyonspeedmaxcfr2026'; mark = $false; opts = @('--no-pieces', '--cockpit-carbon', '0.79'); cockpit = '' },
+  @{ id = 'base-gravel'; family = 'canyoninflite2019';     mark = $false; opts = @('--no-pieces'); cockpit = '' },
+  @{ id = 'base-mtb';    family = 'scottsparkmtb2022';     mark = $false; opts = @('--inner-parts'); cockpit = '0.35' }
 )
 
 foreach ($j in $jobs) {
@@ -51,6 +51,17 @@ foreach ($j in $jobs) {
     Select-String -Pattern 'cintre :|surface sous|compteur posé|sens|exporté|Traceback|introuvable' |
     ForEach-Object { "$($j.id) :: $($_.Line.Trim())" }
 
-  Copy-Item $step2 "apps/client/public/models/avatar/v3/bike/$($j.id).glb" -Force
+  # VTT : le cintre plat de 84 cm du Scott laissait les mains du coureur 8 cm à l'intérieur des poignées (la
+  # posture VTT pose les mains à ±0,35 m, voir tools/blender/measure_hands.mjs). On ramène le cintre à cette
+  # largeur — 70 cm, une largeur de VTT réaliste.
+  $current = $step2
+  if ($j.cockpit) {
+    $step3 = "out/bikes/base/$($j.id)-3.glb"
+    & $bl -b --factory-startup --python tools/blender/bikes/fit_cockpit.py -- --bike $current --out $step3 --half-width $j.cockpit 2>&1 |
+      Select-String -Pattern 'cintre|exporté|Traceback' | ForEach-Object { "$($j.id) :: $($_.Line.Trim())" }
+    $current = $step3
+  }
+
+  Copy-Item $current "apps/client/public/models/avatar/v3/bike/$($j.id).glb" -Force
   Write-Output ("{0} :: livré {1:N2} Mo" -f $j.id, ((Get-Item "apps/client/public/models/avatar/v3/bike/$($j.id).glb").Length / 1MB))
 }

@@ -100,7 +100,13 @@ def shrink_images(model, binary, max_px, quality, webp=True):
 
     WebP par défaut : à qualité visuelle égale, une texture de vélo passe de ~400 Ko en PNG à ~40 Ko, ce qui
     compte quand on livre 150 vélos. glTF le porte par l'extension EXT_texture_webp, que three.js décode.
+
+    **Refuse un fichier déjà compressé en meshopt** : ses bufferViews sont des replis dont les octets vivent
+    dans les bufferViews du bloc EXT_meshopt_compression, et les recaler décalait la géométrie (fichier
+    illisible). L'ordre est : textures d'abord, compression meshopt ensuite.
     """
+    if 'EXT_meshopt_compression' in model.get('extensionsUsed', []):
+        raise ValueError('fichier déjà compressé en meshopt : réduire les textures avant la compression')
     images = model.get('images', [])
     originals = {}
     converted = set()
@@ -179,6 +185,10 @@ def humanise(nom, marque, annee):
     return f'{text} {annee}'.strip()
 
 
+# Vélos du catalogue Zwift **sans poste de pilotage** : leur zone de cintre ne contient que deux fils de
+# 23 cm de demi-largeur (Canyon Lux, Scott Spark 2019, Specialized Epic), donc le coureur roule les mains dans
+# le vide et le guidon n'existe pas. Non livrés (le test « livre un cintre sur chaque vélo » les refuserait).
+NO_COCKPIT = {'canyonluxmountainbike2019', 'scottsparkmountainbike2019', 'specializedepic2020'}
 TYPE_MAP = {'route': 'route', 'chrono': 'chrono', 'gravel': 'gravel', 'vtt': 'vtt', 'cruiser': 'cruiser'}
 TYPE_ORDER = ['route', 'chrono', 'gravel', 'vtt', 'cruiser']
 # Les quatre vélos d'équipe « Limoges By Robert » : bâtis par bike_team.py, ils ne viennent pas du dossier
@@ -214,6 +224,8 @@ def build_catalogue(shipped_path, index_path, report, current_path):
         if entry['state'] not in ('imported', 'kept'):
             continue
         if not (shipped_path / (family + '.glb')).exists():
+            continue
+        if family in NO_COCKPIT:
             continue
         if family in override:
             continue  # fiche écrite à la main, ajoutée en tête juste après

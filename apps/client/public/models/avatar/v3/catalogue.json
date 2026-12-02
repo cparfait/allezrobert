@@ -1201,36 +1201,12 @@
    "cdaBias": 0.0125
   },
   {
-   "id": "canyonluxmountainbike2019",
-   "name": "Lux 2019",
-   "brand": "Canyon",
-   "type": "vtt",
-   "weightG": 11000,
-   "cdaBias": 0.0022
-  },
-  {
    "id": "scottsparkmtb2022",
    "name": "Spark MTB 2022",
    "brand": "Scott",
    "type": "vtt",
    "weightG": 12260,
    "cdaBias": 0.0019
-  },
-  {
-   "id": "scottsparkmountainbike2019",
-   "name": "Spark RC 2019",
-   "brand": "Scott",
-   "type": "vtt",
-   "weightG": 10700,
-   "cdaBias": 0.0022
-  },
-  {
-   "id": "specializedepic2020",
-   "name": "Epic S-Works 2020",
-   "brand": "Specialized",
-   "type": "vtt",
-   "weightG": 10700,
-   "cdaBias": 0.0022
   },
   {
    "id": "treksupercaliber2020",
