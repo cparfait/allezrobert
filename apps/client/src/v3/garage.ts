@@ -854,7 +854,8 @@ export function createV3Garage(actions: V3GarageActions) {
     const known = BIKE_TYPES.filter(([id]) => counts.has(id));
     const other = [...counts.keys()].filter(id => !BIKE_TYPES.some(([type]) => type === id)).map(id => [id, id] as [string, string]);
     const options: Array<[string, string]> = [['all', fill(S('allTypes'), { n: earned.length })],
-      ...[...known, ...other].map(([id, label]): [string, string] => [id, label + ' (' + (counts.get(id) ?? 0) + ')'])];
+      ...[...known, ...other].map(([id, label]): [string, string] =>
+        [id, (BIKE_TYPES.some(([type]) => type === id) ? typeLabel(id) : label) + ' (' + (counts.get(id) ?? 0) + ')'])];
     // Le type demandé peut avoir disparu (recherche, catalogue) : on retombe sur « Tous ».
     if (!options.some(([id]) => id === bikeType)) bikeType = 'all';
     // Les libellés portent les effectifs : on reconstruit quand ils changent (pas seulement leur nombre).

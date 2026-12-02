@@ -1215,30 +1215,6 @@
    "type": "vtt",
    "weightG": 12150,
    "cdaBias": 0.0021
-  },
-  {
-   "id": "buffalofahrrad",
-   "name": "Buffalo Fahrrad 2015",
-   "brand": "Zwift",
-   "type": "cruiser",
-   "weightG": 9940,
-   "cdaBias": 0.0035
-  },
-  {
-   "id": "buffaloqhubeka",
-   "name": "Buffalo Qhubeka 2015",
-   "brand": "Zwift",
-   "type": "cruiser",
-   "weightG": 9940,
-   "cdaBias": 0.0035
-  },
-  {
-   "id": "defaultorange",
-   "name": "Default Orange",
-   "brand": "Zwift",
-   "type": "cruiser",
-   "weightG": 3040,
-   "cdaBias": 0
   }
  ],
  "objects": [],

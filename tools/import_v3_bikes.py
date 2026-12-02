@@ -225,6 +225,10 @@ def build_catalogue(shipped_path, index_path, report, current_path):
             continue
         if not (shipped_path / (family + '.glb')).exists():
             continue
+        # Marque Zwift : les familles « zwift* » sont écartées à l'import, mais trois autres portent la marque
+        # Zwift dans la fiche d'étude (buffalofahrrad, buffaloqhubeka, defaultorange).
+        if index.get(family, {}).get('marque') == 'Zwift':
+            continue
         if family in NO_COCKPIT:
             continue
         if family in override:
