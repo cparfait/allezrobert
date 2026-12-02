@@ -115,7 +115,7 @@ import { frameStats } from './engine/frameStats.ts';
 import { KomChallenge, readKomRecord, setKomZone, type ChallengeResult } from './game/challenge.ts';
 import { HairpinWatcher, hairpinToast, reachedFinish, summitStats } from './game/climb.ts';
 import { showSummit } from './ui/summit.ts';
-import { fetchMe, showLogin, applyProfile, logout, pushProfile, type Me } from './ui/account.ts';
+import { fetchMe, showLogin, earlyLogin, applyProfile, logout, pushProfile, type Me } from './ui/account.ts';
 import { stravaReturnTab } from './ui/stravaLink.ts';
 import { sendRideInvites } from './ui/friends.ts';
 import { RideSequences, readZonedTime, writeZonedTime } from './game/sequences.ts';
@@ -609,8 +609,8 @@ async function boot(): Promise<void> {
   // Application de bureau en V3 : copie sur le disque de quoi rouler sans connexion (en tâche de fond).
   syncV3Offline(settings.look);
   // Connexion ou « sans compte » : demandée tout de suite, pendant que le jeu se charge (sauf lancement direct d'une sortie).
-  // Connexion : après le démarrage, pas pendant (voir plus bas). L'ancienne carte affichée par-dessus l'écran de
-  // chargement faisait deux titres superposés.
+  // Connexion pendant le démarrage (la carte couvre l'écran de chargement) : on ne perd pas ce temps d'attente.
+  const earlyAuth: Promise<Me | null> | null = new URLSearchParams(location.search).has('autostart') ? null : earlyLogin(settings);
   bootStep(20, BOOT('game'));
   // Fond du menu : boucle vidéo de la saison (aucun calcul 3D pendant ce temps). Elle se télécharge en premier : modèles,
   // moteur et shaders attendent qu'elle soit jouable, sinon ils lui prennent le réseau et le processeur et elle saccade.
@@ -1167,7 +1167,7 @@ async function boot(): Promise<void> {
     // L'atelier est déjà préparé (écran de chargement) ; aucune zone : l'accueil est une vidéo,
     // le paysage se prépare au clic sur « Rouler ».
     // Compte : session existante, sinon écran de connexion (sauf choix « sans compte »).
-    let me: Me | null = await fetchMe();
+    let me: Me | null = earlyAuth ? await earlyAuth : await fetchMe();
     if (me) applyProfile(me, settings);
     const afterLogin = () => {
       // Historique : synchronisé avec le compte connecté.
@@ -1197,19 +1197,11 @@ async function boot(): Promise<void> {
       menu.onTutorial?.();
       return true;
     };
-    menu.onLogin = () => {
-      // Le menu laisse la place : coureur en 3D à gauche, carte de connexion à droite (même mise en page que
-      // l'étape Avatar du tutoriel). afterLogin() réaffiche le menu.
-      menu.hide();
-      garage = { view: '3q', yaw: 0, far: 1.25 };
-      showGarage(settings.look, false);
+    menu.onLogin = () =>
       void showLogin(ui, settings, (m) => {
-        garage = null;
-        atelier.set(null);
         me = m;
         afterLogin();
       });
-    };
     menu.onLogout = async () => {
       await logout();
       me = null;
@@ -1227,8 +1219,9 @@ async function boot(): Promise<void> {
       clearTimeout(pushTimer);
       pushTimer = setTimeout(() => void pushProfile(st, me?.progression.level), 1500);
     };
-    // Toujours la page de connexion, sauf session déjà ouverte : l'atelier est prêt, le coureur s'y affiche.
-    if (!me) menu.onLogin();
+    // Toujours la page de connexion, sauf session déjà ouverte (et sauf si elle a déjà été proposée pendant
+    // le démarrage).
+    if (!earlyAuth && !me) menu.onLogin();
     else afterLogin();
   }
 }

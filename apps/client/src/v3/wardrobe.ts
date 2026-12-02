@@ -698,7 +698,8 @@ export function addWardrobe(head: HTMLElement, parent: HTMLElement, settings: ()
     showZipChoice();
     pocketField.hidden = type !== 'CYCLING_JERSEY';
     showPocketChoice();
-    openField.hidden = type !== 'CYCLING_JERSEY';
+    // Style Réel : pas de maillot ouvert (le V du modèle est dessiné) — le réglage est masqué.
+    openField.hidden = REAL_V3 || type !== 'CYCLING_JERSEY';
     showOpenChoice();
     hairColor.row.hidden = type !== 'HAIR';
     beardColor.row.hidden = type !== 'FACIAL_HAIR';

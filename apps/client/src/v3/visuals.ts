@@ -203,13 +203,14 @@ export function riderBmi(): number | undefined {
 }
 
 /**
- * Corps par défaut selon l'IMC : mince sous 20,5, fort au-delà de 27 (coureur seulement, pas de silhouette forte
- * féminin), standard entre les deux.
+ * Corps par défaut selon l'IMC : mince sous 21, fort au-delà de 26 (coureur seulement, pas de silhouette forte
+ * féminin), standard entre les deux. Seuils resserrés par rapport à 20,5 / 27 : avec les anciens, un joueur de
+ * corpulence ordinaire restait « standard » quelle que soit son poids et le corps semblait ne pas suivre l'IMC.
  */
 export function bodyForBmi(bmi: number | undefined, sex: 'male' | 'female'): V3Body {
   if (bmi === undefined) return 'standard';
-  if (bmi < 20.5) return 'skinny';
-  if (bmi > 27 && sex === 'male') return 'big';
+  if (bmi < 21) return 'skinny';
+  if (bmi > 26 && sex === 'male') return 'big';
   return 'standard';
 }
 
@@ -225,6 +226,8 @@ export type V3Equipment = {
    * Nom `zip` gardé pour les réglages déjà enregistrés.
    */
   zip?: number;
+  /** Compteur du cintre affiché (défaut) ou masqué : réglage du garage, enregistré avec la tenue. */
+  computer?: boolean;
   /** Poches du maillot, dans le dos : 0 vides (d'origine) à 4 pleines (pièces 9 à 12 du modèle, 55 à 58 en manches longues). */
   pockets?: number;
   /** Maillot ouvert (fermeture éclair descendue sur la poitrine), manches courtes comme longues ; fermé d'origine. */
@@ -743,7 +746,12 @@ function withRealBaseKit(equipment: V3Equipment, sex: 'male' | 'female'): V3Equi
   // joueur comme en Bêta. La coureuse n'a pas de variante « fort » : resolvedBody la ramène au standard.
   // Hauteur de chaussettes : mi-hauteur par défaut (le kit demandé), mais le réglage du vestiaire
   // (basse / mi-hauteur / haute) est respecté — il était forcé ici et ne faisait donc rien.
-  return { ...equipment, sex, bike, sockHeight: equipment.sockHeight ?? 'mid', kit: { ...base, ...equipment.kit } };
+  // Ouverture : toujours fermée. Le modèle n'a pas de maillot ouvert ; le V serait dessiné (peau + fermeture
+  // sombre) et ne ressemble à rien de réel — c'est ce qui apparaissait au col.
+  return {
+    ...equipment, sex, bike, open: false,
+    sockHeight: equipment.sockHeight ?? 'mid', kit: { ...base, ...equipment.kit },
+  };
 }
 
 export function saveV3Equipment(equipment: V3Equipment): void {
@@ -1313,13 +1321,18 @@ async function loadBike(equipment: V3Equipment) {
   scene.position.y = wheels.length ? -Math.min(...wheels.map(part => part.bottom)) : 0;
   // Compteur du cintre (pièce du modèle du vélo réel) : UV à plat, prêts pour le canevas de l'écran.
   const screens: Mesh[] = [];
+  // Compteur entier (boîtier « computer » + écran « computer_screen ») : le réglage du garage le masque en une fois.
+  const computer: Mesh[] = [];
   scene.traverse(node => {
     const mesh = node as Mesh;
-    if (!mesh.isMesh || (mesh.material as Material | undefined)?.name !== 'computer_screen') return;
+    if (!mesh.isMesh) return;
+    const name = (mesh.material as Material | undefined)?.name ?? '';
+    if (name === 'computer' || name === 'computer_screen') computer.push(mesh);
+    if (name !== 'computer_screen') return;
     screenUv(mesh);
     screens.push(mesh);
   });
-  return { scene, levels, parts, equipment, type: info?.type, screens, paint: paints };
+  return { scene, levels, parts, equipment, type: info?.type, screens, computer, paint: paints };
 }
 
 /**
@@ -1433,11 +1446,15 @@ export async function loadRider(sex: 'male' | 'female', body: V3Body = 'standard
       if (!jersey) jerseys.set(source, jersey = openableJersey(source, opening, closing));
       mesh.material = jersey;
     } else if (!Array.isArray(mesh.material) && /^FLESH/i.test(mesh.material.name)) {
-      // Peau : matériau à col fermé dessiné (voir closableSkin), un par matériau d'origine.
-      const source = mesh.material as MeshStandardMaterial;
-      let skin = jerseys.get(source);
-      if (!skin) jerseys.set(source, skin = closableSkin(source, closing, collarTop));
-      mesh.material = skin;
+      // Peau de la gorge et du cou seulement : le matériau à col fermé dessine le col comblé (closableSkin).
+      // Le visage et le corps gardent leur peau tels quels.
+      const group = /^LOD\d+_g(\d+)$/.exec(mesh.name) ?? /^LOD\d+_g(\d+)$/.exec(mesh.parent?.name ?? '');
+      if (group && CLOSE_SKIN_GROUPS.has(Number(group[1]))) {
+        const source = mesh.material as MeshStandardMaterial;
+        let skin = jerseys.get(source);
+        if (!skin) jerseys.set(source, skin = closableSkin(source, closing, collarTop));
+        mesh.material = skin;
+      }
     }
     for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
       if ((material as MeshStandardMaterial).isMeshStandardMaterial) materials.add(material as MeshStandardMaterial);
@@ -1533,6 +1550,11 @@ export function showHairGeometry(hair: Object3D | undefined, headgear: 'none' | 
   parts.forEach((part, i) => { part.visible = i === index; });
 }
 
+/**
+ * Pièces de peau à combler quand le col est fermé : la gorge et le cou de chaque origine (la tête n'en fait
+ * pas partie — sans cette liste, le comblement peignait aussi le visage à la couleur du maillot).
+ */
+const CLOSE_SKIN_GROUPS = new Set([31, 18, 33, 34, 37, 38]);
 /** Maillages de la tête par origine (visage, cou, troisième pièce) : caucasienne, asiatique, africaine. */
 const HEAD_SETS: Record<number, number[]> = { 1: [1, 31, 18], 32: [32, 33, 34], 36: [36, 37, 38] };
 /**
@@ -1659,6 +1681,8 @@ export class V3Visual {
   private riderRetryAt = 0;
   private kitRequest = 0;
   private kitKey = '';
+  /** Corps rechargé mais tenue pas encore appliquée : il porte encore la tenue d'origine du modèle (Zwift). */
+  private dressed = true;
   private kit: MountedGear[] = [];
   /** Article et coloris montés, par emplacement : une pièce inchangée est gardée telle quelle. */
   private pieceKeys = new Map<string, string>();
@@ -1675,6 +1699,11 @@ export class V3Visual {
    * Données du compteur du cintre (coureur du joueur) : au premier appel, l'écran du vélo reçoit le canevas
    * du compteur en couleur et en émission ; ensuite il est simplement redessiné (4 fois par seconde au plus).
    */
+  /** Affiche ou masque le compteur du cintre (boîtier et écran) : réglage du garage. */
+  setComputerVisible(on: boolean): void {
+    for (const mesh of this.bike?.computer ?? []) mesh.visible = on;
+  }
+
   setComputer(d: ComputerData): void {
     const screens = this.bike?.screens;
     if (!screens?.length) return;
@@ -1787,6 +1816,8 @@ export class V3Visual {
     if (REAL_V3) equipment = withRealBaseKit(equipment, equipment.sex ?? lookSex(look));
     const previous = this.equipment;
     this.equipment = equipment;
+    // Compteur : réglage indépendant du modèle, appliqué sans recharger le vélo.
+    this.setComputerVisible(equipment.computer !== false);
     const sameModel = equipment.bike === previous?.bike && equipment.color === previous.color
       && equipment.wheels === previous.wheels;
     if (sameModel && equipment.hue !== previous?.hue) {
@@ -1802,6 +1833,7 @@ export class V3Visual {
         this.bike = bike;
         // Réel en refonte : le vélo V3 ne sert que de repère de positionnement (roues, pédalier) ; on garde le vrai vélo.
         bike.scene.visible = true;
+        this.setComputerVisible(equipment.computer !== false);
         this.group.add(bike.scene);
         this.redraw();
       }).catch(error => { if (request === this.bikeRequest) this.report(error); }).finally(() => { this.loading--; });
@@ -1822,6 +1854,9 @@ export class V3Visual {
         }
         this.rider = rider;
         this.clip = undefined;
+        // La tenue s'applique juste après : d'ici là, le corps porterait le maillot d'origine du modèle.
+        this.dressed = false;
+        rider.scene.visible = false;
         this.group.add(rider.scene);
         this.applyKit();
         this.redraw();
@@ -1928,10 +1963,17 @@ export class V3Visual {
       }
       this.bareHead = bare.has('HEAD_GEAR');
       this.applyHairColors();
+      this.dressed = true;
+      rider.scene.visible = true;
       this.redraw();
       const missing = next.filter(item => item.incomplete).map(item => item.item.name);
       if (missing.length) this.report(new Error('Ressources manquantes · ' + missing.join(', ')));
-    }).catch(error => { if (request === this.kitRequest) this.report(error); }).finally(() => { this.loading--; });
+    }).catch(error => {
+      // Tenue impossible à charger : mieux vaut montrer le corps tel quel que rien du tout.
+      this.dressed = true;
+      rider.scene.visible = true;
+      if (request === this.kitRequest) this.report(error);
+    }).finally(() => { this.loading--; });
   }
 
   /**
@@ -2181,7 +2223,7 @@ export class V3Visual {
     }
     this.group.visible = true;
     this.mount.replace(true, showRider);
-    if (rider) rider.scene.visible = showRider;
+    if (rider) rider.scene.visible = showRider && this.dressed;
     const level = Math.min(this.mount.level(), 2);
     const rigName = this.sex === 'female' ? 'Female' : 'Male';
     const exists = (n: string) => this.clips.some(c => c.name === n && c.rig === rigName) || this.clips.some(c => c.name === n);

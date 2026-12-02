@@ -63,6 +63,9 @@ const S = strings(
     stockWith: 'Livrées avec ce vélo : {name}',
     stockWithout: 'Livrées avec ce vélo',
     trainer: 'Home trainer',
+    computer: 'Compteur',
+    computerOn: 'Affiché',
+    computerOff: 'Masqué',
     none: 'Aucun',
     catalog: 'Catalogue des vélos',
     bikeType: 'Type de vélo',
@@ -131,6 +134,9 @@ const S = strings(
     stockWith: 'Supplied with this bike: {name}',
     stockWithout: 'Supplied with this bike',
     trainer: 'Home trainer',
+    computer: 'Computer',
+    computerOn: 'Shown',
+    computerOff: 'Hidden',
     none: 'None',
     catalog: 'Bike catalogue',
     bikeType: 'Bike type',
@@ -481,6 +487,7 @@ export function createV3Garage(actions: V3GarageActions) {
     const id = (event.target as HTMLElement | null)?.id;
     if (id !== 'm-mass' && id !== 'm-height') return;
     setTimeout(() => {
+      // Corps choisi à la main : il reste (c'est un choix), sinon le corps suit le nouvel IMC.
       showBody();
       if (!equipment.body) actions.equipment(equipment);
     }, 0);
@@ -770,6 +777,33 @@ export function createV3Garage(actions: V3GarageActions) {
   trainerField.append(trainerToggle, trainers);
   settingsCard.append(trainerField);
   showTrainer();
+  // Compteur du cintre : affiché ou masqué (le vélo de base et le CLM le portent, les autres non).
+  const computerField = document.createElement('div');
+  computerField.className = 'field';
+  const computerSeg = document.createElement('div');
+  computerSeg.className = 'mm-seg';
+  computerSeg.setAttribute('role', 'radiogroup');
+  computerSeg.setAttribute('aria-label', S('computer'));
+  function showComputer() {
+    const on = equipment.computer !== false;
+    for (const button of computerSeg.querySelectorAll<HTMLButtonElement>('button')) {
+      const selected = (button.dataset.v3Computer === 'on') === on;
+      button.classList.toggle('on', selected);
+      button.setAttribute('aria-checked', String(selected));
+    }
+  }
+  for (const [value, text] of [[true, S('computerOn')], [false, S('computerOff')]] as Array<[boolean, string]>) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.setAttribute('role', 'radio');
+    button.dataset.v3Computer = value ? 'on' : 'off';
+    button.textContent = text;
+    button.onclick = () => { apply({ ...equipment, computer: value }); showComputer(); };
+    computerSeg.append(button);
+  }
+  computerField.append(S('computer'), computerSeg);
+  settingsCard.append(computerField);
+  showComputer();
   const catalogTitle = document.createElement('h4');
   catalogTitle.className = 'v3-subtitle ab-section';
   catalogTitle.textContent = S('catalog');

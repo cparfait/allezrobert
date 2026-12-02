@@ -50,7 +50,6 @@ import { AtelierPanel, COIN } from './atelierPanel.ts';
 import type { AtelierState } from './atelier.ts';
 import { WORLD_LIST, isPolyWorld, worldAvailableInStyle } from '../world/worlds.ts';
 import { polyWorld } from '../world/polyWorlds.ts';
-import { decorateNewWorlds, markWorldSeen, maybeShowNewWorldCard } from './newWorldCard.ts';
 import { OUTFITS } from './outfits.ts';
 import type { GarageView } from './poster.ts';
 import { FriendsPanel } from './friends.ts';
@@ -4806,25 +4805,7 @@ export class MainMenu {
       }),
     );
     this.islandAtlas.bind(this.root, this.routeStore, getLang());
-    // Nouveau monde : pastille sur le choix du parcours, et une carte une seule fois (newWorldCard.ts).
-    {
-      const ids = WORLD_LIST.filter((w) => worldAvailableInStyle(w.id, GRAPHIC_STYLE)).map((w) => w.id);
-      markWorldSeen(this.worldId);
-      decorateNewWorlds(this.root, ids);
-      maybeShowNewWorldCard(
-        document.body,
-        ids,
-        (id) => {
-          const w = WORLD_LIST.find((x) => x.id === id);
-          return w ? { name: w.name[getLang()], hint: w.hint[getLang()] } : null;
-        },
-        (id) => {
-          (this.root.querySelector('[data-picker="zones"]') as HTMLElement | null)?.click();
-          setTimeout(() => (this.root.querySelector(`[data-poly-world="${CSS.escape(id)}"]`) as HTMLElement | null)?.click(), 300);
-        },
-        fr(),
-      );
-    }
+    // Alertes de nouveauté (carte « nouveau monde », pastille « NOUVEAU ») : retirées à la demande.
     // Mode Poly : onglets du choix du monde (île de Robert, Pays de Robert) ; le monde choisi est chargé sur place.
     this.root.querySelectorAll<HTMLElement>('[data-poly-world]').forEach((el) =>
       el.addEventListener('click', () => {
