@@ -401,6 +401,8 @@ export function createV3Garage(actions: V3GarageActions) {
   const bikes = sectionFor('bikes', S('bike'), V3_ICON.bike);
   const wardrobeActions = {
     equipment: apply, report, photo: actions.photo, sex: actions.sex,
+    // Article choisi : il clignote en jaune sur le coureur (même retour visuel que dans la Bêta).
+    highlight: (item: V3Gear) => actions.highlight?.({ kind: 'gear', item }),
     tryOn: (item: V3Gear) => startTrial({ ...equipment, kit: { ...equipment.kit, [item.type]: { id: item.id, color: 0 } } }),
   };
   // Personnage › Cheveux : tête nue pour voir la coiffure (le casque revient dans les autres catégories et rubriques).
@@ -1090,6 +1092,10 @@ export function createV3Garage(actions: V3GarageActions) {
     showFocus();
     fillBikes();
     showWheels();
+    // Le vélo choisi clignote en jaune : sa ligne dans la liste (après reconstruction, sinon la ligne est
+    // remplacée et l'animation ne se voit pas) et le vélo sur le coureur.
+    flash(list.querySelector<HTMLElement>(`[data-v3-bike="${CSS.escape(bike)}"]`));
+    actions.highlight?.({ kind: 'bike', id: bike });
   }
   poses.onchange = () => {
     actions.pose(poses.value);
@@ -1148,9 +1154,19 @@ export function createV3Garage(actions: V3GarageActions) {
     trying = true;
     actions.equipment(trial);
   }
-  /** Ligne ou pastille de la pièce mise en vue dans la liste (c'est sur le coureur qu'elle clignote). */
+  /**
+   * Ligne ou pastille de la pièce mise en vue : elle clignote en jaune dans la liste (comme la Bêta), et la
+   * pièce clignote aussi sur le coureur (V3Visual.highlight).
+   */
   function flash(target: HTMLElement | null) {
-    target?.scrollIntoView({ block: 'center' });
+    if (!target) return;
+    target.scrollIntoView({ block: 'center' });
+    target.classList.remove('v3-blink');
+    // Une image d'écart : retirer et remettre la classe dans le même tour ne rejoue pas l'animation.
+    void target.offsetWidth;
+    target.classList.add('v3-blink');
+    window.clearTimeout(Number(target.dataset.v3BlinkEnd ?? 0));
+    target.dataset.v3BlinkEnd = String(window.setTimeout(() => target.classList.remove('v3-blink'), 4 * 650 + 200));
   }
   /**
    * Récompense choisie dans la page Progression (`gear:…`, `bike:…`, `wheel:…`) : la rubrique s'ouvre sur la pièce

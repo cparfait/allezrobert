@@ -114,6 +114,8 @@ type Actions = {
   sex?(): 'male' | 'female' | undefined;
   /** Article pas encore gagné : essayé sur le coureur sans être enregistré (comme aux garages Réel et Poly). */
   tryOn?(item: V3Gear): void;
+  /** Article choisi : la pièce portée clignote en jaune sur le coureur. */
+  highlight?(item: V3Gear): void;
 };
 
 /** Cadenas des articles pas encore gagnés (même pastille que les garages Réel et Poly). */
@@ -606,7 +608,16 @@ export function addWardrobe(head: HTMLElement, parent: HTMLElement, settings: ()
     }
     button.onmouseenter = button.onfocus = () => { showCaption(item); showTip(button, label(item) + (locked ? ' — ' + lockText(item) : '')); };
     button.onmouseleave = button.onblur = () => { showCaption(); tip.hidden = true; };
+    // Clignotement jaune de la ligne, la cadence de la Bêta (quatre pulsations de 650 ms).
+    const blink = () => {
+      button.classList.remove('v3-blink');
+      void button.offsetWidth;
+      button.classList.add('v3-blink');
+      window.setTimeout(() => button.classList.remove('v3-blink'), 4 * 650 + 200);
+      actions.highlight?.(item);
+    };
     button.onclick = () => {
+      blink();
       if (settings().kit?.[item.type]?.id === item.id) return;
       // Pas encore gagné : essai sur le coureur (non enregistré), la légende le dit.
       if (locked) {

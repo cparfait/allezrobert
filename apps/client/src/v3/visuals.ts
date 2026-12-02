@@ -1672,7 +1672,9 @@ const PART_OF_MATERIAL: Array<[RegExp, string]> = [
 ];
 const GLOW_COLOR = new Color(0xffd23f);
 /** Un seul flash : montée puis retombée, en moins d'une seconde. */
-const GLOW_SECONDS = 0.8;
+const GLOW_PERIOD = 0.65;      // cadence des clignotements de la Bêta (atelierPanel.blink : 650 ms)
+const GLOW_PULSES = 4;         // nombre de pulsations : la pièce clignote, elle ne s'allume pas une fois
+const GLOW_SECONDS = GLOW_PERIOD * GLOW_PULSES;
 /** Délai avant la première pulsation : la caméra du garage a fini d'arriver sur le coureur. */
 const GLOW_DELAY_MS = 1400;
 /** Matériau du corps habillé par chaque emplacement (pièces portées sans modèle à part). */
@@ -2107,7 +2109,8 @@ export class V3Visual {
   }
 
   /**
-   * La pièce pulse en jaune sur le coureur (ou le vélo) quelques secondes, dès qu'elle est chargée. Arrivée depuis la
+   * La pièce clignote en jaune sur le coureur (ou le vélo) quelques secondes, dès qu'elle est chargée
+   * (quatre pulsations de 650 ms, la cadence de la Bêta). Arrivée depuis la
    * page Progression : `delayed`, la caméra du garage finit d'abord d'arriver ; clic sur la vue : tout de suite.
    */
   highlight(target: V3Glow, delayed = false): void {
@@ -2207,7 +2210,9 @@ export class V3Visual {
     }
     const t = (now - glow.start) / 1000;
     if (t > GLOW_SECONDS) { this.endGlow(); return; }
-    const k = Math.sin((t / GLOW_SECONDS) * Math.PI);
+    // Une pulsation par tranche de GLOW_PERIOD : allumée sur la première moitié, éteinte sur la seconde
+    // (sinus positif seulement), comme le clignotement de la Bêta.
+    const k = Math.max(0, Math.sin(((t % GLOW_PERIOD) / GLOW_PERIOD) * Math.PI * 2));
     for (const { material } of glow.materials) {
       material.emissive.copy(GLOW_COLOR);
       material.emissiveMap = null;

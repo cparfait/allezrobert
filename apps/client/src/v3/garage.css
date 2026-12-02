@@ -222,3 +222,15 @@ span.mm-bikeicon { display: block; }
 /* Choix du type de vélo : six chips au plus, qui passent à la ligne sur une colonne étroite. */
 .v3-typechips { display: flex; flex-wrap: wrap; gap: 6px; }
 .v3-typechips button { white-space: nowrap; }
+
+/* Clignotement jaune d'une ligne d'objet, comme dans la Bêta (menu.css, mm-blink) : quatre pulsations de
+   650 ms pour repérer la pièce choisie ou la récompense venue de la page Progression. */
+@keyframes v3-blink {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 210, 63, 0); background-color: transparent; }
+  50% {
+    box-shadow: 0 0 0 3px var(--ar-accent, #ffd23f), 0 0 22px rgba(255, 210, 63, 0.55);
+    background-color: rgba(255, 210, 63, 0.18);
+  }
+}
+.v3-blink { border-radius: 10px; animation: v3-blink 0.65s ease-in-out 4; }
+@media (prefers-reduced-motion: reduce) { .v3-blink { animation: none; box-shadow: 0 0 0 3px var(--ar-accent, #ffd23f); } }
