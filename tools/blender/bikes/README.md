@@ -108,35 +108,61 @@ familles, la corde pédalier-couronne s'écarte trop du tube pour que l'inscript
 cadre sur le CLM, 14 cm sur le VTT, rien sur le gravel) : elles restent débrandées, sans inscription,
 plutôt que de porter un texte dans le vide (`--no-mark`).
 
-## Couleur de tous les éléments peints (bike_team.py)
+## Couleur des éléments du vélo (bike_team.py)
 
-Le jeu teinte le matériau **exactement nommé `PAINT`** (`apps/client/src/v3/visuals.ts`, `loadBike`). Sur les
-quatre familles, le cadre, la fourche, la suspension et le cintre partagent ce matériau — mais le gravel et
-le VTT l'appelaient `carbone|Canyon…` : **ils ne changeaient donc jamais de coloris**. `bike_team.py` renomme
-désormais ce matériau en `PAINT` (et, si le modèle en possède déjà un autre du même nom — les décalques
-texturés du gravel —, il le renomme `PAINT_decal` et le peint comme le cadre, sinon Blender produirait
-`PAINT.001`, que le jeu ne teint pas).
+Le jeu teinte le matériau **exactement nommé `PAINT`** (`apps/client/src/v3/visuals.ts`, `loadBike`). Sur
+certaines familles, Zwift donne **un seul matériau à tout le vélo** : le VTT s'appelle
+`carbone|CanyonLuxMountainBike2019D` et couvre le cadre **et** la fourche, la couronne, le pivot, la
+potence, le cintre et la suspension arrière. Renommer ce matériau en `PAINT` repeignait donc le vélo
+entier : le VTT livré était **blanc de partout**, fourche et cintre compris (mesuré :
+`tools/blender/bikes/inspect_zone_color.py` donnait 0,82 de couleur unie sur le cintre et la fourche).
 
-Les matières `carbone|…` encore texturées (cintre, potence, pédalier : marques Shimano/Dura-Ace, Sram) passent
-en carbone uni. Les quatre vélos de base perdent ainsi 0,7 à 2 Mo de textures et ne portent plus aucune marque.
+`bike_team.py` fait maintenant trois copies du matériau d'origine **avant** d'aplatir la peinture :
 
-## Cintre du VTT (add_bar.py)
+- `selle|origine` pour la **selle et la tige de selle** (textures gardées, zone haute et arrière du cadre) ;
+- `pieces|origine` pour les **autres objets** qui partagent le matériau du cadre — fourche, couronne,
+  pivot, potence, cintre (le VTT garde ainsi sa fourche et son cintre noirs, texture d'origine comprise) ;
+- `pieces|origine` aussi pour les **pièces compactes à l'intérieur du triangle avant** : amortisseur,
+  biellettes, pivots. Ce sont les seuls îlots de géométrie dont toutes les dimensions font moins de 16 cm
+  et dont le centre tombe dans `x 0,05 → 0,38` / `z 0,60 → 0,92` ; les tubes mesurent au moins 30 cm et le
+  tube de direction, compact lui aussi, est en avant (x > 0,38), donc il reste peint.
 
-Le VTT du catalogue V3 **n'a pas de cintre** : dans la zone du cintre (z ≥ 0,85 m, |y| ≥ 10 cm) le modèle ne
-contient que 108 faces et 34,8 cm², contre 662 cm² pour le vélo de route — et c'est déjà le cas dans l'asset
-Zwift d'origine (`D:\…\zwift-etude\v3\velos\canyonluxmountainbike2019.glb`). `add_bar.py` pose donc une barre
-plate là où sont les bouts existants : 43 cm de large (±21,6 cm), à x 0,556 / z 0,893, avec une potence vers
-le pivot, la barre et la potence en `PAINT` (donc le coloris du vélo) et des poignées noires. Une copie par
-niveau de détail (`Handlebar_LOD0/1/2`) pour que la barre suive le LOD. Le script est idempotent.
+Seul le cadre reste donc teintable, et les pièces qui ne doivent pas suivre le coloris gardent leur matière
+(et leurs marques — c'est voulu : « c'est mieux, plus réaliste »).
+
+Les matières `carbone|…` encore texturées (pédalier : Sram XX1, Shimano/Dura-Ace) et les jantes gardent
+leur texture ; seuls les **pneus** passent en noir uni sans marque. Les quatre vélos de base perdent ainsi
+0,7 à 2 Mo de textures sur le cadre.
+
+## Contrôler un vélo livré sans le regarder
+
+Cinq scripts mesurent ce qu'une capture d'écran ne dit pas. Tous prennent `--bike <fichier.glb>` :
+
+| script | ce qu'il donne |
+| --- | --- |
+| `inspect_mats.py` | boîte englobante **par matériau**, et par zone (selle, cintre, potence, cadre) |
+| `inspect_zone_color.py` | couleur **réellement rendue** par zone, échantillonnée dans la texture à l'UV de chaque face (0,05 = noir, 0,82 = blanc) |
+| `inspect_islands.py` | les **îlots** soudés d'un objet (cadre, fourche) : emprise, taille, matériau — c'est ainsi qu'on retrouve l'amortisseur et les biellettes rangés dans le maillage du cadre |
+| `inspect_silhouette.py` | emprise par tranche de 5 cm de haut : un cintre se voit comme une tranche large et haute |
+| `inspect_textures.py` | couleur moyenne de chaque texture du modèle (dit si une livrée d'origine est sombre ou claire) |
 
 ```powershell
-blender -b --factory-startup --python tools/blender/bikes/add_bar.py -- `
-    --bike apps/client/public/models/avatar/v3/bike/base-mtb.glb --out out/bikes/marks/base-mtb.glb
+blender -b --factory-startup --python tools/blender/bikes/inspect_zone_color.py -- `
+    --bike apps/client/public/models/avatar/v3/bike/base-mtb.glb
 ```
+
+## Cintre du VTT : celui du modèle d'origine
+
+Le VTT n'a **pas** de nœuds `Handlebar` / `Stem` : son cintre est une barre plate soudée au maillage
+`Fork`, mesurée à `x 0,374 → 0,588`, `y ±0,225` (45 cm de large), `z 0,842 → 0,910`. Elle n'apparaît donc
+dans aucun objet séparé, et c'est bien elle qu'il faut garder — une barre de route posée par `add_bar.py`
+donnait un VTT qui n'en était plus un (verdict utilisateur : « prends celui d'origine »). `add_bar.py` reste
+dans le dépôt mais **n'est plus utilisé** par la recette des vélos de base.
 
 Repère du compteur : le jeu repère l'écran du compteur par le nom de matière **exact** `computer_screen` ;
 `add_computer.py` ramène désormais `computer` et `computer_screen` à ces noms après un second passage (il
-produisait `computer.001`, et l'écran restait éteint).
+produisait `computer.001`, et l'écran restait éteint). Sur le VTT, le compteur se pose sur le dessus du
+pivot (`z 0,963`), la barre étant plus basse de 5 cm.
 
 ## Poser le compteur du vélo réel sur un vélo V3 (add_computer.py)
 

@@ -32,11 +32,12 @@ OUT = arg('--out')
 # Position mesurée sur le VTT (voir la docstring) : surchargeable pour un autre modèle.
 BAR_X = float(arg('--bar-x', '0.556'))
 BAR_Z = float(arg('--bar-z', '0.893'))
-BAR_HALF = float(arg('--half', '0.216'))
-BAR_RADIUS = float(arg('--radius', '0.011'))
+BAR_HALF = float(arg('--half', '0.28'))          # 56 cm : largeur d'un cintre plat de VTT
+BAR_RADIUS = float(arg('--radius', '0.0125'))    # tube de 25 mm
 STEM_X = float(arg('--stem-x', '0.500'))
 STEM_Z = float(arg('--stem-z', '0.930'))
-GRIP = float(arg('--grip', '0.017'))
+GRIP = float(arg('--grip', '0.0175'))
+GRIP_LENGTH = float(arg('--grip-length', '0.14'))
 
 if not BIKE or not OUT:
     raise SystemExit('Il faut --bike <entrée.glb> et --out <sortie.glb>.')
@@ -47,7 +48,7 @@ objs = [o for o in bpy.data.objects if o not in before]
 print('BIKE', BIKE)
 
 # Reprise d'un fichier déjà muni de la barre : on l'enlève d'abord.
-for o in [o for o in objs if o.name.startswith('Handlebar')]:
+for o in [o for o in objs if o.name.startswith(('Handlebar', 'Stem'))]:
     objs.remove(o)
     bpy.data.objects.remove(o, do_unlink=True)
 
@@ -69,30 +70,39 @@ if not lods:
     raise SystemExit('Aucun nœud LOD dans le fichier.')
 
 
-def add_part(name, radius, depth, location, rotation=(0.0, 0.0, 0.0), vertices=16):
+def add_part(name, radius, depth, location, rotation=(0.0, 0.0, 0.0), vertices=16, cuts=0):
     bpy.ops.mesh.primitive_cylinder_add(radius=radius, depth=depth, vertices=vertices,
                                         location=location, rotation=rotation)
     part = bpy.context.active_object
     part.name = name
+    # Coupes le long du tube : sans elles, le cylindre n'a des sommets qu'à ses deux extrémités et
+    # add_computer.py ne peut pas mesurer le dessus du cintre au milieu (pose du compteur).
+    if cuts:
+        bpy.ops.object.mode_set(mode='EDIT')
+        bpy.ops.mesh.select_all(action='SELECT')
+        bpy.ops.mesh.subdivide(number_cuts=cuts)
+        bpy.ops.object.mode_set(mode='OBJECT')
     return part
 
 
 pieces = []
 # La barre : un cylindre couché sur l'axe latéral (y), du côté gauche au côté droit.
-pieces.append(add_part('bar', BAR_RADIUS, BAR_HALF * 2, (BAR_X, 0.0, BAR_Z), (math.radians(90), 0.0, 0.0)))
+pieces.append(add_part('bar', BAR_RADIUS, BAR_HALF * 2, (BAR_X, 0.0, BAR_Z), (math.radians(90), 0.0, 0.0), cuts=7))
 # Poignées : deux manchons plus épais aux extrémités.
 for side in (-1.0, 1.0):
-    pieces.append(add_part('grip', GRIP, 0.09, (BAR_X, side * (BAR_HALF - 0.045), BAR_Z), (math.radians(90), 0.0, 0.0)))
-# Potence : du pivot jusqu'à la barre.
+    pieces.append(add_part('grip', GRIP, GRIP_LENGTH, (BAR_X, side * (BAR_HALF - GRIP_LENGTH / 2), BAR_Z), (math.radians(90), 0.0, 0.0)))
+# Potence : du pivot jusqu'à la barre. Objet séparé : le compteur se mesure sur le cintre (add_computer.py),
+# et la potence monteplus haut que la barre — mêlées, elle faisait poser le compteur 4 cm trop haut.
 start = Vector((STEM_X, 0.0, STEM_Z))
 end = Vector((BAR_X, 0.0, BAR_Z))
 axis = end - start
 stem = add_part('stem', 0.016, axis.length, (start + end) / 2)
 stem.rotation_mode = 'QUATERNION'
 stem.rotation_quaternion = Vector((0.0, 0.0, 1.0)).rotation_difference(axis.normalized())
-pieces.append(stem)
+stem.data.materials.append(paint)
+stem.name = 'Stem'
 
-# Un seul maillage, deux matières : peinture du cadre pour la barre et la potence, noir pour les poignées.
+# La barre et ses poignées : un maillage, deux matières (peinture du cadre, noir pour les poignées).
 bpy.ops.object.select_all(action='DESELECT')
 for part in pieces:
     part.select_set(True)
@@ -107,21 +117,24 @@ bar.data.materials.append(grip)
 for poly in bar.data.polygons:
     # Repère du vélo : les centres de faces sont locaux à l'objet fusionné.
     centre = bar.matrix_world @ poly.center
-    poly.material_index = 1 if abs(centre.y) > BAR_HALF - 0.10 and abs(centre.x - BAR_X) < 0.05 else 0
+    poly.material_index = 1 if abs(centre.y) > BAR_HALF - GRIP_LENGTH - 0.01 and abs(centre.x - BAR_X) < 0.05 else 0
 
 # Une copie par niveau de détail, sous le nœud LOD correspondant : le vélo montre toujours la barre.
-copies = [bar]
+copies = [bar, stem]
 for name in sorted(lods):
     if name == 'LOD0':
         bar.name = 'Handlebar_LOD0'
         bar.parent = lods[name]
+        stem.name = 'Stem_LOD0'
+        stem.parent = lods[name]
         continue
-    copy = bar.copy()
-    copy.data = bar.data.copy()
-    copy.name = 'Handlebar_' + name
-    copy.parent = lods[name]
-    bpy.context.scene.collection.objects.link(copy)
-    copies.append(copy)
+    for source in (bar, stem):
+        copy = source.copy()
+        copy.data = source.data.copy()
+        copy.name = source.name.replace('_LOD0', '') + '_' + name
+        copy.parent = lods[name]
+        bpy.context.scene.collection.objects.link(copy)
+        copies.append(copy)
 print('cintre posé : largeur', round(BAR_HALF * 2 * 100), 'cm | hauteur', BAR_Z, '| avancement', BAR_X)
 
 # --- Export (mêmes options que bike_team.py)

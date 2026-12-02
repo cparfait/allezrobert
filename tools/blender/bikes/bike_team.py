@@ -117,17 +117,48 @@ if frame_material and frame_material.name != 'PAINT':
     frame_material.name = 'PAINT'
     frame_mat_name = frame_material.name
 
+# Selle et tige de selle : copie du matériau d'origine (textures comprises) AVANT d'aplatir la peinture du
+# cadre. Ces deux pièces gardent ainsi leur matière d'origine — un noir uni ne rendait pas bien.
+selle_material = frame_material.copy() if frame_material is not None else None
+if selle_material is not None:
+    selle_material.name = 'selle|origine'
+    print('selle : matériau d’origine copié (textures gardées)')
+
+# Pièces rangées dans d'AUTRES objets mais qui partagent le matériau du cadre : fourche, couronne, pivot,
+# potence, cintre, suspension arrière. Sur le VTT, Zwift donne un seul matériau (carbone|CanyonLux…) à tout
+# le vélo : renommer ce matériau en PAINT repeignait donc la fourche et le cintre de la couleur du cadre, et
+# le VTT livré était blanc de partout. Ces objets reçoivent une copie du matériau d'origine avant
+# l'aplatissement ; seul le cadre reste teintable.
+frame_prefix = 'Frame'
+parts_material = frame_material.copy() if frame_material is not None else None
+if parts_material is not None:
+    parts_material.name = 'pieces|origine'
+    moved = 0
+    for o in objs:
+        if o.type != 'MESH' or o.data.name.startswith(frame_prefix):
+            continue
+        slots = [i for i, s in enumerate(o.material_slots) if s.material is frame_material]
+        if not slots:
+            continue
+        o.data.materials.append(parts_material)
+        new_slot = len(o.data.materials) - 1
+        for poly in o.data.polygons:
+            if poly.material_index in slots:
+                poly.material_index = new_slot
+                moved += 1
+        print(f'pièces : {o.name} garde la matière d’origine ({moved} faces cumulées)')
+    if moved:
+        print('pièces : fourche / cintre / potence ne prendront pas la couleur du cadre')
+
 for m in bpy.data.materials:
     base = m.name.split('.')[0]
     if m.name == frame_mat_name:
         plain(m, COLOR, 0.15, 0.35, 'cadre')
-    elif base.startswith('roue|'):
-        plain(m, RIM, 0.4, 0.35, 'jante')
     elif base == 'roue' or base.lower().startswith(('pneu', 'tyre', 'tire')):
+        # Pneus : noir uni, sans marque (demande explicite). Les jantes, elles, gardent leur matière d'origine.
         plain(m, TYRE, 0.0, 0.7, 'pneu')
-    elif base.startswith('carbone|'):
-        # Cintre, potence, pédalier : encore texturés (marques Shimano/Dura-Ace, Sram) sur les vélos de base.
-        plain(m, CARBON, 0.25, 0.4, 'carbone')
+    # Pièces carbone (pédalier, cintre, potence) et jantes : elles gardent leur matière d'origine — un aplat
+    # gris foncé ne rendait pas la finition du carbone.
     elif base == 'PAINT_decal':
         # Décalques du cadre (autocollants texturés) : peints comme le cadre, donc sans marque.
         plain(m, COLOR, 0.15, 0.35, 'décalques du cadre')
@@ -143,7 +174,11 @@ def world_loc(prefix):
 bb = world_loc('Crank')
 crown = world_loc('Fork')
 if bb is None or crown is None:
-    raise SystemExit('Noeuds Crank/Fork introuvables : impossible de placer le marquage.')
+    if DO_MARK:
+        raise SystemExit('Noeuds Crank/Fork introuvables : impossible de placer le marquage.')
+    # Sans inscription, ces nœuds ne servent qu'à orienter le texte : on prend un repère de route par défaut.
+    bb, crown = Vector((0.0, 0.0, 0.27)), Vector((0.38, 0.0, 0.78))
+    print('nœuds Crank/Fork absents : marquage sans objet, repère par défaut')
 print('pédalier (Crank)', [round(v, 3) for v in bb])
 print('couronne (Fork) ', [round(v, 3) for v in crown])
 
@@ -151,6 +186,77 @@ pts = [o.matrix_world @ v.co for o in frame_objs for v in o.data.vertices]
 lo = Vector(tuple(min(p[i] for p in pts) for i in range(3)))
 hi = Vector(tuple(max(p[i] for p in pts) for i in range(3)))
 print('cadre bbox', [round(v, 3) for v in lo], [round(v, 3) for v in hi])
+
+# --- Selle et tige de selle : noires. Elles font partie du maillage du cadre et partagent sa peinture :
+# sans ça, la selle prenait la couleur du coloris. Repère relatif : le haut du cadre, dans sa moitié arrière.
+selle = selle_material
+saddle_z = hi.z - 0.12
+saddle_x = lo.x + (hi.x - lo.x) * 0.45
+# Tous les niveaux de détail du cadre, pas seulement le premier.
+for o in [x for x in objs if x.type == 'MESH' and x.data.name.startswith('Frame_LOD')]:
+    o.data.materials.append(selle)
+    slot = len(o.data.materials) - 1
+    painted = 0
+    for poly in o.data.polygons:
+        c = o.matrix_world @ poly.center
+        if c.z > saddle_z and c.x < saddle_x:
+            poly.material_index = slot
+            painted += 1
+    print('selle :', painted, 'faces avec la matière d’origine sur', o.name)
+print('selle : zone z >', round(saddle_z, 3), '| x <', round(saddle_x, 3))
+
+# --- Suspension arrière, biellettes et pivots : sur un tout-suspendu ils sont soudés au maillage du cadre et
+# partagent donc sa peinture — un amortisseur de la couleur du cadre ne ressemble à rien. Ce sont les seuls
+# îlots compacts (toutes dimensions < 0,16 m) situés à l'intérieur du triangle avant ; les tubes, eux,
+# mesurent au moins 30 cm. Le tube de direction est compact lui aussi, mais il est en avant (x > 0,38) : il
+# reste peint.
+INNER_X = (0.05, 0.38)
+INNER_Z = (0.60, 0.92)
+COMPACT = 0.16
+if parts_material is not None:
+    import bmesh
+
+    total = 0
+    for o in [x for x in objs if x.type == 'MESH' and x.data.name.startswith('Frame_LOD')]:
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        bm.verts.ensure_lookup_table()
+        bm.faces.ensure_lookup_table()
+        seen = set()
+        picks = []
+        for face in bm.faces:
+            if face.index in seen:
+                continue
+            stack, group = [face], []
+            seen.add(face.index)
+            while stack:
+                current = stack.pop()
+                group.append(current)
+                for vert in current.verts:
+                    for linked in vert.link_faces:
+                        if linked.index not in seen:
+                            seen.add(linked.index)
+                            stack.append(linked)
+            points = [o.matrix_world @ v.co for f in group for v in f.verts]
+            lo_i = [min(p[i] for p in points) for i in range(3)]
+            hi_i = [max(p[i] for p in points) for i in range(3)]
+            if max(hi_i[i] - lo_i[i] for i in range(3)) >= COMPACT:
+                continue
+            cx = (lo_i[0] + hi_i[0]) / 2
+            cz = (lo_i[2] + hi_i[2]) / 2
+            if INNER_X[0] <= cx <= INNER_X[1] and INNER_Z[0] <= cz <= INNER_Z[1]:
+                picks.extend(f.index for f in group)
+        bm.free()
+        if not picks:
+            continue
+        o.data.materials.append(parts_material)
+        slot = len(o.data.materials) - 1
+        for index in picks:
+            o.data.polygons[index].material_index = slot
+        total += len(picks)
+        print(f'suspension : {len(picks)} faces avec la matière d’origine sur {o.name}')
+    print('suspension :', total, 'faces au total (amortisseur, biellettes) | zone x', INNER_X, 'z', INNER_Z)
+
 
 # Extrémité haute du tube oblique : le bas du tube de direction, pas la couronne de fourche (plus haute).
 # La hauteur de ce bas est mesurée sur la colonne de sommets du cadre alignée sur la couronne ; l'extrémité
