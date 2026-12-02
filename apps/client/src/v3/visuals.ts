@@ -2274,6 +2274,9 @@ export class V3Visual {
       node.quaternion.copy(rest).premultiply(wheelRotation.setFromAxisAngle(axis, -angle));
     }
     if (!rider || !showRider) { this.steady(); return; }
+    // Le vélo est posé sur le sol par ses pneus (voir loadBike) : le coureur suit le même décalage vertical,
+    // sinon il flotte au-dessus de la selle sur les vélos dont les pneus ne touchent pas z = 0 (VTT : 3,3 cm).
+    rider.scene.position.y = this.bike?.scene.position.y ?? 0;
     const rig = this.sex === 'female' ? 'Female' : 'Male';
     const clip = this.clips.find(c => c.name === name && c.rig === rig) ?? this.clips.find(c => c.name === name);
     if (clip && clip !== this.clip) {
