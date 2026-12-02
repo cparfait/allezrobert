@@ -53,9 +53,16 @@ const BODIES = ['homme', 'homme-mince', 'homme-fort', 'femme', 'femme-mince'];
 describe('tenue du style Réel', () => {
   const items = json<Gear[]>('base-gear.json');
 
-  it('ne contient que la tenue de base et le personnage', () => {
-    expect(items.map(item => item.id).sort((a, b) => a - b))
-      .toEqual([...KIT, ...CHARACTER, ...TEAM_JERSEYS].sort((a, b) => a - b));
+  it('contient la tenue de base, le personnage, les maillots et le matériel de marque', () => {
+    const ids = items.map(item => item.id);
+    for (const id of [...KIT, ...CHARACTER, ...TEAM_JERSEYS]) expect(ids, String(id)).toContain(id);
+    // Aucun doublon, et chaque article appartient à une famille connue du vestiaire.
+    expect(new Set(ids).size).toBe(ids.length);
+    const known = ['HEAD_TYPE', 'FACIAL_HAIR', 'HEAD_GEAR', 'GLASSES', 'GLOVES', 'SOCKS', 'CYCLING_JERSEY', 'CYCLING_SHOES'];
+    for (const item of items) expect(known, `${item.id} ${item.name}`).toContain(item.type);
+    // Matériel de marque importé par tools/import_v3_gear.py : casques et lunettes livrés en nombre.
+    expect(items.filter(item => item.type === 'HEAD_GEAR' && item.model).length).toBeGreaterThan(50);
+    expect(items.filter(item => item.type === 'GLASSES' && item.model).length).toBeGreaterThan(10);
   });
 
   it('donne un coloris 0 aux pièces de la tenue, sauf les gants « aucun »', () => {
@@ -83,9 +90,11 @@ describe('tenue du style Réel', () => {
 
   it('donne une teinte à chaque coloris génériques', () => {
     for (const item of items) {
-      // Les lunettes gardent une seule finition : verres et monture sont ceux du modèle.
+      // Les pièces importées gardent leur finition d'origine (texture du modèle), comme les lunettes Poc : la
+      // teinte réglable ne concerne que la tenue de base et les maillots d'équipe.
       if (item.id === 1937 || item.id === 9000) continue;
       if (TEAM_JERSEYS.includes(item.id)) continue;
+      if (!KIT.includes(item.id)) continue;
       for (const color of item.colors) {
         expect(color.swatch, `${item.id} « ${color.name} »`).toMatch(/^#[0-9a-f]{6}$/i);
       }

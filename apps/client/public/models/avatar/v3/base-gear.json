@@ -1,1 +1,4958 @@
-[{"id":1987,"type":"CYCLING_SHOES","category":"KIT","name":"Adidas Tempo BOA 2024","variant":"AdidasTempoBOA2024L","sex":"tous","model":true,"pair":true,"bone":"FOOT_LEFT","pairBone":"FOOT_RIGHT","offset":[0,0,0],"rotation":[0,0,0],"pairOffset":[0,0,0],"pairRotation":[0,0,0],"colors":[{"name":"Blanc","swatch":"#F2F2F2"},{"name":"Noir","swatch":"#141414"},{"name":"Rouge","swatch":"#C62828"},{"name":"Bleu","swatch":"#1E5BA8"},{"name":"Jaune","swatch":"#FDD800"},{"name":"Vert","swatch":"#2E7D32"},{"name":"Orange","swatch":"#EF6C00"},{"name":"Rose","swatch":"#D81B60"},{"name":"Gris","swatch":"#9E9E9E"}]},{"id":1965,"type":"CYCLING_SHOES","category":"KIT","name":"Bont Helix","variant":"BontHelixL","sex":"tous","model":true,"pair":true,"bone":"FOOT_LEFT","pairBone":"FOOT_RIGHT","offset":[0,0,0],"rotation":[0,0,0],"pairOffset":[0,0,0],"pairRotation":[0,0,0],"colors":[{"name":"Blanc","swatch":"#F2F2F2"},{"name":"Noir","swatch":"#141414"},{"name":"Rouge","swatch":"#C62828"},{"name":"Bleu","swatch":"#1E5BA8"},{"name":"Jaune","swatch":"#FDD800"},{"name":"Vert","swatch":"#2E7D32"},{"name":"Orange","swatch":"#EF6C00"},{"name":"Rose","swatch":"#D81B60"},{"name":"Gris","swatch":"#9E9E9E"}]},{"id":1937,"type":"GLASSES","category":"KIT","name":"Poc Clarity Aspire","variant":"PocClarityAspire","sex":"tous","model":true,"pair":false,"bone":"HEAD","offset":[0,0,0],"rotation":[0,0,0],"colors":[{"name":"D’origine"}]},{"id":9000,"type":"GLOVES","category":"KIT","name":"None","variant":"None","sex":"tous","model":false,"pair":false,"offset":[0,0,0],"rotation":[0,0,0],"colors":[]},{"id":9001,"type":"CYCLING_JERSEY","category":"KIT","name":"Uni","variant":"Coloris","sex":"tous","model":false,"pair":false,"offset":[0,0,0],"rotation":[0,0,0],"colors":[{"name":"Jaune","swatch":"#FDD800","diffuse":true,"normal":true,"femaleNormal":true},{"name":"Blanc","swatch":"#F2F2F2","diffuse":true,"normal":true,"femaleNormal":true},{"name":"Noir","swatch":"#141414","diffuse":true,"normal":true,"femaleNormal":true},{"name":"Rouge","swatch":"#C62828","diffuse":true,"normal":true,"femaleNormal":true},{"name":"Bleu","swatch":"#1E5BA8","diffuse":true,"normal":true,"femaleNormal":true},{"name":"Vert","swatch":"#2E7D32","diffuse":true,"normal":true,"femaleNormal":true},{"name":"Orange","swatch":"#EF6C00","diffuse":true,"normal":true,"femaleNormal":true},{"name":"Rose","swatch":"#D81B60","diffuse":true,"normal":true,"femaleNormal":true},{"name":"Violet","swatch":"#6A1B9A","diffuse":true,"normal":true,"femaleNormal":true},{"name":"Gris","swatch":"#9E9E9E","diffuse":true,"normal":true,"femaleNormal":true},{"name":"Cyan","swatch":"#00ACC1","diffuse":true,"normal":true,"femaleNormal":true}]},{"id":9002,"type":"SOCKS","category":"KIT","name":"Uni","variant":"Coloris","sex":"tous","model":false,"pair":false,"offset":[0,0,0],"rotation":[0,0,0],"colors":[{"name":"Blanc","swatch":"#F2F2F2","diffuse":true,"normal":false},{"name":"Noir","swatch":"#141414","diffuse":true,"normal":false},{"name":"Jaune","swatch":"#FDD800","diffuse":true,"normal":false},{"name":"Rouge","swatch":"#C62828","diffuse":true,"normal":false},{"name":"Bleu","swatch":"#1E5BA8","diffuse":true,"normal":false},{"name":"Vert","swatch":"#2E7D32","diffuse":true,"normal":false},{"name":"Orange","swatch":"#EF6C00","diffuse":true,"normal":false},{"name":"Rose","swatch":"#D81B60","diffuse":true,"normal":false}]},{"id":9100,"type":"HEAD_TYPE","category":"KIT","name":"Caucasien","variant":"MaleCaucasian","sex":"tous","model":false,"pair":false,"offset":[0,0,0],"rotation":[0,0,0],"colors":[],"group":1},{"id":9101,"type":"HEAD_TYPE","category":"KIT","name":"Asiatique","variant":"MaleAsian","sex":"tous","model":false,"pair":false,"offset":[0,0,0],"rotation":[0,0,0],"colors":[],"group":32},{"id":9102,"type":"HEAD_TYPE","category":"KIT","name":"Africain","variant":"MaleAfrican","sex":"tous","model":false,"pair":false,"offset":[0,0,0],"rotation":[0,0,0],"colors":[],"group":36},{"id":9110,"type":"FACIAL_HAIR","category":"KIT","name":"Sans barbe","variant":"Clean Shaven","sex":"male","model":false,"pair":false,"offset":[0,0,0],"rotation":[0,0,0],"colors":[]},{"id":9111,"type":"FACIAL_HAIR","category":"KIT","name":"Moustache","variant":"BuiltIn24","sex":"male","model":false,"pair":false,"offset":[0,0,0],"rotation":[0,0,0],"colors":[],"group":24},{"id":9112,"type":"FACIAL_HAIR","category":"KIT","name":"Balbo","variant":"BuiltIn25","sex":"male","model":false,"pair":false,"offset":[0,0,0],"rotation":[0,0,0],"colors":[],"group":25},{"id":9113,"type":"FACIAL_HAIR","category":"KIT","name":"Barbe courte","variant":"BuiltIn26","sex":"male","model":false,"pair":false,"offset":[0,0,0],"rotation":[0,0,0],"colors":[],"group":26},{"id":9114,"type":"FACIAL_HAIR","category":"KIT","name":"Barbe pleine","variant":"BuiltIn27","sex":"male","model":false,"pair":false,"offset":[0,0,0],"rotation":[0,0,0],"colors":[],"group":27},{"id":9115,"type":"FACIAL_HAIR","category":"KIT","name":"Favoris","variant":"BuiltIn28","sex":"male","model":false,"pair":false,"offset":[0,0,0],"rotation":[0,0,0],"colors":[],"group":28},{"id":9116,"type":"FACIAL_HAIR","category":"KIT","name":"Bouc","variant":"BuiltIn29","sex":"male","model":false,"pair":false,"offset":[0,0,0],"rotation":[0,0,0],"colors":[],"group":29},{"id":9117,"type":"FACIAL_HAIR","category":"KIT","name":"Barbe soignée","variant":"BuiltIn30","sex":"male","model":false,"pair":false,"offset":[0,0,0],"rotation":[0,0,0],"colors":[],"group":30},{"id":9120,"type":"HEAD_GEAR","category":"KIT","name":"Sans casque","variant":"None","sex":"tous","model":false,"pair":false,"offset":[0,0,0],"rotation":[0,0,0],"colors":[]},{"id":17,"type":"CYCLING_JERSEY","category":"KIT","name":"Sky","variant":"Pro_Teams_Sky_2014","sex":"tous","model":false,"pair":false,"offset":[0,0,0],"rotation":[0,0,0],"colors":[{"name":"D’origine","diffuse":true,"normal":true,"femaleNormal":true}]},{"id":171,"type":"CYCLING_JERSEY","category":"KIT","name":"UAE Team Emirates","variant":"Pro_Teams_UAE_2017","sex":"tous","model":false,"pair":false,"offset":[0,0,0],"rotation":[0,0,0],"colors":[{"name":"D’origine","diffuse":true,"normal":true,"femaleNormal":true}]},{"id":245,"type":"CYCLING_JERSEY","category":"KIT","name":"Bora-Hansgrohe","variant":"Pro_Teams_BoraHansgrohe2018","sex":"tous","model":false,"pair":false,"offset":[0,0,0],"rotation":[0,0,0],"colors":[{"name":"D’origine","diffuse":true,"normal":true,"femaleNormal":true}]},{"id":175,"type":"CYCLING_JERSEY","category":"KIT","name":"Lotto-Soudal","variant":"Pro_Teams_LottoSoudal2017","sex":"tous","model":false,"pair":false,"offset":[0,0,0],"rotation":[0,0,0],"colors":[{"name":"D’origine","diffuse":true,"normal":true,"femaleNormal":true}]},{"id":89,"type":"CYCLING_JERSEY","category":"KIT","name":"Dimension Data","variant":"Pro_Teams_DimensionData","sex":"tous","model":false,"pair":false,"offset":[0,0,0],"rotation":[0,0,0],"colors":[{"name":"D’origine","diffuse":true,"normal":true,"femaleNormal":true}]},{"id":100,"type":"CYCLING_JERSEY","category":"KIT","name":"Team Sunweb","variant":"Pro_Teams_GiantAlpecin","sex":"tous","model":false,"pair":false,"offset":[0,0,0],"rotation":[0,0,0],"colors":[{"name":"D’origine","diffuse":true,"normal":true,"femaleNormal":true}]},{"id":453,"type":"CYCLING_JERSEY","category":"KIT","name":"Maillot jaune","variant":"Events_TdFYellow2020","sex":"tous","model":false,"pair":false,"offset":[0,0,0],"rotation":[0,0,0],"colors":[{"name":"D’origine","diffuse":true,"normal":true,"femaleNormal":true}]},{"id":450,"type":"CYCLING_JERSEY","category":"KIT","name":"Maillot vert","variant":"Events_TdFGreen2020","sex":"tous","model":false,"pair":false,"offset":[0,0,0],"rotation":[0,0,0],"colors":[{"name":"D’origine","diffuse":true,"normal":true,"femaleNormal":true}]},{"id":451,"type":"CYCLING_JERSEY","category":"KIT","name":"Maillot à pois","variant":"Events_TdFKOM2020","sex":"tous","model":false,"pair":false,"offset":[0,0,0],"rotation":[0,0,0],"colors":[{"name":"D’origine","diffuse":true,"normal":true,"femaleNormal":true}]},{"id":452,"type":"CYCLING_JERSEY","category":"KIT","name":"Maillot blanc","variant":"Events_TdFWhite2020","sex":"tous","model":false,"pair":false,"offset":[0,0,0],"rotation":[0,0,0],"colors":[{"name":"D’origine","diffuse":true,"normal":true,"femaleNormal":true}]},{"id":957,"type":"CYCLING_JERSEY","category":"KIT","name":"Champion du monde","variant":"Pro_Teams_MVDPRainbow2023","sex":"tous","model":false,"pair":false,"offset":[0,0,0],"rotation":[0,0,0],"colors":[{"name":"D’origine","diffuse":true,"normal":true,"femaleNormal":true}]}]
+[
+ {
+  "id": 1987,
+  "type": "CYCLING_SHOES",
+  "category": "KIT",
+  "name": "Adidas Tempo BOA 2024",
+  "variant": "AdidasTempoBOA2024L",
+  "sex": "tous",
+  "model": true,
+  "pair": true,
+  "bone": "FOOT_LEFT",
+  "pairBone": "FOOT_RIGHT",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "pairOffset": [
+   0,
+   0,
+   0
+  ],
+  "pairRotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "Blanc",
+    "swatch": "#F2F2F2"
+   },
+   {
+    "name": "Noir",
+    "swatch": "#141414"
+   },
+   {
+    "name": "Rouge",
+    "swatch": "#C62828"
+   },
+   {
+    "name": "Bleu",
+    "swatch": "#1E5BA8"
+   },
+   {
+    "name": "Jaune",
+    "swatch": "#FDD800"
+   },
+   {
+    "name": "Vert",
+    "swatch": "#2E7D32"
+   },
+   {
+    "name": "Orange",
+    "swatch": "#EF6C00"
+   },
+   {
+    "name": "Rose",
+    "swatch": "#D81B60"
+   },
+   {
+    "name": "Gris",
+    "swatch": "#9E9E9E"
+   }
+  ]
+ },
+ {
+  "id": 1965,
+  "type": "CYCLING_SHOES",
+  "category": "KIT",
+  "name": "Bont Helix",
+  "variant": "BontHelixL",
+  "sex": "tous",
+  "model": true,
+  "pair": true,
+  "bone": "FOOT_LEFT",
+  "pairBone": "FOOT_RIGHT",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "pairOffset": [
+   0,
+   0,
+   0
+  ],
+  "pairRotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "Blanc",
+    "swatch": "#F2F2F2"
+   },
+   {
+    "name": "Noir",
+    "swatch": "#141414"
+   },
+   {
+    "name": "Rouge",
+    "swatch": "#C62828"
+   },
+   {
+    "name": "Bleu",
+    "swatch": "#1E5BA8"
+   },
+   {
+    "name": "Jaune",
+    "swatch": "#FDD800"
+   },
+   {
+    "name": "Vert",
+    "swatch": "#2E7D32"
+   },
+   {
+    "name": "Orange",
+    "swatch": "#EF6C00"
+   },
+   {
+    "name": "Rose",
+    "swatch": "#D81B60"
+   },
+   {
+    "name": "Gris",
+    "swatch": "#9E9E9E"
+   }
+  ]
+ },
+ {
+  "id": 1937,
+  "type": "GLASSES",
+  "category": "KIT",
+  "name": "Poc Clarity Aspire",
+  "variant": "PocClarityAspire",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 9000,
+  "type": "GLOVES",
+  "category": "KIT",
+  "name": "None",
+  "variant": "None",
+  "sex": "tous",
+  "model": false,
+  "pair": false,
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": []
+ },
+ {
+  "id": 9001,
+  "type": "CYCLING_JERSEY",
+  "category": "KIT",
+  "name": "Uni",
+  "variant": "Coloris",
+  "sex": "tous",
+  "model": false,
+  "pair": false,
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "Jaune",
+    "swatch": "#FDD800",
+    "diffuse": true,
+    "normal": true,
+    "femaleNormal": true
+   },
+   {
+    "name": "Blanc",
+    "swatch": "#F2F2F2",
+    "diffuse": true,
+    "normal": true,
+    "femaleNormal": true
+   },
+   {
+    "name": "Noir",
+    "swatch": "#141414",
+    "diffuse": true,
+    "normal": true,
+    "femaleNormal": true
+   },
+   {
+    "name": "Rouge",
+    "swatch": "#C62828",
+    "diffuse": true,
+    "normal": true,
+    "femaleNormal": true
+   },
+   {
+    "name": "Bleu",
+    "swatch": "#1E5BA8",
+    "diffuse": true,
+    "normal": true,
+    "femaleNormal": true
+   },
+   {
+    "name": "Vert",
+    "swatch": "#2E7D32",
+    "diffuse": true,
+    "normal": true,
+    "femaleNormal": true
+   },
+   {
+    "name": "Orange",
+    "swatch": "#EF6C00",
+    "diffuse": true,
+    "normal": true,
+    "femaleNormal": true
+   },
+   {
+    "name": "Rose",
+    "swatch": "#D81B60",
+    "diffuse": true,
+    "normal": true,
+    "femaleNormal": true
+   },
+   {
+    "name": "Violet",
+    "swatch": "#6A1B9A",
+    "diffuse": true,
+    "normal": true,
+    "femaleNormal": true
+   },
+   {
+    "name": "Gris",
+    "swatch": "#9E9E9E",
+    "diffuse": true,
+    "normal": true,
+    "femaleNormal": true
+   },
+   {
+    "name": "Cyan",
+    "swatch": "#00ACC1",
+    "diffuse": true,
+    "normal": true,
+    "femaleNormal": true
+   }
+  ]
+ },
+ {
+  "id": 9002,
+  "type": "SOCKS",
+  "category": "KIT",
+  "name": "Uni",
+  "variant": "Coloris",
+  "sex": "tous",
+  "model": false,
+  "pair": false,
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "Blanc",
+    "swatch": "#F2F2F2",
+    "diffuse": true,
+    "normal": false
+   },
+   {
+    "name": "Noir",
+    "swatch": "#141414",
+    "diffuse": true,
+    "normal": false
+   },
+   {
+    "name": "Jaune",
+    "swatch": "#FDD800",
+    "diffuse": true,
+    "normal": false
+   },
+   {
+    "name": "Rouge",
+    "swatch": "#C62828",
+    "diffuse": true,
+    "normal": false
+   },
+   {
+    "name": "Bleu",
+    "swatch": "#1E5BA8",
+    "diffuse": true,
+    "normal": false
+   },
+   {
+    "name": "Vert",
+    "swatch": "#2E7D32",
+    "diffuse": true,
+    "normal": false
+   },
+   {
+    "name": "Orange",
+    "swatch": "#EF6C00",
+    "diffuse": true,
+    "normal": false
+   },
+   {
+    "name": "Rose",
+    "swatch": "#D81B60",
+    "diffuse": true,
+    "normal": false
+   }
+  ]
+ },
+ {
+  "id": 9100,
+  "type": "HEAD_TYPE",
+  "category": "KIT",
+  "name": "Caucasien",
+  "variant": "MaleCaucasian",
+  "sex": "tous",
+  "model": false,
+  "pair": false,
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [],
+  "group": 1
+ },
+ {
+  "id": 9101,
+  "type": "HEAD_TYPE",
+  "category": "KIT",
+  "name": "Asiatique",
+  "variant": "MaleAsian",
+  "sex": "tous",
+  "model": false,
+  "pair": false,
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [],
+  "group": 32
+ },
+ {
+  "id": 9102,
+  "type": "HEAD_TYPE",
+  "category": "KIT",
+  "name": "Africain",
+  "variant": "MaleAfrican",
+  "sex": "tous",
+  "model": false,
+  "pair": false,
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [],
+  "group": 36
+ },
+ {
+  "id": 9110,
+  "type": "FACIAL_HAIR",
+  "category": "KIT",
+  "name": "Sans barbe",
+  "variant": "Clean Shaven",
+  "sex": "male",
+  "model": false,
+  "pair": false,
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": []
+ },
+ {
+  "id": 9111,
+  "type": "FACIAL_HAIR",
+  "category": "KIT",
+  "name": "Moustache",
+  "variant": "BuiltIn24",
+  "sex": "male",
+  "model": false,
+  "pair": false,
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [],
+  "group": 24
+ },
+ {
+  "id": 9112,
+  "type": "FACIAL_HAIR",
+  "category": "KIT",
+  "name": "Balbo",
+  "variant": "BuiltIn25",
+  "sex": "male",
+  "model": false,
+  "pair": false,
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [],
+  "group": 25
+ },
+ {
+  "id": 9113,
+  "type": "FACIAL_HAIR",
+  "category": "KIT",
+  "name": "Barbe courte",
+  "variant": "BuiltIn26",
+  "sex": "male",
+  "model": false,
+  "pair": false,
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [],
+  "group": 26
+ },
+ {
+  "id": 9114,
+  "type": "FACIAL_HAIR",
+  "category": "KIT",
+  "name": "Barbe pleine",
+  "variant": "BuiltIn27",
+  "sex": "male",
+  "model": false,
+  "pair": false,
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [],
+  "group": 27
+ },
+ {
+  "id": 9115,
+  "type": "FACIAL_HAIR",
+  "category": "KIT",
+  "name": "Favoris",
+  "variant": "BuiltIn28",
+  "sex": "male",
+  "model": false,
+  "pair": false,
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [],
+  "group": 28
+ },
+ {
+  "id": 9116,
+  "type": "FACIAL_HAIR",
+  "category": "KIT",
+  "name": "Bouc",
+  "variant": "BuiltIn29",
+  "sex": "male",
+  "model": false,
+  "pair": false,
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [],
+  "group": 29
+ },
+ {
+  "id": 9117,
+  "type": "FACIAL_HAIR",
+  "category": "KIT",
+  "name": "Barbe soignée",
+  "variant": "BuiltIn30",
+  "sex": "male",
+  "model": false,
+  "pair": false,
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [],
+  "group": 30
+ },
+ {
+  "id": 9120,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Sans casque",
+  "variant": "None",
+  "sex": "tous",
+  "model": false,
+  "pair": false,
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": []
+ },
+ {
+  "id": 17,
+  "type": "CYCLING_JERSEY",
+  "category": "KIT",
+  "name": "Sky",
+  "variant": "Pro_Teams_Sky_2014",
+  "sex": "tous",
+  "model": false,
+  "pair": false,
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine",
+    "diffuse": true,
+    "normal": true,
+    "femaleNormal": true
+   }
+  ]
+ },
+ {
+  "id": 171,
+  "type": "CYCLING_JERSEY",
+  "category": "KIT",
+  "name": "UAE Team Emirates",
+  "variant": "Pro_Teams_UAE_2017",
+  "sex": "tous",
+  "model": false,
+  "pair": false,
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine",
+    "diffuse": true,
+    "normal": true,
+    "femaleNormal": true
+   }
+  ]
+ },
+ {
+  "id": 245,
+  "type": "CYCLING_JERSEY",
+  "category": "KIT",
+  "name": "Bora-Hansgrohe",
+  "variant": "Pro_Teams_BoraHansgrohe2018",
+  "sex": "tous",
+  "model": false,
+  "pair": false,
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine",
+    "diffuse": true,
+    "normal": true,
+    "femaleNormal": true
+   }
+  ]
+ },
+ {
+  "id": 175,
+  "type": "CYCLING_JERSEY",
+  "category": "KIT",
+  "name": "Lotto-Soudal",
+  "variant": "Pro_Teams_LottoSoudal2017",
+  "sex": "tous",
+  "model": false,
+  "pair": false,
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine",
+    "diffuse": true,
+    "normal": true,
+    "femaleNormal": true
+   }
+  ]
+ },
+ {
+  "id": 89,
+  "type": "CYCLING_JERSEY",
+  "category": "KIT",
+  "name": "Dimension Data",
+  "variant": "Pro_Teams_DimensionData",
+  "sex": "tous",
+  "model": false,
+  "pair": false,
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine",
+    "diffuse": true,
+    "normal": true,
+    "femaleNormal": true
+   }
+  ]
+ },
+ {
+  "id": 100,
+  "type": "CYCLING_JERSEY",
+  "category": "KIT",
+  "name": "Team Sunweb",
+  "variant": "Pro_Teams_GiantAlpecin",
+  "sex": "tous",
+  "model": false,
+  "pair": false,
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine",
+    "diffuse": true,
+    "normal": true,
+    "femaleNormal": true
+   }
+  ]
+ },
+ {
+  "id": 453,
+  "type": "CYCLING_JERSEY",
+  "category": "KIT",
+  "name": "Maillot jaune",
+  "variant": "Events_TdFYellow2020",
+  "sex": "tous",
+  "model": false,
+  "pair": false,
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine",
+    "diffuse": true,
+    "normal": true,
+    "femaleNormal": true
+   }
+  ]
+ },
+ {
+  "id": 450,
+  "type": "CYCLING_JERSEY",
+  "category": "KIT",
+  "name": "Maillot vert",
+  "variant": "Events_TdFGreen2020",
+  "sex": "tous",
+  "model": false,
+  "pair": false,
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine",
+    "diffuse": true,
+    "normal": true,
+    "femaleNormal": true
+   }
+  ]
+ },
+ {
+  "id": 451,
+  "type": "CYCLING_JERSEY",
+  "category": "KIT",
+  "name": "Maillot à pois",
+  "variant": "Events_TdFKOM2020",
+  "sex": "tous",
+  "model": false,
+  "pair": false,
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine",
+    "diffuse": true,
+    "normal": true,
+    "femaleNormal": true
+   }
+  ]
+ },
+ {
+  "id": 452,
+  "type": "CYCLING_JERSEY",
+  "category": "KIT",
+  "name": "Maillot blanc",
+  "variant": "Events_TdFWhite2020",
+  "sex": "tous",
+  "model": false,
+  "pair": false,
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine",
+    "diffuse": true,
+    "normal": true,
+    "femaleNormal": true
+   }
+  ]
+ },
+ {
+  "id": 957,
+  "type": "CYCLING_JERSEY",
+  "category": "KIT",
+  "name": "Champion du monde",
+  "variant": "Pro_Teams_MVDPRainbow2023",
+  "sex": "tous",
+  "model": false,
+  "pair": false,
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine",
+    "diffuse": true,
+    "normal": true,
+    "femaleNormal": true
+   }
+  ]
+ },
+ {
+  "id": 1742,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Lazer Vento",
+  "variant": "LazerBullet",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1743,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Giro Synthe",
+  "variant": "GiroSynthe",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1744,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Giro Vanquish",
+  "variant": "GiroVanquish",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1745,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Années 80",
+  "variant": "80sHelmet",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1747,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "S-Works Evade",
+  "variant": "SworksEvade",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1748,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Bell Javelin",
+  "variant": "BellJavelin",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1756,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Ride With Reason",
+  "variant": "RideWithReason2018",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1757,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Gavroche",
+  "variant": "Hat_male",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   1.2,
+   3.7,
+   0.4
+  ],
+  "rotation": [
+   0,
+   0,
+   28
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1758,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Wahoo personnalisé",
+  "variant": "WahooCustomCap2018",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1759,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Specialized MixTape",
+  "variant": "SpecializedMixTape2019",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1760,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Giro d'Italia",
+  "variant": "Giro2019",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1761,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Jan Frodeno",
+  "variant": "CyclingCapJanFrodeno2019",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1762,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Rapha L'Étape",
+  "variant": "CyclingCapRaphaLetape2019",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1763,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "L'Étape",
+  "variant": "LeTape2019",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1767,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Specialized 2019",
+  "variant": "CyclingCapSpecialized2019",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1772,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Haute Route",
+  "variant": "CcHauteRoute2020",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1775,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Red Bull",
+  "variant": "Redbull",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1780,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "POC Ventral Air EF",
+  "variant": "POCVentralAirEF",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1783,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "SworksTT2020 Helmet",
+  "variant": "SWorksTT2020",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1794,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "HJC Furion",
+  "variant": "HJCFurion",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1795,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Skin de casque Garmin Unbound",
+  "variant": "GarminUnbound2021",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1796,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Casque Kask Protone",
+  "variant": "ProtoneKask2021",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1797,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Casque de l'équipe ZA Tri 2020",
+  "variant": "SpecializedZA2021",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1799,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Protone INEOS Grenadier",
+  "variant": "ProtoneKaskINEOS2021",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1802,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Équipe ABUS GameChanger Movistar",
+  "variant": "AbusGameChanger2021",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1803,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "ABUS GameChanger",
+  "variant": "AbusGameChangerWhite2021",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1804,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Gagnant•e de ZRL",
+  "variant": "ZRL2021",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1805,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Casquette ZA Road 2021",
+  "variant": "CyclingCapZARoad2021",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1806,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Limar Air Speed TWENTY24",
+  "variant": "LimarAirSpeedTWENTY242021",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1807,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Limar Air Speed blanc",
+  "variant": "LimarAirSpeedWhite2021",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1809,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Casque contre-la-montre ZA Tri 2021",
+  "variant": "SpecializedZATri2021",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1810,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Giro Eclipse",
+  "variant": "GiroEclipse2021",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1812,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Giro Eclipse FDJ",
+  "variant": "GiroEclipseFDJ2021",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1813,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Giro Eclipse Canyon SRAM",
+  "variant": "GiroEclipseCanyonSRAM2021",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1814,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Giro Eclipse BikeExchange",
+  "variant": "GiroEclipseBikeExchange2021",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1816,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Casque Neokyo Dream 2021",
+  "variant": "NeokyoHelmet2021",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1819,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Casquette OFF the MAAP 2021",
+  "variant": "BackwardsCapOffTheMaap2021",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   -1.32,
+   0.859,
+   -0.36
+  ],
+  "rotation": [
+   0,
+   0,
+   22.887
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1820,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "INEOS Grenadiers",
+  "variant": "CyclingCapINEOSGrenadiers2021",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1821,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Rapha Rising 2022",
+  "variant": "CyclingCapRaphaRising2022",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1822,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Tour of Watopia 2022",
+  "variant": "CyclingCapTOW2022",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1824,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Casquette de l'équipe BikeExchange",
+  "variant": "CyclingCapBikeExchange2022",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1825,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Casquette Giant à l'envers",
+  "variant": "BackwardsCyclingCapGiant2022",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1826,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Casquette Liv à l'envers",
+  "variant": "BackwardsCyclingCapLiv2022",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1827,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Le Col CC",
+  "variant": "CyclingCapLeCol2022",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1828,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Watch the Femmes 22",
+  "variant": "CyclingCapTDFF2022",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1831,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Design de l'équipe ZA Tri 2022",
+  "variant": "SpecializedZATri2022",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1832,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Off the MAAP",
+  "variant": "Headband_OffTheMaap2022",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1838,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "ZA Tri 2022",
+  "variant": "ZATri2022",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1839,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Casquette d'entraînement ZC",
+  "variant": "BackwardsCapZCTraining2022",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   -1.32,
+   0.859,
+   -0.36
+  ],
+  "rotation": [
+   0,
+   0,
+   22.887
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1840,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Casquette noire et dorée",
+  "variant": "BackwardsCapFluoro01",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   -1.32,
+   0.859,
+   -0.36
+  ],
+  "rotation": [
+   0,
+   0,
+   22.887
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1841,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Alpine",
+  "variant": "LederhoseHat2022",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   -1.32,
+   0.859,
+   -0.36
+  ],
+  "rotation": [
+   0,
+   0,
+   22.887
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1842,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Équipe Movistar 2022",
+  "variant": "CyclingCapMovistar2022",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1843,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Équipe Jumbo-Visma 2022",
+  "variant": "CyclingCapJumboVisma2022",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1845,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Tour of Makuri Islands",
+  "variant": "VisorTourOfMakuri2022",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1847,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "HEP",
+  "variant": "CylcingCapHEP2022",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1848,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Visière orange",
+  "variant": "VisorBold01",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1850,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Tour of Watopia 2023",
+  "variant": "CyclingCapTourOfWatopia2023",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1851,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Casquette Watch the Femmes 23",
+  "variant": "CyclingCapTdFFaZ2023",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1852,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Tour of Watopia automne 2023",
+  "variant": "CyclingCapToWFall2023",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1857,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Watts préhistoriques",
+  "variant": "CyclingCapDinoPower",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1858,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Mirage",
+  "variant": "CyclingCapMirage",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1859,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Rando vélo",
+  "variant": "RunningCapBikePacker",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1860,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Scotty l'écureuil",
+  "variant": "ScottyTheSquirrel",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1861,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Giro Aries Spherical",
+  "variant": "GiroAriesSpherical",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1862,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Kask Elemento",
+  "variant": "KaskElemento",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1863,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Léger et aéro",
+  "variant": "LightAero",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1864,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Mirage",
+  "variant": "Mirage",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1865,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "S-Works Evade-3",
+  "variant": "SWorksEvade3",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1866,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Casque Bases de l'entraînement",
+  "variant": "OnBoardingHelmet",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1868,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Casque bleu ciel",
+  "variant": "BigSpin2024",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1870,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Bob Union Jack",
+  "variant": "BucketHat_BigSpinUnionFlag2024",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1871,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Casquette base-ball NY",
+  "variant": "BackwardsBaseballCap2024",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   -1.32,
+   0.859,
+   -0.36
+  ],
+  "rotation": [
+   0,
+   0,
+   22.887
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1872,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Le Béret",
+  "variant": "CyclingCap_BigSpinBeret2024",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1873,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Spring Training 2024",
+  "variant": "CyclingCapSpringTrainingHat2024",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1874,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Tour of Watopia '24 - Rando vélo",
+  "variant": "CyclingCapTourOfWatopia2024",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   -1.32,
+   0.859,
+   -0.36
+  ],
+  "rotation": [
+   0,
+   0,
+   22.887
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1877,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Off The MAAP",
+  "variant": "CyclingCapOffTheMAAP2024",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   -1.32,
+   0.859,
+   -0.36
+  ],
+  "rotation": [
+   0,
+   0,
+   22.887
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1878,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Chapka du service postal de Watopia",
+  "variant": "WatopiaPostalService",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1882,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Bob Groovy",
+  "variant": "BucketHatBigSpin2025",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1883,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Écouteurs Big Spin 2025",
+  "variant": "HeadphonesBigSpin2025",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1884,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Visière mamie",
+  "variant": "VisorBigSpin2025",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1885,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Casque de skateboard avec stickers",
+  "variant": "BigSpinHelmet2025",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1886,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Écouteurs années 90",
+  "variant": "HeadphonesBigSpin90s2025",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1887,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Casque Oakley Velo Mach",
+  "variant": "OakleyVeloMach2025",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1888,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Inside Out",
+  "variant": "VisorZwiftCampInsideOut2025",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1889,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Watch the Femmes 2025",
+  "variant": "HeadphonesWatchTheFemmes2025",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1891,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Didi the Devil",
+  "variant": "DevilHorns2025",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1893,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Ekoi",
+  "variant": "EkoiRAero2025",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1898,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Cycling Headgear Oakleyvelostelvio2026",
+  "variant": "OakleyVeloStelvio2026",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1899,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Cycling Headgear Headband Headbandbigspin2026",
+  "variant": "HeadbandBigSpin2026",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1900,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Glasses Headphonesbigspin2026",
+  "variant": "HeadphonesBigSpin2026",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1901,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Cyclingcap Cowboyhat2026",
+  "variant": "CowboyHat2026",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1902,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Cycling Headgear Beaniebigspin2026",
+  "variant": "BeanieBigSpin2026",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1903,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Cycling Headgear Bigspin2026",
+  "variant": "BigSpin2026",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1904,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Cycling Headgear Hardhatbigspin2026",
+  "variant": "HardHatBigSpin2026",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1905,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Cycling Headgear Cyclingcapalpecinpremiertech2026",
+  "variant": "CyclingCapAlpecinPremierTech2026",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1906,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Cycling Headgear Cyclingcaptourde42026",
+  "variant": "CyclingCapTourDe42026",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1907,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Lazershpere",
+  "variant": "LazerSphere2026",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1908,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Tourfever2026",
+  "variant": "TourFever2026",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1909,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Cycling Headgear Buckethattourfever2026",
+  "variant": "BucketHatTourFever2026",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1910,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Cycling Headgear Indooroutdoorchallenge2026",
+  "variant": "CyclingCapIndoorOutdoorChallenge2026",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1911,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Backwardscapsynclubcircuit2026",
+  "variant": "BackwardsCapSynClubCircuit2026",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1912,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Cycling Headgear Runningcaptourofwatopia2026",
+  "variant": "RunningCapTourOfWatopia2026",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   -1.32,
+   0.859,
+   -0.36
+  ],
+  "rotation": [
+   0,
+   0,
+   22.887
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1913,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Cycling Headgear Duraace2026",
+  "variant": "CyclingCapDuraAce2026",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1915,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Globetrotter2026",
+  "variant": "GlobeTrotterHelmet2026",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1916,
+  "type": "HEAD_GEAR",
+  "category": "KIT",
+  "name": "Cycling Headgear Raphafestive5002026",
+  "variant": "CyclingCapRaphaFestive5002026",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1922,
+  "type": "GLASSES",
+  "category": "KIT",
+  "name": "New wave",
+  "variant": "GenericGlasses01",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1923,
+  "type": "GLASSES",
+  "category": "KIT",
+  "name": "Wesker",
+  "variant": "GenericGlasses02",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1924,
+  "type": "GLASSES",
+  "category": "KIT",
+  "name": "Top Gun",
+  "variant": "GenericGlasses03",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1925,
+  "type": "GLASSES",
+  "category": "KIT",
+  "name": "Roka GP-1x",
+  "variant": "Roka01",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1926,
+  "type": "GLASSES",
+  "category": "KIT",
+  "name": "Oakley Flight Jacket",
+  "variant": "ZA2018GlassesMens",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1927,
+  "type": "GLASSES",
+  "category": "KIT",
+  "name": "Oakley Flight Jacket",
+  "variant": "ZA2018GlassesWomens",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1928,
+  "type": "GLASSES",
+  "category": "KIT",
+  "name": "Oakley Flight Jacket",
+  "variant": "RideWithReason2018Glasses",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1929,
+  "type": "GLASSES",
+  "category": "KIT",
+  "name": "Lunettes vintage",
+  "variant": "Goggles",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1930,
+  "type": "GLASSES",
+  "category": "KIT",
+  "name": "Années 80",
+  "variant": "80sGlasses",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1931,
+  "type": "GLASSES",
+  "category": "KIT",
+  "name": "Oversize",
+  "variant": "GenericGlasses04",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1932,
+  "type": "GLASSES",
+  "category": "KIT",
+  "name": "Rockstar",
+  "variant": "GenericGlasses05",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1933,
+  "type": "GLASSES",
+  "category": "KIT",
+  "name": "RaceTrap",
+  "variant": "100RaceTrapGlasses",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1934,
+  "type": "GLASSES",
+  "category": "KIT",
+  "name": "Goodr",
+  "variant": "GoodrGlasses",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1935,
+  "type": "GLASSES",
+  "category": "KIT",
+  "name": "Années 80",
+  "variant": "TealPink2020Glasses01",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1936,
+  "type": "GLASSES",
+  "category": "KIT",
+  "name": "Poisson d'avril",
+  "variant": "TealPink2020Glasses02",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1942,
+  "type": "GLASSES",
+  "category": "KIT",
+  "name": "Lunettes avec rétroviseur",
+  "variant": "RearView",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1943,
+  "type": "GLASSES",
+  "category": "KIT",
+  "name": "Tour of Makuri Islands",
+  "variant": "TourOfMakuri2022",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1944,
+  "type": "GLASSES",
+  "category": "KIT",
+  "name": "Lunettes de soleil “Watch the Femmes”",
+  "variant": "TourDeFranceFemmes2023",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1945,
+  "type": "GLASSES",
+  "category": "KIT",
+  "name": "Communauté–Les débuts",
+  "variant": "OnboardingGlasses2023",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1947,
+  "type": "GLASSES",
+  "category": "KIT",
+  "name": "Montures équipe pro Rapha",
+  "variant": "RaphaProTeam",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1948,
+  "type": "GLASSES",
+  "category": "KIT",
+  "name": "Lunettes Néons Makuri",
+  "variant": "BigSpinGlasses2024",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1949,
+  "type": "GLASSES",
+  "category": "KIT",
+  "name": "Lunettes Oakley Sphaera",
+  "variant": "OakleySphaera",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1950,
+  "type": "GLASSES",
+  "category": "KIT",
+  "name": "Spring Training 2024",
+  "variant": "SpringTrainingSunglasses2024",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1951,
+  "type": "GLASSES",
+  "category": "KIT",
+  "name": "Oakley Encoder",
+  "variant": "OakleyEncoderGlasses",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1952,
+  "type": "GLASSES",
+  "category": "KIT",
+  "name": "Oakley Sutro",
+  "variant": "OakleySutroGlasses",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1953,
+  "type": "GLASSES",
+  "category": "KIT",
+  "name": "Oakley Kato",
+  "variant": "OakleyKatoGlasses",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1954,
+  "type": "GLASSES",
+  "category": "KIT",
+  "name": "Lunettes de soleil chrome",
+  "variant": "BigSpinGlasses2025",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1955,
+  "type": "GLASSES",
+  "category": "KIT",
+  "name": "Oakley Velo Kato",
+  "variant": "OakleyVeloKatoGlasses2025",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1957,
+  "type": "GLASSES",
+  "category": "KIT",
+  "name": "Glasses Oakleysphaera2026",
+  "variant": "OakleySphaeraGlasses2026",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1958,
+  "type": "GLASSES",
+  "category": "KIT",
+  "name": "Glasses Oakleyvelokatoglasses2026",
+  "variant": "OakleyVeloKatoGlasses2026",
+  "sex": "tous",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1963,
+  "type": "CYCLING_SHOES",
+  "category": "KIT",
+  "name": "Ride With Reason",
+  "variant": "RideWithReason2018L",
+  "sex": "tous",
+  "model": true,
+  "pair": true,
+  "bone": "FOOT_LEFT",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1964,
+  "type": "CYCLING_SHOES",
+  "category": "KIT",
+  "name": "Sworks SP7",
+  "variant": "SworksSpSevenL",
+  "sex": "tous",
+  "model": true,
+  "pair": true,
+  "bone": "FOOT_LEFT",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1966,
+  "type": "CYCLING_SHOES",
+  "category": "KIT",
+  "name": "Mavic Cosmic",
+  "variant": "MavicCosmicL",
+  "sex": "tous",
+  "model": true,
+  "pair": true,
+  "bone": "FOOT_LEFT",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1968,
+  "type": "CYCLING_SHOES",
+  "category": "KIT",
+  "name": "Specialized MixTape",
+  "variant": "SpecializedMixTape2019L",
+  "sex": "tous",
+  "model": true,
+  "pair": true,
+  "bone": "FOOT_LEFT",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1972,
+  "type": "CYCLING_SHOES",
+  "category": "KIT",
+  "name": "Tour of Watopia",
+  "variant": "CsTourOfWatopia2020L",
+  "sex": "tous",
+  "model": true,
+  "pair": true,
+  "bone": "FOOT_LEFT",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1973,
+  "type": "CYCLING_SHOES",
+  "category": "KIT",
+  "name": "Fizik Vento Infinito Carbon",
+  "variant": "FizikVentoInfinitoCarbon2021_L",
+  "sex": "tous",
+  "model": true,
+  "pair": true,
+  "bone": "FOOT_LEFT",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1974,
+  "type": "CYCLING_SHOES",
+  "category": "KIT",
+  "name": "Neokyo Pursuit 2021",
+  "variant": "Neokyo2021_L",
+  "sex": "tous",
+  "model": true,
+  "pair": true,
+  "bone": "FOOT_LEFT",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1975,
+  "type": "CYCLING_SHOES",
+  "category": "KIT",
+  "name": "Chaussures de cyclisme indoor adidas",
+  "variant": "Adidas2021L",
+  "sex": "tous",
+  "model": true,
+  "pair": true,
+  "bone": "FOOT_LEFT",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1976,
+  "type": "CYCLING_SHOES",
+  "category": "KIT",
+  "name": "Tour of Watopia 2022",
+  "variant": "TOWCyclingShoe2022_L",
+  "sex": "tous",
+  "model": true,
+  "pair": true,
+  "bone": "FOOT_LEFT",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1977,
+  "type": "CYCLING_SHOES",
+  "category": "KIT",
+  "name": "Alpines",
+  "variant": "Lederhose2022L",
+  "sex": "tous",
+  "model": true,
+  "pair": true,
+  "bone": "FOOT_LEFT",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1978,
+  "type": "CYCLING_SHOES",
+  "category": "KIT",
+  "name": "Tour of Watopia 2023",
+  "variant": "CyclingShoes_TourofWatopia2023L",
+  "sex": "tous",
+  "model": true,
+  "pair": true,
+  "bone": "FOOT_LEFT",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1979,
+  "type": "CYCLING_SHOES",
+  "category": "KIT",
+  "name": "CHAUSSURES DE CYCLISME TOW AUTOMNE 2023",
+  "variant": "CyclingShoes_ToWFall2023L",
+  "sex": "tous",
+  "model": true,
+  "pair": true,
+  "bone": "FOOT_LEFT",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1980,
+  "type": "CYCLING_SHOES",
+  "category": "KIT",
+  "name": "Exploration–Les débuts",
+  "variant": "CyclingShoes_Onboarding2023L",
+  "sex": "tous",
+  "model": true,
+  "pair": true,
+  "bone": "FOOT_LEFT",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1981,
+  "type": "CYCLING_SHOES",
+  "category": "KIT",
+  "name": "Watts préhistoriques",
+  "variant": "DinoPowerL",
+  "sex": "tous",
+  "model": true,
+  "pair": true,
+  "bone": "FOOT_LEFT",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1982,
+  "type": "CYCLING_SHOES",
+  "category": "KIT",
+  "name": "Giro Imperial",
+  "variant": "GiroImperialL",
+  "sex": "tous",
+  "model": true,
+  "pair": true,
+  "bone": "FOOT_LEFT",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1983,
+  "type": "CYCLING_SHOES",
+  "category": "KIT",
+  "name": "Mirage",
+  "variant": "MirageL",
+  "sex": "tous",
+  "model": true,
+  "pair": true,
+  "bone": "FOOT_LEFT",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1984,
+  "type": "CYCLING_SHOES",
+  "category": "KIT",
+  "name": "nimbl Ultimate Pro",
+  "variant": "NimblFeatUltimateL",
+  "sex": "tous",
+  "model": true,
+  "pair": true,
+  "bone": "FOOT_LEFT",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1985,
+  "type": "CYCLING_SHOES",
+  "category": "KIT",
+  "name": "Pop art",
+  "variant": "PopArtL",
+  "sex": "tous",
+  "model": true,
+  "pair": true,
+  "bone": "FOOT_LEFT",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1986,
+  "type": "CYCLING_SHOES",
+  "category": "KIT",
+  "name": "Équipe pro Rapha",
+  "variant": "RaphaProTeamL",
+  "sex": "tous",
+  "model": true,
+  "pair": true,
+  "bone": "FOOT_LEFT",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ },
+ {
+  "id": 1989,
+  "type": "CYCLING_SHOES",
+  "category": "KIT",
+  "name": "Tour of Watopia '24",
+  "variant": "CyclingShoes_TourOfWatopia2024L",
+  "sex": "tous",
+  "model": true,
+  "pair": true,
+  "bone": "FOOT_LEFT",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine"
+   }
+  ]
+ }
+]
