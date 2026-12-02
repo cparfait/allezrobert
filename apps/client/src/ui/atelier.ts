@@ -4,7 +4,10 @@ import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { BIKE_REFERENCE, DEFAULT_LOOK, DEFAULT_TRAINER, PLAIN_BIKE_FAMILY, bikeById, bikeOfLook, type AvatarLook, type BikeFamily, type TuneSlot } from '@allezrobert/shared';
 import { createAvatar, GltfRiderAvatar, type RiderAvatarLike, type RiderPose } from '../rider/gltfAvatar.ts';
-import { V3_RIDERS } from '../engine/style.ts';
+import { V3_RIDERS, REAL_V3 } from '../engine/style.ts';
+
+/** Mesures de préparation du garage : en développement, ou en production avec `?timings=1`. */
+const TIMINGS = import.meta.env.DEV || (typeof location !== 'undefined' && new URLSearchParams(location.search).has('timings'));
 import { createV3Garage } from '../v3/garage.ts';
 import { getV3Catalog, loadV3DisplayBike, readV3Equipment, V3Visual, type V3Equipment } from '../v3/visuals.ts';
 import { V3ThumbnailStudio } from '../v3/thumbnails.ts';
@@ -317,10 +320,10 @@ export class AtelierHost {
     else this.v3Reveal = id;
   }
 
-  private setV3(st: AtelierState): void {
-    if (!V3_RIDERS || !(this.avatar instanceof GltfRiderAvatar)) return;
-    if (st.v3Picker && !this.v3Panel) {
-      this.v3Panel = createV3Garage({
+  /** Panneau du garage, créé une seule fois. */
+  private ensurePanel() {
+    if (!V3_RIDERS || this.v3Panel) return this.v3Panel;
+    this.v3Panel = createV3Garage({
         equipment: equipment => {
           this.v3Shown = equipment;
           if (import.meta.env.DEV) {
@@ -341,7 +344,35 @@ export class AtelierHost {
         photoBike: (id, wanted) => this.studio().photoBike(id, wanted),
         photoWheel: (id, wanted) => this.studio().photoWheel(id, wanted),
         photo: (item, sex, wanted) => this.studio().photo(item, sex, wanted),
-      });
+    });
+    return this.v3Panel;
+  }
+
+  /**
+   * Construit le panneau du garage et le fait mettre en page hors écran, pendant le chargement : sa première
+   * mise en page (grand DOM et feuilles de style) coûtait 400 ms à la première ouverture du garage.
+   */
+  private warmPanel(): void {
+    if (this.state) return;
+    const panel = this.ensurePanel();
+    if (!panel || typeof document === 'undefined') return;
+    const started = performance.now();
+    const host = document.createElement('div');
+    host.style.cssText = 'position:fixed;left:-20000px;top:0;width:380px;visibility:hidden;pointer-events:none';
+    document.body.append(host);
+    host.append(panel.panel, panel.top);
+    void host.getBoundingClientRect();
+    host.remove();
+    if (TIMINGS) {
+      console.info(`[atelier] panneau du garage mis en page en ${Math.round(performance.now() - started)} ms`);
+    }
+  }
+
+  private setV3(st: AtelierState): void {
+    if (!V3_RIDERS || !(this.avatar instanceof GltfRiderAvatar)) return;
+    if (st.v3Picker) {
+      // Le panneau a pu être construit d'avance (warmPanel, puis détaché) : il est rattaché à chaque ouverture.
+      this.ensurePanel();
       this.setV3Container(this.v3Container, this.v3Top);
       if (this.v3Reveal) {
         this.revealV3(this.v3Reveal);
@@ -351,10 +382,11 @@ export class AtelierHost {
     if (this.v3Panel) this.v3Panel.panel.hidden = this.v3Panel.top.hidden = !st.v3Picker;
     // Garage V3 ouvert : toutes les vignettes manquantes sont photographiées d'avance, une seule fois (gardées sur le serveur).
     if (st.v3Picker) {
-      // Photographies d'avance : deux secondes après l'ouverture, pour ne pas retarder la première image du
-      // garage (les vignettes visibles se photographient de toute façon à la demande).
+      // Photographies d'avance (catalogue Bêta : des milliers d'articles). En style Réel, 29 articles se
+      // photographient à la demande quand leur pastille est visible : 29 prises d'avance coûtaient 3,2 s de GPU
+      // dans le garage, qui saccadait.
       clearTimeout(this.prewarmTimer);
-      this.prewarmTimer = setTimeout(() => this.studio().prewarm(this.v3?.riderSex() ?? 'male'), 2000);
+      if (!REAL_V3) this.prewarmTimer = setTimeout(() => this.studio().prewarm(this.v3?.riderSex() ?? 'male'), 2000);
       this.studio().resume();
     }
     const v3 = this.ensureV3();
@@ -741,17 +773,69 @@ export class AtelierHost {
       this.bikeRoot.add(this.avatar.root);
       this.lookKey = JSON.stringify(look);
     }
-    // Bêta : coureur, vélo et tenue V3 chargés dès le lancement (sans attendre), pour qu'ils soient déjà là à la
-    // première entrée au garage ; set() reprend ensuite le même coureur sans rien recharger.
-    if (!this.state) this.ensureV3()?.set(look);
+    // Coureur, tenue et vélo V3 : demandés dès maintenant, puis attendus plus bas (ils arrivent par le
+    // réseau). set() reprend ensuite le même coureur sans rien recharger.
+    const v3 = this.state ? undefined : this.ensureV3();
+    v3?.set(look);
     // Home trainer monté dès maintenant : construit à la première ouverture du garage, il apportait sa
     // géométrie et ses shaders à compiler à l'écran. Il est recalé sur les roues à chaque chargement.
     if (!this.state && V3_RIDERS) this.mountTrainer(this.v3TrainerId());
-    if (this.scenePass) await compilePass(this.engine.renderer, this.scenePass, onProgress);
-    // Le coureur V3 n'existe pas encore à ce moment-là (son corps et son vélo arrivent par le réseau) : ses
-    // shaders se compilaient à la première image du garage, qui saccadait donc à l'ouverture. On les compile
-    // en fond dès qu'ils sont là, pendant que le joueur est encore au menu.
-    if (this.v3) setTimeout(() => void this.compileV3(), 400);
+    // 1) Pièce, home trainer et chaîne de rendu : compilés tout de suite, pendant que le corps V3 se
+    //    télécharge (réseau d'un côté, GPU de l'autre : les deux étapes se chevauchaient mal).
+    const roomJob = this.compileScene(undefined, onProgress);
+    // 2) Corps, tenue et vélo V3 : attendus (borné) pendant cette compilation. Sans cette attente, le menu
+    //    s'affichait pendant que le coureur arrivait encore et la première ouverture du garage l'attendait.
+    let ready = false;
+    if (v3) {
+      const started = performance.now();
+      ready = await v3.whenSettled(8000);
+      if (TIMINGS) {
+        console.info(`[atelier] coureur V3 ${ready ? 'prêt' : 'incomplet'} en ${Math.round(performance.now() - started)} ms`);
+      }
+    }
+    await roomJob;
+    // 3) Coureur V3, tenue, vélo : seule la part qui reste à compiler (la pièce l'est déjà).
+    this.v3Compiled = ready ? await this.compileScene(v3) : false;
+    // Coureur arrivé après l'attente : il se compile en fond, sans bloquer la suite.
+    if (v3 && !ready) setTimeout(() => void this.compileV3(), 200);
+    // Panneau du garage prêt et déjà mis en page : la première ouverture n'aura plus à le faire.
+    this.warmPanel();
+  }
+
+  /**
+   * Compile la scène du garage et dessine une image, hors écran (l'écran de chargement couvre la toile).
+   * Le corps MPFB, masqué en permanence en style Réel, est écarté : compiler ses matériaux ne servait à rien.
+   * Renvoie false si la scène n'est pas encore construite.
+   */
+  private async compileScene(v3?: V3Visual, onProgress?: (done: number, total: number) => void): Promise<boolean> {
+    const scenePass = this.scenePass;
+    if (!scenePass) return false;
+    const mpfb = REAL_V3 ? this.avatar?.root : undefined;
+    const mpfbShown = mpfb?.visible ?? true;
+    const started = performance.now();
+    const run = async () => {
+      if (mpfb) mpfb.visible = false;
+      // Un seul niveau de détail : c'est celui que le garage dessine.
+      v3?.onlyCurrentLevel();
+      try {
+        // Le garage ne montre qu'un niveau de détail : compiler les autres (corps, tenue et vélo V3 en ont
+        // trois) allongeait la préparation sans servir.
+        await compilePass(this.engine.renderer, scenePass, onProgress, { allLevels: false });
+      } finally {
+        if (mpfb) mpfb.visible = mpfbShown;
+      }
+    };
+    try {
+      if (v3) await v3.withVisibleAsync(run);
+      else await run();
+      if (TIMINGS) {
+        console.info(`[atelier] pièce${v3 ? ' et coureur V3' : ''} compilés en ${Math.round(performance.now() - started)} ms`);
+      }
+      return true;
+    } catch (error) {
+      if (import.meta.env.DEV) console.warn('[atelier] compilation de la scène', error);
+      return false;
+    }
   }
 
   /**
@@ -760,23 +844,12 @@ export class AtelierHost {
    */
   private async compileV3(): Promise<void> {
     const v3 = this.v3;
-    const scenePass = this.scenePass;
-    if (!v3 || !scenePass || this.v3Compiled || this.state) return;
+    if (!v3 || this.v3Compiled || this.state) return;
     for (let waited = 0; !v3.settled && waited < 20000 && this.v3 === v3; waited += 150) {
       await new Promise(resolve => setTimeout(resolve, 150));
     }
     if (this.v3 !== v3 || !v3.settled) return;
-    this.v3Compiled = true;
-    const started = performance.now();
-    try {
-      await v3.withVisible(() => compilePass(this.engine.renderer, scenePass));
-      if (import.meta.env.DEV) {
-        console.info(`[atelier] shaders du coureur V3 compilés en ${Math.round(performance.now() - started)} ms`);
-      }
-    } catch (error) {
-      this.v3Compiled = false;
-      if (import.meta.env.DEV) console.warn('[atelier] compilation du coureur V3', error);
-    }
+    this.v3Compiled = await this.compileScene(v3);
   }
 
   set(st: AtelierState | null): void {

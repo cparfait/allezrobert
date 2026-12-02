@@ -1733,6 +1733,30 @@ export class V3Visual {
     }
   }
 
+  /**
+   * Même chose pour une action asynchrone (compilation puis image de la scène) : le groupe reste visible
+   * jusqu'à la fin, pour que ses textures soient téléversées elles aussi.
+   */
+  async withVisibleAsync<T>(run: () => Promise<T>): Promise<T> {
+    const was = this.group.visible;
+    this.group.visible = true;
+    try {
+      return await run();
+    } finally {
+      this.group.visible = was;
+    }
+  }
+
+  /**
+   * Ne garde visible que le niveau de détail courant (LOD0) : le garage n'en dessine qu'un, et compiler les
+   * deux autres — corps, tenue et vélo compris — allongeait la préparation pour des pipelines jamais utilisés.
+   * La première `update` rétablit le niveau voulu.
+   */
+  onlyCurrentLevel(): void {
+    this.bike?.levels.forEach((node, i) => { node.visible = i === 0; });
+    for (const node of this.rider?.levels ?? []) node.visible = node.name === 'LOD0';
+  }
+
   activeEquipment(): V3Equipment | undefined {
     return this.group.visible ? this.bike?.equipment : undefined;
   }
@@ -1817,6 +1841,18 @@ export class V3Visual {
       showZip(this.rider, equipment.zip, equipment.pockets, equipment.open);
       this.redraw();
     }
+  }
+
+  /**
+   * Attend que le corps, la tenue et le vélo soient arrivés (au plus `timeoutMs`) : la préparation de
+   * l'atelier s'en sert pour que la première ouverture du garage n'ait plus rien à charger.
+   */
+  async whenSettled(timeoutMs = 8000): Promise<boolean> {
+    const until = performance.now() + timeoutMs;
+    while (!this.settled && performance.now() < until) {
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    return this.settled;
   }
 
   /** Silhouette effective du coureur (choisie, sinon celle du profil). */

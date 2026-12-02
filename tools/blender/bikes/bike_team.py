@@ -39,6 +39,7 @@ SRC = arg('--bike')
 OUT = arg('--out')
 MARK = arg('--mark', 'LIMOGES By Robert')
 TEXT_SIZE = float(arg('--text-size', '0.045'))
+COVER = float(arg('--cover', '0.62'))           # part de la longueur du tube occupée par l'inscription
 COLOR = hex_rgb(arg('--color', '#d1d4d9'))     # peinture du cadre, gris clair
 RIM = (0.05, 0.05, 0.06, 1.0)                  # jantes unies, très foncées
 CARBON = (0.085, 0.085, 0.095, 1.0)             # carbone uni : cintre, potence, pédalier, sans marque
@@ -268,11 +269,11 @@ if DO_MARK:
         bpy.ops.object.convert(target='MESH')
         tobj.data.materials.append(mark_material)
 
-        # --- Taille : l'inscription ne doit pas dépasser du tube (elle fait 86 % de sa longueur sur le vélo
-        # de route, trop sur un cadre plus court).
+        # --- Taille : l'inscription reste dans la partie plane du tube. Elle en occupait 86 % : ses extrémités
+        # tombaient sur les jonctions, où le cadre se referme — les dernières lettres rentraient dans le cadre.
         pts = [tobj.matrix_world @ v.co for v in tobj.data.vertices]
         half = max(max((p - centre).dot(axis_dir) for p in pts), -min((p - centre).dot(axis_dir) for p in pts))
-        room = tube_half * 0.95
+        room = tube_half * COVER
         if half > room:
             fit = max(0.35, room / half)
             tobj.scale = (fit, fit, fit)
@@ -309,6 +310,8 @@ if DO_MARK:
             delta = (wanted - worst) + 0.0005
             tobj.location.y += -delta if sign < 0 else delta
             bpy.context.view_layer.update()  # sans ça, matrix_world reste en retard d un tour
+        if clearances and clearances[0] < 0:
+            print(f'ATTENTION {side} : {round(-clearances[0] * 1000, 1)} mm du texte restent enterrés')
         print(f'décalage {side} : y', round(tobj.location.y, 4), '| plaque y',
               round(min(p.y for p in plate), 4), '->', round(max(p.y for p in plate), 4))
         marks.append(tobj)

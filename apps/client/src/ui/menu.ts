@@ -1762,16 +1762,11 @@ export class MainMenu {
    * faux pour ouvrir l'onglet Rouler. Le clic autorise déjà le son (musique, voix du tutoriel).
    */
   onHomeRide?: () => boolean;
-  /** Garage prêt en mémoire (pièce, coureur, shaders) : jusqu'ici l'accueil n'offre pas « Rouler ». */
-  private garageReady = false;
+  /** Avancement de la préparation du garage (0–1), montré dans la page du garage. */
   private garageProgress = 0;
 
-  /** Le garage est chargé : « Rouler » remplace la barre d'attente de l'accueil. */
-  setGarageReady(): void {
-    if (this.garageReady) return;
-    this.garageReady = true;
-    if (this.tab === 'home' && this.root.querySelector('.mm-tab-home')) this.render();
-  }
+  /** Le garage a fini de se préparer : l'accueil n'attend rien, il est déjà complet. */
+  setGarageReady(): void { /* rien à faire */ }
 
   /** Avancement de la préparation du garage (0–1), affiché sur l'accueil. */
   setGarageProgress(fraction: number): void {
@@ -2445,7 +2440,7 @@ export class MainMenu {
     ])}</div>${
       s.realTime
         ? ''
-        : `<label class="field">${t('hour')} <span id="m-hourv">${this.hourLabel(s.hour)}</span><input id="m-hour" type="range" min="5" max="22" step="0.25" value="${s.hour}" /></label>`
+        : `<label class="field">${t('hour')} <span id="m-hourv">${this.hourLabel(s.hour)}</span><input id="m-hour" type="range" min="0" max="23.9833333333" step="0.0166666667" value="${s.hour}" /></label>`
     }`;
   }
 
@@ -2518,13 +2513,12 @@ export class MainMenu {
       .join('')
       .slice(0, 2)
       .toUpperCase();
-    // Accueil : rien que la vidéo, le titre et le bouton Rouler, qui ouvre le menu. Le bouton n'apparaît qu'une fois le
-    // garage chargé en mémoire (barre d'attente à sa place) : le garage et le tutoriel s'ouvrent alors sans attente.
+    // Accueil : la vidéo, le titre et le bouton Rouler, complet dès l'affichage. Le garage finit de se préparer
+    // en tâche de fond ; s'il est ouvert avant, sa page affiche « Chargement du garage… » avec la progression.
     if (this.tab === 'home') {
-      const wait = `<div class="mm-home-wait" role="status"><div class="world-wait-bar"><i></i></div><span>${S('loadingTheGarage')} <b class="mm-home-wait-pct">${this.garageProgress > 0 ? `${Math.round(this.garageProgress * 100)} %` : ''}</b></span></div>`;
       this.root.innerHTML = `<div class="mm mm-tab-home">
         <div class="mm-hero mm-hero-home"><h1>Allez <em>Robert</em> !</h1><p>${S('rideTogetherEachFrom')}</p></div>
-        ${this.garageReady ? `<button class="mm-go mm-home-go" data-tab="ride">${t('ride')}</button>` : wait}
+        <button class="mm-go mm-home-go" data-tab="ride">${t('ride')}</button>
       </div>`;
       this.bind();
       return;
@@ -4127,7 +4121,7 @@ export class MainMenu {
       ${opt(SET('pacer'), SET('pacerHelp'), this.seg('m-pacer', String(s.pacerWatts ?? 0), [['0', SET('lapOff')], ...[150, 180, 200, 220, 250, 280, 320].map((w) => [String(w), `${w} W`] as [string, string])]), true)}
       ${opt(t('season'), '', this.seg('m-season', s.season, (['spring', 'summer', 'autumn', 'winter'] as const).map((q) => [q, t(q)])), true)}
       ${opt(SET('startTime'), '', this.seg('m-realtime', s.realTime ? '1' : '0', [['1', `${SET('nowTime')} · ${this.hourLabel(nowHour())}`], ['0', SET('customTime')]]), true)}
-      ${s.realTime ? '' : opt(`${t('hour')}${val('m-hourv', this.hourLabel(s.hour))}`, '', range('m-hour', 5, 22, 0.25, s.hour))}
+      ${s.realTime ? '' : opt(`${t('hour')}${val('m-hourv', this.hourLabel(s.hour))}`, '', range('m-hour', 0, 23.9833333333, 0.0166666667, s.hour))}
       ${opt(SET('clouds'), '', range('m-clouds', 0, 1, 0.05, s.clouds))}
       ${opt(SET('rain'), SET('rainHelp'), range('m-rain', 0, 1, 0.05, s.rain))}
       ${opt(SET('fog'), '', range('m-fog', 0, 1, 0.05, s.fog))}

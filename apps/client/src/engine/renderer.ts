@@ -163,7 +163,7 @@ function withAllLevels<T>(root: THREE.Object3D, compile: () => T): T {
  * elles que la scène est vraiment dessinée. `renderer.compileAsync(scene, camera)` seul compile pour
  * l'écran, et tout est recompilé à la première image. `onProgress(fait, total)` suit les objets compilés.
  */
-export async function compilePass(renderer: THREE.WebGPURenderer, p: ReturnType<typeof pass>, onProgress?: (done: number, total: number) => void): Promise<void> {
+export async function compilePass(renderer: THREE.WebGPURenderer, p: ReturnType<typeof pass>, onProgress?: (done: number, total: number) => void, options: { allLevels?: boolean } = {}): Promise<void> {
   const target = renderer.getRenderTarget();
   const m = renderer.getMRT();
   compiling++;
@@ -173,7 +173,10 @@ export async function compilePass(renderer: THREE.WebGPURenderer, p: ReturnType<
     // Garde-fou : si une compilation ne se termine pas (shader refusé, objet qui bloque), on ne reste pas
     // indéfiniment sur « Derniers réglages » : au-delà de COMPILE_TIMEOUT_MS la sortie démarre, le reste se
     // compile au fil des images, comme avant la précompilation.
-    const done = withAllLevels(p.scene, () => withoutCulling(renderer, p.scene, () => renderer.compileAsync(p.scene, p.camera, null, onProgress ? (e) => onProgress(e.loaded, e.total) : null)));
+    const compile = () => withoutCulling(renderer, p.scene, () => renderer.compileAsync(p.scene, p.camera, null, onProgress ? (e) => onProgress(e.loaded, e.total) : null));
+    // allLevels: false — pour une scène qui ne montre qu'un niveau (le garage) : compiler les autres niveaux de
+    // détail coûtait plusieurs secondes pour des pipelines jamais utilisés.
+    const done = options.allLevels === false ? compile() : withAllLevels(p.scene, compile);
     let timer: ReturnType<typeof setTimeout> | undefined;
     const late = new Promise<void>((resolve) => {
       timer = setTimeout(() => {

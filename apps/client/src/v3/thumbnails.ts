@@ -9,6 +9,9 @@ import { attachKit, BUILT_IN_BEARDS, freeGear, showSockHeight, getV3Catalog, get
  * cadré sur la partie du corps concernée. Une prise à la fois ; gardées en mémoire et dans le cache du navigateur.
  */
 const SIZE = 160; // multiple de 32 : lignes relues sans remplissage (RGBA demi-flottants, 256 octets)
+/** Mesure des prises de vignettes : en développement, ou en production avec ?timings=1. */
+const TIMING = import.meta.env.DEV || (typeof location !== 'undefined' && new URLSearchParams(location.search).has('timings'));
+
 const CACHE = 'ar-v3-vignettes-6';
 /** Version des photos gardées sur le serveur (out/v3/studio/<version>) : à changer avec CACHE quand le rendu change. */
 const STUDIO = v3Resource('studio/v6/');
@@ -322,7 +325,25 @@ export class V3ThumbnailStudio {
     return URL.createObjectURL(blob);
   }
 
+  /** Nombre de prises et temps cumulé (mesure). */
+  private shots = 0;
+  private shotMs = 0;
+
   private async shoot(item: V3Gear, key: string): Promise<string> {
+    const startedAt = performance.now();
+    try {
+      return await this.shootNow(item, key);
+    } finally {
+      this.shots++;
+      this.shotMs += performance.now() - startedAt;
+      if (TIMING) {
+        console.info(`[studio] vignette ${this.shots} : ${Math.round(performance.now() - startedAt)} ms`
+          + ` (total ${Math.round(this.shotMs)} ms)`);
+      }
+    }
+  }
+
+  private async shootNow(item: V3Gear, key: string): Promise<string> {
     const sex = sexOfKey(key);
     const rider = await this.rider(sex);
     const gear = await loadGearItem(item, { id: item.id, color: 0 }, sex);

@@ -300,6 +300,16 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0a0e16; col
 .ob-menu.ob-preview { background: linear-gradient(90deg, transparent 35%, rgba(6, 9, 15, 0.78)); justify-items: end; padding-right: 3vw; box-sizing: border-box; }
 .ob-preview .ob-wrap { width: min(600px, 52vw); }
 .ob-preview .ob-hero { display: none; }
+/* Connexion : le coureur en 3D à gauche, la carte à droite, et le titre du jeu en grand au-dessus d'elle
+   (le tutoriel, lui, masque ce titre en mode aperçu). */
+.lg-preview .ob-hero { display: block; text-align: left; width: 100%; }
+.lg-preview .ob-hero h1 { font-size: clamp(52px, 9vh, 92px); }
+.lg-preview .ob-wrap { width: min(700px, 58vw); }
+.lg-preview .ob-stage > .card { flex: 1 1 auto; min-width: 0; }
+@media (max-width: 900px) {
+  .lg-preview .ob-wrap { width: min(560px, 92vw); }
+  .lg-preview .ob-hero { display: none; }
+}
 .ob-hero img { display: block; height: clamp(110px, 24vh, 240px); width: auto; margin: 0 auto 6px; filter: drop-shadow(0 10px 28px rgba(255, 210, 63, 0.25)); }
 .menu .ob-hero h1 { font-size: clamp(64px, 11vh, 104px); line-height: 1; text-shadow: 0 4px 24px rgba(0, 0, 0, 0.5); }
 .ob-hero .tagline { font-size: 18px; color: #c9d1db; margin: 4px 0 0; }

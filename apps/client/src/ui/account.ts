@@ -188,8 +188,11 @@ export async function showLogin(root: HTMLElement, s: Settings, done: (me: Me | 
   // Boutons des fournisseurs : aux couleurs de Google et de Discord (chartes des marques), forme des blocs.
   const btn = (id: string, label: string, cls: string, icon: string, on: boolean) => (on ? `<button type="button" class="ab-btn lg-prov ${cls}" id="${id}">${icon}${label}</button>` : '');
   const list = (items: string[]) => `<ul class="lg-list">${items.map((x) => `<li>${x}</li>`).join('')}</ul>`;
-  root.innerHTML = `<div class="menu"><div class="card panel lg-card">
-    <header class="lg-head"><h1 class="ab-title">Allez <em>Robert</em> !</h1><p class="ab-sub">${S('tagline')}</p></header>
+  // Même mise en page que l'étape Avatar du tutoriel : le coureur occupe la gauche, la carte est à droite,
+  // le titre du jeu s'affiche en grand au-dessus d'elle.
+  root.innerHTML = `<div class="menu ob-menu ob-preview lg-preview"><div class="ob-wrap">
+    <header class="ob-hero"><h1>Allez <em>Robert</em> !</h1><p class="tagline">${S('tagline')}</p></header>
+    <div class="ob-stage"><div class="card panel lg-card ob-side">
     <div class="ab-grid ab-grid-2 lg-modes">
       <div class="ab-tile is-on"><span class="ab-name">${S('withAccount')}</span><div class="lg-tile-body">${list([S('with1'), S('with2'), S('with3')])}</div></div>
       <div class="ab-tile"><span class="ab-name">${S('withoutAccount')}</span><div class="lg-tile-body">${list([S('without1'), S('without2'), S('without3')])}</div></div>
@@ -208,7 +211,7 @@ export async function showLogin(root: HTMLElement, s: Settings, done: (me: Me | 
         : `<div class="ab-tile ab-plain is-bad lg-offline" role="status"><span class="ab-state"><i></i>${S('unreachableState')}</span><p>${S('unreachable')}</p>${import.meta.env.DEV ? `<p class="lg-dev">${S('unreachableDev')}</p>` : ''}</div>`
     }
     <div class="ab-foot"><span id="l-wait" class="lg-msg" role="status"></span><div class="ab-btns"><button type="button" class="ab-btn ab-go" id="l-skip">${S('skip')}</button></div></div>
-  </div></div>`;
+    </div></div></div></div>`;
   const $ = (id: string) => root.querySelector(`#${id}`) as HTMLElement | null;
   // Application Windows : la connexion se fait dans le navigateur du PC, puis on récupère la session.
   const desktop = inDesktopApp ? startDesktopLogin(apiBase()) : null;
@@ -255,7 +258,7 @@ export async function showLogin(root: HTMLElement, s: Settings, done: (me: Me | 
   });
   $('l-skip')?.addEventListener('click', () => {
     waiting?.abort();
-    localStorage.setItem('ar.skipLogin', '1');
+    // Plus de mémorisation : la page revient à chaque lancement tant qu'aucune session n'est ouverte.
     done(null);
   });
 }
