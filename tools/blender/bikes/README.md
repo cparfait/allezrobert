@@ -192,6 +192,18 @@ roues, trois niveaux de détail — puis :
 Un vélo passe ainsi de 6,2 Mo à **1,2 Mo** (2,7 Mo sans la compression meshopt), et les 148 vélos importés
 pèsent 174 Mo au total. Sans ces deux étapes, le même import pèserait plus de 700 Mo.
 
+Contrôle après import, sur tout le dossier ou sur quelques fichiers :
+
+```powershell
+node tools/blender/check_bike_glb.mjs (Get-ChildItem apps/client/public/models/avatar/v3/bike -Filter *.glb).FullName
+```
+
+Il relit chaque GLB avec glTF-Transform (donc en décodant meshopt), vérifie que les textures se décodent
+(WebP), que les niveaux de détail et les matériaux sont là et que la géométrie existe. **Un bloc binaire mal
+recalculé ne se voit pas autrement** : la première version de `shrink_images` recalculait chaque `byteOffset`
+après le remplissage d'alignement au lieu d'avant, et les 148 vélos livrés avaient des textures illisibles et
+une géométrie lue à côté. Les tests du client ne lisent que le bloc JSON, ils ne pouvaient pas l'attraper.
+
 ## Le piège des variantes « cadre seul »
 
 Le dossier des modèles Zwift contient, pour un même vélo, **plusieurs variantes** dont certaines sont

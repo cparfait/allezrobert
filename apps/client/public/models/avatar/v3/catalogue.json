@@ -33,6 +33,54 @@
    "cdaBias": 0
   },
   {
+   "id": "pinarellodogmaf122020",
+   "name": "Dogma F12",
+   "brand": "Pinarello",
+   "type": "route",
+   "weightG": 7500,
+   "cdaBias": 0
+  },
+  {
+   "id": "colnagov3rs2020",
+   "name": "V3RS",
+   "brand": "Colnago",
+   "type": "route",
+   "weightG": 7500,
+   "cdaBias": 0
+  },
+  {
+   "id": "specializedtarmacpro",
+   "name": "Tarmac Pro",
+   "brand": "Specialized",
+   "type": "route",
+   "weightG": 7500,
+   "cdaBias": 0
+  },
+  {
+   "id": "ridleyhelium",
+   "name": "Helium",
+   "brand": "Ridley",
+   "type": "route",
+   "weightG": 7500,
+   "cdaBias": 0
+  },
+  {
+   "id": "cervelor5",
+   "name": "R5",
+   "brand": "Cervélo",
+   "type": "route",
+   "weightG": 7500,
+   "cdaBias": 0
+  },
+  {
+   "id": "gianttcradvancedsl2021",
+   "name": "TCR Advanced SL",
+   "brand": "Giant",
+   "type": "route",
+   "weightG": 7500,
+   "cdaBias": 0
+  },
+  {
    "id": "bmcroadmachine2021",
    "name": "Road Machine 2021",
    "brand": "BMC",
@@ -249,14 +297,6 @@
    "cdaBias": 0.0015
   },
   {
-   "id": "cervelor5",
-   "name": "R5 2016",
-   "brand": "Cervelo",
-   "type": "route",
-   "weightG": 6470,
-   "cdaBias": 0.0015
-  },
-  {
    "id": "cervelos3d",
    "name": "S3D 2015",
    "brand": "Cervelo",
@@ -319,14 +359,6 @@
    "type": "route",
    "weightG": 6470,
    "cdaBias": 0.0015
-  },
-  {
-   "id": "colnagov3rs2020",
-   "name": "V3RS 2020",
-   "brand": "Colnago",
-   "type": "route",
-   "weightG": 6960,
-   "cdaBias": 0
   },
   {
    "id": "cubelitening2018",
@@ -399,14 +431,6 @@
    "type": "route",
    "weightG": 6610,
    "cdaBias": 0.0015
-  },
-  {
-   "id": "gianttcradvancedsl2021",
-   "name": "TCRAdvanced SL 2021",
-   "brand": "Giant",
-   "type": "route",
-   "weightG": 7230,
-   "cdaBias": -0.001
   },
   {
    "id": "gianttcradvancedsl2023",
@@ -497,14 +521,6 @@
    "cdaBias": -0.001
   },
   {
-   "id": "pinarellodogmaf122020",
-   "name": "Dogma F 12 2020",
-   "brand": "Pinarello",
-   "type": "route",
-   "weightG": 6940,
-   "cdaBias": -0.0033
-  },
-  {
    "id": "pinarellodogmaf142021",
    "name": "Dogma F 2021",
    "brand": "Pinarello",
@@ -543,14 +559,6 @@
    "type": "route",
    "weightG": 7470,
    "cdaBias": -0.0025
-  },
-  {
-   "id": "ridleyhelium",
-   "name": "Helium 2018",
-   "brand": "Ridley",
-   "type": "route",
-   "weightG": 7020,
-   "cdaBias": 0.0015
   },
   {
    "id": "ridleynoahfast2019",
@@ -686,14 +694,6 @@
    "brand": "Specialized",
    "type": "route",
    "weightG": 6470,
-   "cdaBias": 0.0015
-  },
-  {
-   "id": "specializedtarmacpro",
-   "name": "Tarmac Pro 2019",
-   "brand": "Specialized",
-   "type": "route",
-   "weightG": 6300,
    "cdaBias": 0.0015
   },
   {

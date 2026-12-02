@@ -147,10 +147,13 @@ def shrink_images(model, binary, max_px, quality, webp=True):
         view = model['bufferViews'][index]
         start = view.get('byteOffset', 0)
         data = originals.get(index, bytes(binary[start:start + view['byteLength']]))
-        rebuilt.extend(data)
+        # Alignement AVANT les données, et offset relevé avant l'ajout : calculé après, il décalait chaque
+        # bufferView du remplissage et le bloc binaire devenait illisible (textures « format inconnu »,
+        # géométrie lue à côté).
         rebuilt.extend(bytes(-len(rebuilt) % 4))
-        view['byteOffset'] = len(rebuilt) - len(data)
+        view['byteOffset'] = len(rebuilt)
         view['byteLength'] = len(data)
+        rebuilt.extend(data)
     binary[:] = rebuilt
     after = sum(model['bufferViews'][index]['byteLength'] for index in originals)
     return {'avant': before, 'après': after}
@@ -186,12 +189,21 @@ TEAM_BIKES = [
     {'id': 'base-gravel', 'name': 'Gravel', 'brand': 'Limoges By Robert', 'type': 'gravel', 'weightG': 8300, 'cdaBias': 0},
     {'id': 'base-mtb', 'name': 'VTT', 'brand': 'Limoges By Robert', 'type': 'vtt', 'weightG': 10300, 'cdaBias': 0},
 ]
+# Les six vélos pros écrits à la main dans le catalogue d'origine : même fiche, au lieu du nom de l'étude.
+CURATED_BIKES = [
+    {'id': 'pinarellodogmaf122020', 'name': 'Dogma F12', 'brand': 'Pinarello', 'type': 'route', 'weightG': 7500, 'cdaBias': 0},
+    {'id': 'colnagov3rs2020', 'name': 'V3RS', 'brand': 'Colnago', 'type': 'route', 'weightG': 7500, 'cdaBias': 0},
+    {'id': 'specializedtarmacpro', 'name': 'Tarmac Pro', 'brand': 'Specialized', 'type': 'route', 'weightG': 7500, 'cdaBias': 0},
+    {'id': 'ridleyhelium', 'name': 'Helium', 'brand': 'Ridley', 'type': 'route', 'weightG': 7500, 'cdaBias': 0},
+    {'id': 'cervelor5', 'name': 'R5', 'brand': 'Cervélo', 'type': 'route', 'weightG': 7500, 'cdaBias': 0},
+    {'id': 'gianttcradvancedsl2021', 'name': 'TCR Advanced SL', 'brand': 'Giant', 'type': 'route', 'weightG': 7500, 'cdaBias': 0},
+]
 
 
 def build_catalogue(shipped_path, index_path, report, current_path):
-    """Écrit catalogue.json : les dix vélos déjà livrés gardent leur fiche, les autres viennent de l'étude."""
+    """Écrit catalogue.json : les vélos d'équipe et pros ont leur fiche écrite ici, les autres viennent de l'étude."""
     current = json.loads(current_path.read_text(encoding='utf-8')) if current_path.exists() else {}
-    curated = {entry['id']: entry for entry in current.get('bikes', [])}
+    override = {entry['id']: entry for entry in TEAM_BIKES + CURATED_BIKES}
     index = {}
     if index_path.exists():
         for row in json.loads(index_path.read_text(encoding='utf-8')):
@@ -203,9 +215,8 @@ def build_catalogue(shipped_path, index_path, report, current_path):
             continue
         if not (shipped_path / (family + '.glb')).exists():
             continue
-        if family in curated:
-            entries.append(curated[family])
-            continue
+        if family in override:
+            continue  # fiche écrite à la main, ajoutée en tête juste après
         row = index.get(family, {})
         kind = TYPE_MAP.get(row.get('type'), 'route')
         weight = row.get('poids_total_g') or (8200 if kind == 'chrono' else 8300 if kind == 'gravel' else 10300 if kind == 'vtt' else 7500)
@@ -219,15 +230,14 @@ def build_catalogue(shipped_path, index_path, report, current_path):
         })
     entries.sort(key=lambda row: (TYPE_ORDER.index(row['type']) if row['type'] in TYPE_ORDER else 9,
                                   row['brand'], row['name']))
-    # Les quatre vélos d'équipe ne sont pas dans le dossier d'étude (ils sont bâtis par bike_team.py) : ils
-    # reprennent leur fiche écrite ici et passent en tête, pour que le garage ouvre sur les vélos du joueur.
-    present = {row['id'] for row in entries}
-    team = [entry for entry in TEAM_BIKES if entry['id'] not in present]
-    team += [entry for key, entry in curated.items() if key not in present and key not in {t['id'] for t in team}]
-    entries = team + entries
+    # En tête : les quatre vélos d'équipe (bâtis par bike_team.py) puis les six vélos pros, avec leur fiche
+    # écrite ici — l'étude les nomme « DogmaF122020 » ou « Cervelo », le garage affiche « Dogma F12 » et
+    # « Cervélo ». Le garage ouvre donc sur les vélos du joueur.
+    head = [dict(entry) for entry in TEAM_BIKES + CURATED_BIKES if (shipped_path / (entry['id'] + '.glb')).exists()]
+    entries = head + entries
     catalogue = {'bikes': entries, 'objects': current.get('objects', []), 'wheels': current.get('wheels', [])}
     current_path.write_text(json.dumps(catalogue, indent=1, ensure_ascii=False) + '\n', encoding='utf-8')
-    print(f'catalogue : {len(entries)} vélo(s) écrits dans {current_path} ({len(team)} vélo(s) d\'équipe en tête)')
+    print(f'catalogue : {len(entries)} vélo(s) écrits dans {current_path} ({len(head)} fiches écrites à la main en tête)')
     return entries
 
 
@@ -289,6 +299,22 @@ def main():
         if not args.dry_run:
             write_glb(target, model, binary)
             payload = target.stat().st_size
+            # Contrôle : chaque texture du fichier écrit doit encore se décoder (un bloc binaire mal recalculé
+            # passait inaperçu et livrait des vélos sans textures, « format inconnu » à la lecture).
+            check, check_bin = read_glb(target)
+            broken = 0
+            for image in check.get('images', []):
+                view = check['bufferViews'][image['bufferView']]
+                start = view.get('byteOffset', 0)
+                try:
+                    with Image.open(io.BytesIO(bytes(check_bin[start:start + view['byteLength']]))) as probe:
+                        probe.size
+                except Exception:
+                    broken += 1
+            if broken:
+                print(f'  {family:40s} ÉCHEC : {broken} texture(s) illisible(s) dans le fichier écrit')
+                report.append({'family': family, 'state': 'corrupt', 'source': path.name, 'bytes': payload})
+                continue
         print(f'  {family:40s} {path.name:44s} {path.stat().st_size / 1e6:5.2f} -> {payload / 1e6:5.2f} Mo'
               f' (textures {saved["avant"] / 1e6:4.2f} -> {saved["après"] / 1e6:4.2f})')
         report.append({'family': family, 'state': 'imported', 'source': path.name, 'bytes': payload})
