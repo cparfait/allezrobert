@@ -857,7 +857,10 @@ export function createV3Garage(actions: V3GarageActions) {
       ...[...known, ...other].map(([id, label]): [string, string] => [id, label + ' (' + (counts.get(id) ?? 0) + ')'])];
     // Le type demandé peut avoir disparu (recherche, catalogue) : on retombe sur « Tous ».
     if (!options.some(([id]) => id === bikeType)) bikeType = 'all';
-    if (types.children.length !== options.length) {
+    // Les libellés portent les effectifs : on reconstruit quand ils changent (pas seulement leur nombre).
+    const signature = options.map(([id, label]) => id + '=' + label).join('|');
+    if (types.dataset.signature !== signature) {
+      types.dataset.signature = signature;
       types.replaceChildren(...options.map(([id, label]) => {
         const chip = document.createElement('button');
         chip.type = 'button';
