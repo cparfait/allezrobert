@@ -4,7 +4,7 @@ import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { BIKE_REFERENCE, DEFAULT_LOOK, DEFAULT_TRAINER, PLAIN_BIKE_FAMILY, bikeById, bikeOfLook, type AvatarLook, type BikeFamily, type TuneSlot } from '@allezrobert/shared';
 import { createAvatar, GltfRiderAvatar, type RiderAvatarLike, type RiderPose } from '../rider/gltfAvatar.ts';
-import { V3_STYLE } from '../engine/style.ts';
+import { V3_RIDERS } from '../engine/style.ts';
 import { createV3Garage } from '../v3/garage.ts';
 import { getV3Catalog, loadV3DisplayBike, readV3Equipment, V3Visual, type V3Equipment } from '../v3/visuals.ts';
 import { V3ThumbnailStudio } from '../v3/thumbnails.ts';
@@ -234,6 +234,10 @@ export class AtelierHost {
   private pipeline: THREE.RenderPipeline | null = null;
   /** Passe de scène de l'atelier : précompilée pour sa cible et son MRT. */
   private scenePass: ReturnType<typeof pass> | null = null;
+  /** Shaders du coureur V3 compilés hors écran (une fois par session). */
+  private v3Compiled = false;
+  /** Photographies de vignettes d'avance, différées après l'ouverture du garage. */
+  private prewarmTimer: ReturnType<typeof setTimeout> | undefined;
   private avatar: RiderAvatarLike | null = null;
   private readonly bikeRoot = new THREE.Group();
   private stand: THREE.Group | null = null;
@@ -314,11 +318,17 @@ export class AtelierHost {
   }
 
   private setV3(st: AtelierState): void {
-    if (!V3_STYLE || !(this.avatar instanceof GltfRiderAvatar)) return;
+    if (!V3_RIDERS || !(this.avatar instanceof GltfRiderAvatar)) return;
     if (st.v3Picker && !this.v3Panel) {
       this.v3Panel = createV3Garage({
         equipment: equipment => {
           this.v3Shown = equipment;
+          if (import.meta.env.DEV) {
+            console.info('[garage] équipement reçu', {
+              sexe: equipment.sex, corps: equipment.body, velo: equipment.bike,
+              etatAtelier: !!this.state, coureurV3: !!this.v3,
+            });
+          }
           if (!this.state) return;
           this.v3?.set(this.state.look, equipment);
           this.mountTrainer(this.state.rider ? this.v3TrainerId() : undefined);
@@ -341,7 +351,10 @@ export class AtelierHost {
     if (this.v3Panel) this.v3Panel.panel.hidden = this.v3Panel.top.hidden = !st.v3Picker;
     // Garage V3 ouvert : toutes les vignettes manquantes sont photographiées d'avance, une seule fois (gardées sur le serveur).
     if (st.v3Picker) {
-      this.studio().prewarm(this.v3?.riderSex() ?? 'male');
+      // Photographies d'avance : deux secondes après l'ouverture, pour ne pas retarder la première image du
+      // garage (les vignettes visibles se photographient de toute façon à la demande).
+      clearTimeout(this.prewarmTimer);
+      this.prewarmTimer = setTimeout(() => this.studio().prewarm(this.v3?.riderSex() ?? 'male'), 2000);
       this.studio().resume();
     }
     const v3 = this.ensureV3();
@@ -512,7 +525,7 @@ export class AtelierHost {
 
   /** Vélos du jeu (sans coureur) posés sur la lisse du mur de gauche, de profil, comme dans un vrai rack. */
   private hangBikes(): void {
-    if (V3_STYLE) {
+    if (V3_RIDERS) {
       void this.hangV3Bikes();
       this.hangWheels();
       return;
@@ -715,7 +728,7 @@ export class AtelierHost {
    */
   /** Coureur et vélo V3 du garage (style Bêta), créés une seule fois. */
   private ensureV3(): V3Visual | undefined {
-    if (!V3_STYLE || !(this.avatar instanceof GltfRiderAvatar)) return undefined;
+    if (!V3_RIDERS || !(this.avatar instanceof GltfRiderAvatar)) return undefined;
     // Vélo V3 chargé ou changé : home trainer recalé sur ses roues.
     this.v3 ??= new V3Visual(this.avatar.v3Mount(), () => { this.frames = Math.max(this.frames, 2); if (this.trainer) this.fitTrainer(); }, error => this.v3Panel?.report(error));
     return this.v3;
@@ -731,7 +744,39 @@ export class AtelierHost {
     // Bêta : coureur, vélo et tenue V3 chargés dès le lancement (sans attendre), pour qu'ils soient déjà là à la
     // première entrée au garage ; set() reprend ensuite le même coureur sans rien recharger.
     if (!this.state) this.ensureV3()?.set(look);
+    // Home trainer monté dès maintenant : construit à la première ouverture du garage, il apportait sa
+    // géométrie et ses shaders à compiler à l'écran. Il est recalé sur les roues à chaque chargement.
+    if (!this.state && V3_RIDERS) this.mountTrainer(this.v3TrainerId());
     if (this.scenePass) await compilePass(this.engine.renderer, this.scenePass, onProgress);
+    // Le coureur V3 n'existe pas encore à ce moment-là (son corps et son vélo arrivent par le réseau) : ses
+    // shaders se compilaient à la première image du garage, qui saccadait donc à l'ouverture. On les compile
+    // en fond dès qu'ils sont là, pendant que le joueur est encore au menu.
+    if (this.v3) setTimeout(() => void this.compileV3(), 400);
+  }
+
+  /**
+   * Compile hors écran le corps, la tenue, le vélo et le casque V3, une seule fois. Le groupe est montré le
+   * temps de la compilation : `compileAsync` suit le parcours de rendu et ignore un objet invisible.
+   */
+  private async compileV3(): Promise<void> {
+    const v3 = this.v3;
+    const scenePass = this.scenePass;
+    if (!v3 || !scenePass || this.v3Compiled || this.state) return;
+    for (let waited = 0; !v3.settled && waited < 20000 && this.v3 === v3; waited += 150) {
+      await new Promise(resolve => setTimeout(resolve, 150));
+    }
+    if (this.v3 !== v3 || !v3.settled) return;
+    this.v3Compiled = true;
+    const started = performance.now();
+    try {
+      await v3.withVisible(() => compilePass(this.engine.renderer, scenePass));
+      if (import.meta.env.DEV) {
+        console.info(`[atelier] shaders du coureur V3 compilés en ${Math.round(performance.now() - started)} ms`);
+      }
+    } catch (error) {
+      this.v3Compiled = false;
+      if (import.meta.env.DEV) console.warn('[atelier] compilation du coureur V3', error);
+    }
   }
 
   set(st: AtelierState | null): void {
@@ -758,8 +803,8 @@ export class AtelierHost {
     // Coureur en selle : vélo au sol (pied replié) ; sinon sur le pied d'atelier, roues décollées.
     this.bikeRoot.position.y = st.rider ? 0 : LIFT;
     if (this.stand) this.stand.visible = !st.rider;
-    this.mountTrainer(st.rider ? (V3_STYLE ? this.v3TrainerId() : st.trainer) : undefined);
-    if (!V3_STYLE) this.updateRoubaix(st);
+    this.mountTrainer(st.rider ? (V3_RIDERS ? this.v3TrainerId() : st.trainer) : undefined);
+    if (!V3_RIDERS) this.updateRoubaix(st);
     this.setV3(st);
     if (st.pose) for (let i = 0; i < st.pose.frames; i++) this.avatar.update(1 / 60, st.pose.cadence, st.pose.speed ?? 5, st.pose.pose);
     else for (let i = 0; i < 4; i++) this.avatar.update(1 / 60, 0, 0, 'coasting');
@@ -884,7 +929,7 @@ export class AtelierHost {
       else if (/^RearWheel(?:_|$)/.test(o.name) && !(o as THREE.Mesh).isMesh) v3Wheels.rear.push(o);
       else if (/^FrontWheel(?:_|$)/.test(o.name) && !(o as THREE.Mesh).isMesh) v3Wheels.front.push(o);
     });
-    if (V3_STYLE && v3Wheels.rear.length) {
+    if (V3_RIDERS && v3Wheels.rear.length) {
       wheels.rear = v3Wheels.rear;
       wheels.front = v3Wheels.front;
     }
@@ -962,7 +1007,7 @@ export class AtelierHost {
       // Recul de l'arrivée borné à la pièce (Bêta : caméra côté transmission, près du mur des établis) : sinon la caméra
       // partait derrière l'établi et le traversait.
       const room = (v: number, neg: number, pos: number) => (v < 0 ? neg / -v : v > 0 ? pos / v : Infinity);
-      const back = V3_STYLE ? Math.max(1, Math.min(1 + rest * 0.85, room(off.x, 2.5, 3.0), room(off.z, 2.4, 3.0))) : 1 + rest * 0.85;
+      const back = V3_RIDERS ? Math.max(1, Math.min(1 + rest * 0.85, room(off.x, 2.5, 3.0), room(off.z, 2.4, 3.0))) : 1 + rest * 0.85;
       off.multiplyScalar(back);
       off.y += rest * 0.55;
       this.camPos.copy(this.goalLook).add(off);

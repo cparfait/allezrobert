@@ -57,6 +57,15 @@ export const GRAPHIC_STYLE: GraphicStyle = typeof location === 'undefined' ? DEF
 /** Style jeu vidéo (low poly) actif. */
 export const LOW_POLY = GRAPHIC_STYLE === 'lowpoly';
 export const V3_STYLE = GRAPHIC_STYLE === 'v3';
+/**
+ * Coureurs Zwift (V3) dans le style Réel : refonte des personnages Réel à partir des modèles Zwift.
+ * Essai en développement : `?style=real&reelv3=1` ; une fois les assets livrés en public et recalés,
+ * cette valeur devient `GRAPHIC_STYLE === 'real'`.
+ */
+export const REAL_V3 = GRAPHIC_STYLE === 'real' && typeof location !== 'undefined'
+  && new URLSearchParams(location.search).get('reelv3') !== '0';
+/** Coureurs V3 actifs : style Bêta, ou style Réel en refonte. */
+export const V3_RIDERS = V3_STYLE || REAL_V3;
 
 /** Change le style et recharge (les matériaux du monde sont construits au chargement). */
 export function setGraphicStyle(style: GraphicStyle): void {

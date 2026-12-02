@@ -1,0 +1,204 @@
+# Peinture des vélos (bike_paint.py)
+
+Outil Blender pour **changer la peinture du cadre** d'un vélo GLB : teinte unie (couleur) ou texture
+(livery dessinée sur les UV du cadre). Utilisable sur les vélos du style Réel (modèles V3 livrés) ou
+n'importe quel vélo du dépôt.
+
+## Prérequis
+
+Blender (4.2 ou plus récent), lancé en ligne de commande :
+
+```powershell
+& "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b --factory-startup `
+    --python tools\blender\bikes\bike_paint.py -- <args>
+```
+
+## Voir les matériaux et textures d'un vélo
+
+```powershell
+# Liste les matériaux (le cadre s'appelle « PAINT » sur les vélos V3)
+blender -b --factory-startup --python tools/blender/bikes/bike_paint.py -- `
+    --bike apps/client/public/models/avatar/v3/bike/canyonaeroad2024.glb --inspect
+
+# Liste les images (textures) intégrées
+blender -b --factory-startup --python tools/blender/bikes/bike_paint.py -- `
+    --bike apps/client/public/models/avatar/v3/bike/canyonaeroad2024.glb --list-textures
+```
+
+## Appliquer une teinte unie (recoloration du cadre)
+
+```powershell
+# Cadre en gris clair, sans logos (comme le vélo de base « Limoges By Robert »)
+blender -b --factory-startup --python tools/blender/bikes/bike_paint.py -- `
+    --bike apps/client/public/models/avatar/v3/bike/canyonaeroad2024.glb `
+    --out apps/client/public/models/avatar/v3/bike/mon-velo.glb --color "#c8ccd2"
+```
+
+Options utiles :
+
+- `--material <nom>` : matériau du cadre à repeindre (défaut `PAINT`).
+- `--keep-normal` : garder la texture de normales (détail du relief) en gardant la teinte unie.
+
+## Appliquer une texture (livery / skin)
+
+```powershell
+blender -b --factory-startup --python tools/blender/bikes/bike_paint.py -- `
+    --bike apps/client/public/models/avatar/v3/bike/base.glb `
+    --out apps/client/public/models/avatar/v3/bike/base-livery.glb `
+    --texture "D:\zzCACHE_ALLEZROBERT\zones-travail\moa-livery.png"
+```
+
+La texture est appliquée sur les **UV du cadre** : pour un rendu propre, l'image doit être dessinée
+pour ce cadre (dépliage UV). Une image quelconque (photo de vélo) se répartira mal sur le cadre.
+
+## Livrer le vélo dans le jeu
+
+1. Copier le GLB produit dans `apps/client/public/models/avatar/v3/bike/<id>.glb`.
+2. Dans `apps/client/src/v3/visuals.ts`, `REAL_V3_BIKES` associe un type de vélo (`road`, `tt`, `gravel`,
+   `mtb`) à l'`<id>` du vélo (par défaut `road` = vélo de base).
+
+## Faire un vélo d'équipe complet (bike_team.py)
+
+`bike_team.py` fait en une passe ce que `bike_paint.py` fait à la main : débadger le cadre, les jantes et
+les pneus, puis poser l'inscription d'équipe sur le tube oblique. C'est le script qui produit les quatre
+vélos du style Réel.
+
+```powershell
+blender -b --factory-startup --python tools/blender/bikes/bike_team.py -- `
+    --bike apps/client/public/models/avatar/v3/bike/base.glb `
+    --out out/bikes/base-livery.glb --render out/bikes/apercu.png
+```
+
+Options : `--color "#d1d4d9"` (peinture du cadre), `--mark "LIMOGES By Robert"`, `--text-size 0.045`,
+`--no-mark`, `--render <png>`.
+
+Rien n'est écrit en dur, ce qui permet de passer n'importe quelle famille :
+
+- le **cadre** est le matériau qui couvre le plus de faces du maillage `Frame_LOD0` — il ne s'appelle
+  `PAINT` que sur certains vélos (le VTT porte `carbone|CanyonLuxMountainBike2019D`), et les emplacements du
+  cadre contiennent aussi la chaîne et le pédalier, qu'il ne faut pas repeindre en gris ;
+- le **tube oblique** est pris entre le pédalier (nœud `Crank`) et la couronne de fourche (nœud `Fork`),
+  l'inclinaison du texte suit l'axe obtenu (53° sur l'Aeroad, 41° sur le Speedmax, 44° sur l'Inflite,
+  46° sur le Lux) ;
+- le **placement latéral** est mesuré au lancer de rayon puis **vérifié point par point** : le script
+  relance un rayon depuis l'extérieur vers chaque point du texte et s'écarte jusqu'à ce qu'aucun point ne
+  soit enterré (dégagement minimal 2,8 mm). Sans cette boucle, un rayon unique sur l'axe laissait les
+  extrémités du texte s'enfoncer dans un tube plus large que l'axe (vu sur le VTT).
+
+Après export, `out/check_mark2.cjs <fichier.glb>` refait le contrôle depuis le GLB : orientation de la
+plaque, emprise, et comparaison bande par bande avec la surface du cadre.
+
+Deux défauts trouvés sur les vélos livrés, corrigés puis vérifiés avec
+`tools/blender/bikes/inspect_marks.py` (qui mesure, pour chaque face, l'orientation de la plaque et la
+part réellement posée sur le cadre) :
+
+- **la face +Y était couchée en travers du tube** : le demi-tour était fait autour de l'axe vertical
+  (`spin` sur l'euler Z) au lieu de la hauteur du texte. La plaque mesurait 0,370 m en travers pour
+  0,129 m le long du tube, et **27 points sur 27 n'avaient aucun cadre derrière** — le texte flottait à
+  côté du cadre. Le repère de la plaque est maintenant construit colonne par colonne (longueur du texte,
+  hauteur, normale) et la face +Y reprend le même repère tourné d'un demi-tour **autour de la hauteur** :
+  les deux faces mesurent 0,3775 × 0,0414 m, couchées le long du tube, et se lisent dans le même sens ;
+- **l'inscription dépassait du cadre** : elle était posée sur la corde pédalier (`Crank`) → couronne de
+  fourche (`Fork`), qui ne suit le tube oblique que sur un cadre de route. Le script relève maintenant,
+  à trois hauteurs de texte, les abscisses de cette corde qui portent vraiment du cadre et garde la plus
+  longue plage continue : le texte s'y centre et s'y ajuste.
+
+Le marquage n'est posé que sur le **vélo de route de base** (`bike/base.glb`). Sur les trois autres
+familles, la corde pédalier-couronne s'écarte trop du tube pour que l'inscription tienne dessus (26 cm de
+cadre sur le CLM, 14 cm sur le VTT, rien sur le gravel) : elles restent débrandées, sans inscription,
+plutôt que de porter un texte dans le vide (`--no-mark`).
+
+## Couleur de tous les éléments peints (bike_team.py)
+
+Le jeu teinte le matériau **exactement nommé `PAINT`** (`apps/client/src/v3/visuals.ts`, `loadBike`). Sur les
+quatre familles, le cadre, la fourche, la suspension et le cintre partagent ce matériau — mais le gravel et
+le VTT l'appelaient `carbone|Canyon…` : **ils ne changeaient donc jamais de coloris**. `bike_team.py` renomme
+désormais ce matériau en `PAINT` (et, si le modèle en possède déjà un autre du même nom — les décalques
+texturés du gravel —, il le renomme `PAINT_decal` et le peint comme le cadre, sinon Blender produirait
+`PAINT.001`, que le jeu ne teint pas).
+
+Les matières `carbone|…` encore texturées (cintre, potence, pédalier : marques Shimano/Dura-Ace, Sram) passent
+en carbone uni. Les quatre vélos de base perdent ainsi 0,7 à 2 Mo de textures et ne portent plus aucune marque.
+
+## Cintre du VTT (add_bar.py)
+
+Le VTT du catalogue V3 **n'a pas de cintre** : dans la zone du cintre (z ≥ 0,85 m, |y| ≥ 10 cm) le modèle ne
+contient que 108 faces et 34,8 cm², contre 662 cm² pour le vélo de route — et c'est déjà le cas dans l'asset
+Zwift d'origine (`D:\…\zwift-etude\v3\velos\canyonluxmountainbike2019.glb`). `add_bar.py` pose donc une barre
+plate là où sont les bouts existants : 43 cm de large (±21,6 cm), à x 0,556 / z 0,893, avec une potence vers
+le pivot, la barre et la potence en `PAINT` (donc le coloris du vélo) et des poignées noires. Une copie par
+niveau de détail (`Handlebar_LOD0/1/2`) pour que la barre suive le LOD. Le script est idempotent.
+
+```powershell
+blender -b --factory-startup --python tools/blender/bikes/add_bar.py -- `
+    --bike apps/client/public/models/avatar/v3/bike/base-mtb.glb --out out/bikes/marks/base-mtb.glb
+```
+
+Repère du compteur : le jeu repère l'écran du compteur par le nom de matière **exact** `computer_screen` ;
+`add_computer.py` ramène désormais `computer` et `computer_screen` à ces noms après un second passage (il
+produisait `computer.001`, et l'écran restait éteint).
+
+## Poser le compteur du vélo réel sur un vélo V3 (add_computer.py)
+
+Le compteur du cintre existe déjà dans les modèles du style Réel (`computer` + `computer_screen`,
+dans le maillage `cockpit`). `add_computer.py` l'extrait et le pose sur le dessus du cintre d'un vélo
+V3, écran vers le haut. C'est ce qui équipe `bike/base.glb`.
+
+```powershell
+blender -b --factory-startup --python tools/blender/bikes/add_computer.py -- `
+    --bike apps/client/public/models/avatar/v3/bike/base.glb `
+    --source apps/client/public/models/bikes/aero.glb `
+    --out out/bikes/base-computer.glb
+```
+
+Le repère ne se devine pas : les deux vélos sont en mètres et en Y vers le haut, mais **l'avant du vélo
+réel est +Z** (`axle_front` à z +0,59) et **celui du V3 est +X** (`FrontWheel` à x +0,577). Le passage de
+l'un à l'autre est un quart de tour de **+90° autour de Z**.
+
+Le **sens** se vérifie, il ne se devine pas non plus : à -90° le boîtier garde bien ses 10,7 cm dans l'axe
+du vélo, donc les dimensions ne signalent rien, mais l'avant du compteur part vers la selle et l'écran se
+lit la tête en bas. Le script suit un témoin — le sommet le plus en avant du modèle d'origine — et vérifie
+qu'il finit sur le bord avant du boîtier ; il affiche `sens CORRECT` ou `sens INVERSÉ`.
+
+Deux pièges rencontrés, notés ici pour la prochaine fois : l'importateur glTF met les objets en rotation
+**quaternion**, donc `rotation_euler` est ignoré tant qu'on n'a pas remis `rotation_mode = 'XYZ'` ; et le
+cintre du vélo V3 n'est pas dans le maillage `Frame` mais dans le noeud **`Fork`** (le cadre ne contient
+que le tube de direction, large de 4,8 cm).
+
+Deux poses, au choix :
+
+- **par défaut, en porte-à-faux** comme le vélo réel, dont le compteur va de z 0,534 à 0,64 pour un cintre
+  jusqu'à 0,67, soit 3 cm du bout. Le bord avant se place alors à `--inset` (3 cm) du point le plus avancé
+  du cintre, et un bras de support (`ComputerMount`) relie le cintre au boîtier ;
+- **`--no-mount`, posé sur le cintre** : rien n'est ajouté, et le **bord avant** du compteur vient au bout
+  du plat central (`flat_front`). Centré sur le plat il paraît trop en arrière ; au-delà du plat le cintre
+  du V3 n'existe plus. C'est la pose des quatre vélos livrés.
+
+Le dessus du cintre **n'est pas plat**, et c'est ce qui rend la pose délicate : sur l'Aeroad le centre des
+tubes monte à 0,881 sur la plage **x 0,44 → 0,52** seulement, avec un creux de 9 cm juste devant la
+potence (x 0,40 → 0,44) et plus rien au centre au-delà de 0,52 (les tubes plongent vers les cocottes).
+
+Conséquence : en porte-à-faux le compteur n'a **rien sous lui** (0 sommet du cintre dans son emprise), d'où
+le bras ; posé sans support il doit tenir dans ces 8 cm, et il déborde donc de 1,3 cm de chaque côté, ce qui
+est l'allure normale d'un compteur sur un cintre. Le script retient la plus longue plage **contiguë** au
+niveau du dessus — une version précédente prenait la moyenne des tranches hautes, ce qui déclarait « plat »
+le creux devant la potence et posait le compteur 3,3 cm au-dessus du vide.
+
+Contrôle après export : `out/check_computer.cjs <fichier.glb>` donne les dimensions et la position du
+compteur dans le repère du vélo (≈ 10,7 cm de long, 6 cm de large, 3,4 cm d'épaisseur, 3 mm au-dessus du
+cintre, de x 0,409 à 0,515).
+
+Le script est idempotent : relancé sur un vélo qui porte déjà un compteur, il le retire d'abord (sinon
+Blender renomme les matériaux de la source en `.001` et la détection échoue). Le modèle du vélo réel de gravel n'a pas de compteur : `--source` doit alors pointer un autre
+modèle (`aero.glb`, `madone.glb`, `tt.glb`).
+
+Le marquage est posé sur les **deux côtés** du tube : la face +Y reçoit un demi-tour de plus autour de sa
+normale (`spin`), sans quoi le texte se lirait à l'envers depuis l'autre côté. Chaque face est vérifiée
+séparément au lancer de rayon.
+## Notes
+
+- Les autres matériaux du vélo (carbone, chaîne, cassette, roues) ne sont pas touchés : on ne repeint
+  que le cadre.
+- Pour remplacer **tout** le vélo par un modèle récupéré sur internet : vérifier l'échelle (mètres),
+  l'axe Y vers le haut, l'avant vers +Z, et les ancres (`hand_L`, `hand_R`, `axle_front`, `axle_rear`)
+  comme les vélos du jeu, puis l'utiliser directement comme `--bike`.

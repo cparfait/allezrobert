@@ -9,7 +9,7 @@ import { crossedArmsSrc } from './waitBike.ts';
 import type { AvatarLook, CosmeticItem, RouteData, RouteSegment, WorldCatalogue } from '@allezrobert/shared';
 import type { WorldRoutes } from '../world/routeStore.ts';
 import { ROAD_FEEL, ROAD_FEEL_TEXT, clampRoadFeel, roadFeelLevel } from '@allezrobert/shared';
-import { GRAPHIC_STYLE, V3_AVAILABLE, V3_STYLE, setGraphicStyle, type GraphicStyle } from '../engine/style.ts';
+import { GRAPHIC_STYLE, V3_AVAILABLE, V3_RIDERS, setGraphicStyle, type GraphicStyle } from '../engine/style.ts';
 import { readKomRecord } from '../game/challenge.ts';
 import { zoneClimbs, type KomIndex } from './komCatalog.ts';
 import { COUNTRIES, BIKE_BRANDS, BIKE_GROUPS, BIKE_TEAMS, COSMETICS, DEFAULT_BIKE, bikeById, routesForBike, mirrorStartM, rankRouteId, lookSex, tuneItem, withSex, bottleCapacity, bikeSetupFor, jerseyLookOf, helmetLookOf, glassesLookOf, levelProgress, xpForLevel, SHOE_MARKS, equippedTuneIds, trainerOf, type BikeCollection, type BikeType, type CapLook, type CosmeticSlot } from '@allezrobert/shared';
@@ -2147,7 +2147,7 @@ export class MainMenu {
       this.onPreviewLook?.(null);
     }
     this.tab = tab;
-    if (V3_STYLE && tab === 'garage') this.garageSlot = 'jersey';
+    if (V3_RIDERS && tab === 'garage') this.garageSlot = 'jersey';
     this.render();
     // Garage resté sur l'atelier : sa pièce 3D ; sinon la photo ou le coureur du garage.
     if (tab === 'garage' && this.garageSlot === 'atelier') return this.atelier.emit();
@@ -2579,7 +2579,7 @@ export class MainMenu {
         ${this.tab === 'ride' ? `<button id="m-start" class="mm-go">${this.tourMode() ? tourGoLabel(loadTour(this.worldId)) : t('ride')}</button>` : `<button class="mm-go ghost" data-tab="ride">← ${t('ride')}</button>`}
       </footer>
     </div>`;
-    if (V3_STYLE) this.onV3Garage?.(this.root.querySelector('[data-v3-garage]'), this.root.querySelector('[data-v3-top]'));
+    if (V3_RIDERS) this.onV3Garage?.(this.root.querySelector('[data-v3-garage]'), this.root.querySelector('[data-v3-top]'));
     if (this.tab === 'devices') this.renderDevices();
     const side = this.root.querySelector('.gr-body') ?? this.root.querySelector('.mm-side');
     if (side) side.scrollTop = scroll;
@@ -3549,7 +3549,7 @@ export class MainMenu {
   // ————————————————————————————————————————————— Garage
 
   private garageHtml(): string {
-    if (!V3_STYLE && this.garageSlot === 'atelier') {
+    if (!V3_RIDERS && this.garageSlot === 'atelier') {
       const xp = loadProgress().xp;
       return this.atelier.html(this.garageHeader(levelProgress(xp), xp), this.garageNav());
     }
@@ -3571,7 +3571,7 @@ export class MainMenu {
     const reopen = `<button class="gr-reopen ab-btn" data-gr="open" ${this.grFolded ? '' : 'hidden'}>‹ ${MX('menu')}</button>`;
     // Venu d'une fiche de la page Progression : retour direct à la frise, au même endroit.
     const back = this.fromProgress ? `<button class="gr-back ab-btn" data-grback>‹ ${S('backToProgress')}</button>` : '';
-    if (V3_STYLE) return `${camera}${back}${reopen}
+    if (V3_RIDERS) return `${camera}${back}${reopen}
       <section class="mm-panel mm-side gr-panel${this.grFolded ? ' gr-folded' : ''}">
         <div class="gr-top">${this.garageHeader(lp, p.xp)}<div data-v3-top></div></div>
         <div class="gr-body" data-v3-garage></div>
@@ -5353,7 +5353,7 @@ export class MainMenu {
         if (e.type === 'pointerup' && downAt && this.garageSlot === 'atelier' && Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) < 5) {
           const slot = this.onAtelierPick?.(e.clientX, e.clientY);
           if (slot) this.atelier.focusSlot(slot);
-        } else if (e.type === 'pointerup' && downAt && V3_STYLE && Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) < 5) {
+        } else if (e.type === 'pointerup' && downAt && V3_RIDERS && Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) < 5) {
           // Style Beta : la pièce cliquée (vélo, roue, maillot, gants…) ouvre sa rubrique et pulse sur le coureur.
           if (this.grFolded && this.onV3Pick?.(e.clientX, e.clientY)) {
             this.grFolded = false;

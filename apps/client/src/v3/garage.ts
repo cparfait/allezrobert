@@ -1,4 +1,4 @@
-import { getV3Catalog, type V3Glow, type V3Part, getV3Clips, getV3Colors, getV3Gear, type V3SockHeight, readV3Equipment, V3_HAIR_COLORS, saveV3Equipment, V3_POSES, type V3Bike, type V3Body, type V3Color, type V3Equipment, type V3Gear, mountedWheel, wheelsFor, type V3Wheel, resolvedBody, riderBmi, itemFits } from './visuals.ts';
+import { getV3Catalog, type V3Glow, type V3Part, getV3Clips, getV3Colors, getV3Gear, type V3SockHeight, readV3Equipment, V3_HAIR_COLORS, saveV3Equipment, V3_POSES, type V3Bike, type V3Body, type V3Color, type V3Equipment, type V3Gear, mountedWheel, wheelsFor, type V3Wheel, resolvedBody, riderBmi, itemFits, V3_BIKE_COLORS, paintColor } from './visuals.ts';
 import { addWardrobe, createHueControl, onScreen, V3_LOCK, whenVisible } from './wardrobe.ts';
 import { bikeLevel, playerLevel, wheelLevel } from './levels.ts';
 import { V3_ICON } from './icons.ts';
@@ -7,13 +7,14 @@ import { saveV3BikeSetup, v3BikeEffect } from './physics.ts';
 import { createProfilesCard } from './profiles.ts';
 import { canManageV3, onV3AdminChange, openV3Admin, v3Shown } from './catalogAdmin.ts';
 import { v3Select } from './dropdown.ts';
-import { bikeSwatch, css } from './swatch.ts';
+import { bikeSwatch, css, type Rgb } from './swatch.ts';
 import { roadEffectHtml } from '../ui/roadEffect.ts';
 import { loadSettings } from '../ui/settings.ts';
 import { v3Resource } from '../engine/v3Access.ts';
 import { getLang, strings } from '../i18n/index.ts';
 import '../ui/blocks.css';
 import './garage.css';
+import { REAL_V3 } from '../engine/style.ts';
 
 /** Textes du garage Beta ; `{n}`, `{name}`… : valeurs remplacées à l'appel (voir `fill`). */
 const S = strings(
@@ -70,6 +71,7 @@ const S = strings(
     allTypes: 'Tous les types ({n})',
     noBrand: 'Sans marque',
     noBike: 'Aucun vélo ne correspond.',
+    loadingCatalog: 'Chargement du catalogue…',
     colourway: 'Coloris',
     colourwayN: 'Coloris {n}',
     onlyColour: 'Ce vélo est disponible dans un seul coloris, sans teinte réglable.',
@@ -137,6 +139,7 @@ const S = strings(
     allTypes: 'All types ({n})',
     noBrand: 'No brand',
     noBike: 'No bike matches.',
+    loadingCatalog: 'Loading the catalogue…',
     colourway: 'Colourway',
     colourwayN: 'Colourway {n}',
     onlyColour: 'This bike comes in one colourway, with no adjustable tint.',
@@ -296,10 +299,14 @@ export function createV3Garage(actions: V3GarageActions) {
   function apply(value: V3Equipment) {
     stopTrial();
     equipment = value;
-    saveV3Equipment(equipment);
+    // L'affichage d'abord, l'enregistrement ensuite : une persistance qui échoue ne doit pas empêcher le
+    // coureur de changer (sexe, corpulence, vélo, couleurs passent tous par ici).
     actions.equipment(equipment);
-    updateEffect();
-    profiles.sync();
+    saveV3Equipment(equipment);
+    // Effet sur la route et fiches de profil : un incident ici ne doit pas empêcher l'appelant de remettre
+    // les boutons et la liste à jour (sinon Silhouette, Corps et le choix du vélo semblaient sans effet).
+    try { updateEffect(); } catch (error) { report(error); }
+    try { profiles.sync(); } catch (error) { report(error); }
   }
   // Profils de coureur (tout l'équipement sous un nom), en tête du panneau, visibles dans chaque rubrique.
   const profiles = createProfilesCard({
@@ -776,6 +783,11 @@ export function createV3Garage(actions: V3GarageActions) {
   searchBike.setAttribute('aria-label', searchBike.placeholder);
   const list = document.createElement('div');
   list.className = 'mm-bikelist';
+  // Catalogue en cours de lecture : la liste l'annonce, au lieu de paraître vide à l'arrivée.
+  const loadingHint = document.createElement('p');
+  loadingHint.className = 'mm-hint';
+  loadingHint.textContent = S('loadingCatalog');
+  list.append(loadingHint);
   // Vélo au hasard, avec un coloris au hasard.
   const bikeDice = diceButton(S('diceBike'));
   bikeDice.onclick = () => { void randomBike().catch(report); };
@@ -856,7 +868,8 @@ export function createV3Garage(actions: V3GarageActions) {
       const side = document.createElement('span');
       side.className = 'mm-bike-side';
       if (on) side.innerHTML = '<span class="mm-bike-state">' + S('equipped') + '</span>';
-      const need = on ? 0 : bikeLevel(bike, catalogBikes);
+      // Style Réel : aucun vélo sous cadenas, le catalogue ne contient que ce qu'on livre.
+      const need = on || REAL_V3 ? 0 : bikeLevel(bike, catalogBikes);
       if (need > level) {
         row.classList.add('locked');
         side.innerHTML = '<span class="mm-bike-state v3-locked">' + V3_LOCK + ' ' + fill(S('lockState'), { need, n: need - level }) + '</span>';
@@ -928,6 +941,14 @@ export function createV3Garage(actions: V3GarageActions) {
       button.setAttribute('aria-checked', String(on));
     });
   }
+  /**
+   * Couleur d'un coloris du vélo (pastille, dégradé du réglage de teinte). En style Réel les coloris sont
+   * génériques : la couleur est celle du coloris, sans texture à interroger.
+   */
+  const swatchOf = (id: string, index: number): Promise<Rgb | undefined> => {
+    const choice = REAL_V3 ? V3_BIKE_COLORS[index] : undefined;
+    return choice?.swatch ? Promise.resolve(paintColor(choice.swatch)) : bikeSwatch(id, index);
+  };
   async function showInlineColors(id: string) {
     inlineFor = id;
     const options = (await getV3Colors(id).catch((error: unknown) => { report(error); return { colors: [] as V3Color[] }; })).colors;
@@ -951,7 +972,7 @@ export function createV3Garage(actions: V3GarageActions) {
     const dot = (index: number) => {
       const swatch = document.createElement('i');
       swatch.className = 'v3-color-dot';
-      void bikeSwatch(id, index).then(color => {
+      void swatchOf(id, index).then(color => {
         if (color) swatch.style.background = css(color);
         else swatch.classList.add('neutral');
       });
@@ -970,14 +991,14 @@ export function createV3Garage(actions: V3GarageActions) {
       button.onclick = () => {
         apply({ ...equipment, color: i, hue: undefined });
         hue.set(option);
-        void bikeSwatch(id, i).then(color => hue.paint(color));
+        void swatchOf(id, i).then(color => hue.paint(color));
         markInline();
       };
       box.append(button);
     });
     hue.set(options[equipment.color], equipment.hue);
     hue.paint(undefined);
-    if (options[equipment.color]?.hue !== undefined) void bikeSwatch(id, equipment.color).then(color => { if (equipment.bike === id) hue.paint(color); });
+    if (options[equipment.color]?.hue !== undefined) void swatchOf(id, equipment.color).then(color => { if (equipment.bike === id) hue.paint(color); });
     box.append(hue.field);
     colorRow.replaceChildren(title, box);
     markInline();
@@ -986,8 +1007,17 @@ export function createV3Garage(actions: V3GarageActions) {
    * Arrivée dans la rubrique Vélo : tout replié (marques, roues, home trainer) ; le vélo équipé est en tête (fiche),
    * les roues et le home trainer montés dans leurs intitulés.
    */
+  /** Marque dépliée du vélo portant cet identifiant (rien si le vélo n'est pas au catalogue). */
+  function openBrandOf(id: string): void {
+    const brand = catalogBikes.find(bike => bike.id === id)?.brand;
+    if (brand) openBrands.add(brand);
+  }
   function foldBikes() {
     openBrands.clear();
+    // Style Réel : dix vélos livrés seulement, toutes les marques restent dépliées ; sinon le vélo équipé
+    // est visible tout de suite (une liste de marques repliées faisait croire le garage vide).
+    if (REAL_V3) for (const bike of catalogBikes) openBrands.add(bike.brand);
+    else openBrandOf(equipment.bike);
     openWheelBrands.clear();
     searchBike.value = '';
     wheelList.hidden = true;
@@ -1020,6 +1050,7 @@ export function createV3Garage(actions: V3GarageActions) {
     void getV3Gear().then(items => { gearItems = items; updateEffect(); }).catch(() => updateEffect());
     if (!catalogBikes.some(bike => bike.id === equipment.bike) && catalogBikes[0]) choose(catalogBikes[0].id);
     showFocus();
+    openBrandOf(equipment.bike);
     fillBikes();
   }).catch(report);
   void getV3Clips().then(clips => {

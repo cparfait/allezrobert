@@ -10,10 +10,10 @@ import { World } from './world/world.ts';
 import { loadWorldSource } from './world/loader.ts';
 import type { WorldSource } from './world/types.ts';
 import { GltfRiderAvatar, createAvatar } from './rider/gltfAvatar.ts';
-import { V3_STYLE } from './engine/style.ts';
+import { REAL_V3, V3_RIDERS, V3_STYLE } from './engine/style.ts';
 import { v3Resource } from './engine/v3Access.ts';
 import { V3Visual } from './v3/visuals.ts';
-import { readV3Equipment } from './v3/visuals.ts';
+import { readV3Equipment, v3BikeFor } from './v3/visuals.ts';
 import { hiddenV3Mount, settleV3 } from './game/v3Crowd.ts';
 import { syncV3Offline } from './v3/offline.ts';
 import { readV3BikeSetup } from './v3/physics.ts';
@@ -1059,7 +1059,7 @@ async function boot(): Promise<void> {
     const k = garage.far ?? 1;
     // Choix du vélo : le vélo seul sur le pied d'atelier (sans coureur), vue d'ensemble tournante.
     if (garage.bikeOnly) {
-      const only: AtelierState = { look: { ...look, heightCm: settings.heightCm }, focus: 'overview', rider: false, yaw: garage.yaw, bareHead: false, v3Picker: V3_STYLE };
+      const only: AtelierState = { look: { ...look, heightCm: settings.heightCm }, focus: 'overview', rider: false, yaw: garage.yaw, bareHead: false, v3Picker: V3_RIDERS };
       whenAtelierReady(() => !!garage && (atelier.set(only), true));
       return;
     }
@@ -1070,7 +1070,7 @@ async function boot(): Promise<void> {
       trainer: menu.currentTrainer(),
       yaw: 0,
       bareHead,
-      v3Picker: V3_STYLE,
+      v3Picker: V3_RIDERS,
       view: { cam: [0, 0, 0], look: [v.look[0], v.look[1] - (k - 1) * 0.35, v.look[2]], fov: v.fov },
     };
     // La caméra reste dans la pièce (murs à x = −3,2 / 3,4 et z = −3 / 3,4) : elle recule moins et l'angle de champ
@@ -1079,7 +1079,18 @@ async function boot(): Promise<void> {
     const room = (val: number, neg: number, pos: number) => (val < 0 ? neg / -val : pos / val);
     const fit = Math.min(1, room(cam[0], 2.8, 3.2), room(cam[2], 2.6, 3.2));
     st.view = { cam: [cam[0] * fit, cam[1], cam[2] * fit], look: st.view!.look, fov: fit < 1 ? (2 * Math.atan(Math.tan((v.fov * Math.PI) / 360) / fit) * 180) / Math.PI : v.fov };
-    whenAtelierReady(() => !!garage && (atelier.set(st), true));
+    const opened = performance.now();
+    whenAtelierReady(() => {
+      if (!garage) return false;
+      atelier.set(st);
+      if (import.meta.env.DEV) {
+        const prepared = Math.round(performance.now() - opened);
+        requestAnimationFrame(() => {
+          console.info(`[garage] ouverture : préparation ${prepared} ms, première image ${Math.round(performance.now() - opened)} ms`);
+        });
+      }
+      return true;
+    });
   };
   menu.onV3Garage = (body, top) => atelier.setV3Container(body, top);
   menu.onV3Reveal = (id) => atelier.revealV3(id);
@@ -1171,6 +1182,12 @@ async function boot(): Promise<void> {
       const afterRide = sessionStorage.getItem(AFTER_RIDE_KEY) !== null;
       sessionStorage.removeItem(AFTER_RIDE_KEY);
       menu.show(stravaTab ?? (afterRide ? 'ride' : 'home'));
+      // Changement de style pendant le tutoriel : la page s'est rechargée, le tutoriel reprend à l'étape suivante sans
+      // repasser par l'accueil (avant le 29/11/2026, il fallait recliquer sur « Rouler » : il semblait coupé).
+      if (Onboarding.resuming()) {
+        menu.hide();
+        menu.onTutorial?.();
+      }
       // Sortie interrompue (onglet fermé, plantage) : proposée une fois le menu affiché (invité : rien n'est gardé).
       if (!settings.guest) void offerRideRecovery(defaultDraftStore(), { save: (d) => saveRecoveredRide(d), fit: (d) => downloadRecoveredFit(d) });
     };
@@ -1376,9 +1393,9 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
   const avatar = createAvatar(riderLook);
   avatar.setFootDown?.(true);
   engine.scene.add(avatar.root);
-  const v3 = V3_STYLE && avatar instanceof GltfRiderAvatar ? new V3Visual(hiddenV3Mount(avatar)) : undefined;
+  const v3 = V3_RIDERS && avatar instanceof GltfRiderAvatar ? new V3Visual(hiddenV3Mount(avatar, REAL_V3), () => {}, (error) => console.warn(error), REAL_V3) : undefined;
   if (v3) {
-    const eq = readV3Equipment();
+    const eq = REAL_V3 ? { ...readV3Equipment(), bike: v3BikeFor(ttStage ? 'tt' : (riderLook.bikeType ?? 'road')) } : readV3Equipment();
     const dressed = myLead ? { ...eq, kit: { ...eq.kit, CYCLING_JERSEY: { id: LEADER_V3_JERSEY[myLead], color: 0 } } } : eq;
     v3.set(riderLook, v3WithHeadgear(dressed, myGear, 1, { keepCap: true, bikeIndex: 0 }));
   }
@@ -3175,7 +3192,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
         engine.camera.getWorldDirection(lensFwd);
         const inView = lensFwd.dot(lensSun) > 0 && Math.abs(lensSunPos.x) < 1.3 && Math.abs(lensSunPos.y) < 1.3;
         const low = THREE.MathUtils.smoothstep(lensSun.y, -0.02, 0.04) * (1 - THREE.MathUtils.smoothstep(lensSun.y, 0.25, 0.42));
-        const rays = inView && !LOW_POLY ? low * (1 - wNow.clouds) * (1 - wNow.fog) : 0;
+        const rays = inView && !LOW_POLY ? low * (1 - wNow.clouds) * (1 - wNow.fog) * 0.35 : 0;
         engine.setLens(inView ? { x: lensSunPos.x * 0.5 + 0.5, y: 0.5 - lensSunPos.y * 0.5 } : null, rays);
       }
       // Île de Robert (mode Poly) : vent de mer plus fort près de la côte, brume du matin sur la lagune, averses
@@ -3525,7 +3542,10 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
       }
       announcer.crowd(raceCrowd(track.wrap(ride.state.distM)), ride.pose === 'standing');
     }
-    (avatar as { setComputer?(d: { speedKmh: number; watts: number; cadence: number; hr?: number; timeS?: number }): void }).setComputer?.({ speedKmh: ride.state.speedMs * 3.6, watts: ride.inputs.watts, cadence: ride.inputs.cadence, hr: ride.inputs.hr, timeS: ride.elapsedS });
+    const computer = { speedKmh: ride.state.speedMs * 3.6, watts: ride.inputs.watts, cadence: ride.inputs.cadence, hr: ride.inputs.hr, timeS: ride.elapsedS };
+    (avatar as { setComputer?(d: typeof computer): void }).setComputer?.(computer);
+    // Style Réel : le vélo V3 remplace le vélo réel, c'est donc son compteur de cintre qu'on allume.
+    v3?.setComputer(computer);
     // Vue subjective et caméra embarquée : on garde le vélo, les bras et les mains, mais pas la tête.
     // (pendant un demi-tour, la caméra sort derrière le coureur : la tête redevient visible)
     const onboard = (rig.mode === 'cockpit' || rig.mode === 'action' || rig.mode === 'gopro') && !rig.lookBack && !camTurn;
@@ -3763,7 +3783,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
   // au lieu de figer la première image du jeu.
   // Bêta : coureurs V3 (joueur et groupe) chargés et affichés avant cette compilation (v3Crowd.ts, settleV3).
   // Fantôme compris : chargé après coup, il était compilé en direct à sa première apparition (≈ 1,5 s figée après l'intro).
-  if (V3_STYLE) await settleV3([v3, ghost.v3, ...peloton.riders.map((r) => r.v3)]);
+  if (V3_RIDERS) await settleV3([v3, ghost.v3, ...peloton.riders.map((r) => r.v3)]);
   ghost.refresh();
   performance.mark('ar:départ : objets de la sortie');
   // Phare et lampadaires : gardés seulement si la nuit est là ou peut tomber dans les huit heures (heure de la sortie).

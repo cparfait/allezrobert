@@ -8,7 +8,7 @@
 import * as THREE from 'three/webgpu';
 import type { AvatarLook } from '@allezrobert/shared';
 import { isCompiling } from '../engine/renderer.ts';
-import { LOW_POLY, V3_STYLE } from '../engine/style.ts';
+import { LOW_POLY, V3_RIDERS } from '../engine/style.ts';
 import { GltfRiderAvatar } from '../rider/gltfAvatar.ts';
 import { V3Visual, readV3Equipment } from '../v3/visuals.ts';
 import { standingRider } from './riderStand.ts';
@@ -54,7 +54,7 @@ function jointsOf(root: THREE.Object3D): Map<number, THREE.Object3D> {
 let cached: { key: string; blob: Promise<Blob | null> } | undefined;
 
 function portraitBlob(o: PortraitOptions): Promise<Blob | null> {
-  const key = JSON.stringify([o.look, V3_STYLE ? readV3Equipment() : null]);
+  const key = JSON.stringify([o.look, V3_RIDERS ? readV3Equipment() : null]);
   if (cached?.key === key) return cached.blob;
   const blob = shoot(o).catch((e: unknown) => {
     console.warn('Portrait du coureur', e);
@@ -147,7 +147,7 @@ async function shoot(o: Omit<PortraitOptions, 'cancelled'>): Promise<Blob | null
   scene.add(key, rim, fill);
   const holder = new THREE.Group();
   scene.add(holder);
-  const visual = V3_STYLE ? new V3Visual({ parent: holder, level: () => 0, replace: () => undefined }, () => undefined, (e) => console.warn('Portrait V3', e)) : null;
+  const visual = V3_RIDERS ? new V3Visual({ parent: holder, level: () => 0, replace: () => undefined }, () => undefined, (e) => console.warn('Portrait V3', e)) : null;
   const target = new THREE.RenderTarget(PORTRAIT_W, PORTRAIT_H, { type: THREE.HalfFloatType, samples: 4 });
   try {
     const up = new THREE.Vector3(0, 1, 0);

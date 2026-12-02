@@ -1278,6 +1278,33 @@ export class GltfRiderAvatar implements RiderAvatarLike {
           for (const child of object.children) if (child !== slot) hide(child, rider);
         });
       },
+      // Style Réel : le vrai vélo tourne son pédalier et ses roues, aux angles du coureur V3 (mêmes phases).
+      turn: (crankRad: number, wheelRad: number) => {
+        for (const c of this.bike.crank) c.rotation.x = crankRad;
+        for (const w of this.bike.wheels) w.rotation.x = wheelRad;
+        // Pédales : elles orbitent le boîtier avec la manivelle. Sans cela, elles restent figées quand le
+        // squelette MPFB est masqué (le retour anticipé de `update` saute leur placement).
+        const t = this.t;
+        const fit = this.fit;
+        const crank = fit ? fit.crank : t.crank / this.size;
+        const bb = fit ? fit.bb : t.bb;
+        for (const s of SIDES) {
+          const as = crankRad + (s === 'L' ? 0 : Math.PI);
+          const rest = t.pedalRest[s];
+          this.pedal.set(fit ? rest.x * fit.pedalScaleX : rest.x, bb.y - Math.cos(as) * crank, bb.z - Math.sin(as) * crank);
+          const pitch = t.pedalPitch + 0.15 * Math.sin(as);
+          for (const p of this.bike.pedals[s]) {
+            if (fit) p.position.copy(this.pedal).multiplyScalar(fit.k).add(fit.off);
+            else p.position.copy(this.pedal);
+            p.quaternion.setFromAxisAngle(X_AXIS, pitch);
+          }
+        }
+      },
+      // Style Réel : positions mondes des pédales du vrai vélo (calage du coureur V3).
+      pedals: () => {
+        const at = (o: THREE.Object3D | undefined) => (o ? o.getWorldPosition(new THREE.Vector3()) : null);
+        return { L: at(this.bike.pedals.L[0]), R: at(this.bike.pedals.R[0]) };
+      },
     };
   }
   /**

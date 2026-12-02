@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { AvatarLook, FriendGhostLap, RouteTrack } from '@allezrobert/shared';
 import { createAvatar, GltfRiderAvatar, type RiderAvatarLike } from '../rider/gltfAvatar.ts';
-import { V3_STYLE } from '../engine/style.ts';
+import { REAL_V3, V3_RIDERS } from '../engine/style.ts';
 import { V3Visual } from '../v3/visuals.ts';
 import { BIKE_FRONT_M, BIKE_REAR_M, roadPose, type RoadPose } from '../world/roadHeight.ts';
 
@@ -99,8 +99,8 @@ export class Ghost {
     this.avatar = ghostAvatar(scene, look);
     // Style Beta (V3) : le fantôme porte la tenue et le vélo V3 du joueur (sinon un coureur de l'ancien style
     // traversait le groupe).
-    if (V3_STYLE && this.avatar instanceof GltfRiderAvatar) {
-      this.v3 = new V3Visual(this.avatar.v3Mount(), () => ghostify(this.avatar.root), (error) => console.warn('[V3] fantôme', error));
+    if (V3_RIDERS && this.avatar instanceof GltfRiderAvatar) {
+      this.v3 = new V3Visual(this.avatar.v3Mount(), () => ghostify(this.avatar.root), (error) => console.warn('[V3] fantôme', error), REAL_V3);
       this.v3.set(look);
     }
     this.avatar.root.visible = !!this.best && this.shown;

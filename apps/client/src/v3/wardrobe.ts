@@ -7,6 +7,7 @@ import { css, shiftHue, type Rgb } from './swatch.ts';
 import { needsPhoto } from './thumbnails.ts';
 import { v3Resource } from '../engine/v3Access.ts';
 import { strings } from '../i18n/index.ts';
+import { REAL_V3 } from '../engine/style.ts';
 
 /** Textes du vestiaire Beta ; `{n}`, `{slot}`… : valeurs remplacées à l'appel (voir `fill`). */
 const S = strings(
@@ -253,7 +254,10 @@ export function addWardrobe(head: HTMLElement, parent: HTMLElement, settings: ()
   const fits = (item: V3Gear) => itemFits(item, riderSex());
   // Tout le catalogue est montré ; les articles pas encore gagnés (progression Beta, levels.ts) portent un cadenas
   // et s'essaient sans s'équiper. Celui porté compte comme gagné.
-  const earned = (item: V3Gear) => settings().kit?.[item.type]?.id === item.id || gearLevel(item, items) <= playerLevel();
+  const earned = (item: V3Gear) => REAL_V3
+    // Style Réel : catalogue réduit à ce qu'on livre, donc rien à débloquer (les niveaux sont une mécanique
+    // du style Bêta). Sans ça, deux chaussures du même type en mettaient une sous cadenas.
+    || settings().kit?.[item.type]?.id === item.id || gearLevel(item, items) <= playerLevel();
   const slots = document.createElement('div');
   slots.className = 'gr-slots';
   const typeName = document.createElement('div');
@@ -690,7 +694,7 @@ export function addWardrobe(head: HTMLElement, parent: HTMLElement, settings: ()
     showSockHeight();
     // Maillot ouvert : corps masculin seulement (le modèle féminin n'en a pas).
     // Manches longues : coureur seulement, et pas le corps fort (le maillot à manches longues n'y existe pas).
-    zipField.hidden = type !== 'CYCLING_JERSEY' || riderSex() !== 'male' || resolvedBody(settings(), 'male') === 'big';
+    zipField.hidden = REAL_V3 || type !== 'CYCLING_JERSEY' || riderSex() !== 'male' || resolvedBody(settings(), 'male') === 'big';
     showZipChoice();
     pocketField.hidden = type !== 'CYCLING_JERSEY';
     showPocketChoice();

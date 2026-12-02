@@ -1,0 +1,259 @@
+"""Ajoute le compteur du vélo réel (Garmin du cintre) sur un vélo V3.
+
+Le compteur vient du modèle du vélo réel (`computer` + `computer_screen`, dans le maillage `cockpit`) ; il est
+posé sur le dessus du cintre du vélo V3, centré là où la surface est réellement haute, écran vers le haut.
+
+Repères : les deux vélos sont en mètres et en Y vers le haut, mais l'avant du vélo réel est +Z (axle_front à
+z +0,59) et celui du V3 est +X (FrontWheel à x +0,577). Le passage de l'un à l'autre est donc un quart de
+tour, qui devient -90° autour de Z dans Blender.
+
+Usage :
+  blender -b --factory-startup --python tools/blender/bikes/add_computer.py -- \
+      --bike <velo-v3.glb> --source <velo-reel.glb> --out <sortie.glb>
+"""
+import bpy
+import bmesh
+import math
+import re
+import sys
+from mathutils import Vector
+
+argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
+
+
+def flag(name):
+    return name in argv
+
+
+def arg(name, default=None):
+    if name in argv:
+        return argv[argv.index(name) + 1]
+    return default
+
+
+TARGET = arg('--bike')
+SOURCE = arg('--source', 'apps/client/public/models/bikes/aero.glb')
+OUT = arg('--out', TARGET)
+LIFT = float(arg('--lift', '0.003'))
+if not TARGET:
+    raise SystemExit('Il faut --bike <velo-v3.glb>.')
+
+# --- 1. Poste de pilotage du vélo V3 (en Blender : X avant, Y latéral, Z haut)
+bpy.ops.wm.read_factory_settings(use_empty=True)
+before = set(bpy.data.objects)
+bpy.ops.import_scene.gltf(filepath=TARGET)
+target_objs = [o for o in bpy.data.objects if o not in before]
+
+# Idempotence : si le vélo porte déjà un compteur (deuxième passage), on l'enlève d'abord, sinon il
+# serait ajouté une deuxième fois et les matériaux de la source arriveraient renommés en .001.
+for o in [o for o in target_objs if o.type == 'MESH']:
+    if not any(s.material and (s.material.name or '').split('.')[0] in ('computer', 'computer_screen') for s in o.material_slots):
+        continue
+    bpy.context.view_layer.objects.active = o
+    o.select_set(True)
+    bpy.ops.object.mode_set(mode='EDIT')
+    bm = bmesh.from_edit_mesh(o.data)
+    gone = {i for i, m in enumerate(o.data.materials) if m and (m.name or '').split('.')[0] in ('computer', 'computer_screen')}
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index in gone], context='FACES')
+    bmesh.update_edit_mesh(o.data)
+    bpy.ops.object.mode_set(mode='OBJECT')
+    o.select_set(False)
+    print('compteur déjà présent, retiré de', o.name, '| faces restantes', len(o.data.polygons))
+
+# Le cintre est dans le noeud Fork (le cadre ne contient que le tube de direction).
+cockpit = [o for o in target_objs if o.type == 'MESH'
+           and re.match(r'^(Fork|Frame|Handlebar|Bars?|Stem|Cockpit)', o.name)]
+pts = []
+for o in cockpit:
+    mw = o.matrix_world
+    for v in o.data.vertices:
+        pts.append(mw @ v.co)
+central = [p for p in pts if abs(p.y) < 0.04 and p.x > 0.30]
+if not central:
+    raise SystemExit('Cintre introuvable : aucun sommet haut dans l’axe.')
+
+# Le compteur se monte en porte-à-faux à l'avant du cintre, comme sur le vélo réel : son bord avant
+# s'arrête à INSET du bout du cintre (compteur z 0,534 -> 0,64 pour un cintre jusqu'à 0,67, soit 3 cm).
+# Le dessus du cintre n'étant pas plat, la hauteur se prend sur la surface réellement sous l'emprise.
+INSET = float(arg('--inset', '0.03'))
+wide = [p for p in pts if p.z > 0.85 and abs(p.y) < 0.25 and p.x > 0.30]
+if not wide:
+    raise SystemExit('Poste de pilotage introuvable : aucun sommet haut autour de l’axe.')
+bar_front = max(p.x for p in wide)
+top = max(p.z for p in central)
+# Plat du cintre : plus longue plage CONTIGUË au niveau du dessus. Indispensable pour reposer le
+# compteur sans support, le cintre du V3 plongeant de 9 cm juste devant la potence.
+STEP = 0.02
+profile = {}
+for p in central:
+    k = round(math.floor(p.x / STEP) * STEP, 2)
+    profile[k] = max(profile.get(k, -9.0), p.z)
+best, run = [], []
+for k in sorted(profile):
+    if profile[k] >= top - 0.005:
+        run.append(k)
+        continue
+    if len(run) > len(best):
+        best = run
+    run = []
+if len(run) > len(best):
+    best = run
+if not best:
+    raise SystemExit('Aucun plat sur le cintre.')
+flat_back = best[0]
+flat_front = best[-1] + STEP
+bar_x = (flat_back + flat_front) / 2
+print('cintre : avant', round(bar_front, 3), '| dessus max', round(top, 3),
+      '| plat', round(flat_back, 3), '->', round(flat_front, 3))
+
+# --- 2. Le compteur du vélo réel
+before = set(bpy.data.objects)
+bpy.ops.import_scene.gltf(filepath=SOURCE)
+source_objs = [o for o in bpy.data.objects if o not in before and o.type == 'MESH']
+def comp_mat(name):
+    """Nom de matériau sans le suffixe .001 que Blender ajoute en cas de doublon."""
+    return (name or '').split('.')[0] in ('computer', 'computer_screen')
+
+
+computer = []
+for o in source_objs:
+    if any(s.material and comp_mat(s.material.name) for s in o.material_slots):
+        computer.append(o)
+print('candidats compteur :', [o.name for o in computer])
+if not computer:
+    raise SystemExit('Aucun maillage avec les matériaux computer / computer_screen.')
+
+# --- 3. On ne garde que les faces du compteur, dans un objet à part
+bpy.ops.object.select_all(action='DESELECT')
+parts = []
+for o in computer:
+    bpy.context.view_layer.objects.active = o
+    o.select_set(True)
+    bpy.ops.object.mode_set(mode='EDIT')
+    bm = bmesh.from_edit_mesh(o.data)
+    keep = {i for i, m in enumerate(o.data.materials) if m and comp_mat(m.name)}
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index not in keep], context='FACES')
+    bmesh.update_edit_mesh(o.data)
+    bpy.ops.object.mode_set(mode='OBJECT')
+    o.select_set(False)
+    if o.data.polygons:
+        parts.append(o)
+if not parts:
+    raise SystemExit('Le compteur est vide après découpe.')
+print('maillages du compteur :', [(o.name, len(o.data.polygons)) for o in parts])
+
+# --- 4. Quart de tour (repère vélo réel -> repère V3) puis pose sur le cintre
+# L'importateur glTF met les objets en rotation quaternion : sans repasser en euler, rotation_euler est
+# ignoré. L'avant du vélo réel est +Z, ce qui devient -Y dans Blender ; c'est donc +90° autour de Z qui
+# amène cet avant sur +X, l'avant du vélo V3. Avec -90° le boîtier reste dans l'axe mais à l'envers, et
+# l'écran se lit la tête en bas.
+for o in parts:
+    o.rotation_mode = 'XYZ'
+    o.rotation_euler = (0.0, 0.0, math.radians(90))
+bpy.context.view_layer.update()
+
+# Témoin de sens : le sommet le plus en avant du modèle d'origine (glTF +Z, donc -Y dans Blender) doit
+# finir du côté +X, c'est-à-dire vers l'avant du vélo V3.
+front_local = min((v.co for o in parts for v in o.data.vertices), key=lambda c: c.y, default=None)
+if front_local is not None:
+    o0 = parts[0]
+    mw = o0.matrix_world
+    p0 = mw @ front_local
+    print('témoin avant (repère local)', [round(c, 3) for c in front_local], '-> après rotation X', round(p0.x, 3),
+          '(doit être positif)')
+
+allpts = []
+for o in parts:
+    mw = o.matrix_world
+    for v in o.data.vertices:
+        allpts.append(mw @ v.co)
+lo = Vector((min(p.x for p in allpts), min(p.y for p in allpts), min(p.z for p in allpts)))
+hi = Vector((max(p.x for p in allpts), max(p.y for p in allpts), max(p.z for p in allpts)))
+print('compteur tourné : X', round(lo.x, 3), '->', round(hi.x, 3), '| Y', round(lo.y, 3), '->', round(hi.y, 3),
+      '| Z', round(lo.z, 3), '->', round(hi.z, 3))
+
+# --- 5. Pose : centré sur le plat du cintre, posé sur la surface SOUS son emprise
+if flag('--no-mount'):
+    # Sans support, le compteur repose sur le cintre et son bord AVANT vient au bout du plat central :
+    # au milieu du plat il paraît trop en arrière, au-delà le cintre du V3 n'existe plus.
+    dx = flat_front - hi.x
+    print('pose : bord avant au bout du plat', round(flat_front, 3))
+else:
+    dx = (bar_front - INSET) - hi.x
+dy = -(lo.y + hi.y) / 2
+foot = [p for p in pts if abs(p.y) < 0.04 and lo.x + dx - 0.005 <= p.x <= hi.x + dx + 0.005]
+surface = max((p.z for p in foot), default=top)
+print('surface sous le compteur :', round(surface, 3), '|', len(foot), 'sommets du cintre dans l’emprise')
+dz = (surface + LIFT) - lo.z
+for o in parts:
+    o.location = Vector((o.location.x + dx, o.location.y + dy, o.location.z + dz))
+bpy.context.view_layer.update()
+print('décalage', [round(v, 4) for v in (dx, dy, dz)])
+
+# --- 5 bis. Bras de support : du dessus du cintre jusqu'au boîtier. Sans lui, en porte-à-faux, le
+# compteur flotte au-dessus du vide (le cintre du V3 plonge vers les cocottes à partir de x 0,52).
+mount = None
+if not flag('--no-mount'):
+    flat_front = max((p.x for p in pts if abs(p.y) < 0.04 and p.z > 0.85), default=surface)
+    arm_back = flat_front - 0.02
+    arm_front = (lo.x + hi.x) / 2 + dx + 0.01
+    if arm_front > arm_back + 0.02:
+        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0, 0, 0))
+        mount = bpy.context.active_object
+        mount.name = 'ComputerMount'
+        mount.scale = (arm_front - arm_back, 0.022, 0.007)
+        mount.location = ((arm_front + arm_back) / 2, 0.0, surface + 0.0035)
+        mount.rotation_mode = 'XYZ'
+        arm_mat = next((m for m in bpy.data.materials if (m.name or '').split('.')[0] == 'computer'), None)
+        if arm_mat:
+            mount.data.materials.append(arm_mat)
+        print('bras de support : x', round(arm_back, 3), '->', round(arm_front, 3),
+              '| z', round(surface, 3), '->', round(surface + 0.007, 3))
+
+moved = []
+for o in parts:
+    mw = o.matrix_world
+    for v in o.data.vertices:
+        moved.append(mw @ v.co)
+if front_local is not None:
+    where = (parts[0].matrix_world @ front_local).x
+    span = (min(p.x for p in moved), max(p.x for p in moved))
+    ok = abs(where - span[1]) < 0.02
+    print('témoin avant posé : X', round(where, 3), '| avant du boîtier', round(span[1], 3),
+          '| sens', 'CORRECT' if ok else 'INVERSÉ')
+print('compteur posé : X', round(min(p.x for p in moved), 3), '->', round(max(p.x for p in moved), 3),
+      '| Y', round(min(p.y for p in moved), 3), '->', round(max(p.y for p in moved), 3),
+      '| Z', round(min(p.z for p in moved), 3), '->', round(max(p.z for p in moved), 3))
+
+# --- 6. Export : tout le vélo V3 + le compteur
+bpy.ops.object.select_all(action='DESELECT')
+for o in target_objs:
+    o.select_set(True)
+    o.hide_set(False)
+for o in parts:
+    o.select_set(True)
+    o.hide_set(False)
+if mount is not None:
+    mount.select_set(True)
+for o in source_objs:
+    if o not in parts:
+        bpy.data.objects.remove(o, do_unlink=True)
+# --- Noms de matières attendus par le jeu : « computer » et « computer_screen » exactement (visuals.ts
+# repère l'écran sur ce nom). Un second passage sur le même vélo produisait computer.001, écran éteint.
+for base in ('computer', 'computer_screen'):
+    group = [m for m in bpy.data.materials if m.name.split('.')[0] == base and m.users > 0]
+    if not group:
+        continue
+    keep = group[0]
+    for other in group[1:]:
+        other.name = base + '_ancien'
+    if keep.name != base:
+        holder = bpy.data.materials.get(base)
+        if holder is not None and holder is not keep:
+            holder.name = base + '_ancien'
+        print('matière renommée', keep.name, '->', base)
+        keep.name = base
+
+bpy.ops.export_scene.gltf(filepath=OUT, use_selection=True, export_format='GLB', export_apply=False, export_yup=True)
+print('exporté:', OUT)
+print('DONE')

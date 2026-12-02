@@ -8,7 +8,7 @@ import * as THREE from 'three/webgpu';
 import type { AvatarLook, RouteTrack } from '@allezrobert/shared';
 import { steadyStateSpeed, type RiderPhysicsParams } from '@allezrobert/physics';
 import { createAvatar, GltfRiderAvatar, type RiderAvatarLike } from '../rider/gltfAvatar.ts';
-import { V3_STYLE } from '../engine/style.ts';
+import { REAL_V3, V3_RIDERS } from '../engine/style.ts';
 import { V3Visual } from '../v3/visuals.ts';
 import { BIKE_FRONT_M, BIKE_REAR_M, roadPose, type RoadPose } from '../world/roadHeight.ts';
 
@@ -41,8 +41,8 @@ export class Pacer {
   ) {
     this.avatar = createAvatar(look);
     scene.add(this.avatar.root);
-    if (V3_STYLE && this.avatar instanceof GltfRiderAvatar) {
-      this.v3 = new V3Visual(this.avatar.v3Mount(), () => undefined, (error) => console.warn('[V3] meneur', error));
+    if (V3_RIDERS && this.avatar instanceof GltfRiderAvatar) {
+      this.v3 = new V3Visual(this.avatar.v3Mount(), () => undefined, (error) => console.warn('[V3] meneur', error), REAL_V3);
       this.v3.set(look);
     }
   }

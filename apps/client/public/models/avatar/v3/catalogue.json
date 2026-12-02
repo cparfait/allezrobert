@@ -1,0 +1,86 @@
+{
+  "bikes": [
+    {
+      "id": "base",
+      "name": "Route",
+      "brand": "Limoges By Robert",
+      "type": "route",
+      "weightG": 7500,
+      "cdaBias": 0
+    },
+    {
+      "id": "base-tt",
+      "name": "Chrono",
+      "brand": "Limoges By Robert",
+      "type": "chrono",
+      "weightG": 8200,
+      "cdaBias": 0
+    },
+    {
+      "id": "base-gravel",
+      "name": "Gravel",
+      "brand": "Limoges By Robert",
+      "type": "gravel",
+      "weightG": 8300,
+      "cdaBias": 0
+    },
+    {
+      "id": "base-mtb",
+      "name": "VTT",
+      "brand": "Limoges By Robert",
+      "type": "vtt",
+      "weightG": 10300,
+      "cdaBias": 0
+    },
+    {
+      "id": "pinarellodogmaf122020",
+      "name": "Dogma F12",
+      "brand": "Pinarello",
+      "type": "route",
+      "weightG": 7500,
+      "cdaBias": 0
+    },
+    {
+      "id": "colnagov3rs2020",
+      "name": "V3RS",
+      "brand": "Colnago",
+      "type": "route",
+      "weightG": 7500,
+      "cdaBias": 0
+    },
+    {
+      "id": "specializedtarmacpro",
+      "name": "Tarmac Pro",
+      "brand": "Specialized",
+      "type": "route",
+      "weightG": 7500,
+      "cdaBias": 0
+    },
+    {
+      "id": "ridleyhelium",
+      "name": "Helium",
+      "brand": "Ridley",
+      "type": "route",
+      "weightG": 7500,
+      "cdaBias": 0
+    },
+    {
+      "id": "cervelor5",
+      "name": "R5",
+      "brand": "Cervélo",
+      "type": "route",
+      "weightG": 7500,
+      "cdaBias": 0
+    },
+    {
+      "id": "gianttcradvancedsl2021",
+      "name": "TCR Advanced SL",
+      "brand": "Giant",
+      "type": "route",
+      "weightG": 7500,
+      "cdaBias": 0
+    }
+  ],
+  "objects": [],
+  "wheels": []
+}

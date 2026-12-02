@@ -1,6 +1,6 @@
 import { V3_SWAY } from './sway.ts';
 import { lookSex, type AvatarLook } from '@allezrobert/shared';
-import { Box3, Color, Group, Matrix4, MeshStandardMaterial, MeshStandardNodeMaterial, Quaternion, type Raycaster, Sphere, SRGBColorSpace, Texture, TextureLoader, Vector3, type Bone, type Material, type Mesh, type Object3D, type SkinnedMesh } from 'three/webgpu';
+import { Box3, BufferAttribute, Color, FrontSide, Group, Matrix4, MeshStandardMaterial, MeshStandardNodeMaterial, Quaternion, type Raycaster, Sphere, SRGBColorSpace, Texture, TextureLoader, Vector3, type Bone, type Material, type Mesh, type Object3D, type SkinnedMesh } from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { RefCache } from './assetCache.ts';
@@ -10,12 +10,57 @@ import { rootNeutral, sampleV3, sampleV3At, type V3Clip } from './animation.ts';
 import { loadSettings } from '../ui/settings.ts';
 import { AERO_COAST_FULL, AERO_SPEED, AERO_SPEED_OUT, HARD_EFFORT } from '../rider/poseThresholds.ts';
 import { recoverV3Access, v3Resource } from '../engine/v3Access.ts';
+import { REAL_V3 } from '../engine/style.ts';
+import { type Rgb, shiftHue } from './swatch.ts';
 import { strings } from '../i18n/index.ts';
+import { ComputerScreen, type ComputerData } from '../rider/computerScreen.ts';
 
-const base = v3Resource('');
+const base = REAL_V3 ? '/models/avatar/v3/' : v3Resource('');
 /** Vélo de départ du style Beta. */
 export const V3_DEFAULT_BIKE = 'canyonaeroad2024';
-const defaultBike = V3_DEFAULT_BIKE;
+/** Style Réel : vélos d'équipe Limoges By Robert livrés en public, un par type de vélo du jeu (modèles V3
+ *  de vraies marques, débrandés et marqués : voir tools/blender/bikes/bike_team.py). */
+const REAL_V3_BIKES = { road: 'base', tt: 'base-tt', gravel: 'base-gravel', mtb: 'base-mtb' } as const;
+/** Vélos d'équipes pro livrés en public : modèle et marque d'origine, sans débadgeage. */
+const TEAM_V3_BIKES = [
+  'pinarellodogmaf122020', 'colnagov3rs2020', 'specializedtarmacpro',
+  'ridleyhelium', 'cervelor5', 'gianttcradvancedsl2021',
+] as const;
+const SHIPPED_V3_BIKES = new Set<string>([...Object.values(REAL_V3_BIKES), ...TEAM_V3_BIKES]);
+/**
+ * Coloris génériques des vélos du style Réel : la peinture du cadre (matériau PAINT) est teintée par le
+ * moteur, comme les pièces de tenue — aucune texture ni variante de fichier par couleur.
+ */
+export const V3_BIKE_COLORS: V3Color[] = [
+  // `hue: 0` : la teinte du coloris est réglable (curseur « couleur principale » du garage). Le gris, le blanc
+  // et le noir n'ont presque pas de saturation : le décalage ne les change pas, comme en Bêta.
+  { name: 'Gris équipe', swatch: '#d1d4d9', hue: 0 },
+  { name: 'Blanc', swatch: '#f2f2f2', hue: 0 },
+  { name: 'Noir', swatch: '#1a1a1e', hue: 0 },
+  { name: 'Rouge', swatch: '#c62828', hue: 0 },
+  { name: 'Bleu', swatch: '#1e5ba8', hue: 0 },
+  { name: 'Jaune', swatch: '#fdd800', hue: 0 },
+  { name: 'Vert', swatch: '#2e7d32', hue: 0 },
+  { name: 'Orange', swatch: '#ef6c00', hue: 0 },
+];
+
+/**
+ * Couleur d'un coloris, décalée d'une fraction de tour de teinte (curseur du garage) : c'est ce que le plugin
+ * V3 fait à la texture en Bêta ; en Réel la peinture est une teinte de matériau, donc on décale la couleur.
+ */
+export function paintColor(swatch: string, turn = 0): Rgb {
+  const plain = swatch.replace('#', '');
+  const rgb: Rgb = [parseInt(plain.slice(0, 2), 16), parseInt(plain.slice(2, 4), 16), parseInt(plain.slice(4, 6), 16)];
+  return turn ? shiftHue(rgb, turn) : rgb;
+}
+
+/** Vélo V3 (vraie marque) qui représente un type de vélo Réel. */
+export function v3BikeFor(kind: 'road' | 'tt' | 'gravel' | 'mtb'): string {
+  return REAL_V3_BIKES[kind] ?? REAL_V3_BIKES.road;
+}
+// Style Réel : le vélo par défaut est le vélo de base Limoges By Robert, sinon le coureur IA et le peloton
+// demandaient canyonaeroad2024, le Canyon encore marqué.
+const defaultBike = REAL_V3 ? REAL_V3_BIKES.road : V3_DEFAULT_BIKE;
 const axis = new Vector3(0, 0, 1);
 const wheelRotation = new Quaternion();
 const facing = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), -Math.PI / 2);
@@ -136,7 +181,12 @@ export function mountedWheel(equipment: V3Equipment, bike: V3Bike | undefined, w
   if (!equipment.wheels || !bike || equipment.wheels === bike.wheels?.id) return undefined;
   return wheelsFor(bike.type, wheels).find(wheel => wheel.id === equipment.wheels);
 }
-export type V3Color = { name: string; hue?: number };
+/**
+ * Coloris d'un article. `hue` fait tourner une teinte du modèle d'origine (catalogue Bêta, converti par le
+ * serveur) ; `swatch` est une couleur unie générique appliquée par le moteur, sur une texture neutre, ce
+ * qui permet des coloris sans générer une texture par couleur (style Réel, fichiers statiques).
+ */
+export type V3Color = { name: string; hue?: number; swatch?: string };
 export type V3GearSelection = { id: number; color: number; hue?: number };
 export type V3SockHeight = 'low' | 'mid' | 'high';
 export type V3Body = 'standard' | 'skinny' | 'big';
@@ -339,8 +389,10 @@ function openableJersey(source: MeshStandardMaterial, opening: Opening, closing:
   // Col fermé : la bordure sombre du col en V, peinte dans la texture du maillot le long du V, passe aussi à la
   // couleur du maillot ; sinon le V comblé (closableSkin) reste cerné de gris et le maillot paraît ouvert de loin.
   const v = clamp(p.y.sub(COLLAR_V.bottom).div(COLLAR_V.top - COLLAR_V.bottom), 0, 1);
-  const trim = step(abs(p.z), v.mul(COLLAR_V.half).add(COLLAR_TRIM.band)).mul(step(float(COLLAR_V.bottom - COLLAR_TRIM.below), p.y))
-    .mul(step(p.y, float(COLLAR_V.top + COLLAR_TRIM.above))).mul(step(float(0), p.x)).mul(closing.on);
+  const trim = step(abs(p.z), mix(float(COLLAR_TRIM.base), float(COLLAR_V.half), v).add(COLLAR_TRIM.band))
+    .mul(step(float(COLLAR_V.bottom - COLLAR_TRIM.below), p.y))
+    .mul(step(p.y, float(COLLAR_V.top + COLLAR_TRIM.above)))
+    .mul(step(float(COLLAR_V.back), p.x)).mul(closing.on);
   material.colorNode = mix(mix(mix(materialColor.rgb, vec3(0.07, 0.07, 0.08), zip), opening.skin, skin), closing.color, trim);
   return material;
 }
@@ -352,27 +404,56 @@ function openableJersey(source: MeshStandardMaterial, opening: Opening, closing:
  */
 const closingUniforms = () => ({ on: uniform(0), color: uniform(new Color(0.5, 0.5, 0.5)) });
 type Closing = ReturnType<typeof closingUniforms>;
-/** V du col du maillot 3 (pose de repos, mètres) : pointe à 1,43 m, bords du col à 1,50 m, ±7 cm (débord caché sous le col). */
-const COLLAR_V = { bottom: 1.43, top: 1.5, half: 0.07 };
 /**
- * Bordure sombre du col en V sur le maillot (texture d'origine), recouverte quand il est fermé : bande de 1,6 cm le long
- * du V mesuré sur le maillot (bord à ≈ 1,16 × (y − 1,44) m de l'axe, coureur comme coureuse), un peu sous la pointe et
- * jusqu'au départ de l'anneau du col.
+ * Zone du col fermé (pose de repos, mètres) : gorge et haut du sternum. Mesurée sur les corps livrés par
+ * tools/blender/bikes/inspect_jersey.py — la pièce de gorge (groupe 31) va de 1,425 à 1,571 m et mesure
+ * 5,9 cm de demi-largeur dès 1,46 m, alors que le V d'avant s'élargissait de 0 à 7 cm seulement entre 1,43
+ * et 1,50 m : deux bandes de peau restaient visibles de chaque côté du col, et le maillot paraissait ouvert.
+ * `back` : la gorge commence juste derrière le plan avant (x −0,006 m).
  */
-const COLLAR_TRIM = { band: 0.016, below: 0.012, above: 0.015 };
+const COLLAR_V = { bottom: 1.4, top: 1.5, half: 0.075, back: -0.02 };
+/**
+ * Bordure du col en V peinte dans la texture du maillot (texture d'origine), reprise à la couleur du maillot
+ * quand il est fermé : bande le long du V mesuré sur le maillot, un peu sous la pointe et jusqu'au départ de
+ * l'anneau du col. `base` : demi-largeur en bas du V — la gorge commence à 1,425 m, plus large que la pointe.
+ */
+const COLLAR_TRIM = { band: 0.02, base: 0.03, below: 0.02, above: 0.04 };
 
 /**
- * Haut du remplissage du col fermé sur la peau. Coureuse : menton plus bas (≈ 1,52 m) et cou plus fin, entièrement dans
- * le V : jusqu'à 1,50 m, tout le devant du cou prenait la couleur du maillot (col roulé). On s'arrête à 1,475 m.
+ * Haut du remplissage du col fermé, quand la hauteur du maillot n'a pas pu être mesurée (repli).
+ * La vraie valeur vient de jerseyCollarTop : le col n'est pas à la même hauteur d'un corps à l'autre, et une
+ * valeur écrite en dur laissait une bande de peau à nu sous le menton (col de la coureuse à 1,527 m,
+ * remplissage arrêté à 1,475 m ; col de l'homme à 1,533 m, remplissage à 1,50 m).
  */
-const COLLAR_SKIN_TOP = { male: COLLAR_V.top, female: 1.475 } as const;
+const COLLAR_SKIN_TOP = { male: 1.533, female: 1.527 } as const;
+
+/**
+ * Haut du col fermé : le dernier rang du maillot porté, en pose de repos. C'est la limite juste — la peau
+ * de la gorge monte plus haut (1,57 m chez l'homme, 1,55 m chez la femme), mais elle est bien plus claire
+ * que le cou (215,147,120 contre 60,34,31) et la peindre fermerait le col jusqu'au menton : 58 sommets du
+ * visage tombent dans la zone, le dessous du menton deviendrait jaune.
+ */
+function jerseyCollarTop(scene: Object3D): number | undefined {
+  let top: number | undefined;
+  scene.traverse(node => {
+    if (!/^LOD0_g0?3$/.test(node.name)) return;
+    const mesh = node as Mesh;
+    if (!mesh.isMesh || !/^CyclistKIT$/i.test(((mesh.material as Material)?.name) ?? '')) return;
+    const position = mesh.geometry.getAttribute('position');
+    if (!position) return;
+    for (let i = 0; i < position.count; i++) {
+      const y = position.getY(i);
+      if (top === undefined || y > top) top = y;
+    }
+  });
+  return top;
+}
 
 function closableSkin(source: MeshStandardMaterial, closing: Closing, top: number): MeshStandardNodeMaterial {
   const material = nodeCopy(source);
   const p = positionGeometry;
-  const t = clamp(p.y.sub(COLLAR_V.bottom).div(COLLAR_V.top - COLLAR_V.bottom), 0, 1);
-  const inside = step(abs(p.z), t.mul(COLLAR_V.half)).mul(step(float(COLLAR_V.bottom), p.y)).mul(step(p.y, float(top)))
-    .mul(step(float(0), p.x)).mul(closing.on);
+  const inside = step(abs(p.z), float(COLLAR_V.half)).mul(step(float(COLLAR_V.bottom), p.y)).mul(step(p.y, float(top)))
+    .mul(step(float(COLLAR_V.back), p.x)).mul(closing.on);
   material.colorNode = mix(materialColor.rgb, closing.color, inside);
   return material;
 }
@@ -429,7 +510,11 @@ function collarColor(rider: RiderVisual): Color | undefined {
   if (!buckets.size) return;
   const best = [...buckets.values()].reduce((x, y) => (y.n > x.n ? y : x));
   const r = best.r / best.n, g = best.g / best.n, b = best.b / best.n;
-  const color = new Color().setRGB(r / 255, g / 255, b / 255, SRGBColorSpace).multiply(mesh.material instanceof MeshStandardMaterial ? (mesh.material as MeshStandardMaterial).color : new Color(1, 1, 1));
+  // La couleur du matériau s'applique toujours : le maillot porte un MeshStandardNodeMaterial, pour
+  // lequel `instanceof MeshStandardMaterial` est faux — sans ce test de propriété, le col comblé prenait la
+  // couleur brute de la texture (blanche depuis les coloris génériques) au lieu du coloris choisi.
+  const material = mesh.material as MeshStandardMaterial | MeshStandardNodeMaterial | undefined;
+  const color = new Color().setRGB(r / 255, g / 255, b / 255, SRGBColorSpace).multiply(material?.color ?? new Color(1, 1, 1));
   collarColors.set(image, color);
   return color;
 }
@@ -537,6 +622,35 @@ function atlasSkinTone(rider: RiderVisual): Color {
   return tone;
 }
 
+/** Coloris porté par le maillot (teinte du matériau) : repli quand sa texture n'est pas encore lisible. */
+function tintedCollar(rider: RiderVisual): Color | undefined {
+  let color: Color | undefined;
+  rider.groups.find(group => group.id === 3 && /^LOD0_/.test(group.node.name))?.node.traverse(node => {
+    const mesh = node as Mesh;
+    if (color || !mesh.isMesh) return;
+    const material = mesh.material as MeshStandardMaterial;
+    if (!/^CyclistKIT$/i.test(material?.name ?? '')) return;
+    // Texture propre à l'article (maillots d'équipe) : la teinte du matériau reste blanche, elle ne dirait rien.
+    const tint = material.color;
+    if (Math.max(tint.r, tint.g, tint.b) - Math.min(tint.r, tint.g, tint.b) > 0.04 || Math.max(tint.r, tint.g, tint.b) < 0.92) {
+      color = tint.clone();
+    }
+  });
+  return color;
+}
+
+/** Essais déjà faits par coureur pour combler le col (la texture arrive en général dans la seconde). */
+const collarTries = new WeakMap<RiderVisual, number>();
+function retryCollar(rider: RiderVisual, zip: number, pockets: number): void {
+  const tries = collarTries.get(rider) ?? 0;
+  if (tries >= 6) return;
+  collarTries.set(rider, tries + 1);
+  setTimeout(() => {
+    if (collarColor(rider)) showZip(rider, zip, pockets, false);
+    else retryCollar(rider, zip, pockets);
+  }, 250 * (tries + 1));
+}
+
 /**
  * Montre le maillot à manches courtes (d'origine) ou longues et ses poches ; la texture du maillot porté s'applique
  * à toutes ces pièces.
@@ -550,7 +664,14 @@ export function showZip(rider: RiderVisual, zip = 0, pockets = 0, open = false):
   const shown = ZIP_JERSEYS[long ? 1 : 0];
   for (const { id, node } of rider.groups) if (ZIP_JERSEYS.includes(id)) node.visible = id === shown;
   // Col fermé : le V du maillot à manches courtes est comblé à la couleur du maillot (le col rond n'en a pas besoin).
-  const collar = !open && !long ? collarColor(rider) : undefined;
+  // La texture du maillot peut ne pas être encore décodée au premier passage : on reprend la teinte du matériau
+  // (style Réel : texture neutre colorisée) et on refait la passe dès que la texture est lisible.
+  const collar = !open && !long ? (collarColor(rider) ?? tintedCollar(rider)) : undefined;
+  if (!open && !long && !collar) retryCollar(rider, zip, pockets);
+  else collarTries.delete(rider);
+  if (!open && !long && !collar && import.meta.env.DEV) {
+    console.warn('[maillot] col fermé : aucune couleur de maillot mesurable, la texture n’est pas encore lisible');
+  }
   rider.closing.on.value = collar ? 1 : 0;
   if (collar) rider.closing.color.value.copy(collar);
   const pocket = pockets > 0 ? (long ? POCKETS_LONG : POCKETS_SHORT)[Math.min(pockets, 4) - 1] : undefined;
@@ -581,6 +702,15 @@ export type V3Mount = {
 const equipmentKey = 'ar.v3.equipment';
 
 export function readV3Equipment(): V3Equipment {
+  // Style Réel : la tenue de base sert de fond, et les choix faits au garage la remplacent. Les pièces
+  // qui ne sont pas livrées en public sont écartées plus loin (withRealBaseKit, wornItems).
+  if (REAL_V3) {
+    try {
+      const value = JSON.parse(localStorage.getItem(equipmentKey) ?? 'null') as V3Equipment | null;
+      if (value && typeof value.bike === 'string' && Number.isInteger(value.color)) return { ...value, kit: { ...value.kit } };
+    } catch { /* stockage indisponible */ }
+    return { bike: defaultBike, color: 0, kit: {} };
+  }
   try {
     const value = JSON.parse(localStorage.getItem(equipmentKey) ?? 'null') as V3Equipment | null;
     // Pièce jamais choisie (ou remise « d'origine ») : celle de la tenue de départ.
@@ -589,8 +719,39 @@ export function readV3Equipment(): V3Equipment {
   return { bike: defaultBike, color: 0, kit: { ...V3_DEFAULT_KIT } };
 }
 
+/** Style Réel : tenue de base (tête, cheveux, lunettes, chaussures, chaussettes, maillot) complétée selon le sexe ;
+ *  une pièce déjà choisie (casque du jour, maillot de leader) la remplace. */
+function withRealBaseKit(equipment: V3Equipment, sex: 'male' | 'female'): V3Equipment {
+  const female = sex === 'female';
+  // Tête, cheveux et barbe : ceux intégrés au corps (comme le style Bêta de base) ; les ajouter en
+  // pièces du vestiaire faisait doublon et abîmait le cou.
+  const base: NonNullable<V3Equipment['kit']> = {
+    GLASSES: { id: 1937, color: 0 },
+    CYCLING_SHOES: { id: female ? 1965 : 1987, color: 0 },
+    CYCLING_JERSEY: { id: 9001, color: 0 },
+    SOCKS: { id: 9002, color: 0 },
+    GLOVES: { id: 9000, color: 0 },
+  };
+  // Vélo gardé s'il fait partie des vélos V3 livrés (un par type) ; les profils IA pointent vers des vélos
+  // non livrés : on les ramène au vélo route livré.
+  const bike = SHIPPED_V3_BIKES.has(equipment.bike) ? equipment.bike : defaultBike;
+  // Maillot à manches courtes (groupe 3) : c'est le seul dont la cartographie place le cuissard sur la
+  // zone sombre de la texture. Le maillot manches longues (groupe 40) mappe le bassin sur la zone claire et
+  // donnerait un cuissard jaune. Le col en V du maillot court est comblé au coloris (closableSkin).
+  // Chaussettes semi-montantes (le modèle a trois hauteurs : basse 5, mi-hauteur 6, haute 7).
+  // Corps : les trois que Zwift propose sont livrés (standard, mince, fort), donc le corps suit l'IMC du
+  // joueur comme en Bêta. La coureuse n'a pas de variante « fort » : resolvedBody la ramène au standard.
+  // Hauteur de chaussettes : mi-hauteur par défaut (le kit demandé), mais le réglage du vestiaire
+  // (basse / mi-hauteur / haute) est respecté — il était forcé ici et ne faisait donc rien.
+  return { ...equipment, sex, bike, sockHeight: equipment.sockHeight ?? 'mid', kit: { ...base, ...equipment.kit } };
+}
+
 export function saveV3Equipment(equipment: V3Equipment): void {
-  localStorage.setItem(equipmentKey, JSON.stringify(equipment));
+  // Stockage indisponible (navigation privée, quota) : la tenue vaut pour la session au lieu de faire
+  // échouer l'appelant — c'était le cas avant, et une exception ici bloquait la mise à jour du coureur.
+  try {
+    localStorage.setItem(equipmentKey, JSON.stringify(equipment));
+  } catch { /* stockage indisponible */ }
 }
 
 async function get<T>(path: string): Promise<T> {
@@ -609,9 +770,14 @@ async function get<T>(path: string): Promise<T> {
 let catalog: Promise<V3Catalog> | undefined;
 let clips: Promise<V3Clip[]> | undefined;
 let gear: Promise<V3Gear[]> | undefined;
-export const getV3Catalog = () => catalog ??= get<V3Catalog>('catalogue').catch(error => { catalog = undefined; throw error; });
-export const getV3Clips = () => clips ??= get<V3Clip[]>('clips').catch(error => { clips = undefined; throw error; });
-export const getV3Gear = () => gear ??= get<V3Gear[]>('gear')
+// Style Réel : catalogue livré en public, réduit à nos objets (quatre vélos d'équipe, aucune roue) — le
+// catalogue Zwift (vêtements, casques, roues) reste au style Bêta.
+export const getV3Catalog = () => catalog ??= get<V3Catalog>(REAL_V3 ? 'catalogue.json' : 'catalogue')
+  .catch(error => { catalog = undefined; throw error; });
+export const getV3Clips = () => clips ??= get<V3Clip[]>(REAL_V3 ? 'clips.json' : 'clips').catch(error => { clips = undefined; throw error; });
+export const getV3Gear = () => gear ??= (REAL_V3
+  ? get<V3Gear[]>('base-gear.json')
+  : get<V3Gear[]>('gear')
   .then(items => {
     // Accessories.xml déclare certains articles deux fois à l'identique (43 maillots) : on garde le premier.
     const seen = new Set<string>();
@@ -630,10 +796,15 @@ export const getV3Gear = () => gear ??= get<V3Gear[]>('gear')
       return item.type === 'FACIAL_HAIR' && group ? { ...item, group, model: false } : item;
     });
   })
-  .catch(error => { gear = undefined; throw error; });
-export const getV3Colors = (id: string) => get<{ colors: V3Color[] }>('bike/' + id + '.json');
+  .catch(error => { gear = undefined; throw error; }));
+export const getV3Colors = (id: string) => REAL_V3
+  // Style Réel : pas de fichier de coloris par vélo, la peinture se teinte (V3_BIKE_COLORS).
+  ? Promise.resolve({ colors: V3_BIKE_COLORS })
+  : get<{ colors: V3Color[] }>('bike/' + id + '.json');
 
 function colorQuery(color: number, hue?: number): string {
+  // Style Réel : coloris génériques par teinte du matériau, donc une seule texture par pièce.
+  if (REAL_V3) return '';
   return '?color=' + color + (hue === undefined ? '' : '&hue=' + hue);
 }
 
@@ -1006,7 +1177,9 @@ export async function loadGearItem(item: V3Gear, selection: V3GearSelection, sex
   }
   // Barbe en modèle : sa texture est décalée par coureur (case de couleur), donc copie propre à ce coureur.
   if (item.type === 'FACIAL_HAIR' && left) materialsOf(left).forEach(ownMaps);
+  const chosen = item.colors[selection.color];
   return { item, left, right: value(parts[1]), diffuse: value(parts[2]), normal: value(parts[3]),
+    tint: chosen?.swatch ?? '#ffffff',
     incomplete: parts.some(part => part.status === 'rejected') };
 }
 
@@ -1071,11 +1244,60 @@ export function freeGear(gear: MountedGear): void {
   releaseTexture(gear.normal);
 }
 
+/**
+ * Coordonnées de texture de l'écran du compteur (le maillage n'en a pas) : projection à plat sur la face de
+ * l'écran, l'axe le plus fin du maillage étant la normale, la largeur sur le plus petit des deux autres axes
+ * et la hauteur sur le plus grand. Même règle que le vélo réel (rider/bikes.ts), d'où le même canevas.
+ */
+function screenUv(mesh: Mesh): void {
+  const geometry = mesh.geometry;
+  if (geometry.getAttribute('uv')) return;
+  geometry.computeBoundingBox();
+  const box = geometry.boundingBox;
+  const position = geometry.getAttribute('position');
+  if (!box || !position) return;
+  const size = box.getSize(new Vector3()).toArray();
+  const order = [0, 1, 2].sort((i, j) => (size[i] as number) - (size[j] as number));
+  const [, wi, hi] = order as [number, number, number];
+  const min = box.min.toArray();
+  const uv = new Float32Array(position.count * 2);
+  for (let i = 0; i < position.count; i++) {
+    const p = [position.getX(i), position.getY(i), position.getZ(i)];
+    uv[i * 2] = 1 - ((p[wi] as number) - (min[wi] as number)) / Math.max(size[wi] as number, 1e-6);
+    uv[i * 2 + 1] = ((p[hi] as number) - (min[hi] as number)) / Math.max(size[hi] as number, 1e-6);
+  }
+  geometry.setAttribute('uv', new BufferAttribute(uv, 2));
+}
+
 async function loadBike(equipment: V3Equipment) {
   const [scene, catalog] = await Promise.all([
     model(bikePath(equipment)),
     getV3Catalog().catch(() => undefined),
   ]);
+  // Coloris du cadre : la peinture est teintée, sur une copie du matériau (la scène vient du cache et le
+  // matériau est partagé entre les trois niveaux de détail du même vélo).
+  const swatch = REAL_V3 ? V3_BIKE_COLORS[equipment.color]?.swatch : undefined;
+  const paints: MeshStandardMaterial[] = [];
+  if (swatch) {
+    const [r, g, b] = paintColor(swatch, equipment.hue ?? 0);
+    const copies = new Map<Material, MeshStandardMaterial>();
+    scene.traverse(node => {
+      const mesh = node as Mesh;
+      if (!mesh.isMesh) return;
+      const wrap = (material: Material): Material => {
+        if (!/^PAINT$/i.test(material.name)) return material;
+        let copy = copies.get(material);
+        if (!copy) {
+          copy = (material as MeshStandardMaterial).clone();
+          copy.color.setRGB(r / 255, g / 255, b / 255, SRGBColorSpace);
+          copies.set(material, copy);
+          paints.push(copy);
+        }
+        return copy;
+      };
+      mesh.material = Array.isArray(mesh.material) ? mesh.material.map(wrap) : wrap(mesh.material);
+    });
+  }
   const levels = scene.children.filter(node => /^LOD[0-2]$/.test(node.name));
   const info = catalog?.bikes.find(bike => bike.id === equipment.bike);
   const wheel = mountedWheel(equipment, info, catalog?.wheels ?? []);
@@ -1089,7 +1311,15 @@ async function loadBike(equipment: V3Equipment) {
   }));
   const wheels = parts[0]?.filter(part => part.part !== 'Crank') ?? [];
   scene.position.y = wheels.length ? -Math.min(...wheels.map(part => part.bottom)) : 0;
-  return { scene, levels, parts, equipment, type: info?.type };
+  // Compteur du cintre (pièce du modèle du vélo réel) : UV à plat, prêts pour le canevas de l'écran.
+  const screens: Mesh[] = [];
+  scene.traverse(node => {
+    const mesh = node as Mesh;
+    if (!mesh.isMesh || (mesh.material as Material | undefined)?.name !== 'computer_screen') return;
+    screenUv(mesh);
+    screens.push(mesh);
+  });
+  return { scene, levels, parts, equipment, type: info?.type, screens, paint: paints };
 }
 
 /**
@@ -1179,6 +1409,8 @@ export async function loadRider(sex: 'male' | 'female', body: V3Body = 'standard
   const opening: Opening = { ...openingUniforms(), top: 1.5, bottom: sex === 'female' ? 1.37 : 1.32, width: 0.038 };
   const jerseys = new Map<MeshStandardMaterial, MeshStandardNodeMaterial>();
   const closing = closingUniforms();
+  // Col fermé jusqu'au vrai col du maillot : sans ça, la peau du cou reste apparente sous le maillage.
+  const collarTop = jerseyCollarTop(scene) ?? COLLAR_SKIN_TOP[sex];
   scene.traverse(node => {
     const match = /^os_(\d+)$/.exec(node.name);
     if (match) joints.set(Number(match[1]), node as Bone);
@@ -1204,7 +1436,7 @@ export async function loadRider(sex: 'male' | 'female', body: V3Body = 'standard
       // Peau : matériau à col fermé dessiné (voir closableSkin), un par matériau d'origine.
       const source = mesh.material as MeshStandardMaterial;
       let skin = jerseys.get(source);
-      if (!skin) jerseys.set(source, skin = closableSkin(source, closing, COLLAR_SKIN_TOP[sex]));
+      if (!skin) jerseys.set(source, skin = closableSkin(source, closing, collarTop));
       mesh.material = skin;
     }
     for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
@@ -1227,9 +1459,44 @@ export async function loadRider(sex: 'male' | 'female', body: V3Body = 'standard
     if (ankle) shoeBasis.set(ankle, ankle.getWorldQuaternion(new Quaternion()).invert().multiply(worldBasis));
   }
   const helmet = await model('helmet/' + id + '.glb').catch(() => null);
-  if (helmet) head.add(helmet);
+  if (helmet) {
+    // Monde Réel : casque de base blanc uni, sans marque (le casque livré pour l'homme est noir).
+    if (REAL_V3) whiteHelmet(helmet);
+    head.add(helmet);
+  }
   const originalMaterials = [...materials].map(material => ({ material, map: material.map, normal: material.normalMap, color: material.color.clone() }));
   return { scene, joints, rest, levels, head, helmet, groups, originalMaterials, sex, body, shoeBasis, opening, closing };
+}
+
+/**
+ * Hauteur, dans le repère local du casque, qui sépare la coque du berceau. Les deux casques livrés n'ont
+ * qu'UN matériau pour tout : la coque occupe le haut et un vide net se trouve vers -0,065 (le berceau et
+ * les sangles descendent jusqu'à -0,149, soit au niveau du cou).
+ */
+const HELMET_SHELL_Y = -0.065;
+
+/**
+ * Casque de base du monde Réel : coque blanche, berceau et sangles sombres, sans marque. Le casque livré
+ * pour l'homme porte un matériau sombre (carbone|GiroSyntheDif, baseColor 0.04), celui de la coureuse est
+ * blanc — mais tous deux n'ont qu'un seul matériau, et passer le maillage entier en blanc faisait une
+ * collerette blanche autour du cou. La couleur est donc choisie par la hauteur locale du sommet.
+ */
+function whiteHelmet(helmet: Object3D): void {
+  const shell = uniform(new Color(0xf2f2f2));
+  const frame = uniform(new Color(0x0a0a0c));
+  helmet.traverse(node => {
+    const mesh = node as Mesh;
+    if (!mesh.isMesh) return;
+    const source = mesh.material as MeshStandardMaterial | undefined;
+    const material = new MeshStandardNodeMaterial();
+    material.name = 'helmet';
+    material.roughness = 0.45;
+    material.metalness = 0;
+    material.side = source?.side ?? FrontSide;
+    // Coque au-dessus de la ligne, berceau en dessous : step(seuil, y) vaut 1 dans la coque.
+    material.colorNode = mix(frame, shell, step(float(HELMET_SHELL_Y), positionGeometry.y));
+    mesh.material = material;
+  });
 }
 
 function materialsFor(item: V3Gear): RegExp | undefined {
@@ -1268,6 +1535,12 @@ export function showHairGeometry(hair: Object3D | undefined, headgear: 'none' | 
 
 /** Maillages de la tête par origine (visage, cou, troisième pièce) : caucasienne, asiatique, africaine. */
 const HEAD_SETS: Record<number, number[]> = { 1: [1, 31, 18], 32: [32, 33, 34], 36: [36, 37, 38] };
+/**
+ * Matière de peau de chaque teint. Le corps n'a qu'une peau (matériau FLESH, celle des bras et des jambes) :
+ * choisir un teint ne changeait donc que la tête, et le cou tranchait sur des bras restés clairs. La peau du
+ * corps prend maintenant la texture du teint choisi — même disposition d'atlas, seule la carnation change.
+ */
+const TONE_MATERIAL: Record<number, string> = { 1: 'FLESH', 32: 'FLESHASIAN', 36: 'FLESHAFRICAN' };
 
 export function attachKit(rider: RiderVisual, kit: MountedGear[]): void {
   const worn = new Map(kit.map(gear => [gear.item.type, gear]));
@@ -1282,6 +1555,27 @@ export function attachKit(rider: RiderVisual, kit: MountedGear[]): void {
     showGroup(Object.values(HEAD_SETS).flat(), false);
     showGroup(set.map(id => (present.has(id) ? id : 18)), true);
   }
+  // Teint de peau : les groupes de la tête changent (ci-dessus), mais la peau du corps est une seule
+  // matière (FLESH) — on lui donne la texture du teint choisi pour que bras, jambes et cou suivent.
+  const tone = head === undefined || head === null ? undefined : TONE_MATERIAL[head];
+  if (tone && tone !== 'FLESH') {
+    const source = rider.originalMaterials.find(entry => entry.material.name === tone);
+    if (source) for (const entry of rider.originalMaterials) {
+      if (!/^FLESH$/i.test(entry.material.name)) continue;
+      entry.material.map = source.map;
+      entry.material.normalMap = source.normal;
+      entry.material.needsUpdate = true;
+    }
+  } else if (tone === 'FLESH') {
+    // Retour au teint d'origine : on rend à chaque peau sa propre texture (restoreRider l'a déjà fait, mais
+    // un teint précédent a pu la remplacer).
+    for (const entry of rider.originalMaterials) {
+      if (!/^FLESH$/i.test(entry.material.name)) continue;
+      entry.material.map = entry.map;
+      entry.material.normalMap = entry.normal;
+      entry.material.needsUpdate = true;
+    }
+  }
   if (worn.get('CYCLING_SHOES')?.left && worn.get('CYCLING_SHOES')?.right) showGroup([14, 19, 20], false);
   // Barbe choisie (« sans barbe » compris) : les barbes intégrées au visage sont masquées, sauf celle choisie.
   if (worn.has('FACIAL_HAIR')) {
@@ -1289,15 +1583,29 @@ export function attachKit(rider: RiderVisual, kit: MountedGear[]): void {
     const builtIn = worn.get('FACIAL_HAIR')?.item.group;
     if (builtIn !== undefined && builtIn !== null && BUILT_IN_BEARDS.includes(builtIn)) showGroup([builtIn], true);
   }
-  for (const { item, left, right, diffuse, normal } of kit) {
+  for (const { item, left, right, diffuse, normal, tint } of kit) {
     if (item.type === 'CYCLING_SHOES' && (!left || !right)) continue;
     const matcher = materialsFor(item);
     if (matcher && (diffuse || normal)) for (const { material } of rider.originalMaterials) {
       if (!matcher.test(material.name)) continue;
-      if (diffuse) { material.map = diffuse; material.color.set(0xffffff); }
+      // Coloris générique : la texture est neutre et la teinte vient du matériau (le col fermé, lui, se
+      // mesure sur la texture puis se multiplie par cette couleur : il suit donc le coloris).
+      if (diffuse) { material.map = diffuse; material.color.set(tint); }
       if (normal) material.normalMap = normal;
       material.needsUpdate = true;
     }
+    // Pièces à modèle (chaussures, lunettes) : la teinte va sur le matériau du modèle. Le matériau est
+    // copié — il vient du cache, partagé par tous les coureurs qui portent la pièce.
+    if (diffuse === undefined && tint !== '#ffffff') for (const root of [left, right]) root?.traverse(node => {
+      const mesh = node as Mesh;
+      if (!mesh.isMesh) return;
+      const source = mesh.material as MeshStandardMaterial;
+      if (source.userData.v3Tint === tint) return;
+      const material = source.clone();
+      material.color.set(tint);
+      material.userData.v3Tint = tint;
+      mesh.material = material;
+    });
     for (const [mesh, bone, offset, rotation] of [
       [left, item.bone, item.offset, item.rotation], [right, item.pairBone, item.pairOffset, item.pairRotation],
     ] as const) {
@@ -1347,15 +1655,47 @@ export class V3Visual {
   private distance = 0;
   private bikeRequest = 0;
   private riderRequest = 0;
+  /** Prochain instant où retenter un corps dont le chargement a échoué (évite une tempête de requêtes). */
+  private riderRetryAt = 0;
   private kitRequest = 0;
   private kitKey = '';
   private kit: MountedGear[] = [];
+  /** Article et coloris montés, par emplacement : une pièce inchangée est gardée telle quelle. */
+  private pieceKeys = new Map<string, string>();
   private ready = false;
   /** Balancement du vélo (garage) : part de danseuse et de pédalage, lissées ; pieds du coureur repérés. */
   private stance = 0;
   private pedalled = 0;
   /** Chargements en cours (vélo, coureur, tenue) : le film d'accueil attend qu'il n'y en ait plus. */
   private loading = 0;
+  /** Écran du compteur du cintre (créé à la première donnée : seuls les coureurs du joueur en ont un). */
+  private screen?: ComputerScreen;
+
+  /**
+   * Données du compteur du cintre (coureur du joueur) : au premier appel, l'écran du vélo reçoit le canevas
+   * du compteur en couleur et en émission ; ensuite il est simplement redessiné (4 fois par seconde au plus).
+   */
+  setComputer(d: ComputerData): void {
+    const screens = this.bike?.screens;
+    if (!screens?.length) return;
+    this.screen ??= new ComputerScreen();
+    // Copie du matériau par vélo : le modèle est en cache, un écran partagé afficherait les données du
+    // joueur sur les vélos de tous les autres coureurs. Le contrôle porte sur la texture, pas sur la
+    // création de l'écran : le vélo est rechargé quand la tenue ou la couleur change, et ses écrans
+    // reviennent alors au matériau d'origine (éteint).
+    for (const mesh of screens) {
+      const current = mesh.material as MeshStandardMaterial;
+      if (current.map === this.screen.texture) continue;
+      const material = current.clone();
+      material.map = this.screen.texture;
+      material.emissiveMap = this.screen.texture;
+      material.color.set(0xffffff);
+      material.emissive.set(0xffffff);
+      material.emissiveIntensity = 1;
+      mesh.material = material;
+    }
+    this.screen.set(d);
+  }
 
   /** Vélo, coureur, clips et tenue chargés (rien en attente). */
   get settled(): boolean {
@@ -1379,11 +1719,25 @@ export class V3Visual {
   }
   private feet?: { rider: RiderVisual; right: Bone; left: Bone };
 
+  /**
+   * Montre le groupe le temps d'une action (compilation hors écran des shaders) : `compileAsync` suit le
+   * parcours de rendu, il ignore un objet invisible — un coureur jamais affiché ne serait donc jamais compilé.
+   */
+  withVisible<T>(run: () => T): T {
+    const was = this.group.visible;
+    this.group.visible = true;
+    try {
+      return run();
+    } finally {
+      this.group.visible = was;
+    }
+  }
+
   activeEquipment(): V3Equipment | undefined {
     return this.group.visible ? this.bike?.equipment : undefined;
   }
 
-  constructor(private readonly mount: V3Mount, private readonly redraw = () => {}, private readonly report = (error: unknown) => console.warn(error)) {
+  constructor(private readonly mount: V3Mount, private readonly redraw = () => {}, private readonly report = (error: unknown) => console.warn(error), private readonly riderOnly = false) {
     this.group.rotation.y = -Math.PI / 2;
     // Masqué jusqu'à la première mise à jour complète (`update`) : un modèle tout juste chargé est en pose de repos.
     this.group.visible = false;
@@ -1391,25 +1745,49 @@ export class V3Visual {
     void getV3Clips().then(clips => { this.clips = clips; this.ready = true; this.redraw(); }).catch(this.report);
   }
 
+  /**
+   * Teinte seule (curseur « couleur principale » du garage) : la peinture du vélo est re-teintée en place, sans
+   * recharger son modèle — c'est le matériau PAINT copié au chargement qui porte la couleur.
+   */
+  private repaint(): void {
+    const bike = this.bike;
+    const choice = REAL_V3 ? V3_BIKE_COLORS[this.equipment?.color ?? 0] : undefined;
+    if (!bike?.paint.length || !choice?.swatch) return;
+    const [r, g, b] = paintColor(choice.swatch, this.equipment?.hue ?? 0);
+    for (const material of bike.paint) material.color.setRGB(r / 255, g / 255, b / 255, SRGBColorSpace);
+    this.redraw();
+  }
+
   set(look: AvatarLook, equipment = readV3Equipment()): void {
+    // Style Réel : tenue de base (tête, cheveux, lunettes, chaussures, chaussettes, maillot) injectée.
+    if (REAL_V3) equipment = withRealBaseKit(equipment, equipment.sex ?? lookSex(look));
     const previous = this.equipment;
     this.equipment = equipment;
-    if (equipment.bike !== previous?.bike || equipment.color !== previous.color || equipment.hue !== previous.hue || equipment.wheels !== previous.wheels) {
+    const sameModel = equipment.bike === previous?.bike && equipment.color === previous.color
+      && equipment.wheels === previous.wheels;
+    if (sameModel && equipment.hue !== previous?.hue) {
+      // Curseur de teinte : seule la peinture change, le vélo n'est pas rechargé.
+      this.repaint();
+    }
+    if (!sameModel) {
       const request = ++this.bikeRequest;
       this.startLoading();
       void loadBike(equipment).then(bike => {
         if (request !== this.bikeRequest) { free(bike.scene); return; }
         if (this.bike) free(this.bike.scene);
         this.bike = bike;
+        // Réel en refonte : le vélo V3 ne sert que de repère de positionnement (roues, pédalier) ; on garde le vrai vélo.
+        bike.scene.visible = true;
         this.group.add(bike.scene);
         this.redraw();
       }).catch(error => { if (request === this.bikeRequest) this.report(error); }).finally(() => { this.loading--; });
     }
     const sex = equipment.sex ?? lookSex(look);
     const body = resolvedBody(equipment, sex);
-    if (sex !== this.sex || body !== this.body) {
+    if ((sex !== this.sex || body !== this.body) && performance.now() >= this.riderRetryAt) {
       this.sex = sex;
       this.body = body;
+      if (import.meta.env.DEV) console.info('[V3] chargement du corps', sex, body);
       const request = ++this.riderRequest;
       this.startLoading();
       void loadRider(sex, body).then(rider => {
@@ -1423,7 +1801,15 @@ export class V3Visual {
         this.group.add(rider.scene);
         this.applyKit();
         this.redraw();
-      }).catch(error => { if (request === this.riderRequest) this.report(error); }).finally(() => { this.loading--; });
+      }).catch(error => {
+        if (request !== this.riderRequest) return;
+        // Échec du chargement : on oublie la silhouette demandée. Sinon `set` la croirait déjà chargée et ne
+        // réessaierait plus jamais — changer de sexe restait alors sans effet jusqu'au rechargement de la page.
+        this.sex = undefined;
+        this.body = undefined;
+        this.riderRetryAt = performance.now() + 3000;
+        this.report(error);
+      }).finally(() => { this.loading--; });
     }
     if (this.rider?.sex === sex && this.rider.body === body) {
       this.applyKit();
@@ -1449,6 +1835,7 @@ export class V3Visual {
   private clearKit(rider: RiderVisual): void {
     ++this.kitRequest;
     this.kitKey = '';
+    this.pieceKeys.clear();
     if (this.kit.length) restoreRider(rider);
     this.kit.forEach(freeGear);
     this.kit = [];
@@ -1472,13 +1859,30 @@ export class V3Visual {
     const loaded = getV3Gear().then(items => {
       const kept = wornItems(items, kit, this.sex);
       kept.bare.forEach(type => bare.add(type));
-      return Promise.all(kept.worn.map(({ item, selection }) => loadGearItem(item, selection, this.sex)));
+      // Pièce portée, inchangée (même article, même coloris) : gardée telle quelle. Changer de maillot
+      // rechargeait sinon chaussettes, chaussures, gants, lunettes et casque — plusieurs secondes pour rien.
+      const wearing = new Map(this.kit.map(gear => [gear.item.type, gear]));
+      const keys = new Map<string, string>();
+      return Promise.all(kept.worn.map(({ item, selection }) => {
+        const key = item.id + ':' + (selection.color ?? 0);
+        keys.set(item.type, key);
+        const same = wearing.get(item.type);
+        return same && this.pieceKeys.get(item.type) === key ? same : loadGearItem(item, selection, this.sex);
+      })).then(next => ({ next, keys }));
     });
-    void loaded.then(next => {
-      if (request !== this.kitRequest) { next.forEach(freeGear); return; }
+    void loaded.then(({ next, keys }) => {
+      if (request !== this.kitRequest) {
+        // Demande dépassée : seules les pièces venues d'être chargées sont libérées (celles reprises au
+        // coureur lui appartiennent encore).
+        next.forEach(gear => { if (!this.kit.includes(gear)) freeGear(gear); });
+        return;
+      }
       restoreRider(rider);
-      this.kit.forEach(freeGear);
+      // Seules les pièces remplacées sont libérées.
+      const worn = new Set(next);
+      for (const gear of this.kit) if (!worn.has(gear)) freeGear(gear);
       this.kit = next;
+      this.pieceKeys = keys;
       attachKit(rider, next);
       showSockHeight(rider, sockHeight);
       showZip(rider, this.equipment?.zip, this.equipment?.pockets, this.equipment?.open);
@@ -1734,7 +2138,7 @@ export class V3Visual {
     const showRider = this.ready && !!rider && options.rider !== false;
     // Vélo ou coureur V3 pas encore chargé : rien plutôt que le coureur et le vélo du jeu (mode Réel) en attendant.
     if (!bike || (options.rider !== false && !showRider)) {
-      this.mount.replace(true, true);
+      this.mount.replace(!this.riderOnly, true);
       this.group.visible = false;
       this.posedOk = false;
       return;
@@ -1801,6 +2205,8 @@ export class V3Visual {
   }
 
   dispose(): void {
+    this.screen?.texture.dispose();
+    this.screen = undefined;
     ++this.bikeRequest;
     ++this.riderRequest;
     this.mount.replace(false, false);
