@@ -32,7 +32,7 @@ export const WORLD_LIST: Array<{ id: string; name: { fr: string; en: string }; h
   { id: 'grand-nord', name: { fr: 'Le Grand Nord robertien', en: 'Robert’s Far North' }, hint: { fr: 'Monde imaginaire : fjords, toundra et aurores', en: 'Imaginary world: fjords, tundra and northern lights' } },
   { id: 'desert-rouge', name: { fr: 'Le Désert rouge', en: 'The Red Desert' }, hint: { fr: 'Monde imaginaire : canyons, mesas et oasis', en: 'Imaginary world: canyons, mesas and oases' } },
   { id: 'rizieres', name: { fr: 'Les Rizières et la jungle', en: 'Rice Terraces and Jungle' }, hint: { fr: 'Monde imaginaire : terrasses, jungle et temples', en: 'Imaginary world: terraces, jungle and temples' } },
-  { id: 'val-des-lanternes', name: { fr: 'Le Val des Lanternes', en: 'Lantern Valley' }, hint: { fr: 'Village, col et vélodrome', en: 'Village, mountain pass and velodrome' } },
+  { id: 'val-des-lanternes', name: { fr: 'Le Val des Lanternes', en: 'Lantern Valley' }, hint: { fr: 'Vallée alpine, col et vélodrome', en: 'Alpine valley, pass and velodrome' } },
   { id: 'longchamp', name: { fr: 'Longchamp', en: 'Longchamp' }, hint: { fr: 'L’anneau du bois de Boulogne', en: 'The Bois de Boulogne loop' } },
   { id: 'chevreuse', name: { fr: 'Vallée de Chevreuse', en: 'Chevreuse Valley' }, hint: { fr: 'Saclay, Chevreuse, Rambouillet', en: 'Saclay, Chevreuse, Rambouillet' } },
   { id: 'vincennes', name: { fr: 'Vincennes', en: 'Vincennes' }, hint: { fr: 'Le tour de l’hippodrome', en: 'The racecourse loop' } },

@@ -1,1 +1,0 @@
-{"id":"2_1","tx":2,"tz":1,"bounds":{"minX":1000,"minZ":500,"maxX":1500,"maxZ":1000},"heights":{"baseM":230,"stepM":0.02,"encoding":"uint16le","lo":{"file":"2_1.lo.u16","n":50,"resolutionM":10}},"roads":[],"buildings":[],"forests":[],"fields":[],"landuse":[],"water":[],"waterways":[],"railways":[],"pois":[]}

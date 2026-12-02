@@ -6113,41 +6113,334 @@
    "region": "Monde imaginaire · Jeu vidéo",
    "routes": [
     {
-     "id": "criterium-de-saint-avel",
-     "name": "Critérium de Saint-Avel",
-     "nameEn": "Saint-Avel Criterium",
-     "lengthM": 2753.82,
-     "elevationGainM": 20.43,
+     "id": "anneau",
+     "name": "Le Circuit des Lanternes",
+     "nameEn": "Lantern circuit",
+     "lengthM": 3591.81,
+     "elevationGainM": 0,
      "loop": true
-    },
-    {
-     "id": "col-des-lanternes",
-     "name": "Col des Lanternes",
-     "nameEn": "Lantern Pass",
-     "lengthM": 5224.99,
-     "elevationGainM": 369.08,
-     "loop": false
     },
     {
      "id": "velodrome-de-la-verriere",
      "name": "Vélodrome de la Verrière",
      "nameEn": "Glasshouse Velodrome",
-     "lengthM": 249.99,
+     "lengthM": 249.87,
      "elevationGainM": 0,
      "loop": true
+    },
+    {
+     "id": "decouverte-du-val",
+     "name": "Découverte du Val des Lanternes",
+     "nameEn": "Lantern Valley discovery ride",
+     "lengthM": 15538.9,
+     "elevationGainM": 59.44,
+     "loop": true
+    },
+    {
+     "id": "classique-des-lanternes",
+     "name": "La Classique des Lanternes",
+     "nameEn": "Lantern Classic",
+     "lengthM": 44045.23,
+     "elevationGainM": 790.47,
+     "loop": false
+    },
+    {
+     "id": "chrono-de-la-rive",
+     "name": "Le chrono de la Rive",
+     "nameEn": "Lakeshore time trial",
+     "lengthM": 10796.83,
+     "elevationGainM": 152.94,
+     "loop": false
+    },
+    {
+     "id": "chrono-du-val",
+     "name": "Le chrono du Val",
+     "nameEn": "Valley time trial",
+     "lengthM": 10568.36,
+     "elevationGainM": 181.56,
+     "loop": false
+    },
+    {
+     "id": "lanternes-de-nuit",
+     "name": "Les Lanternes de nuit",
+     "nameEn": "Lantern night climb",
+     "lengthM": 9195.79,
+     "elevationGainM": 639.7,
+     "loop": false
+    },
+    {
+     "id": "col-des-lanternes",
+     "name": "La traversée du Col des Lanternes",
+     "nameEn": "Lantern Pass traverse",
+     "lengthM": 14342.35,
+     "elevationGainM": 639.75,
+     "loop": false
+    },
+    {
+     "id": "col-des-lanternes-par-la-sorne",
+     "name": "Le Col des Lanternes par la Sorne",
+     "nameEn": "Lantern Pass from the north",
+     "lengthM": 15329.05,
+     "elevationGainM": 476.26,
+     "loop": false
+    },
+    {
+     "id": "montee-de-pralune",
+     "name": "La montée de Pralune",
+     "nameEn": "Pralune climb",
+     "lengthM": 4017.19,
+     "elevationGainM": 269.85,
+     "loop": false
+    },
+    {
+     "id": "montee-du-glacier",
+     "name": "La montée du Glacier",
+     "nameEn": "Glacier climb",
+     "lengthM": 3977.19,
+     "elevationGainM": 371.42,
+     "loop": false
+    },
+    {
+     "id": "grand-tour-du-col",
+     "name": "De Saint-Avel à la Sorne par le col",
+     "nameEn": "Saint-Avel to the Sorne over the pass",
+     "lengthM": 26665.11,
+     "elevationGainM": 752.93,
+     "loop": false
+    },
+    {
+     "id": "col-de-clairval",
+     "name": "Le col de Clairval",
+     "nameEn": "Clairval pass",
+     "lengthM": 8155.79,
+     "elevationGainM": 241.53,
+     "loop": false
+    },
+    {
+     "id": "haute-vallee",
+     "name": "La haute vallée",
+     "nameEn": "Upper valley",
+     "lengthM": 9895.11,
+     "elevationGainM": 327.73,
+     "loop": false
+    },
+    {
+     "id": "route-de-la-sorne",
+     "name": "Le val de la Sorne",
+     "nameEn": "Sorne valley",
+     "lengthM": 18429.05,
+     "elevationGainM": 438.82,
+     "loop": false
+    },
+    {
+     "id": "val-clair",
+     "name": "Le Val Clair",
+     "nameEn": "Val Clair",
+     "lengthM": 7640.77,
+     "elevationGainM": 114.63,
+     "loop": false
+    },
+    {
+     "id": "rives-du-lac",
+     "name": "Les rives du Lac de Verre",
+     "nameEn": "Glass Lake shores",
+     "lengthM": 20425.05,
+     "elevationGainM": 292.62,
+     "loop": false
+    },
+    {
+     "id": "tour-du-val",
+     "name": "Le Tour du Val",
+     "nameEn": "Round the valley",
+     "lengthM": 34427.94,
+     "elevationGainM": 438.77,
+     "loop": true
+    },
+    {
+     "id": "boucle-des-trois-vallees",
+     "name": "La boucle des Trois Vallées",
+     "nameEn": "Three valleys loop",
+     "lengthM": 71267.98,
+     "elevationGainM": 1322.38,
+     "loop": true
+    },
+    {
+     "id": "criterium-de-saint-avel",
+     "name": "Le critérium de Saint-Avel",
+     "nameEn": "Saint-Avel criterium",
+     "lengthM": 1680.34,
+     "elevationGainM": 0.02,
+     "loop": true
+    },
+    {
+     "id": "boucle-de-saint-avel",
+     "name": "La boucle de Saint-Avel",
+     "nameEn": "Saint-Avel loop",
+     "lengthM": 15762.44,
+     "elevationGainM": 31.4,
+     "loop": true
+    },
+    {
+     "id": "promenade-de-port-verrier",
+     "name": "La promenade de Port-Verrier",
+     "nameEn": "Port-Verrier lakeside promenade",
+     "lengthM": 5041.48,
+     "elevationGainM": 1.56,
+     "loop": true
+    },
+    {
+     "id": "piste-du-circuit",
+     "name": "La piste du Circuit",
+     "nameEn": "Circuit cycleway",
+     "lengthM": 8213.5,
+     "elevationGainM": 13.54,
+     "loop": true
+    },
+    {
+     "id": "voie-verte-du-lac",
+     "name": "La voie verte du Lac",
+     "nameEn": "Lake greenway",
+     "lengthM": 3383.59,
+     "elevationGainM": 16.8,
+     "loop": false
+    },
+    {
+     "id": "voie-verte-de-la-lanterne",
+     "name": "La voie verte de la Lanterne",
+     "nameEn": "Lanterne river greenway",
+     "lengthM": 5873.28,
+     "elevationGainM": 73.1,
+     "loop": false
+    },
+    {
+     "id": "classique-gravel-du-val",
+     "name": "La Classique gravel du Val",
+     "nameEn": "Valley gravel Classic",
+     "lengthM": 7058.61,
+     "elevationGainM": 105.02,
+     "loop": false,
+     "bike": "gravel"
+    },
+    {
+     "id": "gravel-des-vignes",
+     "name": "Gravel des Vignes",
+     "nameEn": "Vineyard gravel",
+     "lengthM": 3876.4,
+     "elevationGainM": 46.42,
+     "loop": false,
+     "bike": "gravel"
+    },
+    {
+     "id": "gravel-des-vergers",
+     "name": "Gravel des Vergers",
+     "nameEn": "Orchard gravel",
+     "lengthM": 2589.5,
+     "elevationGainM": 90.5,
+     "loop": false,
+     "bike": "gravel"
+    },
+    {
+     "id": "chemin-de-la-sorne",
+     "name": "Le chemin de la Sorne",
+     "nameEn": "Sorne riverside path",
+     "lengthM": 10220.46,
+     "elevationGainM": 255.43,
+     "loop": false,
+     "bike": "gravel"
+    },
+    {
+     "id": "chemin-du-val-clair",
+     "name": "Le chemin du Val Clair",
+     "nameEn": "Val Clair path",
+     "lengthM": 8200.09,
+     "elevationGainM": 222.05,
+     "loop": false,
+     "bike": "gravel"
+    },
+    {
+     "id": "chemin-du-glacier",
+     "name": "Le chemin du Glacier",
+     "nameEn": "Glacier path",
+     "lengthM": 935.03,
+     "elevationGainM": 40.48,
+     "loop": false,
+     "bike": "gravel"
+    },
+    {
+     "id": "cyclo-cross-des-lanternes",
+     "name": "Le cyclo-cross des Lanternes",
+     "nameEn": "Lantern cyclocross",
+     "lengthM": 3679.02,
+     "elevationGainM": 55.82,
+     "loop": true,
+     "bike": "gravel"
+    },
+    {
+     "id": "vtt-de-la-sorne",
+     "name": "VTT de la Sorne",
+     "nameEn": "Sorne MTB trail",
+     "lengthM": 7141.73,
+     "elevationGainM": 62.58,
+     "loop": false,
+     "bike": "mtb"
+    },
+    {
+     "id": "descente-des-lanternes",
+     "name": "La descente des Lanternes",
+     "nameEn": "Lantern downhill",
+     "lengthM": 3424.31,
+     "elevationGainM": 0.74,
+     "loop": false,
+     "bike": "mtb"
+    },
+    {
+     "id": "vtt-des-melezes",
+     "name": "VTT des Mélèzes",
+     "nameEn": "Larch MTB trail",
+     "lengthM": 5404.21,
+     "elevationGainM": 147.79,
+     "loop": false,
+     "bike": "mtb"
+    },
+    {
+     "id": "vtt-des-moraines",
+     "name": "VTT des Moraines",
+     "nameEn": "Moraine MTB trail",
+     "lengthM": 7473.48,
+     "elevationGainM": 160.07,
+     "loop": true,
+     "bike": "mtb"
+    },
+    {
+     "id": "vtt-de-la-dent",
+     "name": "VTT de la Dent",
+     "nameEn": "Tooth MTB trail",
+     "lengthM": 2773.64,
+     "elevationGainM": 134.46,
+     "loop": true,
+     "bike": "mtb"
+    },
+    {
+     "id": "bike-park-de-pralune",
+     "name": "Le bike park de Pralune",
+     "nameEn": "Pralune bike park",
+     "lengthM": 1860.56,
+     "elevationGainM": 18.16,
+     "loop": false,
+     "bike": "mtb"
     }
    ],
    "pack": {
-    "version": "cee61502de43",
-    "bytes": 916762,
-    "files": 102,
-    "gzBytes": 484439
+    "version": "587f902bd514",
+    "bytes": 442722924,
+    "files": 2782,
+    "gzBytes": 118463387
    },
    "l93": {
-    "minE": 90500,
-    "minN": 6808000,
-    "maxE": 94000,
-    "maxN": 6811000
+    "minE": 1311000,
+    "minN": 5487000,
+    "maxE": 1349000,
+    "maxN": 5513000
    },
    "open": true
   },

@@ -1,6 +1,6 @@
 # Mondes du mode Poly
 
-Le mode Poly propose six mondes imaginaires. Ils ont tous la même emprise (x de −19 000 à 19 000 m, z de −13 000 à
+Le mode Poly propose sept mondes imaginaires. Ils ont tous la même emprise (x de −19 000 à 19 000 m, z de −13 000 à
 13 000 m, tuiles de 1 km) et le même format que les zones réelles.
 
 | Monde | Identifiant | Générateur | Doc |
@@ -11,6 +11,7 @@ Le mode Poly propose six mondes imaginaires. Ils ont tous la même emprise (x de
 | Le Grand Nord robertien | `grand-nord` | `tools/grand-nord` | [GRAND_NORD.md](GRAND_NORD.md) |
 | Le Désert rouge | `desert-rouge` | `tools/desert-rouge` | [DESERT_ROUGE.md](DESERT_ROUGE.md) |
 | Les Rizières et la jungle | `rizieres` | `tools/rizieres` | [RIZIERES.md](RIZIERES.md) |
+| Le Val des Lanternes | `val-des-lanternes` | `tools/val-des-lanternes` | [VAL_DES_LANTERNES.md](VAL_DES_LANTERNES.md) |
 
 ## Ajouter un monde
 
@@ -41,7 +42,7 @@ Elles valent pour tous les mondes.
 
 ## Ce qui reste commun
 
-Ces éléments servent aux six mondes :
+Ces éléments servent aux sept mondes :
 - l'écran de carte et le choix du monde (`ui/islandAtlas.ts`) ;
 - les lieux à découvrir (`islandDiscover.ts`, une clé par monde) ;
 - les gués et passerelles, trouvés d'après le graphe (`polyOutdoor.ts`) ;

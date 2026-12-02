@@ -1,7 +1,7 @@
 export const VERRIERE_WORLD = 'val-des-lanternes';
 export const VERRIERE_ROUTE = 'velodrome-de-la-verriere';
-export const VERRIERE_RING = { x: -1040, z: 575, half: 27, radius: (250 - 108) / (2 * Math.PI) };
-export const VERRIERE_FLOOR = 264;
+export const VERRIERE_RING = { x: -9900, z: 750, half: 27, radius: (250 - 108) / (2 * Math.PI) };
+export const VERRIERE_FLOOR = 12.5;
 export const VERRIERE_INNER = -3.2;
 export const VERRIERE_OUTER = 4;
 export const VERRIERE_APRON = -5.3;
