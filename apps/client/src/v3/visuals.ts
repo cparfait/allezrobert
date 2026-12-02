@@ -1854,7 +1854,17 @@ export class V3Visual {
         this.setComputerVisible(equipment.computer !== false);
         this.group.add(bike.scene);
         this.redraw();
-      }).catch(error => { if (request === this.bikeRequest) this.report(error); }).finally(() => { this.loading--; });
+      }).catch(error => {
+        if (request !== this.bikeRequest) return;
+        // Le vélo demandé n'a pas pu être chargé (fichier absent, service qui refuse) : on retombe sur le vélo
+        // de base, sinon le garage restait sans vélo ET sans coureur (le rendu n'était pas relancé).
+        if (equipment.bike !== defaultBike) {
+          console.warn('[V3] vélo', equipment.bike, 'indisponible, repli sur', defaultBike, error);
+          this.set(look, { ...equipment, bike: defaultBike, color: 0, hue: undefined });
+          return;
+        }
+        this.report(error);
+      }).finally(() => { this.loading--; });
     }
     const sex = equipment.sex ?? lookSex(look);
     const body = resolvedBody(equipment, sex);
