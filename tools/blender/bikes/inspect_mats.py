@@ -49,7 +49,7 @@ for o in sorted([o for o in objs if o.type == 'MESH'], key=lambda o: o.name):
         entry[0] += 1
         for vi in poly.vertices:
             entry[1].append(world @ mesh.vertices[vi].co)
-    print(f'[{o.name}]')
+    print(f'[{o.name} | {o.data.name}]')
     for name, (faces, points) in sorted(per_mat.items(), key=lambda kv: -kv[1][0]):
         box = bbox(points)
         print(f'    {name:34s} {faces:5d} faces | {fmt(box)}')

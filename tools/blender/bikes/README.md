@@ -151,6 +151,31 @@ blender -b --factory-startup --python tools/blender/bikes/inspect_zone_color.py 
     --bike apps/client/public/models/avatar/v3/bike/base-mtb.glb
 ```
 
+## Le piège des variantes « cadre seul »
+
+Le dossier des modèles Zwift contient, pour un même vélo, **plusieurs variantes** dont certaines sont
+incomplètes. Le Colnago V3RS en a huit : trois n'ont ni cintre, ni potence, ni haut de tube de direction, ni
+pédalier — la largeur maximale de leur maillage est de 0,206 m, contre 0,433 m pour une variante complète. La
+variante incomplète avait été livrée : le vélo du mur apparaissait sans guidon (et le coureur, les mains dans
+le vide).
+
+`check_cockpits.py` tranche en une passe sur un dossier entier : pour chaque GLB il mesure le `|y|` maximal
+au-dessus de `--min-z` (0,85 m par défaut) et signale les vélos qui n'ont pas de cintre.
+
+```powershell
+blender -b --factory-startup --python tools/blender/bikes/check_cockpits.py -- `
+    --dir apps/client/public/models/avatar/v3/bike
+blender -b --factory-startup --python tools/blender/bikes/check_cockpits.py -- `
+    --dir out/v3/bike --pattern 'colnagov3rs2020-*.glb'
+```
+
+Le test `apps/client/test/reelAssets.test.ts` (« livre un cintre sur chaque vélo ») fait le même contrôle
+sans Blender, à partir des bornes `min`/`max` des accesseurs POSITION : un vélo dont aucun maillage ne
+dépasse 30 cm de large est un vélo sans poste de pilotage.
+
+`inspect_objects.py` liste, une ligne par objet, le nom du maillage, les faces et l'emprise — c'est ce qui
+montre d'un coup d'œil qu'un fichier n'a pas de `Crank` ni de `Handlebars`.
+
 ## Le VTT : un modèle qui a un cintre
 
 Le VTT de base était bâti sur le **Canyon Lux Mountain Bike 2019** du catalogue Zwift, qui **n'a pas de

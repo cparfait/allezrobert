@@ -180,7 +180,52 @@ describe('catalogue des vélos', () => {
       expect(catalog.bikes.some(bike => bike.id === id), `catalogue : ${id}`).toBe(true);
     }
   });
+
+  /**
+   * Le cintre est la pièce la plus large du vélo (40 cm sur un vélo de route, 85 cm sur un VTT) : sa largeur
+   * se lit dans les bornes des accesseurs POSITION des maillages (glTF : x avant, y haut, z latéral), sans
+   * charger la géométrie. Un vélo dont aucun maillage n'atteint 30 cm est un vélo sans poste de pilotage —
+   * c'est ce qui est arrivé au Colnago V3RS livré dans sa variante « cadre seul » : ni cintre, ni potence, ni
+   * même le haut du tube de direction, donc un coureur les mains dans le vide.
+   */
+  it('livre un cintre sur chaque vélo (aucun cadre seul)', () => {
+    for (const bike of catalog.bikes) {
+      expect(widestMesh(`bike/${bike.id}.glb`), bike.id).toBeGreaterThan(0.3);
+    }
+  });
 });
+
+/**
+ * Largeur (m) du maillage le plus large d'un GLB, lue dans les bornes `min`/`max` des accesseurs POSITION.
+ * Les maillages des vélos sont tous à l'échelle 1 m, sans transformation de nœud : la largeur locale est la
+ * largeur réelle.
+ */
+function widestMesh(rel: string): number {
+  const buffer = readFileSync(V3 + rel);
+  expect(buffer.toString('ascii', 0, 4), `${rel} : en-tête GLB`).toBe('glTF');
+  let offset = 12;
+  let gltf: { meshes?: Array<{ primitives?: Array<{ attributes?: { POSITION?: number } }> }>; accessors?: Array<{ min?: number[]; max?: number[] }> } | undefined;
+  while (offset < buffer.length) {
+    const length = buffer.readUInt32LE(offset);
+    const type = buffer.readUInt32LE(offset + 4);
+    if (type === 0x4e4f534a) { // « JSON »
+      gltf = JSON.parse(buffer.toString('utf8', offset + 8, offset + 8 + length));
+      break;
+    }
+    offset += 8 + length;
+  }
+  if (!gltf) throw new Error(`${rel} : bloc JSON absent`);
+  let widest = 0;
+  for (const mesh of gltf.meshes ?? []) {
+    for (const primitive of mesh.primitives ?? []) {
+      const index = primitive.attributes?.POSITION;
+      const accessor = index === undefined ? undefined : gltf.accessors?.[index];
+      if (!accessor?.min || !accessor?.max) continue;
+      widest = Math.max(widest, (accessor.max[2] as number) - (accessor.min[2] as number));
+    }
+  }
+  return widest;
+}
 
 /** Décodeur PNG minimal (8 bits, RVB ou RVBA, sans entrelacement) : fichiers du dépôt uniquement. */
 function decodePng(buffer: Buffer): { width: number; height: number; channels: number; data: Buffer } {

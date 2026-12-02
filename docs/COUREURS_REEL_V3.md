@@ -201,6 +201,14 @@ l'appariement équipe/vélo suit le sponsor réel de l'équipe.
 | Dimension Data | `gear/89` | Cervélo R5 |
 | Team Sunweb | `gear/100` | Giant TCR Advanced SL |
 
+**Attention aux variantes « cadre seul ».** Le catalogue Zwift contient, pour un même vélo, des variantes
+incomplètes : le Colnago V3RS existe en huit fichiers dont trois n'ont **ni cintre, ni potence, ni haut de
+tube de direction, ni pédalier** (largeur maximale du maillage 0,206 m contre 0,433 m pour une variante
+complète) — c'est celle-là qui avait été livrée, et le vélo du mur n'avait pas de guidon. Les dix vélos
+livrés sont désormais contrôlés par `tools/blender/bikes/check_cockpits.py` (largeur à hauteur de guidon) et
+par le test `reelAssets.test.ts` « livre un cintre sur chaque vélo », qui lit la largeur des maillages dans
+les bornes des accesseurs POSITION du GLB.
+
 Cinq **maillots distinctifs** sont livrés de la même façon : jaune (général), vert (points), à pois
 (montagne), blanc (meilleur jeune) et champion du monde (arc-en-ciel). Comme les maillots d'équipes, ils
 gardent leurs couleurs d'origine et ont tous une zone de cuissard sombre (73 à 100 %). Effet de bord utile :
