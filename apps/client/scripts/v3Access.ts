@@ -1,9 +1,26 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import type { Plugin } from 'vite';
 
 const digest = (value: string) => createHash('sha256').update(value).digest();
 const COOKIE = 'ar_v3_access';
 const WINDOW_MS = 60_000;
+/** Jeton de session du poste de développement, conservé d'un démarrage à l'autre (hors dépôt). */
+const SESSION_FILE = resolve(import.meta.dirname, '../../../out/v3-access-session');
+
+function sessionToken(): string {
+  try {
+    const saved = readFileSync(SESSION_FILE, 'utf8').trim();
+    if (/^[0-9a-f]{64}$/.test(saved)) return saved;
+  } catch { /* premier démarrage */ }
+  const token = randomBytes(32).toString('hex');
+  try {
+    mkdirSync(dirname(SESSION_FILE), { recursive: true });
+    writeFileSync(SESSION_FILE, token, 'utf8');
+  } catch { /* disque en lecture seule : session valable pour ce démarrage */ }
+  return token;
+}
 
 /** Protection du catalogue et des fichiers servis par le plugin V3 sur le poste de développement. */
 export function v3Access(code?: string): Plugin {
@@ -13,7 +30,7 @@ export function v3Access(code?: string): Plugin {
     configureServer(server) {
       if (!code) return;
       const expected = digest(code);
-      const session = randomBytes(32).toString('hex');
+      const session = sessionToken();
       let windowEnd = 0;
       let attempts = 0;
 
