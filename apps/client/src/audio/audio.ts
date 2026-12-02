@@ -11,6 +11,7 @@
  */
 import { followSink } from './devices.ts';
 import type { SoundSource } from './spatial.ts';
+import { earFrom, nearestIndices, toEar, type Ear } from './earFrame.ts';
 import { freewheelDef, loopVoices, type FreewheelDef } from './freewheels.ts';
 import { BUSES, busGains, DEFAULT_MIX, type Bus, type SoundMix } from './mix.ts';
 import { crackle, cricketChorus, hubClick, noise, roomImpulse, seeded } from './buffers.ts';
@@ -24,7 +25,6 @@ import {
   freewheelClickGain,
   freewheelRate,
   isCoasting,
-  panFor,
   reverbWet,
   vehicleVoice,
   windMix,
@@ -52,9 +52,14 @@ export interface AudioState {
   windFrom: number;
   /** Cap en radians (atan2(dirX, dirZ)). */
   heading: number;
-  /** Position de l'auditeur (sons positionnés). */
+  /** Position du coureur (gain des sons de l'itinéraire, public, Doppler). */
   x?: number;
   z?: number;
+  /**
+   * Caméra active : les sons du décor (animaux, cloches, eau, public, véhicules) s'entendent depuis elle, à gauche ou
+   * à droite selon où elle regarde. Absente : depuis le coureur, dans son sens de marche.
+   */
+  ear?: { x: number; z: number; lookX: number; lookZ: number };
   env: { hour: number; season: Season; night: number; rain: number };
   /** Occupation du sol autour du coureur (0–1). */
   land: { forest: number; urban: number; open: number };
@@ -87,7 +92,20 @@ interface TrafficVoice {
   pan: PannerNode;
   base: number;
   idle: number;
+  kind: VehicleSound['kind'];
 }
+
+/** Son ponctuel placé dans le monde (meuglement, cloches…) : sa position est recalculée tant qu'il sonne. */
+interface Shot {
+  pan: PannerNode;
+  x: number;
+  z: number;
+  until: number;
+}
+
+/** Sources à la fois au plus : véhicules (moteur, pneus, HRTF) et sons ponctuels suivis. */
+const MAX_VEHICLE_VOICES = 6;
+const MAX_SHOTS = 12;
 
 const SONGS: BirdKind[] = ['warble', 'tit', 'chiff'];
 /**
@@ -129,8 +147,16 @@ export class GameAudio {
     crowdHigh: Layer;
     breath: Layer;
   };
-  private waterPan!: StereoPannerNode;
-  private surfPan!: StereoPannerNode;
+  private waterPan!: PannerNode;
+  private surfPan!: PannerNode;
+  /** Écouteur de l'image en cours (caméra active, ou coureur). */
+  private ear: Ear = { x: 0, z: 0, fx: 0, fz: 1 };
+  private readonly shots: Shot[] = [];
+  /** Public : quatre points au bord de la route (gauche/droite, près/devant) où naissent applaudissements et cris. */
+  private crowdSpots: PannerNode[] = [];
+  /** Positions du monde des boucles placées (source dominante la plus proche). */
+  private readonly loopAt = { surf: { x: 0, z: 0 }, stream: { x: 0, z: 0 }, cows: { x: 0, z: 0 } };
+  private readonly tmp = { x: 0, z: 0 };
   /** Envoi vers la réverbération (rues, sous-bois). */
   private reverbSend!: GainNode;
   private breathVca!: GainNode;
@@ -155,7 +181,7 @@ export class GameAudio {
    * alouette et cloches de vaches en boucles dont le niveau suit le lieu ; cloche d'église jouée à chaque volée.
    * Tant qu'elles ne sont pas chargées (ou sans réseau), les sons synthétisés restent.
    */
-  private ambRec: { loops: Partial<Record<'stream' | 'skylark' | 'cowbells', { g: GainNode; pan: StereoPannerNode }>>; church: AudioBuffer | null } | null = null;
+  private ambRec: { loops: Partial<Record<'stream' | 'skylark' | 'cowbells', { g: GainNode; pan: AudioNode }>>; church: AudioBuffer | null } | null = null;
   /** Alouette enregistrée : niveau visé, relancé par chaque « chant » du paysage sonore, qui retombe ensuite. */
   private skylarkLevel = 0;
   private cadence = 0;
@@ -253,9 +279,10 @@ export class GameAudio {
     };
     const B = this.buses;
     const b = this.buf;
-    this.waterPan = ctx.createStereoPanner();
+    // Eau et ressac : boucles continues placées sur la source la plus proche (panoramique simple, peu coûteux).
+    this.waterPan = this.panner('equalpower');
     this.waterPan.connect(B.ambience);
-    this.surfPan = ctx.createStereoPanner();
+    this.surfPan = this.panner('equalpower');
     this.surfPan.connect(B.ambience);
     this.breathVca = ctx.createGain();
     this.breathVca.gain.value = 0;
@@ -357,6 +384,57 @@ export class GameAudio {
     p.setTargetAtTime(Number.isFinite(v) ? v : 0, (this.ctx as BaseAudioContext).currentTime, tau);
   }
 
+  /**
+   * Panoramique 3D sans atténuation propre (les gains suivent déjà la distance, réglés source par source) : il ne
+   * fait que placer le son autour de l'écouteur. HRTF (devant, derrière) pour les sources marquantes, panoramique à
+   * puissance constante pour les nappes et le public (moins coûteux).
+   */
+  private panner(model: PanningModelType = 'HRTF'): PannerNode {
+    const p = ctx(this).createPanner();
+    p.panningModel = model;
+    p.distanceModel = 'linear';
+    p.rolloffFactor = 0;
+    p.refDistance = 1;
+    p.maxDistance = 100000;
+    return p;
+  }
+
+  /** Place un panoramique sur un point du monde, dans le repère de l'écouteur (fondu `tau` s, 0 = immédiat). */
+  private place(p: PannerNode, wx: number, wz: number, tau = 0.05): void {
+    const e = toEar(this.ear, wx, wz, this.tmp);
+    if (tau <= 0) {
+      p.positionX.value = e.x;
+      p.positionZ.value = e.z;
+      return;
+    }
+    this.set(p.positionX, e.x, tau);
+    this.set(p.positionZ, e.z, tau);
+  }
+
+  /**
+   * Sortie d'un son ponctuel posé en (wx, wz), qui dure `dur` s : suivi image par image (la caméra peut tourner
+   * pendant qu'il sonne) tant qu'il y a de la place, sinon placé une fois pour toutes.
+   */
+  private shotAt(wx: number, wz: number, dur: number): AudioNode {
+    const p = this.panner(this.shots.length < MAX_SHOTS ? 'HRTF' : 'equalpower');
+    this.place(p, wx, wz, 0);
+    p.connect(this.buses.ambience);
+    if (this.shots.length < MAX_SHOTS) this.shots.push({ pan: p, x: wx, z: wz, until: ctx(this).currentTime + dur });
+    return p;
+  }
+
+  /** Sons ponctuels en cours : nouvelle position dans le repère de l'écouteur ; oubliés une fois finis. */
+  private updateShots(now: number): void {
+    for (let i = this.shots.length - 1; i >= 0; i--) {
+      const sh = this.shots[i] as Shot;
+      if (now > sh.until) {
+        this.shots.splice(i, 1);
+        continue;
+      }
+      this.place(sh.pan, sh.x, sh.z);
+    }
+  }
+
   update(s: AudioState, dt: number): void {
     const ctx = this.ctx;
     if (!ctx) return;
@@ -368,6 +446,9 @@ export class GameAudio {
     const now = ctx.currentTime;
     const v = paused ? 0 : Math.max(0, s.speedMs);
     this.cadence = s.cadence;
+    if (s.ear) this.ear = earFrom(s.ear.x, s.ear.z, s.ear.lookX, s.ear.lookZ, s.heading);
+    else if (s.x !== undefined && s.z !== undefined) this.ear = earFrom(s.x, s.z, 0, 0, s.heading);
+    this.updateShots(now);
     // Rafales : marche aléatoire lissée autour de 1.
     this.gustV += (Math.random() - 0.5) * dt * 1.6 - this.gustV * dt * 0.8;
     this.gust = Math.min(1.5, Math.max(0.55, this.gust + this.gustV * dt));
@@ -494,36 +575,38 @@ export class GameAudio {
   }
 
   private updateAmbience(s: AudioState, dt: number, now: number): void {
-    // Sons positionnés (OSM) : eau continue ; cloches, vaches, proximité des villages.
+    // Sons positionnés (OSM) : eau continue ; cloches, vaches, proximité des villages. Entendus depuis la caméra
+    // (this.ear) : plus forts en s'approchant, à gauche ou à droite selon où elle regarde.
     let surf = 0;
-    let surfPan = 0;
     let villageNear = 0;
     const bellsOk = s.env.hour >= 7 && s.env.hour <= 21.5;
     const amb0 = this.lastAmbience;
     this.startAmbienceRecordings();
     let stream = 0;
-    let streamPan = 0;
     let cows = 0;
-    let cowsPan = 0;
+    const at = this.loopAt;
     if (s.x !== undefined && s.z !== undefined) {
+      const ear = this.ear;
       for (const src of this.sources) {
-        const dx = src.x - s.x;
-        const dz = src.z - s.z;
+        const dx = src.x - ear.x;
+        const dz = src.z - ear.z;
         const d = Math.hypot(dx, dz);
         if (d > src.range) continue;
         const gain = Math.min(1, (1 - d / src.range) ** 2 * (40 / Math.max(d, 40)) * 1.5);
-        const pan = panFor(dx, dz, s.heading);
         if (src.kind === 'surf') {
           if (gain > surf) {
             surf = gain;
-            surfPan = pan;
+            at.surf.x = src.x;
+            at.surf.z = src.z;
           }
           continue;
         }
-        if (src.kind === 'stream') {
+        // Fontaine : même filet d'eau qu'un ruisseau, entendu de tout près seulement.
+        if (src.kind === 'stream' || src.kind === 'fountain') {
           if (gain > stream) {
             stream = gain;
-            streamPan = pan;
+            at.stream.x = src.x;
+            at.stream.z = src.z;
           }
           continue;
         }
@@ -536,7 +619,8 @@ export class GameAudio {
         // Vaches : leurs cloches sonnent en continu tant qu'on passe près du pré.
         if (src.kind === 'cows' && gain > cows) {
           cows = gain;
-          cowsPan = pan;
+          at.cows.x = src.x;
+          at.cows.z = src.z;
         }
         const next = this.nextEvent.get(src);
         const herd = src.herd === true || src.kind === 'sheep' || src.kind === 'horses';
@@ -546,21 +630,23 @@ export class GameAudio {
           continue;
         }
         if (now < next) continue;
+        // Cris et cloches : panoramique 3D posé sur la source (pan 0 dans les voix, le panoramique fait le reste).
         if (src.kind === 'bells') {
-          if (bellsOk) this.churchBells(now + 0.05, gain, pan);
+          if (bellsOk) this.churchBells(now + 0.05, gain, src.x, src.z);
           this.nextEvent.set(src, now + 90 + Math.random() * 120);
         } else if (herd) {
           // mêmes heures et saisons que les vaches ; plus bavards quand le coureur est tout près
           if (amb0?.cows ?? true) {
             if (src.kind === 'sheep') {
-              bleat(ctx(this), this.buses.ambience, now + 0.05, gain, pan);
-              if (Math.random() < 0.4) bleat(ctx(this), this.buses.ambience, now + 0.6 + Math.random() * 0.8, gain * 0.7, Math.max(-1, Math.min(1, pan + (Math.random() - 0.5) * 0.4)));
-            } else if (src.kind === 'horses') neigh(ctx(this), this.buses.ambience, now + 0.05, gain, pan);
-            else moo(ctx(this), this.buses.ambience, now + 0.05, gain, pan);
+              const out = this.shotAt(src.x, src.z, 3);
+              bleat(ctx(this), out, now + 0.05, gain, 0);
+              if (Math.random() < 0.4) bleat(ctx(this), out, now + 0.6 + Math.random() * 0.8, gain * 0.7, 0);
+            } else if (src.kind === 'horses') neigh(ctx(this), this.shotAt(src.x, src.z, 2.5), now + 0.05, gain, 0);
+            else moo(ctx(this), this.shotAt(src.x, src.z, 3), now + 0.05, gain, 0);
           }
           this.nextEvent.set(src, now + (d < 60 ? 5 : 10) + Math.random() * (src.kind === 'sheep' ? 12 : 22));
         } else {
-          if (amb0?.cows ?? true) moo(ctx(this), this.buses.ambience, now + 0.05, gain, pan);
+          if (amb0?.cows ?? true) moo(ctx(this), this.shotAt(src.x, src.z, 3), now + 0.05, gain, 0);
           this.nextEvent.set(src, now + 12 + Math.random() * 25);
         }
       }
@@ -568,24 +654,25 @@ export class GameAudio {
     const loops = this.ambRec?.loops;
     // Étangs et lacs : silence (le bruit filtré qui les jouait faisait un souffle). Ruisseau enregistré seulement en
     // croisant un ruisseau ; sans l'enregistrement (pas encore chargé, hors ligne), un peu de bruit filtré à sa place.
-    this.set(this.L.water.gain.gain, loops?.stream ? 0 : stream * 0.04, 0.5);
+    // Niveaux baissés le 02/12/2026 (« le son de l'eau est trop fort quand on passe à côté »).
+    this.set(this.L.water.gain.gain, loops?.stream ? 0 : stream * 0.022, 0.5);
     if (loops?.stream) {
-      this.set(loops.stream.g.gain, Math.min(1, stream) * 0.55, 0.4);
-      this.set(loops.stream.pan.pan, streamPan * 0.8, 0.3);
+      this.set(loops.stream.g.gain, Math.min(1, stream) * 0.28, 0.4);
+      if (stream > 0) this.place(loops.stream.pan as PannerNode, at.stream.x, at.stream.z, 0.3);
     }
     if (loops?.cowbells) {
       // Mêmes heures et saisons que les meuglements.
       this.set(loops.cowbells.g.gain, (amb0?.cows ?? true) ? Math.min(1, cows) * 0.5 : 0, 0.6);
-      this.set(loops.cowbells.pan.pan, cowsPan * 0.8, 0.4);
+      if (cows > 0) this.place(loops.cowbells.pan as PannerNode, at.cows.x, at.cows.z, 0.3);
     }
     // Vagues toutes les 7 s environ ; mouettes et goélands au-dessus du rivage le jour.
     const swell = 0.45 + 0.55 * Math.max(0, Math.sin(now * 0.9)) ** 2 * (0.7 + 0.3 * Math.sin(now * 0.23));
     // Vagues plus fortes par vent fort (jusqu'à × 1,5 vers 9 m/s).
     this.set(this.L.surf.gain.gain, surf * 0.11 * swell * (0.75 + Math.min(1, s.windMs / 9) * 0.75), 0.35);
     this.set(this.L.surf.filter.frequency, 420 + 520 * swell, 0.35);
-    this.set(this.surfPan.pan, surfPan * 0.7, 0.4);
+    if (surf > 0) this.place(this.surfPan, at.surf.x, at.surf.z, 0.4);
     if (surf > 0.12 && s.env.night < 0.5 && Math.random() < eventChance(3 * surf, dt)) bird(ctx(this), this.buses.ambience, this.buf.whiteMono, now + 0.05, 'gull', 0.5 + 0.5 * surf, Math.random() * 1.6 - 0.8, 9000);
-    this.set(this.waterPan.pan, streamPan, 0.3);
+    if (stream > 0) this.place(this.waterPan, at.stream.x, at.stream.z, 0.3);
 
     const a = ambienceMix({
       hour: s.env.hour,
@@ -664,7 +751,9 @@ export class GameAudio {
           src.loop = true;
           const g = c.createGain();
           g.gain.value = 0;
-          const pan = c.createStereoPanner();
+          // Ruisseau et cloches du pré : placés sur la source ; l'alouette chante au-dessus, partout à la fois.
+          // Panoramique simple : en HRTF, l'eau longée de près sonnait trop fort dans une oreille.
+          const pan = name === 'skylark' ? c.createStereoPanner() : this.panner(name === 'stream' ? 'equalpower' : 'HRTF');
           src.connect(g).connect(pan).connect(this.buses.ambience);
           src.start(0, Math.random() * buf.duration);
           rec.loops[name] = { g, pan };
@@ -676,25 +765,23 @@ export class GameAudio {
       .catch(() => undefined);
   }
 
-  /** Volée de cloches : l'enregistrement si chargé, sinon les cloches synthétisées. */
-  private churchBells(at: number, gain: number, pan: number): void {
+  /** Volée de cloches de l'église en (x, z) : l'enregistrement si chargé, sinon les cloches synthétisées. */
+  private churchBells(at: number, gain: number, x: number, z: number): void {
     const c = ctx(this);
     const buf = this.ambRec?.church;
     if (!buf) {
-      bells(c, this.buses.ambience, at, gain, pan);
+      bells(c, this.shotAt(x, z, 14), at, gain, 0);
       return;
     }
     const src = c.createBufferSource();
     src.buffer = buf;
     const g = c.createGain();
     g.gain.value = Math.min(1, gain) * 0.9;
-    const p = c.createStereoPanner();
-    p.pan.value = Math.max(-1, Math.min(1, pan));
     // Plus l'église est loin, plus le son est sourd.
     const lp = c.createBiquadFilter();
     lp.type = 'lowpass';
     lp.frequency.value = 2500 + 9000 * Math.min(1, gain);
-    src.connect(lp).connect(g).connect(p).connect(this.buses.ambience);
+    src.connect(lp).connect(g).connect(this.shotAt(x, z, buf.duration + 0.5));
     src.start(at);
   }
 
@@ -752,8 +839,26 @@ export class GameAudio {
     }
     if (act.bed <= 0) return;
     const c = ctx(this);
-    const out = this.buses.crowd;
-    const side = () => (Math.random() < 0.5 ? -1 : 1) * (0.3 + Math.random() * 0.7);
+    // Le public borde la route : applaudissements, cris et cloches naissent à 5 m de part et d'autre, à hauteur du
+    // coureur et un peu devant, et s'entendent depuis la caméra (panoramique simple, quatre nœuds pour tout le public).
+    if (!this.crowdSpots.length) {
+      this.crowdSpots = [0, 1, 2, 3].map(() => {
+        const p = this.panner('equalpower');
+        p.connect(this.buses.crowd);
+        return p;
+      });
+    }
+    const spots = this.crowdSpots;
+    if (s.x !== undefined && s.z !== undefined) {
+      const fx = Math.sin(s.heading);
+      const fz = Math.cos(s.heading);
+      for (let i = 0; i < spots.length; i++) {
+        const lat = (i % 2 ? 1 : -1) * 5;
+        const along = i < 2 ? -3 : 14;
+        this.place(spots[i] as PannerNode, s.x + fx * along - fz * lat, s.z + fz * along + fx * lat, 0.1);
+      }
+    }
+    const out = (): AudioNode => spots[Math.floor(Math.random() * spots.length)] as PannerNode;
     const n = (perS: number) => {
       // Plusieurs événements possibles par image quand le public est dense.
       let k = 0;
@@ -765,58 +870,78 @@ export class GameAudio {
       return k;
     };
     // Avec les enregistrements : applaudissements synthétisés plus rares, plus de « Allez ! » de synthèse.
-    for (let i = n(act.claps * (rec ? 0.3 : 1)); i > 0; i--) clap(c, out, this.buf.whiteMono, now + Math.random() * 0.05, 0.5 + Math.random() * 0.5, side());
-    if (!rec) for (let i = n(act.shouts); i > 0; i--) shout(c, out, now + Math.random() * 0.1, 0.5 + Math.random() * 0.5, side());
-    for (let i = n(act.whistles); i > 0; i--) fanWhistle(c, out, now + 0.02, 0.6 + Math.random() * 0.4, side());
-    for (let i = n(act.cowbells); i > 0; i--) cowbell(c, out, now + 0.02, 0.6 + Math.random() * 0.4, side());
+    for (let i = n(act.claps * (rec ? 0.3 : 1)); i > 0; i--) clap(c, out(), this.buf.whiteMono, now + Math.random() * 0.05, 0.5 + Math.random() * 0.5, 0);
+    if (!rec) for (let i = n(act.shouts); i > 0; i--) shout(c, out(), now + Math.random() * 0.1, 0.5 + Math.random() * 0.5, 0);
+    for (let i = n(act.whistles); i > 0; i--) fanWhistle(c, out(), now + 0.02, 0.6 + Math.random() * 0.4, 0);
+    for (let i = n(act.cowbells); i > 0; i--) cowbell(c, out(), now + 0.02, 0.6 + Math.random() * 0.4, 0);
   }
 
-  /** Voitures : moteur + pneus, atténués, panoramiqués, effet Doppler. */
+  /**
+   * Véhicules (voitures, tracteurs, moto, trains) : moteur + roulement, entendus depuis la caméra (gain selon la
+   * distance, position HRTF dans son repère), effet Doppler selon la vitesse du coureur. Seuls les plus proches
+   * ont une voix (MAX_VEHICLE_VOICES).
+   */
   private updateTraffic(s: AudioState, dt: number): void {
     const c = ctx(this);
     const list = s.vehicles ?? [];
     const seen = new Set<number>();
-    if (s.x !== undefined && s.z !== undefined) {
-      const listener = { x: s.x, z: s.z, vx: Math.sin(s.heading) * s.speedMs, vz: Math.cos(s.heading) * s.speedMs, heading: s.heading };
-      for (const veh of list) {
-        const vv = vehicleVoice(veh, listener);
+    if (s.x !== undefined && s.z !== undefined && list.length) {
+      const ear = this.ear;
+      const listener = { x: ear.x, z: ear.z, vx: Math.sin(s.heading) * s.speedMs, vz: Math.cos(s.heading) * s.speedMs, heading: s.heading };
+      const voices = list.map((veh) => vehicleVoice(veh, listener));
+      const keep = nearestIndices(
+        voices.map((vv) => (vv.gain > 0 ? vv.dist : Number.POSITIVE_INFINITY)),
+        MAX_VEHICLE_VOICES,
+      );
+      for (const i of keep) {
+        const veh = list[i] as VehicleSound;
+        const vv = voices[i] as (typeof voices)[number];
         let voice = this.traffic.get(veh.id);
-        if (!voice) {
-          if (vv.gain <= 0) continue;
+        if (!voice || voice.kind !== veh.kind) {
+          // Une voix qui s'éteint encore compte : on ne dépasse pas le plafond de beaucoup.
+          if (this.traffic.size >= MAX_VEHICLE_VOICES + 2) continue;
+          if (voice) this.stopVehicle(voice, c);
           voice = this.makeVehicle(veh.kind);
           this.traffic.set(veh.id, voice);
         }
         seen.add(veh.id);
         const speed = Math.hypot(veh.vx, veh.vz);
-        const f0 = veh.kind === 'tractor' ? voice.base : voice.base + speed * (veh.kind === 'van' ? 1.3 : 1.6);
+        const f0 =
+          veh.kind === 'tractor'
+            ? voice.base
+            : veh.kind === 'train'
+              ? voice.base + speed * 0.6
+              : voice.base + speed * (veh.kind === 'van' ? 1.3 : veh.kind === 'moto' ? 4 : 1.6);
         this.set(voice.engine.frequency, f0 * vv.doppler, 0.08);
         this.set(voice.engine2.frequency, f0 * 2.01 * vv.doppler, 0.08);
-        this.set(voice.tireFilter.frequency, (500 + speed * 25) * vv.doppler, 0.08);
+        this.set(voice.tireFilter.frequency, (veh.kind === 'train' ? 250 + speed * 8 : 500 + speed * 25) * vv.doppler, 0.08);
         this.set(voice.air.frequency, vv.lowpass, 0.08);
-        // Repère de l'auditeur (Web Audio : x à droite, −z devant) ; dans le sens de marche f, droite = (−fz, fx).
-        const fx = Math.sin(s.heading);
-        const fz = Math.cos(s.heading);
-        const rx = veh.x - s.x;
-        const rz = veh.z - s.z;
-        this.set(voice.pan.positionX, rx * -fz + rz * fx, 0.05);
-        this.set(voice.pan.positionZ, -(rx * fx + rz * fz), 0.05);
+        // Train : battement des bogies sur les joints de rail, plus serré quand il va vite.
+        if (veh.kind === 'train' && voice.lfo) this.set(voice.lfo.frequency, Math.min(8, Math.max(1, speed / 6)), 0.2);
+        this.place(voice.pan, veh.x, veh.z);
         this.set(voice.out.gain, vv.gain * 0.25, 0.06);
-        voice.idle = vv.gain > 0 ? 0 : voice.idle + dt;
+        voice.idle = 0;
       }
     }
-    // Véhicules disparus ou hors de portée depuis 2 s : on libère la voix.
+    // Véhicules disparus, hors de portée ou plus parmi les plus proches : la voix s'éteint, libérée au bout de 1 s.
     for (const [id, voice] of this.traffic) {
-      if (!seen.has(id)) voice.idle += dt;
-      if (voice.idle > 2) {
-        this.set(voice.out.gain, 0, 0.05);
-        const end = c.currentTime + 0.3;
-        voice.engine.stop(end);
-        voice.engine2.stop(end);
-        voice.lfo?.stop(end);
-        voice.tire.stop(end);
+      if (seen.has(id)) continue;
+      if (voice.idle === 0) this.set(voice.out.gain, 0, 0.15);
+      voice.idle += dt;
+      if (voice.idle > 1) {
+        this.stopVehicle(voice, c);
         this.traffic.delete(id);
       }
     }
+  }
+
+  private stopVehicle(voice: TrafficVoice, c: BaseAudioContext): void {
+    this.set(voice.out.gain, 0, 0.05);
+    const end = c.currentTime + 0.3;
+    voice.engine.stop(end);
+    voice.engine2.stop(end);
+    voice.lfo?.stop(end);
+    voice.tire.stop(end);
   }
 
   private makeVehicle(kind: VehicleSound['kind']): TrafficVoice {
@@ -824,21 +949,19 @@ export class GameAudio {
     const out = c.createGain();
     out.gain.value = 0;
     // Volume réglé par vehicleVoice (distance, portée) : le panoramique 3D ne fait que placer le son.
-    const pan = c.createPanner();
-    pan.panningModel = 'HRTF';
-    pan.distanceModel = 'linear';
-    pan.rolloffFactor = 0;
+    const pan = this.panner('HRTF');
     const air = c.createBiquadFilter();
     air.type = 'lowpass';
     air.frequency.value = 2000;
     out.connect(air).connect(pan).connect(this.buses.traffic);
-    // Moteur : dent de scie + harmonique, filtrés bas ; tracteur : ronflement diesel haché.
+    // Moteur : dent de scie + harmonique, filtrés bas ; tracteur : ronflement diesel haché ; moto : plus aiguë ;
+    // train : bourdonnement grave des moteurs sous un gros roulement battu par les bogies.
     const engineLp = c.createBiquadFilter();
     engineLp.type = 'lowpass';
-    engineLp.frequency.value = kind === 'tractor' ? 420 : 650;
+    engineLp.frequency.value = kind === 'tractor' ? 420 : kind === 'train' ? 280 : kind === 'moto' ? 1400 : 650;
     engineLp.Q.value = 1.5;
     const engineGain = c.createGain();
-    engineGain.gain.value = kind === 'tractor' ? 0.9 : 0.45;
+    engineGain.gain.value = kind === 'tractor' ? 0.9 : kind === 'train' ? 0.35 : kind === 'moto' ? 0.4 : 0.45;
     engineLp.connect(engineGain).connect(out);
     const engine = c.createOscillator();
     engine.type = 'sawtooth';
@@ -865,14 +988,32 @@ export class GameAudio {
     tireFilter.Q.value = 0.7;
     tireFilter.frequency.value = 800;
     const tireGain = c.createGain();
-    tireGain.gain.value = kind === 'tractor' ? 0.5 : 1.4;
+    tireGain.gain.value = kind === 'tractor' ? 0.5 : kind === 'train' ? 2.2 : kind === 'moto' ? 0.6 : 1.4;
     tire.connect(tireFilter).connect(tireGain).connect(out);
+    if (kind === 'train') {
+      // Battement des bogies : le roulement enfle et retombe (fréquence suivie dans updateTraffic).
+      lfo = c.createOscillator();
+      lfo.frequency.value = 3;
+      const depth = c.createGain();
+      depth.gain.value = 1.2;
+      lfo.connect(depth).connect(tireGain.gain);
+      lfo.start();
+    }
     const now = c.currentTime;
     engine.start(now);
     engine2.start(now);
     tire.start(now, Math.random() * 3);
-    const base = kind === 'tractor' ? 30 + Math.random() * 6 : kind === 'van' ? 34 + Math.random() * 6 : 40 + Math.random() * 10;
-    return { engine, engine2, lfo, tire, air, tireFilter, out, pan, base, idle: 0 };
+    const base =
+      kind === 'tractor'
+        ? 30 + Math.random() * 6
+        : kind === 'train'
+          ? 42 + Math.random() * 6
+          : kind === 'moto'
+            ? 60 + Math.random() * 10
+            : kind === 'van'
+              ? 34 + Math.random() * 6
+              : 40 + Math.random() * 10;
+    return { engine, engine2, lfo, tire, air, tireFilter, out, pan, base, idle: 0, kind };
   }
 
   /** Arrêt avec un fondu court (fin de sortie). */

@@ -250,7 +250,7 @@ export function crowdActivity(level: number, ftpFrac: number, mountain = false):
 
 export interface VehicleSound {
   id: number;
-  kind: 'car' | 'van' | 'tractor';
+  kind: 'car' | 'van' | 'tractor' | 'moto' | 'train';
   x: number;
   z: number;
   /** Vitesse (m/s) dans le repère monde. */
@@ -278,6 +278,8 @@ export interface VehicleVoice {
 }
 
 export const VEHICLE_RANGE_M = 260;
+/** Un train s'entend de plus loin qu'une voiture. */
+export const TRAIN_RANGE_M = 600;
 const SOUND_SPEED = 343;
 
 /** Panoramique d'une source : −1 gauche, +1 droite, selon le cap de l'auditeur. */
@@ -295,8 +297,11 @@ export function vehicleVoice(v: VehicleSound, l: Listener): VehicleVoice {
   const dx = v.x - l.x;
   const dz = v.z - l.z;
   const d = Math.hypot(dx, dz);
-  const kindGain = v.kind === 'tractor' ? 1.25 : v.kind === 'van' ? 1.1 : 1;
-  const gain = d >= VEHICLE_RANGE_M ? 0 : Math.min(1, 8 / Math.max(d, 3)) * (1 - d / VEHICLE_RANGE_M) * kindGain;
+  const kindGain = v.kind === 'train' ? 1 : v.kind === 'tractor' ? 1.25 : v.kind === 'van' ? 1.1 : v.kind === 'moto' ? 0.8 : 1;
+  const range = v.kind === 'train' ? TRAIN_RANGE_M : VEHICLE_RANGE_M;
+  // Train : source large et grave, plus forte de loin (20 / d au lieu de 8 / d).
+  const near = v.kind === 'train' ? 20 : 8;
+  const gain = d >= range ? 0 : Math.min(1, near / Math.max(d, 3)) * (1 - d / range) * kindGain;
   // Vers l'auditeur : u = (l − v) / d.
   const ux = d > 0.01 ? -dx / d : 0;
   const uz = d > 0.01 ? -dz / d : 0;

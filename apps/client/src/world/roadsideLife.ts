@@ -1183,6 +1183,8 @@ export class RoadsideLife {
           const y = ground(s.x, s.z);
           if (!Number.isFinite(y) || inSpan(d, 4) || probe.buildingNear(s.x, s.z, 2.6) || onAnyRoad(s.x, s.z, 2.2) || !probe.read(s.x, s.z) || probe.water > 0.1) continue;
           sb.put(tpl.fountain, s.x, y - 0.05, s.z, r() * 6.28, 1, 1, 1, ONE);
+          // Filet d'eau de la fontaine, entendu en passant devant (audio/spatial.ts).
+          sources.push({ kind: 'fountain', x: s.x, z: s.z, range: 25 });
           octagon(wb, s.x, y + 0.48, s.z, 1.25, POND_SHALLOW);
           if (r() < 0.6 * people) {
             const a = r() * 6.28;

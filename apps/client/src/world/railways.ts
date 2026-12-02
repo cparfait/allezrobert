@@ -134,6 +134,9 @@ export class Railways {
   private props: number;
   /** Horloge du jeu (s depuis minuit). */
   clock = 10 * 3600;
+  /** Rames en marche de l'image (son) : centres des voitures de queue et de tête, vitesse le long de la voie. */
+  private rakes: Array<{ id: number; li: number; s0: number; ax: number; az: number; bx: number; bz: number; v: number }> = [];
+  private rakeIds = 0;
 
   constructor(q: QualitySettings, groundAt: (x: number, z: number) => number) {
     this.groundAt = groundAt;
@@ -558,10 +561,18 @@ export class Railways {
     let maxY = -Infinity;
     let maxZ = -Infinity;
     let count = 0;
+    const prevRakes = this.rakes;
+    const rakes: typeof this.rakes = [];
     this.lines.forEach((line, li) => {
       const s = this.anchorS[li] ?? 0;
       for (const tr of trainsAt(line, this.clock, RER, (li % 2) * 450 + 120, li % 2 === 0 ? 1 : -1, s)) {
         if (count + CARS > MAX_TRAINS * CARS) break;
+        // Son : extrémités de la rame et vitesse (écart à la même rame de l'image précédente).
+        pointAt(line, tr.s0 + CAR_LEN / 2, pa);
+        pointAt(line, tr.s0 + (CARS - 1) * CAR_PITCH + CAR_LEN / 2, pb);
+        const prev = prevRakes.find((r) => r.li === li && Math.abs(r.s0 - tr.s0) < 40);
+        const v = prev && dt > 0 ? Math.max(-45, Math.min(45, (tr.s0 - prev.s0) / dt)) : 0;
+        rakes.push({ id: prev?.id ?? ++this.rakeIds, li, s0: tr.s0, ax: pa.x, az: pa.z, bx: pb.x, bz: pb.z, v });
         for (let c = 0; c < CARS; c++) {
           const s0 = tr.s0 + c * CAR_PITCH;
           pointAt(line, s0 + 3.4, pa);
@@ -598,6 +609,7 @@ export class Railways {
         }
       }
     });
+    this.rakes = rakes;
     this.cars.count = count;
     const sphere = this.cars.boundingSphere as THREE.Sphere;
     if (count === 0) {
@@ -613,6 +625,21 @@ export class Railways {
     this.carEnds.needsUpdate = true;
     this.carLine.needsUpdate = true;
     if (this.carFwd) this.carFwd.needsUpdate = true;
+  }
+
+  /**
+   * Rames pour le son : point de chaque rame le plus proche de (x, z) et sa vitesse (m/s, repère du monde) ;
+   * `id` stable tant que la rame roule.
+   */
+  audible(x: number, z: number): Array<{ id: number; x: number; z: number; vx: number; vz: number }> {
+    return this.rakes.map((r) => {
+      const dx = r.bx - r.ax;
+      const dz = r.bz - r.az;
+      const L2 = dx * dx + dz * dz;
+      const t = L2 > 0 ? Math.min(1, Math.max(0, ((x - r.ax) * dx + (z - r.az) * dz) / L2)) : 0;
+      const L = Math.sqrt(L2) || 1;
+      return { id: r.id, x: r.ax + dx * t, z: r.az + dz * t, vx: (dx / L) * r.v, vz: (dz / L) * r.v };
+    });
   }
 
   /** Nombre de voitures visibles (statistiques). */

@@ -140,6 +140,29 @@ export class Trains {
     });
   }
 
+  /**
+   * Train en marche pour le son : la voiture visible la plus proche de (x, z) et la vitesse de la rame ; null sans
+   * train.
+   */
+  audible(x: number, z: number): { x: number; z: number; vx: number; vz: number } | null {
+    const a = this.active;
+    if (!a) return null;
+    let best: THREE.Group | null = null;
+    let bestD = Infinity;
+    for (const car of a.cars) {
+      if (!car.visible) continue;
+      const d = (car.position.x - x) ** 2 + (car.position.z - z) ** 2;
+      if (d < bestD) {
+        bestD = d;
+        best = car;
+      }
+    }
+    if (!best) return null;
+    // Les voitures sont tournées dans le sens de marche (+z local vers l'avant).
+    const yaw = best.rotation.y;
+    return { x: best.position.x, z: best.position.z, vx: Math.sin(yaw) * a.speed, vz: Math.cos(yaw) * a.speed };
+  }
+
   private launch(t: TrainTrigger, aheadM: number, riderSpeed: number): void {
     const rail = this.rails[t.rail];
     if (!rail) return;

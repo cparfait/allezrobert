@@ -2,7 +2,7 @@ import type { LoadedTile } from '../world/types.ts';
 
 /** Source sonore positionnée, dérivée des tags OSM d'une tuile. */
 export interface SoundSource {
-  kind: 'bells' | 'cows' | 'sheep' | 'horses' | 'water' | 'stream' | 'village' | 'surf';
+  kind: 'bells' | 'cows' | 'sheep' | 'horses' | 'water' | 'stream' | 'fountain' | 'village' | 'surf';
   x: number;
   z: number;
   /** Portée audible (m). */
@@ -20,6 +20,38 @@ function centroid(ring: number[]): [number, number] {
     z += ring[i + 1] as number;
   }
   return [x / n, z / n];
+}
+
+/** Distance minimale (m) entre un point d'eau qui coule et un lac ou un étang : au bord d'un plan d'eau, silence. */
+export const STILL_WATER_CLEAR_M = 30;
+
+/** Vrai si (x, z) est dans un plan d'eau (lac, étang) ou à moins de `margin` m de sa rive. */
+export function nearStillWater(rings: readonly number[][], x: number, z: number, margin = STILL_WATER_CLEAR_M): boolean {
+  const m2 = margin * margin;
+  for (const ring of rings) {
+    let inside = false;
+    const n = ring.length;
+    for (let i = 0, j = n - 2; i < n; j = i, i += 2) {
+      const ax = ring[i] as number;
+      const az = ring[i + 1] as number;
+      const bx = ring[j] as number;
+      const bz = ring[j + 1] as number;
+      if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) inside = !inside;
+      if (dist2(x, z, ax, az, bx, bz) < m2) return true;
+    }
+    if (inside) return true;
+  }
+  return false;
+}
+
+function dist2(px: number, pz: number, ax: number, az: number, bx: number, bz: number): number {
+  const dx = bx - ax;
+  const dz = bz - az;
+  const L = dx * dx + dz * dz;
+  const t = L > 0 ? Math.min(1, Math.max(0, ((px - ax) * dx + (pz - az) * dz) / L)) : 0;
+  const ex = ax + t * dx - px;
+  const ez = az + t * dz - pz;
+  return ex * ex + ez * ez;
 }
 
 /**
@@ -72,7 +104,9 @@ export function soundSourcesForTile(tile: LoadedTile): SoundSource[] {
     out.push({ kind: 'water', x, z, range: 120 });
   }
   // Ruisseaux (pas les rivières ni les canaux, qui ne gargouillent pas) : un point tous les 30 m le long du lit, de
-  // courte portée, pour qu'on ne l'entende qu'en le croisant ou en le longeant de près.
+  // courte portée, pour qu'on ne l'entende qu'en le croisant ou en le longeant de près. Rien au bord d'un lac ou d'un
+  // étang (un ruisseau qui s'y jette ou en sort) : un plan d'eau ne fait pas de bruit.
+  const still = f.water.map((w) => w.rings[0]).filter((r): r is number[] => !!r && r.length >= 6);
   for (const w of f.waterways) {
     if (w.tunnel || w.pts.length < 4 || (w.kind !== undefined && w.kind !== 'stream' && w.kind !== 'brook')) continue;
     // `next` : distance le long du lit où tombe le prochain point (le premier à 15 m du début).
@@ -86,7 +120,9 @@ export function soundSourcesForTile(tile: LoadedTile): SoundSource[] {
       const len = Math.hypot(dx, dz);
       while (len > 0 && next <= walked + len) {
         const t = (next - walked) / len;
-        out.push({ kind: 'stream', x: ax + dx * t, z: az + dz * t, range: 40 });
+        const sx = ax + dx * t;
+        const sz = az + dz * t;
+        if (!nearStillWater(still, sx, sz)) out.push({ kind: 'stream', x: sx, z: sz, range: 40 });
         next += 30;
       }
       walked += len;

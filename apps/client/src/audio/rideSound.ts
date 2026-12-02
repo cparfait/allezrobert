@@ -5,14 +5,16 @@
  *
  * Développement : ?surface=smooth|rough|cobbles|gravel|dirt force le revêtement entendu.
  */
+import type * as THREE from 'three/webgpu';
 import { baseRouteId, type RouteTrack } from '@allezrobert/shared';
 import type { World } from '../world/world.ts';
 import type { RideSession } from '../game/ride.ts';
 import type { Traffic } from '../world/traffic.ts';
+import type { Trains } from '../world/trains.ts';
 import { splatAt } from '../world/splat.ts';
 import { GameAudio } from './audio.ts';
 import { getMix, onMixChange } from './mix.ts';
-import { SURFACES, crowdLevel, surfaceAt, type Surface } from './soundscape.ts';
+import { SURFACES, crowdLevel, surfaceAt, type Surface, type VehicleSound } from './soundscape.ts';
 import type { SoundSource } from './spatial.ts';
 
 export interface RideSoundDeps {
@@ -24,7 +26,18 @@ export interface RideSoundDeps {
   maxHr?: number;
   /** Présence du public selon la distance (0–1) ; absent : celle des zones de l'itinéraire. */
   crowd?: (distM: number) => number;
+  /** Caméra active : les sons du décor s'entendent depuis elle (absente : depuis le coureur). */
+  camera?: THREE.Camera;
+  /** Trains déclenchés au passage du coureur (world/trains.ts). */
+  trains?: Trains | null;
+  /** Moto chrono de la course (world/raceMoto.ts) : entendue quand elle est affichée. */
+  moto?: { root: THREE.Object3D } | null;
 }
+
+/** Identifiants des voix des véhicules hors trafic routier (le trafic numérote ses véhicules à partir de 0). */
+const ID_RAIL = 1_000_000;
+const ID_TRAIN = 2_000_000;
+const ID_MOTO = 3_000_000;
 
 /** Canaux du raster d'occupation du sol (world/types.ts, SPLAT_CHANNELS). */
 const FOREST = 0;
@@ -43,6 +56,8 @@ export class RideSound {
   private lastGear: number;
   private lastChainring: number;
   private readonly unsubscribe: () => void;
+  private readonly look = { x: 0, y: 0, z: 0 };
+  private motoPrev: { x: number; z: number } | null = null;
   private readonly unlock: () => void;
 
   constructor(private readonly d: RideSoundDeps) {
@@ -80,7 +95,7 @@ export class RideSound {
   }
 
   update(dt: number, pos: { x: number; z: number }, heading: number): void {
-    const { world, track, ride, traffic } = this.d;
+    const { world, track, ride } = this.d;
     const tile = world.terrain.getTile(...world.terrain.tileCoord(pos.x, pos.z));
     this.surfaceAcc += dt;
     if (tile && this.surfaceAcc > 0.3) {
@@ -124,6 +139,17 @@ export class RideSound {
     }
 
     const route = track.route;
+    // Écouteur : la caméra active (poursuite, embarquée, drone, TV…), à défaut le coureur.
+    const cam = this.d.camera;
+    let ear: { x: number; z: number; lookX: number; lookZ: number } | undefined;
+    if (cam) {
+      const e = cam.matrixWorld.elements;
+      // Regard de la caméra = −z local (troisième colonne de la matrice du monde, changée de signe).
+      this.look.x = -(e[8] as number);
+      this.look.z = -(e[10] as number);
+      ear = { x: e[12] as number, z: e[14] as number, lookX: this.look.x, lookZ: this.look.z };
+    }
+    const vehicles = this.vehicles(dt, ear ?? pos);
     this.audio.update(
       {
         speedMs: ride.state.speedMs,
@@ -144,11 +170,29 @@ export class RideSound {
         land: this.land,
         crowd: this.d.crowd ? this.d.crowd(track.wrap(ride.state.distM)) : crowdLevel(track.wrap(ride.state.distM), route.segments, track.length, route.loop),
         mountain: (route.maxElevationM ?? 0) > 900,
-        vehicles: traffic?.audible() ?? [],
+        vehicles,
         paused: ride.paused,
+        ...(ear ? { ear } : {}),
       },
       dt,
     );
+  }
+
+  /** Véhicules à entendre : trafic routier, trains (lignes du décor et train déclenché), moto chrono. */
+  private vehicles(dt: number, near: { x: number; z: number }): VehicleSound[] {
+    const out: VehicleSound[] = this.d.traffic?.audible() ?? [];
+    for (const r of this.d.world.railways.audible(near.x, near.z)) out.push({ ...r, id: ID_RAIL + r.id, kind: 'train' });
+    const t = this.d.trains?.audible(near.x, near.z);
+    if (t) out.push({ ...t, id: ID_TRAIN, kind: 'train' });
+    const moto = this.d.moto?.root;
+    if (moto?.visible) {
+      const { x, z } = moto.position;
+      const prev = this.motoPrev;
+      const k = prev && dt > 0 ? 1 / dt : 0;
+      out.push({ id: ID_MOTO, kind: 'moto', x, z, vx: prev ? (x - prev.x) * k : 0, vz: prev ? (z - prev.z) * k : 0 });
+      this.motoPrev = { x, z };
+    } else this.motoPrev = null;
+    return out;
   }
 
   dispose(): void {

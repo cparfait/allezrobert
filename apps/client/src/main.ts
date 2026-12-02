@@ -1945,7 +1945,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
   const choosing = () => !!nav?.next && !nav.next.locked && nav.next.d - ride.state.distM < 350;
   keyboard.steerBlocked = choosing;
   // Son de la sortie (ambiances, roulement, roue libre, souffle, public, trafic) : audio/rideSound.ts.
-  const audio = new RideSound({ world, track, ride, traffic, ftpWatts: s.ftpWatts, crowd: (d) => raceCrowd(d) });
+  const audio = new RideSound({ world, track, ride, traffic, ftpWatts: s.ftpWatts, crowd: (d) => raceCrowd(d), camera: engine.camera, trains, moto: raceMoto });
   // Voix de course : speaker, temps et records des segments, cris du public, bilan (audio/announcer.ts).
   const announcer = new Announcer(() => audio.audio.voiceOut());
   announcer.preload(['welcome', 'komStart', 'sprintStart', 'time', 'summit', 'sprintLine', 'allez', 'allezRobert', 'vasy']);
