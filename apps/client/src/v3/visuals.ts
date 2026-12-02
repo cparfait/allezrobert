@@ -421,7 +421,7 @@ type Closing = ReturnType<typeof closingUniforms>;
  * et 1,50 m : deux bandes de peau restaient visibles de chaque côté du col, et le maillot paraissait ouvert.
  * `back` : la gorge commence juste derrière le plan avant (x −0,006 m).
  */
-const COLLAR_V = { bottom: 1.4, top: 1.5, half: 0.075, back: -0.02 };
+const COLLAR_V = { bottom: 1.31, top: 1.5, half: 0.075, back: -0.02 };
 /**
  * Bordure du col en V peinte dans la texture du maillot (texture d'origine), reprise à la couleur du maillot
  * quand il est fermé : bande le long du V mesuré sur le maillot, un peu sous la pointe et jusqu'au départ de
@@ -1570,7 +1570,7 @@ export function showHairGeometry(hair: Object3D | undefined, headgear: 'none' | 
  * Pièces de peau à combler quand le col est fermé : la gorge et le cou de chaque origine (la tête n'en fait
  * pas partie — sans cette liste, le comblement peignait aussi le visage à la couleur du maillot).
  */
-const CLOSE_SKIN_GROUPS = new Set([31, 18, 33, 34, 37, 38]);
+const CLOSE_SKIN_GROUPS = new Set([2, 21, 3, 40, 31, 18, 33, 34, 37, 38]);
 /** Maillages de la tête par origine (visage, cou, troisième pièce) : caucasienne, asiatique, africaine. */
 const HEAD_SETS: Record<number, number[]> = { 1: [1, 31, 18], 32: [32, 33, 34], 36: [36, 37, 38] };
 /**
