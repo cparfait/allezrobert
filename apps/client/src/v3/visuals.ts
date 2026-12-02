@@ -366,6 +366,31 @@ const POCKETS_LONG = [55, 56, 57, 58];
  */
 const openingUniforms = () => ({ on: uniform(0), skin: uniform(new Color(0.78, 0.58, 0.46)) });
 type Opening = ReturnType<typeof openingUniforms> & { bottom: number; top: number; width: number };
+/**
+ * Donne au maillot la texture et le coloris voulus (sans argument : ceux du modèle, corps déshabillé). Le
+ * matériau n'est reconstruit que si la texture change : le coloris, lui, est relu à chaque image.
+ */
+export function refreshJersey(rider: RiderVisual, map?: Texture | null, tint?: Color): void {
+  for (const slot of rider.jerseys) {
+    const wanted = map ?? slot.source.map;
+    const color = tint ?? slot.source.color;
+    if (slot.material.map === wanted && slot.material.color.equals(color)) continue;
+    const normal = slot.material.normalMap;
+    const material = openableJersey(slot.source, rider.opening, rider.closing, rider.kit);
+    material.name = slot.source.name;
+    material.map = wanted;
+    material.normalMap = map === undefined ? normal : (normal ?? null);
+    material.color.copy(color);
+    for (const mesh of slot.meshes) mesh.material = material;
+    slot.material = material;
+  }
+}
+
+/** Coloris neutre (blanc) : aucun coloris appliqué (maillot d'origine du modèle). */
+function blankColor(color: Color): boolean {
+  return color.r > 0.995 && color.g > 0.995 && color.b > 0.995;
+}
+
 /** Copie d'un matériau du corps en matériau à nœuds (même texture, relief et réglages). */
 function nodeCopy(source: MeshStandardMaterial): MeshStandardNodeMaterial {
   const material = new MeshStandardNodeMaterial();
@@ -385,7 +410,7 @@ function nodeCopy(source: MeshStandardMaterial): MeshStandardNodeMaterial {
   return material;
 }
 
-function openableJersey(source: MeshStandardMaterial, opening: Opening, closing: Closing): MeshStandardNodeMaterial {
+function openableJersey(source: MeshStandardMaterial, opening: Opening, closing: Closing, kit: Kit): MeshStandardNodeMaterial {
   const material = nodeCopy(source);
   const p = positionGeometry;
   const top = float(opening.top);
@@ -404,6 +429,11 @@ function openableJersey(source: MeshStandardMaterial, opening: Opening, closing:
     .mul(step(p.y, float(COLLAR_V.top + COLLAR_TRIM.above)))
     .mul(step(float(COLLAR_V.back), p.x)).mul(closing.on);
   material.colorNode = mix(mix(mix(materialColor.rgb, vec3(0.07, 0.07, 0.08), zip), opening.skin, skin), closing.color, trim);
+  // Maillot à manches longues du style Réel : sa cartographie ne tombe pas sur la texture du maillot (une manche
+  // sortait noire), le maillot est donc peint en aplat de sa couleur, et le cuissard — mappé clair sur ce
+  // maillot — repeint en sombre. Réglages nuls ailleurs (Bêta, manches courtes, maillot ouvert).
+  material.colorNode = mix(material.colorNode, kit.flatColor, kit.flat);
+  material.colorNode = mix(material.colorNode, kit.shortsColor, kit.shorts.mul(step(p.y, float(SHORTS_TOP))));
   return material;
 }
 
@@ -413,6 +443,22 @@ function openableJersey(source: MeshStandardMaterial, opening: Opening, closing:
  * fermeture était remontée. Même dessin sur la pose de repos que l'ouverture.
  */
 const closingUniforms = () => ({ on: uniform(0), color: uniform(new Color(0.5, 0.5, 0.5)) });
+/** Haut du cuissard (mètres, pose de repos) : sous cette hauteur, le maillot teinté est peint en noir. */
+const SHORTS_TOP = 0.985;
+// Couleur en sRGB puis convertie : écrite en linéaire, elle sortait gris clair à l'écran (0,16 linéaire = 0,44 sRGB).
+const SHORTS_COLOR = new Color().setRGB(0.085, 0.09, 0.1, SRGBColorSpace);
+/** Teinte du maillot en aplat et cuissard noir : réglages du maillot teinté (style Réel). */
+const kitUniforms = () => ({
+  color: uniform(new Color(1, 1, 1)),
+  flat: uniform(0), flatColor: uniform(new Color(1, 1, 1)), shorts: uniform(0), shortsColor: uniform(SHORTS_COLOR.clone()),
+});
+type Kit = ReturnType<typeof kitUniforms>;
+/**
+ * Maillot d'un coureur : le matériau qui dessine le col et l'ouverture est reconstruit dès que la texture du
+ * maillot porté change — une texture remplacée sur un matériau à nœuds n'est pas relue (la couleur reste celle de
+ * la compilation), donc le maillot gardait la texture d'origine du modèle, jaune et grise, quel que soit l'article.
+ */
+type JerseySlot = { source: MeshStandardMaterial; meshes: Mesh[]; material: MeshStandardNodeMaterial };
 type Closing = ReturnType<typeof closingUniforms>;
 /**
  * Zone du col fermé (pose de repos, mètres) : gorge et haut du sternum. Mesurée sur les corps livrés par
@@ -666,6 +712,9 @@ function retryCollar(rider: RiderVisual, zip: number, pockets: number): void {
  * à toutes ces pièces.
  */
 export function showZip(rider: RiderVisual, zip = 0, pockets = 0, open = false): void {
+  rider.worn.zip = zip;
+  rider.worn.pockets = pockets;
+  rider.worn.open = open;
   rider.opening.on.value = open ? 1 : 0;
   if (open) rider.opening.skin.value.copy(skinTone(rider));
   // Corps féminin : pas de manches longues (son groupe 40 est le déguisement de dinosaure) ; corps fort
@@ -684,6 +733,19 @@ export function showZip(rider: RiderVisual, zip = 0, pockets = 0, open = false):
   }
   rider.closing.on.value = collar ? 1 : 0;
   if (collar) rider.closing.color.value.copy(collar);
+  // Maillot à manches longues du style Réel : sa cartographie ne tombe pas sur la texture du maillot (une manche
+  // sortait noire, et le cuissard sur une zone claire). Le maillot est donc peint en aplat de sa couleur — celle
+  // mesurée sur la texture pour le col — et le cuissard repeint en sombre. Ailleurs (Bêta, manches courtes,
+  // maillot ouvert) les deux réglages restent nuls : le maillot garde sa texture.
+  // Coloris neutre (blanc) : le maillot n'a pas encore sa texture, rien à aplatir — sinon le maillot partait
+  // en aplat sombre, la couleur mesurée sur la texture d'origine du modèle.
+  const tinted = !blankColor(rider.kit.color.value);
+  const tint = REAL_V3 && long && !open && tinted
+    ? (collarColor(rider) ?? rider.kit.color.value.clone())
+    : undefined;
+  rider.kit.flat.value = tint ? 1 : 0;
+  rider.kit.shorts.value = tint ? 1 : 0;
+  if (tint) rider.kit.flatColor.value.copy(tint);
   const pocket = pockets > 0 ? (long ? POCKETS_LONG : POCKETS_SHORT)[Math.min(pockets, 4) - 1] : undefined;
   for (const { id, node } of rider.groups) if (POCKETS_SHORT.includes(id) || POCKETS_LONG.includes(id)) node.visible = id === pocket;
 }
@@ -757,8 +819,10 @@ const bike = known ? equipment.bike : defaultBike;
   // (basse / mi-hauteur / haute) est respecté — il était forcé ici et ne faisait donc rien.
   // Ouverture : toujours fermée. Le modèle n'a pas de maillot ouvert ; le V serait dessiné (peau + fermeture
   // sombre) et ne ressemble à rien de réel — c'est ce qui apparaissait au col.
+  // Manches : longues chez l'homme (groupe 40, col rond d'origine — le col est donc juste, sans comblement) ;
+  // courtes chez la coureuse, dont le groupe 40 est le déguisement de dinosaure.
   return {
-    ...equipment, sex, bike, open: false,
+    ...equipment, sex, bike, open: false, zip: female ? 0 : 1,
     sockHeight: equipment.sockHeight ?? 'mid', kit: { ...base, ...equipment.kit },
   };
 }
@@ -1437,7 +1501,9 @@ export async function loadRider(sex: 'male' | 'female', body: V3Body = 'standard
   // Ouverture du maillot : col à 1,50 m, fermeture descendue jusqu'au sternum (moins bas pour la coureuse).
   const opening: Opening = { ...openingUniforms(), top: 1.5, bottom: sex === 'female' ? 1.37 : 1.32, width: 0.038 };
   const jerseys = new Map<MeshStandardMaterial, MeshStandardNodeMaterial>();
+  const jerseySources: JerseySlot[] = [];
   const closing = closingUniforms();
+  const kitUniformsValue = kitUniforms();
   // Col fermé jusqu'au vrai col du maillot : sans ça, la peau du cou reste apparente sous le maillage.
   const collarTop = jerseyCollarTop(scene) ?? COLLAR_SKIN_TOP[sex];
   scene.traverse(node => {
@@ -1458,9 +1524,14 @@ export async function loadRider(sex: 'male' | 'female', body: V3Body = 'standard
     // Maillot : matériau à ouverture dessinée (voir openableJersey), un par matériau d'origine.
     if (!Array.isArray(mesh.material) && /^CyclistKIT$/i.test(mesh.material.name)) {
       const source = mesh.material as MeshStandardMaterial;
-      let jersey = jerseys.get(source);
-      if (!jersey) jerseys.set(source, jersey = openableJersey(source, opening, closing));
-      mesh.material = jersey;
+      let slot = jerseySources.find(entry => entry.source === source);
+      if (!slot) {
+        const material = openableJersey(source, opening, closing, kitUniformsValue);
+        jerseySources.push(slot = { source, meshes: [], material });
+        jerseys.set(source, material);
+      }
+      slot.meshes.push(mesh);
+      mesh.material = slot.material;
     } else if (!Array.isArray(mesh.material) && /^FLESH/i.test(mesh.material.name)) {
       // Peau de la gorge et du cou seulement : le matériau à col fermé dessine le col comblé (closableSkin).
       // Le visage et le corps gardent leur peau tels quels.
@@ -1498,7 +1569,12 @@ export async function loadRider(sex: 'male' | 'female', body: V3Body = 'standard
     head.add(helmet);
   }
   const originalMaterials = [...materials].map(material => ({ material, map: material.map, normal: material.normalMap, color: material.color.clone() }));
-  return { scene, joints, rest, levels, head, helmet, groups, originalMaterials, sex, body, shoeBasis, opening, closing };
+  return {
+    scene, joints, rest, levels, head, helmet, groups, originalMaterials, sex, body, shoeBasis, opening, closing,
+    kit: kitUniformsValue, jerseys: jerseySources,
+    // Coupe demandée (manches, poches, ouverture) : restoreRider remet les pièces du modèle, il la réapplique.
+    worn: { zip: 0, pockets: 0, open: false },
+  };
 }
 
 /**
@@ -1543,6 +1619,9 @@ function materialsFor(item: V3Gear): RegExp | undefined {
 }
 
 export function restoreRider(rider: RiderVisual): void {
+  const shirt = rider.originalMaterials.find(({ material }) => /^CyclistKIT$/i.test(material.name));
+  if (shirt) rider.kit.color.value.copy(shirt.color);
+  refreshJersey(rider);
   for (const { material, map, normal, color } of rider.originalMaterials) {
     material.map = map;
     material.normalMap = normal;
@@ -1550,6 +1629,8 @@ export function restoreRider(rider: RiderVisual): void {
     material.needsUpdate = true;
   }
   for (const { id, node } of rider.groups) node.visible = cycling.has(id);
+  // Pièces du modèle remises : la coupe demandée (manches longues, poches) est réappliquée après.
+  showZip(rider, rider.worn.zip, rider.worn.pockets, rider.worn.open);
 }
 
 /**
@@ -1628,10 +1709,17 @@ export function attachKit(rider: RiderVisual, kit: MountedGear[]): void {
       if (!matcher.test(material.name)) continue;
       // Coloris générique : la texture est neutre et la teinte vient du matériau (le col fermé, lui, se
       // mesure sur la texture puis se multiplie par cette couleur : il suit donc le coloris).
-      if (diffuse) { material.map = diffuse; material.color.set(tint); }
+      if (diffuse) {
+        material.map = diffuse;
+        material.color.set(tint);
+        // Coloris du maillot porté, retenu pour le maillot à manches longues du style Réel (aplat).
+        if (item.type === 'CYCLING_JERSEY') rider.kit.color.value.set(tint);
+      }
       if (normal) material.normalMap = normal;
       material.needsUpdate = true;
     }
+    // Maillot dessiné (col, ouverture) : matériau reconstruit avec la texture de l'article.
+    if (item.type === 'CYCLING_JERSEY' && diffuse) refreshJersey(rider, diffuse, new Color(tint));
     // Pièces à modèle (chaussures, lunettes) : la teinte va sur le matériau du modèle. Le matériau est
     // copié — il vient du cache, partagé par tous les coureurs qui portent la pièce.
     if (diffuse === undefined && tint !== '#ffffff') for (const root of [left, right]) root?.traverse(node => {
@@ -1809,6 +1897,11 @@ export class V3Visual {
   }
 
   constructor(private readonly mount: V3Mount, private readonly redraw = () => {}, private readonly report = (error: unknown) => console.warn(error), private readonly riderOnly = false) {
+    // Repère de mise au point : la console du navigateur en développement (outils/perf y lisent le coureur monté).
+    if (import.meta.env.DEV) {
+      const store = globalThis as { __arV3?: V3Visual[] };
+      (store.__arV3 ??= []).push(this);
+    }
     this.group.rotation.y = -Math.PI / 2;
     // Masqué jusqu'à la première mise à jour complète (`update`) : un modèle tout juste chargé est en pose de repos.
     this.group.visible = false;
@@ -1916,6 +2009,16 @@ export class V3Visual {
       await new Promise(resolve => setTimeout(resolve, 100));
     }
     return this.settled;
+  }
+
+  /** Coureur monté (mise au point : textures et uniformes du maillot). */
+  get debugRider(): RiderVisual | undefined {
+    return this.rider;
+  }
+
+  /** Racine montée (mise au point : visibilité de l'instance dans la scène). */
+  get debugGroup(): Object3D {
+    return this.group;
   }
 
   /** Silhouette effective du coureur (choisie, sinon celle du profil). */
