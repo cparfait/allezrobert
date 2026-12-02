@@ -807,10 +807,12 @@ export function createV3Garage(actions: V3GarageActions) {
   const catalogTitle = document.createElement('h4');
   catalogTitle.className = 'v3-subtitle ab-section';
   catalogTitle.textContent = S('catalog');
-  const types = document.createElement('select');
-  types.className = 'v3-types';
+  // Choix du type de vélo : une rangée de chips (le menu déroulant passait inaperçu dans la ligne de
+  // recherche), et la liste des marques reste repliée tant qu'on n'en ouvre pas une.
+  const types = document.createElement('div');
+  types.className = 'mm-seg v3-typechips';
+  types.setAttribute('role', 'radiogroup');
   types.setAttribute('aria-label', S('bikeType'));
-  types.onchange = () => { bikeType = types.value; fillBikes(); };
   const searchBike = document.createElement('input');
   searchBike.type = 'search';
   searchBike.placeholder = S('searchBike');
@@ -827,9 +829,8 @@ export function createV3Garage(actions: V3GarageActions) {
   bikeDice.onclick = () => { void randomBike().catch(report); };
   const searchRow = document.createElement('div');
   searchRow.className = 'v3-searchrow v3-catalog-row';
-  searchRow.append(types, searchBike, bikeDice);
-  v3Select(types);
-  bikes.section.append(catalogTitle, searchRow, list);
+  searchRow.append(searchBike, bikeDice);
+  bikes.section.append(catalogTitle, types, searchRow, list);
 
   panel.append(status);
 
@@ -854,8 +855,24 @@ export function createV3Garage(actions: V3GarageActions) {
     const other = [...counts.keys()].filter(id => !BIKE_TYPES.some(([type]) => type === id)).map(id => [id, id] as [string, string]);
     const options: Array<[string, string]> = [['all', fill(S('allTypes'), { n: earned.length })],
       ...[...known, ...other].map(([id, label]): [string, string] => [id, label + ' (' + (counts.get(id) ?? 0) + ')'])];
-    if (types.options.length !== options.length) types.replaceChildren(...options.map(([id, label]) => new Option(label, id)));
-    types.value = bikeType;
+    // Le type demandé peut avoir disparu (recherche, catalogue) : on retombe sur « Tous ».
+    if (!options.some(([id]) => id === bikeType)) bikeType = 'all';
+    if (types.children.length !== options.length) {
+      types.replaceChildren(...options.map(([id, label]) => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.setAttribute('role', 'radio');
+        chip.dataset.v3Type = id;
+        chip.textContent = label;
+        chip.onclick = () => { bikeType = id; fillBikes(); };
+        return chip;
+      }));
+    }
+    for (const chip of types.querySelectorAll<HTMLButtonElement>('button')) {
+      const selected = chip.dataset.v3Type === bikeType;
+      chip.classList.toggle('on', selected);
+      chip.setAttribute('aria-checked', String(selected));
+    }
     const shown = earned
       .filter(bike => v3Shown('bike', bike.id))
       .filter(bike => bikeType === 'all' || bike.type === bikeType)
@@ -1047,11 +1064,12 @@ export function createV3Garage(actions: V3GarageActions) {
     if (brand) openBrands.add(brand);
   }
   function foldBikes() {
+    // Toutes les marques repliées : le type se choisit d'abord, puis on ouvre la marque voulue. Le vélo
+    // équipé, lui, reste en évidence dans la fiche du haut (plus de mur de 155 lignes à l'ouverture).
     openBrands.clear();
-    // Style Réel : dix vélos livrés seulement, toutes les marques restent dépliées ; sinon le vélo équipé
-    // est visible tout de suite (une liste de marques repliées faisait croire le garage vide).
-    if (REAL_V3) for (const bike of catalogBikes) openBrands.add(bike.brand);
-    else openBrandOf(equipment.bike);
+    if (!REAL_V3) openBrandOf(equipment.bike);
+    // Type par défaut : celui du vélo équipé, sinon « Tous ».
+    bikeType = catalogBikes.find(bike => bike.id === equipment.bike)?.type ?? 'all';
     openWheelBrands.clear();
     searchBike.value = '';
     wheelList.hidden = true;
@@ -1153,7 +1171,7 @@ export function createV3Garage(actions: V3GarageActions) {
       const bike = catalogBikes.find(row => row.id === key);
       if (!bike) return;
       show('bikes');
-      bikeType = 'all';
+      bikeType = bike.type;
       openBrands.clear();
       openBrands.add(bike.brand);
       fillBikes();

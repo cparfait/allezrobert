@@ -218,3 +218,7 @@ span.mm-bikeicon { display: block; }
 .ar-v3-garage .gr-cap b { font-size: 15px; }
 .ar-v3-garage .gr-cap em { font: 700 12px/1.4 var(--font, system-ui); letter-spacing: 0; text-transform: none; }
 .ar-v3-garage .mm-bl-brand span, .ar-v3-garage .mm-presets-title span { font-size: 12px; }
+
+/* Choix du type de vélo : six chips au plus, qui passent à la ligne sur une colonne étroite. */
+.v3-typechips { display: flex; flex-wrap: wrap; gap: 6px; }
+.v3-typechips button { white-space: nowrap; }
