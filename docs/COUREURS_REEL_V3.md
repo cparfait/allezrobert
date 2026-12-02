@@ -126,18 +126,24 @@ mesuré : 0 et 1 points de contrôle sur 27 hors du cadre, 2,8 mm de dégagement
 | route | `bike/base.glb` | Canyon Aeroad 2024 |
 | CLM | `bike/base-tt.glb` | Canyon Speedmax CFR 2026 |
 | gravel | `bike/base-gravel.glb` | Canyon Inflite 2019 |
-| VTT | `bike/base-mtb.glb` | Canyon Lux Mountain Bike 2019 |
+| VTT | `bike/base-mtb.glb` | Scott Spark MTB 2022 |
 
-**Couleur de tous les éléments peints.** Le jeu teinte le matériau nommé exactement `PAINT` : cadre, fourche,
-suspension et cintre partagent cette matière, mais le gravel et le VTT l'appelaient `carbone|Canyon…` — ils ne
-changeaient donc jamais de coloris. `bike_team.py` renomme la peinture en `PAINT` (les décalques texturés du
-gravel deviennent `PAINT_decal`, peints comme le cadre) et passe les matières `carbone|…` encore texturées
-(cintre, potence, pédalier) en carbone uni : plus de marque Shimano/Sram, et 0,7 à 2 Mo de textures en moins
-par vélo.
+**Couleur des éléments du vélo.** Le jeu teinte le matériau nommé exactement `PAINT` : sur le gravel et le
+VTT ce matériau s'appelait `carbone|Canyon…` et `carbone|ScottSparkMTB2022_D`, donc ces deux familles ne
+changeaient jamais de coloris. `bike_team.py` le renomme `PAINT` (les décalques texturés du gravel deviennent
+`PAINT_decal`, peints comme le cadre) et, **avant** d'aplatir la peinture, il copie la matière d'origine de
+tout ce qui ne doit pas suivre le coloris : `selle|origine` pour la selle et la tige de selle, `pieces|origine`
+pour la fourche, la couronne, le pivot, la potence et le cintre — sur le VTT, Zwift donne un seul matériau à
+tout le vélo : sans cette copie, la fourche et le cintre sortaient blancs, de la couleur du cadre — et
+`pieces|origine` aussi pour l'amortisseur et les biellettes, seuls îlots compacts de l'intérieur du triangle.
+Seuls les tubes du cadre restent peints ; les jantes, pneus (noirs unis), pédalier et transmission gardent
+leur texture, marques comprises.
 
-**Cintre du VTT.** L'asset Zwift du Canyon Lux n'a pas de cintre : 108 faces et 34,8 cm² dans la zone du
-cintre, contre 662 cm² sur la route. `tools/blender/bikes/add_bar.py` pose une barre plate de 43 cm là où sont
-les bouts existants (x 0,556 / z 0,893), avec potence, en `PAINT` et poignées noires, une copie par LOD.
+**Cintre du VTT.** Le Canyon Lux du catalogue Zwift n'a pas de cintre : sa zone de cintre ne contient que
+deux fils de 45 cm (108 faces, 34,8 cm², contre 662 cm² sur la route), d'où un VTT sans guidon et un compteur
+posé sur le vide. Le VTT de base est donc bâti sur le **Scott Spark MTB 2022**, un autre modèle du même
+catalogue Zwift : cintre plat de 84 cm avec poignées, leviers de frein et gaines, fourche suspendue à plongeurs
+dorés, tige de selle télescopique et dérailleur arrière — toutes ces pièces gardant leur matière d'origine.
 
 `REAL_V3_BIKES` associe chaque type de vélo du jeu à son fichier, et `defaultBike` vaut le vélo de base en
 Réel — sans quoi les coureurs IA et les fantômes demandaient encore `canyonaeroad2024`, le Canyon marqué.

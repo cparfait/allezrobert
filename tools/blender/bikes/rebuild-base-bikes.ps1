@@ -20,13 +20,13 @@ New-Item -ItemType Directory -Force -Path out/bikes/base | Out-Null
 
 function Src($family) { (Get-ChildItem out/v3/bike -Filter "$family-0-*.glb" | Select-Object -First 1).FullName }
 
-# mark : inscription d'équipe sur le tube oblique. cockpit : vidé = détection automatique (Fork + Frame).
-# Le VTT n'a pas de cintre séparé : son cintre est soudé au maillage Fork, on le garde tel quel.
+# mark : inscription d'équipe sur le tube oblique. Le VTT est le Scott Spark MTB 2022 : c'est le modèle du
+# catalogue Zwift qui porte un vrai cintre plat (le Canyon Lux n'en a pas, seulement deux fils de 45 cm).
 $jobs = @(
   @{ id = 'base';        family = 'canyonaeroad2024';          mark = $true  },
   @{ id = 'base-tt';     family = 'canyonspeedmaxcfr2026';     mark = $false },
   @{ id = 'base-gravel'; family = 'canyoninflite2019';         mark = $false },
-  @{ id = 'base-mtb';    family = 'canyonluxmountainbike2019'; mark = $false }
+  @{ id = 'base-mtb';    family = 'scottsparkmtb2022';         mark = $false }
 )
 
 foreach ($j in $jobs) {

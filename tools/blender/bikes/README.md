@@ -75,7 +75,7 @@ Options : `--color "#d1d4d9"` (peinture du cadre), `--mark "LIMOGES By Robert"`,
 Rien n'est écrit en dur, ce qui permet de passer n'importe quelle famille :
 
 - le **cadre** est le matériau qui couvre le plus de faces du maillage `Frame_LOD0` — il ne s'appelle
-  `PAINT` que sur certains vélos (le VTT porte `carbone|CanyonLuxMountainBike2019D`), et les emplacements du
+  `PAINT` que sur certains vélos (le VTT porte `carbone|ScottSparkMTB2022_D`), et les emplacements du
   cadre contiennent aussi la chaîne et le pédalier, qu'il ne faut pas repeindre en gris ;
 - le **tube oblique** est pris entre le pédalier (nœud `Crank`) et la couronne de fourche (nœud `Fork`),
   l'inclinaison du texte suit l'axe obtenu (53° sur l'Aeroad, 41° sur le Speedmax, 44° sur l'Inflite,
@@ -112,12 +112,12 @@ plutôt que de porter un texte dans le vide (`--no-mark`).
 
 Le jeu teinte le matériau **exactement nommé `PAINT`** (`apps/client/src/v3/visuals.ts`, `loadBike`). Sur
 certaines familles, Zwift donne **un seul matériau à tout le vélo** : le VTT s'appelle
-`carbone|CanyonLuxMountainBike2019D` et couvre le cadre **et** la fourche, la couronne, le pivot, la
-potence, le cintre et la suspension arrière. Renommer ce matériau en `PAINT` repeignait donc le vélo
-entier : le VTT livré était **blanc de partout**, fourche et cintre compris (mesuré :
-`tools/blender/bikes/inspect_zone_color.py` donnait 0,82 de couleur unie sur le cintre et la fourche).
+`carbone|ScottSparkMTB2022_D` et couvre le cadre **et** une partie de la fourche. Renommer ce matériau en
+`PAINT` repeignait donc tout ce qu'il touche : le VTT livré sortait avec une fourche et un cintre de la
+couleur du cadre (mesuré : `tools/blender/bikes/inspect_zone_color.py` donnait 0,82 de couleur unie sur le
+cintre et la fourche).
 
-`bike_team.py` fait maintenant trois copies du matériau d'origine **avant** d'aplatir la peinture :
+`bike_team.py` fait trois copies du matériau d'origine **avant** d'aplatir la peinture :
 
 - `selle|origine` pour la **selle et la tige de selle** (textures gardées, zone haute et arrière du cadre) ;
 - `pieces|origine` pour les **autres objets** qui partagent le matériau du cadre — fourche, couronne,
@@ -151,18 +151,23 @@ blender -b --factory-startup --python tools/blender/bikes/inspect_zone_color.py 
     --bike apps/client/public/models/avatar/v3/bike/base-mtb.glb
 ```
 
-## Cintre du VTT : celui du modèle d'origine
+## Le VTT : un modèle qui a un cintre
 
-Le VTT n'a **pas** de nœuds `Handlebar` / `Stem` : son cintre est une barre plate soudée au maillage
-`Fork`, mesurée à `x 0,374 → 0,588`, `y ±0,225` (45 cm de large), `z 0,842 → 0,910`. Elle n'apparaît donc
-dans aucun objet séparé, et c'est bien elle qu'il faut garder — une barre de route posée par `add_bar.py`
-donnait un VTT qui n'en était plus un (verdict utilisateur : « prends celui d'origine »). `add_bar.py` reste
-dans le dépôt mais **n'est plus utilisé** par la recette des vélos de base.
+Le VTT de base était bâti sur le **Canyon Lux Mountain Bike 2019** du catalogue Zwift, qui **n'a pas de
+cintre** : sa zone de cintre ne contient que deux fils de 45 cm (`x 0,374 → 0,588`, `y ±0,225`,
+`z 0,842 → 0,910`, 108 faces, 34,8 cm² contre 662 cm² sur un vélo de route). Le rendu montrait donc un VTT
+sans guidon, avec le compteur posé sur le vide au-dessus du pivot. Une barre de route ajoutée par un script
+(`add_bar.py`, supprimé depuis) ne faisait pas un VTT non plus.
+
+Le VTT est désormais bâti sur le **Scott Spark MTB 2022** (`out/v3/bike/scottsparkmtb2022-0-*.glb`), du même
+catalogue Zwift : cintre plat de **84 cm** (`y ±0,427`) avec poignées, leviers de frein et gaines, fourche
+suspendue à plongeurs dorés, amortisseur intégré, tige de selle télescopique, dérailleur arrière. Ces pièces
+gardent leur matière d'origine (donc noires), seul le cadre prend le coloris.
 
 Repère du compteur : le jeu repère l'écran du compteur par le nom de matière **exact** `computer_screen` ;
 `add_computer.py` ramène désormais `computer` et `computer_screen` à ces noms après un second passage (il
-produisait `computer.001`, et l'écran restait éteint). Sur le VTT, le compteur se pose sur le dessus du
-pivot (`z 0,963`), la barre étant plus basse de 5 cm.
+produisait `computer.001`, et l'écran restait éteint). Sur le VTT, le compteur se pose sur le plat du cintre,
+devant la potence (`z 0,954 → 0,99`).
 
 ## Poser le compteur du vélo réel sur un vélo V3 (add_computer.py)
 

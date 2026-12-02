@@ -20,6 +20,7 @@ def arg(name, default=None):
 
 BIKE = arg('--bike')
 ONLY = arg('--object')
+MIN_Y = float(arg('--min-y-span', '0'))   # ne garder que les îlots larges (un cintre fait 60 à 80 cm)
 before = set(bpy.data.objects)
 bpy.ops.import_scene.gltf(filepath=BIKE)
 objs = [o for o in bpy.data.objects if o not in before and o.type == 'MESH']
@@ -57,6 +58,8 @@ for o in sorted(objs, key=lambda o: o.name):
         points = [world @ v.co for f in group for v in f.verts]
         lo = [min(p[i] for p in points) for i in range(3)]
         hi = [max(p[i] for p in points) for i in range(3)]
+        if hi[1] - lo[1] < MIN_Y:
+            continue
         mats = {}
         for f in group:
             slot = mesh.materials[f.material_index] if f.material_index < len(mesh.materials) else None

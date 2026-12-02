@@ -60,9 +60,8 @@ for o in [o for o in target_objs if o.type == 'MESH']:
     o.select_set(False)
     print('compteur déjà présent, retiré de', o.name, '| faces restantes', len(o.data.polygons))
 
-# Le cintre est dans le noeud Fork (le cadre ne contient que le tube de direction). Sur le VTT, c'est le
-# cintre ajouté par add_bar.py : --cockpit '^Handlebar' pour que le compteur se pose dessus et non sur la
-# tête de direction, plus haute de 6 cm.
+# Le cintre est dans le noeud Fork (le cadre ne contient que le tube de direction). --cockpit permet de
+# restreindre la recherche à un autre objet quand le poste de pilotage est rangé ailleurs.
 COCKPIT = arg('--cockpit', r'^(Fork|Frame|Handlebar|Bars?|Stem|Cockpit)')
 cockpit = [o for o in target_objs if o.type == 'MESH' and re.match(COCKPIT, o.name)]
 pts = []
