@@ -193,7 +193,34 @@ describe('catalogue des vélos', () => {
       expect(widestMesh(`bike/${bike.id}.glb`), bike.id).toBeGreaterThan(0.3);
     }
   });
+
+  /**
+   * Sur le chrono, la base bar, les prolongateurs, les repose-bras et la potence sont dans le même matériau que
+   * le cadre : repeints avec lui, ils sortaient blancs et le vélo n'avait aucun carbone. `bike_team.py
+   * --cockpit-carbon` leur donne un matériau propre, sombre.
+   */
+  it('met le poste de pilotage du chrono en carbone, pas de la couleur du cadre', () => {
+    const gltf = glbJson('bike/base-tt.glb') as { materials?: Array<{ name?: string; pbrMetallicRoughness?: { baseColorFactor?: number[] } }> };
+    const cockpit = (gltf.materials ?? []).find((material) => material.name === 'carbone|cockpit');
+    expect(cockpit, 'matériau carbone|cockpit').toBeDefined();
+    const [r, g, b] = cockpit?.pbrMetallicRoughness?.baseColorFactor ?? [1, 1, 1, 1];
+    expect(Math.max(r as number, g as number, b as number)).toBeLessThan(0.2);
+  });
 });
+
+/** JSON d'un GLB du dossier V3 (bloc « JSON » de l'en-tête, sans lire la géométrie). */
+function glbJson(rel: string): unknown {
+  const buffer = readFileSync(V3 + rel);
+  expect(buffer.toString('ascii', 0, 4), `${rel} : en-tête GLB`).toBe('glTF');
+  let offset = 12;
+  while (offset < buffer.length) {
+    const length = buffer.readUInt32LE(offset);
+    const type = buffer.readUInt32LE(offset + 4);
+    if (type === 0x4e4f534a) return JSON.parse(buffer.toString('utf8', offset + 8, offset + 8 + length)); // « JSON »
+    offset += 8 + length;
+  }
+  throw new Error(`${rel} : bloc JSON absent`);
+}
 
 /**
  * Largeur (m) du maillage le plus large d'un GLB, lue dans les bornes `min`/`max` des accesseurs POSITION.
@@ -201,20 +228,7 @@ describe('catalogue des vélos', () => {
  * largeur réelle.
  */
 function widestMesh(rel: string): number {
-  const buffer = readFileSync(V3 + rel);
-  expect(buffer.toString('ascii', 0, 4), `${rel} : en-tête GLB`).toBe('glTF');
-  let offset = 12;
-  let gltf: { meshes?: Array<{ primitives?: Array<{ attributes?: { POSITION?: number } }> }>; accessors?: Array<{ min?: number[]; max?: number[] }> } | undefined;
-  while (offset < buffer.length) {
-    const length = buffer.readUInt32LE(offset);
-    const type = buffer.readUInt32LE(offset + 4);
-    if (type === 0x4e4f534a) { // « JSON »
-      gltf = JSON.parse(buffer.toString('utf8', offset + 8, offset + 8 + length));
-      break;
-    }
-    offset += 8 + length;
-  }
-  if (!gltf) throw new Error(`${rel} : bloc JSON absent`);
+  const gltf = glbJson(rel) as { meshes?: Array<{ primitives?: Array<{ attributes?: { POSITION?: number } }> }>; accessors?: Array<{ min?: number[]; max?: number[] }> };
   let widest = 0;
   for (const mesh of gltf.meshes ?? []) {
     for (const primitive of mesh.primitives ?? []) {

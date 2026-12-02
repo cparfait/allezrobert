@@ -145,6 +145,13 @@ posé sur le vide. Le VTT de base est donc bâti sur le **Scott Spark MTB 2022**
 catalogue Zwift : cintre plat de 84 cm avec poignées, leviers de frein et gaines, fourche suspendue à plongeurs
 dorés, tige de selle télescopique et dérailleur arrière — toutes ces pièces gardant leur matière d'origine.
 
+**Poste de pilotage du chrono.** Sur le Canyon Speedmax CFR, la base bar, les prolongateurs, les repose-bras et
+la potence sont dans le **même matériau que le cadre** (`PAINT`) : repeints avec lui, ils sortaient blancs, et
+le vélo de chrono livré n'avait aucun carbone — un vélo de chrono tout blanc. `--cockpit-carbon 0,79` met en
+carbone noir uni tout ce qui est au-dessus du pivot (12 315 faces) et laisse la fourche peinte avec le cadre.
+Les vélos de route et de gravel, eux, sont reconstruits avec `--no-pieces` : leur fourche reste de la couleur
+du cadre, comme sur un vélo d'équipe.
+
 `REAL_V3_BIKES` associe chaque type de vélo du jeu à son fichier, et `defaultBike` vaut le vélo de base en
 Réel — sans quoi les coureurs IA et les fantômes demandaient encore `canyonaeroad2024`, le Canyon marqué.
 

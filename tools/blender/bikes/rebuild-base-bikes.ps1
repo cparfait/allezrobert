@@ -20,13 +20,17 @@ New-Item -ItemType Directory -Force -Path out/bikes/base | Out-Null
 
 function Src($family) { (Get-ChildItem out/v3/bike -Filter "$family-0-*.glb" | Select-Object -First 1).FullName }
 
-# mark : inscription d'équipe sur le tube oblique. Le VTT est le Scott Spark MTB 2022 : c'est le modèle du
-# catalogue Zwift qui porte un vrai cintre plat (le Canyon Lux n'en a pas, seulement deux fils de 45 cm).
+# mark : inscription d'équipe sur le tube oblique. opts : options de bike_team.py propres à la famille.
+#  - route et gravel : --no-pieces, la fourche et le cintre suivent le coloris du cadre (vélo d'équipe) ;
+#  - chrono : --no-pieces + --cockpit-carbon 0,79, la base bar, les prolongateurs et les repose-bras passent en
+#    carbone noir (ils sont dans le même matériau que le cadre, ils sortaient donc entièrement blancs) ;
+#  - VTT : ni l'un ni l'autre, mais --inner-parts (amortisseur et biellettes), et le modèle est le Scott Spark
+#    MTB 2022, le seul du catalogue Zwift avec un vrai cintre plat (le Canyon Lux n'a que deux fils de 45 cm).
 $jobs = @(
-  @{ id = 'base';        family = 'canyonaeroad2024';          mark = $true  },
-  @{ id = 'base-tt';     family = 'canyonspeedmaxcfr2026';     mark = $false },
-  @{ id = 'base-gravel'; family = 'canyoninflite2019';         mark = $false },
-  @{ id = 'base-mtb';    family = 'scottsparkmtb2022';         mark = $false }
+  @{ id = 'base';        family = 'canyonaeroad2024';      mark = $true;  opts = @('--no-pieces') },
+  @{ id = 'base-tt';     family = 'canyonspeedmaxcfr2026'; mark = $false; opts = @('--no-pieces', '--cockpit-carbon', '0.79') },
+  @{ id = 'base-gravel'; family = 'canyoninflite2019';     mark = $false; opts = @('--no-pieces') },
+  @{ id = 'base-mtb';    family = 'scottsparkmtb2022';     mark = $false; opts = @('--inner-parts') }
 )
 
 foreach ($j in $jobs) {
@@ -36,10 +40,11 @@ foreach ($j in $jobs) {
 
   $step1 = "out/bikes/base/$($j.id)-1.glb"
   $args1 = @('-b', '--factory-startup', '--python', 'tools/blender/bikes/bike_team.py', '--',
-             '--bike', $src, '--out', $step1)
+             '--bike', $src, '--out', $step1) + $j.opts
   if (-not $j.mark) { $args1 += '--no-mark' }
   & $bl @args1 2>&1 |
-    Select-String -Pattern 'cadre :|selle :|suspension :|exporté|Traceback' | ForEach-Object { "$($j.id) :: $($_.Line.Trim())" }
+    Select-String -Pattern 'cadre :|pièces :|selle :|suspension :|poste de pilotage|exporté|Traceback' |
+    ForEach-Object { "$($j.id) :: $($_.Line.Trim())" }
 
   $step2 = "out/bikes/base/$($j.id)-2.glb"
   & $bl -b --factory-startup --python tools/blender/bikes/add_computer.py -- --bike $step1 --out $step2 --no-mount 2>&1 |

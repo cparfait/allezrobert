@@ -130,6 +130,21 @@ cintre et la fourche).
 Seul le cadre reste donc teintable, et les pièces qui ne doivent pas suivre le coloris gardent leur matière
 (et leurs marques — c'est voulu : « c'est mieux, plus réaliste »).
 
+### Les deux options qui règlent les cas particuliers
+
+- **`--no-pieces`** : pas de copie du matériau du cadre pour les autres objets. La fourche et le cintre
+  suivent alors le coloris du cadre — c'est ce qu'on veut sur un vélo d'équipe de route ou de gravel, où la
+  fourche est peinte à la couleur du cadre. C'est l'option des vélos `base` et `base-gravel`.
+- **`--cockpit-carbon <z>`** : au-dessus de cette hauteur, les faces de la fourche passent en carbone noir uni
+  (`carbone|cockpit`, 0,09), et en dessous la fourche est peinte avec le cadre. Sur le **chrono**, la base
+  bar, les prolongateurs, les repose-bras et la potence sont dans le même matériau que le cadre : sans cette
+  option ils sortaient **blancs** avec lui, et le vélo de chrono livré n'avait aucun carbone. Sur le Speedmax
+  CFR la limite est à **0,79 m** (le haut du pivot et de la couronne est plus bas) : 12 315 faces passent en
+  carbone.
+- **`--inner-parts`** : la règle de l'amortisseur (îlots compacts du triangle avant, voir plus haut) n'est
+  activée que pour le VTT. Sur un route ou un chrono, ces pièces sont des boîtes de rangement ou des
+  supports : leur livrée d'origine restait blanche au milieu d'un cadre colorié.
+
 Les matières `carbone|…` encore texturées (pédalier : Sram XX1, Shimano/Dura-Ace) et les jantes gardent
 leur texture ; seuls les **pneus** passent en noir uni sans marque. Les quatre vélos de base perdent ainsi
 0,7 à 2 Mo de textures sur le cadre.

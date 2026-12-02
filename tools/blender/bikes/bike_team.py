@@ -125,12 +125,13 @@ if selle_material is not None:
     print('selle : matériau d’origine copié (textures gardées)')
 
 # Pièces rangées dans d'AUTRES objets mais qui partagent le matériau du cadre : fourche, couronne, pivot,
-# potence, cintre, suspension arrière. Sur le VTT, Zwift donne un seul matériau (carbone|CanyonLux…) à tout
-# le vélo : renommer ce matériau en PAINT repeignait donc la fourche et le cintre de la couleur du cadre, et
-# le VTT livré était blanc de partout. Ces objets reçoivent une copie du matériau d'origine avant
-# l'aplatissement ; seul le cadre reste teintable.
+# potence, cintre, suspension arrière. Sur le VTT, Zwift donne un seul matériau à tout le vélo : renommer ce
+# matériau en PAINT repeignait donc la fourche et le cintre de la couleur du cadre, et le VTT livré était blanc
+# de partout. Ces objets reçoivent une copie du matériau d'origine avant l'aplatissement ; seul le cadre reste
+# teintable. `--no-pieces` désactive cette copie : la fourche et le cintre suivent alors le coloris du cadre,
+# comme sur un vélo d'équipe de route (c'est le cas des quatre vélos de base hors VTT).
 frame_prefix = 'Frame'
-parts_material = frame_material.copy() if frame_material is not None else None
+parts_material = None if flag('--no-pieces') else (frame_material.copy() if frame_material is not None else None)
 if parts_material is not None:
     parts_material.name = 'pieces|origine'
     moved = 0
@@ -162,6 +163,35 @@ for m in bpy.data.materials:
     elif base == 'PAINT_decal':
         # Décalques du cadre (autocollants texturés) : peints comme le cadre, donc sans marque.
         plain(m, COLOR, 0.15, 0.35, 'décalques du cadre')
+
+# --- Poste de pilotage mis en carbone noir : sur le chrono, la base bar, les prolongateurs, les repose-bras et
+# la potence sont dans le même matériau que le cadre (PAINT). Repeints avec le cadre, ils sortaient blancs — un
+# vélo de chrono tout blanc, sans le carbone du poste de pilotage. Au-dessus de --cockpit-carbon (0,79 m sur le
+# Speedmax : le haut du pivot et de la couronne est plus bas), les faces de la fourche passent en carbone uni.
+COCKPIT_Z = float(arg('--cockpit-carbon', '0'))
+if COCKPIT_Z > 0:
+    cockpit_material = bpy.data.materials.new('carbone|cockpit')
+    cockpit_material.use_nodes = True
+    bsdf = next((n for n in cockpit_material.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'), None)
+    if bsdf:
+        bsdf.inputs['Base Color'].default_value = CARBON
+        bsdf.inputs['Metallic'].default_value = 0.25
+        bsdf.inputs['Roughness'].default_value = 0.45
+    total = 0
+    for o in [x for x in objs if x.type == 'MESH' and x.data.name.startswith('Fork_LOD')]:
+        o.data.materials.append(cockpit_material)
+        slot = len(o.data.materials) - 1
+        o.data.materials.append(frame_material)
+        paint_slot = len(o.data.materials) - 1
+        moved = 0
+        for poly in o.data.polygons:
+            # Au-dessus : carbone du poste de pilotage. En dessous : la fourche, peinte avec le cadre (elle
+            # suivait sinon la livrée d'origine et ne changeait plus de coloris).
+            poly.material_index = slot if (o.matrix_world @ poly.center).z > COCKPIT_Z else paint_slot
+            moved += 1 if poly.material_index == slot else 0
+        total += moved
+        print(f'poste de pilotage : {moved} faces en carbone sur {o.name} (le reste de la fourche en PAINT)')
+    print('poste de pilotage : zone z >', COCKPIT_Z, '|', total, 'faces au total')
 
 # --- Repère du tube oblique : du pédalier (Crank) à la couronne de fourche (Fork)
 def world_loc(prefix):
@@ -209,11 +239,13 @@ print('selle : zone z >', round(saddle_z, 3), '| x <', round(saddle_x, 3))
 # partagent donc sa peinture — un amortisseur de la couleur du cadre ne ressemble à rien. Ce sont les seuls
 # îlots compacts (toutes dimensions < 0,16 m) situés à l'intérieur du triangle avant ; les tubes, eux,
 # mesurent au moins 30 cm. Le tube de direction est compact lui aussi, mais il est en avant (x > 0,38) : il
-# reste peint.
+# reste peint. Option `--inner-parts` : sur un vélo de route ou un chrono, les pièces compactes du triangle
+# sont des boîtes de rangement ou des supports, pas une suspension, et leur livrée d'origine restait blanche
+# au milieu d'un cadre colorié — on ne l'active donc que pour le VTT.
 INNER_X = (0.05, 0.38)
 INNER_Z = (0.60, 0.92)
 COMPACT = 0.16
-if parts_material is not None:
+if parts_material is not None and flag('--inner-parts'):
     import bmesh
 
     total = 0
