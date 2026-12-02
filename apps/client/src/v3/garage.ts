@@ -1068,10 +1068,11 @@ export function createV3Garage(actions: V3GarageActions) {
     if (brand) openBrands.add(brand);
   }
   function foldBikes() {
-    // Toutes les marques repliées : le type se choisit d'abord, puis on ouvre la marque voulue. Le vélo
-    // équipé, lui, reste en évidence dans la fiche du haut (plus de mur de 155 lignes à l'ouverture).
+    // Toutes les marques repliées SAUF celle du vélo équipé : ses modèles sont visibles tout de suite, les
+    // autres marques s'ouvrent à la demande. Replier aussi la marque du vélo équipé laissait une liste de
+    // marques sans un seul vélo — le garage paraissait vide.
     openBrands.clear();
-    if (!REAL_V3) openBrandOf(equipment.bike);
+    openBrandOf(equipment.bike);
     // Type par défaut : celui du vélo équipé, sinon « Tous ».
     bikeType = catalogBikes.find(bike => bike.id === equipment.bike)?.type ?? 'all';
     openWheelBrands.clear();
