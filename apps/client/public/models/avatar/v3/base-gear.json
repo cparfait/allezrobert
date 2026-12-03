@@ -356,72 +356,6 @@
   ]
  },
  {
-  "id": 9100,
-  "type": "HEAD_TYPE",
-  "category": "KIT",
-  "name": "Caucasien",
-  "variant": "MaleCaucasian",
-  "sex": "tous",
-  "model": false,
-  "pair": false,
-  "offset": [
-   0,
-   0,
-   0
-  ],
-  "rotation": [
-   0,
-   0,
-   0
-  ],
-  "colors": [],
-  "group": 1
- },
- {
-  "id": 9101,
-  "type": "HEAD_TYPE",
-  "category": "KIT",
-  "name": "Asiatique",
-  "variant": "MaleAsian",
-  "sex": "tous",
-  "model": false,
-  "pair": false,
-  "offset": [
-   0,
-   0,
-   0
-  ],
-  "rotation": [
-   0,
-   0,
-   0
-  ],
-  "colors": [],
-  "group": 32
- },
- {
-  "id": 9102,
-  "type": "HEAD_TYPE",
-  "category": "KIT",
-  "name": "Africain",
-  "variant": "MaleAfrican",
-  "sex": "tous",
-  "model": false,
-  "pair": false,
-  "offset": [
-   0,
-   0,
-   0
-  ],
-  "rotation": [
-   0,
-   0,
-   0
-  ],
-  "colors": [],
-  "group": 36
- },
- {
   "id": 9110,
   "type": "FACIAL_HAIR",
   "category": "KIT",
@@ -4954,5 +4888,1157 @@
     "name": "D’origine"
    }
   ]
+ },
+ {
+  "id": 1700,
+  "type": "HEAD_TYPE",
+  "category": "Personnage",
+  "name": "Homme blanc teint clair",
+  "variant": "MaleCaucasianFair",
+  "sex": "male",
+  "model": false,
+  "pair": false,
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "group": 1,
+  "colors": [
+   {
+    "name": "D’origine",
+    "diffuse": true,
+    "normal": false,
+    "femaleNormal": false
+   }
+  ]
+ },
+ {
+  "id": 1701,
+  "type": "HEAD_TYPE",
+  "category": "Personnage",
+  "name": "Homme asiatique teint clair",
+  "variant": "MaleAsianFair",
+  "sex": "male",
+  "model": false,
+  "pair": false,
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "group": 32,
+  "colors": [
+   {
+    "name": "D’origine",
+    "diffuse": true,
+    "normal": false,
+    "femaleNormal": false
+   }
+  ]
+ },
+ {
+  "id": 1702,
+  "type": "HEAD_TYPE",
+  "category": "Personnage",
+  "name": "Homme africain teint clair",
+  "variant": "MaleAfricanFair",
+  "sex": "male",
+  "model": false,
+  "pair": false,
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "group": 36,
+  "colors": [
+   {
+    "name": "D’origine",
+    "diffuse": true,
+    "normal": false,
+    "femaleNormal": false
+   }
+  ]
+ },
+ {
+  "id": 1703,
+  "type": "HEAD_TYPE",
+  "category": "Personnage",
+  "name": "Homme blanc teint bronzé",
+  "variant": "MaleCaucasianTan",
+  "sex": "male",
+  "model": false,
+  "pair": false,
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "group": 1,
+  "colors": [
+   {
+    "name": "D’origine",
+    "diffuse": true,
+    "normal": false,
+    "femaleNormal": false
+   }
+  ]
+ },
+ {
+  "id": 1704,
+  "type": "HEAD_TYPE",
+  "category": "Personnage",
+  "name": "Homme asiatique teint bronzé",
+  "variant": "MaleAsianTan",
+  "sex": "male",
+  "model": false,
+  "pair": false,
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "group": 32,
+  "colors": [
+   {
+    "name": "D’origine",
+    "diffuse": true,
+    "normal": false,
+    "femaleNormal": false
+   }
+  ]
+ },
+ {
+  "id": 1705,
+  "type": "HEAD_TYPE",
+  "category": "Personnage",
+  "name": "Homme africain teint métissé",
+  "variant": "MaleAfricanTan",
+  "sex": "male",
+  "model": false,
+  "pair": false,
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "group": 36,
+  "colors": [
+   {
+    "name": "D’origine",
+    "diffuse": true,
+    "normal": false,
+    "femaleNormal": false
+   }
+  ]
+ },
+ {
+  "id": 1706,
+  "type": "HEAD_TYPE",
+  "category": "Personnage",
+  "name": "Homme blanc teint sombre",
+  "variant": "MaleCaucasianDark",
+  "sex": "male",
+  "model": false,
+  "pair": false,
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "group": 1,
+  "colors": [
+   {
+    "name": "D’origine",
+    "diffuse": true,
+    "normal": false,
+    "femaleNormal": false
+   }
+  ]
+ },
+ {
+  "id": 1707,
+  "type": "HEAD_TYPE",
+  "category": "Personnage",
+  "name": "Homme asiatique teint sombre",
+  "variant": "MaleAsianDark",
+  "sex": "male",
+  "model": false,
+  "pair": false,
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "group": 32,
+  "colors": [
+   {
+    "name": "D’origine",
+    "diffuse": true,
+    "normal": false,
+    "femaleNormal": false
+   }
+  ]
+ },
+ {
+  "id": 1708,
+  "type": "HEAD_TYPE",
+  "category": "Personnage",
+  "name": "Homme africain teint sombre",
+  "variant": "MaleAfricanDark",
+  "sex": "male",
+  "model": false,
+  "pair": false,
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "group": 36,
+  "colors": [
+   {
+    "name": "D’origine",
+    "diffuse": true,
+    "normal": false,
+    "femaleNormal": false
+   }
+  ]
+ },
+ {
+  "id": 1709,
+  "type": "HEAD_TYPE",
+  "category": "Personnage",
+  "name": "Femme blanche teint clair",
+  "variant": "FemaleCaucasianFair",
+  "sex": "female",
+  "model": false,
+  "pair": false,
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "group": 1,
+  "colors": [
+   {
+    "name": "D’origine",
+    "diffuse": true,
+    "normal": false,
+    "femaleNormal": false
+   }
+  ]
+ },
+ {
+  "id": 1710,
+  "type": "HEAD_TYPE",
+  "category": "Personnage",
+  "name": "Femme asiatique teint clair",
+  "variant": "FemaleAsianFair",
+  "sex": "female",
+  "model": false,
+  "pair": false,
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "group": 32,
+  "colors": [
+   {
+    "name": "D’origine",
+    "diffuse": true,
+    "normal": false,
+    "femaleNormal": false
+   }
+  ]
+ },
+ {
+  "id": 1711,
+  "type": "HEAD_TYPE",
+  "category": "Personnage",
+  "name": "Femme africaine teint clair",
+  "variant": "FemaleAfricanFair",
+  "sex": "female",
+  "model": false,
+  "pair": false,
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "group": 36,
+  "colors": [
+   {
+    "name": "D’origine",
+    "diffuse": true,
+    "normal": false,
+    "femaleNormal": false
+   }
+  ]
+ },
+ {
+  "id": 1712,
+  "type": "HEAD_TYPE",
+  "category": "Personnage",
+  "name": "Femme blanche teint bronzé",
+  "variant": "FemaleCaucasianTan",
+  "sex": "female",
+  "model": false,
+  "pair": false,
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "group": 1,
+  "colors": [
+   {
+    "name": "D’origine",
+    "diffuse": true,
+    "normal": false,
+    "femaleNormal": false
+   }
+  ]
+ },
+ {
+  "id": 1713,
+  "type": "HEAD_TYPE",
+  "category": "Personnage",
+  "name": "Femme asiatique teint bronzé",
+  "variant": "FemaleAsianTan",
+  "sex": "female",
+  "model": false,
+  "pair": false,
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "group": 32,
+  "colors": [
+   {
+    "name": "D’origine",
+    "diffuse": true,
+    "normal": false,
+    "femaleNormal": false
+   }
+  ]
+ },
+ {
+  "id": 1714,
+  "type": "HEAD_TYPE",
+  "category": "Personnage",
+  "name": "Femme africaine teint métissé",
+  "variant": "FemaleAfricanTan",
+  "sex": "female",
+  "model": false,
+  "pair": false,
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "group": 36,
+  "colors": [
+   {
+    "name": "D’origine",
+    "diffuse": true,
+    "normal": false,
+    "femaleNormal": false
+   }
+  ]
+ },
+ {
+  "id": 1715,
+  "type": "HEAD_TYPE",
+  "category": "Personnage",
+  "name": "Femme blanche teint sombre",
+  "variant": "FemaleCaucasianDark",
+  "sex": "female",
+  "model": false,
+  "pair": false,
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "group": 1,
+  "colors": [
+   {
+    "name": "D’origine",
+    "diffuse": true,
+    "normal": false,
+    "femaleNormal": false
+   }
+  ]
+ },
+ {
+  "id": 1716,
+  "type": "HEAD_TYPE",
+  "category": "Personnage",
+  "name": "Femme asiatique teint sombre",
+  "variant": "FemaleAsianDark",
+  "sex": "female",
+  "model": false,
+  "pair": false,
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "group": 32,
+  "colors": [
+   {
+    "name": "D’origine",
+    "diffuse": true,
+    "normal": false,
+    "femaleNormal": false
+   }
+  ]
+ },
+ {
+  "id": 1717,
+  "type": "HEAD_TYPE",
+  "category": "Personnage",
+  "name": "Femme africaine teint sombre",
+  "variant": "FemaleAfricanDark",
+  "sex": "female",
+  "model": false,
+  "pair": false,
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "group": 36,
+  "colors": [
+   {
+    "name": "D’origine",
+    "diffuse": true,
+    "normal": false,
+    "femaleNormal": false
+   }
+  ]
+ },
+ {
+  "id": 1679,
+  "type": "HAIR",
+  "category": "Personnage",
+  "name": "Courts, raie sur le côté",
+  "variant": "MaleHair01",
+  "sex": "male",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine",
+    "diffuse": false,
+    "normal": false,
+    "femaleNormal": false
+   }
+  ]
+ },
+ {
+  "id": 1680,
+  "type": "HAIR",
+  "category": "Personnage",
+  "name": "Courts, banane devant",
+  "variant": "MaleHair02",
+  "sex": "male",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine",
+    "diffuse": false,
+    "normal": false,
+    "femaleNormal": false
+   }
+  ]
+ },
+ {
+  "id": 1681,
+  "type": "HAIR",
+  "category": "Personnage",
+  "name": "Rasés à la tondeuse",
+  "variant": "MaleHair03",
+  "sex": "male",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine",
+    "diffuse": false,
+    "normal": false,
+    "femaleNormal": false
+   }
+  ]
+ },
+ {
+  "id": 1682,
+  "type": "HAIR",
+  "category": "Personnage",
+  "name": "Courts, nuque dégradée",
+  "variant": "MaleHair04",
+  "sex": "male",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine",
+    "diffuse": false,
+    "normal": false,
+    "femaleNormal": false
+   }
+  ]
+ },
+ {
+  "id": 1683,
+  "type": "HAIR",
+  "category": "Personnage",
+  "name": "Courts, nuque longue",
+  "variant": "MaleHair05",
+  "sex": "male",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine",
+    "diffuse": false,
+    "normal": false,
+    "femaleNormal": false
+   }
+  ]
+ },
+ {
+  "id": 1684,
+  "type": "HAIR",
+  "category": "Personnage",
+  "name": "Courts, lissés en arrière",
+  "variant": "MaleHair06",
+  "sex": "male",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine",
+    "diffuse": false,
+    "normal": false,
+    "femaleNormal": false
+   }
+  ]
+ },
+ {
+  "id": 1685,
+  "type": "HAIR",
+  "category": "Personnage",
+  "name": "Bouclés courts",
+  "variant": "CurlyHair01",
+  "sex": "male",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine",
+    "diffuse": false,
+    "normal": false,
+    "femaleNormal": false
+   }
+  ]
+ },
+ {
+  "id": 1686,
+  "type": "HAIR",
+  "category": "Personnage",
+  "name": "Bouclés avec frange",
+  "variant": "CurlyHair02",
+  "sex": "male",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine",
+    "diffuse": false,
+    "normal": false,
+    "femaleNormal": false
+   }
+  ]
+ },
+ {
+  "id": 1687,
+  "type": "HAIR",
+  "category": "Personnage",
+  "name": "Bouclés avec queue",
+  "variant": "CurlyHair03",
+  "sex": "male",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine",
+    "diffuse": false,
+    "normal": false,
+    "femaleNormal": false
+   }
+  ]
+ },
+ {
+  "id": 1688,
+  "type": "HAIR",
+  "category": "Personnage",
+  "name": "Bouclés serrés",
+  "variant": "CurlyHair04",
+  "sex": "female",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine",
+    "diffuse": false,
+    "normal": false,
+    "femaleNormal": false
+   }
+  ]
+ },
+ {
+  "id": 1689,
+  "type": "HAIR",
+  "category": "Personnage",
+  "name": "Bouclés, twists",
+  "variant": "CurlyHair05",
+  "sex": "female",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine",
+    "diffuse": false,
+    "normal": false,
+    "femaleNormal": false
+   }
+  ]
+ },
+ {
+  "id": 1690,
+  "type": "HAIR",
+  "category": "Personnage",
+  "name": "Afro court",
+  "variant": "CurlyHair06",
+  "sex": "female",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine",
+    "diffuse": false,
+    "normal": false,
+    "femaleNormal": false
+   }
+  ]
+ },
+ {
+  "id": 1691,
+  "type": "HAIR",
+  "category": "Personnage",
+  "name": "Mi-longs avec frange",
+  "variant": "FemaleHair01",
+  "sex": "female",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine",
+    "diffuse": false,
+    "normal": false,
+    "femaleNormal": false
+   }
+  ]
+ },
+ {
+  "id": 1692,
+  "type": "HAIR",
+  "category": "Personnage",
+  "name": "Longs, frange sur le côté",
+  "variant": "FemaleHair02",
+  "sex": "female",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine",
+    "diffuse": false,
+    "normal": false,
+    "femaleNormal": false
+   }
+  ]
+ },
+ {
+  "id": 1693,
+  "type": "HAIR",
+  "category": "Personnage",
+  "name": "Longs avec chignon",
+  "variant": "FemaleHair03",
+  "sex": "female",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine",
+    "diffuse": false,
+    "normal": false,
+    "femaleNormal": false
+   }
+  ]
+ },
+ {
+  "id": 1694,
+  "type": "HAIR",
+  "category": "Personnage",
+  "name": "Carré court",
+  "variant": "FemaleHair04",
+  "sex": "female",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine",
+    "diffuse": false,
+    "normal": false,
+    "femaleNormal": false
+   }
+  ]
+ },
+ {
+  "id": 1695,
+  "type": "HAIR",
+  "category": "Personnage",
+  "name": "Courts avec petit chignon",
+  "variant": "FemaleHair05",
+  "sex": "female",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine",
+    "diffuse": false,
+    "normal": false,
+    "femaleNormal": false
+   }
+  ]
+ },
+ {
+  "id": 1696,
+  "type": "HAIR",
+  "category": "Personnage",
+  "name": "Longs libres",
+  "variant": "FemaleHair07",
+  "sex": "female",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine",
+    "diffuse": false,
+    "normal": false,
+    "femaleNormal": false
+   }
+  ]
+ },
+ {
+  "id": 1697,
+  "type": "HAIR",
+  "category": "Personnage",
+  "name": "Longs avec natte",
+  "variant": "FemaleHair08",
+  "sex": "female",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine",
+    "diffuse": false,
+    "normal": false,
+    "femaleNormal": false
+   }
+  ]
+ },
+ {
+  "id": 1698,
+  "type": "HAIR",
+  "category": "Personnage",
+  "name": "Queue-de-cheval",
+  "variant": "FemaleHair09",
+  "sex": "female",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine",
+    "diffuse": false,
+    "normal": false,
+    "femaleNormal": false
+   }
+  ]
+ },
+ {
+  "id": 1699,
+  "type": "HAIR",
+  "category": "Personnage",
+  "name": "Coupe pixie",
+  "variant": "FemaleHair10",
+  "sex": "female",
+  "model": true,
+  "pair": false,
+  "bone": "HEAD",
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": [
+   {
+    "name": "D’origine",
+    "diffuse": false,
+    "normal": false,
+    "femaleNormal": false
+   }
+  ]
+ },
+ {
+  "id": 1678,
+  "type": "HAIR",
+  "category": "Personnage",
+  "name": "Sans cheveux",
+  "variant": "None",
+  "sex": "tous",
+  "model": false,
+  "pair": false,
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotation": [
+   0,
+   0,
+   0
+  ],
+  "colors": []
  }
 ]

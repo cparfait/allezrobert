@@ -26,17 +26,20 @@ const json = <T>(rel: string): T => JSON.parse(readFileSync(V3 + rel, 'utf8')) a
 type Color = { name: string; hue?: number; swatch?: string; diffuse?: boolean };
 type Gear = {
   id: number; type: string; name: string; variant: string; model: boolean; pair: boolean;
-  colors: Color[]; group?: number | null;
+  colors: Color[]; group?: number | null; sex?: string;
 };
 
 /** Tenue de base : les pièces que `withRealBaseKit` choisit (et qui portent un coloris). */
 const KIT = [9001, 9002, 1987, 1965, 1937, 9000];
 /**
- * Personnage : branché sur la géométrie déjà dans le corps, sans aucun fichier à livrer. Les têtes
- * échangent un jeu de matériaux (`HEAD_SETS` : 1, 32, 36), les barbes montrent un groupe intégré (24 à 30)
- * et le casque du modèle se retire par une pièce « aucun ».
+ * Personnage : barbes et casque branchés sur la géométrie déjà dans le corps, sans aucun fichier à livrer.
+ * Les barbes montrent un groupe intégré (24 à 30), le casque du modèle se retire par une pièce « aucun ».
+ * Les têtes, elles, livrent une planche de carnation (18 origines) et les coupes un modèle (voir plus bas).
  */
-const CHARACTER = [9100, 9101, 9102, 9110, 9111, 9112, 9113, 9114, 9115, 9116, 9117, 9120];
+const CHARACTER = [9110, 9111, 9112, 9113, 9114, 9115, 9116, 9117, 9120];
+/** Origines : 3 origines × 3 teints, pour chaque sexe (`tools/import_v3_heads.py`). */
+const ORIGINS = ['Caucasian', 'Asian', 'African'];
+const TONES = ['Fair', 'Tan', 'Dark'];
 /**
  * Maillots livrés avec les textures d'origine — équipes pro et maillots distinctifs du Tour : une seule
  * finition chacun, sans coloris générique, car ce sont leurs couleurs qui comptent et non une teinte de
@@ -58,7 +61,7 @@ describe('tenue du style Réel', () => {
     for (const id of [...KIT, ...CHARACTER, ...TEAM_JERSEYS]) expect(ids, String(id)).toContain(id);
     // Aucun doublon, et chaque article appartient à une famille connue du vestiaire.
     expect(new Set(ids).size).toBe(ids.length);
-    const known = ['HEAD_TYPE', 'FACIAL_HAIR', 'HEAD_GEAR', 'GLASSES', 'GLOVES', 'SOCKS', 'CYCLING_JERSEY', 'CYCLING_SHOES'];
+    const known = ['HEAD_TYPE', 'HAIR', 'FACIAL_HAIR', 'HEAD_GEAR', 'GLASSES', 'GLOVES', 'SOCKS', 'CYCLING_JERSEY', 'CYCLING_SHOES'];
     for (const item of items) expect(known, `${item.id} ${item.name}`).toContain(item.type);
     // Matériel de marque importé par tools/import_v3_gear.py : casques et lunettes livrés en nombre.
     expect(items.filter(item => item.type === 'HEAD_GEAR' && item.model).length).toBeGreaterThan(50);
@@ -77,15 +80,53 @@ describe('tenue du style Réel', () => {
       if (!CHARACTER.includes(item.id)) continue;
       expect(item.model || item.pair, `${item.id} ${item.name}`).toBe(false);
       expect(item.colors.length, `${item.id} ${item.name}`).toBe(0);
-      // Tête et barbe désignent un groupe du corps ; « sans barbe » et « sans casque » n'en ont pas.
-      if ([9100, 9101, 9102, 9111, 9112, 9113, 9114, 9115, 9116, 9117].includes(item.id)) {
+      // Barbe : un groupe du corps ; « sans barbe » et « sans casque » n'en ont pas.
+      if ([9111, 9112, 9113, 9114, 9115, 9116, 9117].includes(item.id)) {
         expect(typeof item.group, `${item.id} ${item.name}`).toBe('number');
       }
     }
-    // Les trois teints de peau sont les trois jeux de matériaux du corps.
-    expect(items.filter(item => item.type === 'HEAD_TYPE').map(item => item.group)).toEqual([1, 32, 36]);
     // Le casque se retire par une pièce « aucun » (isBare lit la variante).
     expect(items.find(item => item.type === 'HEAD_GEAR')?.variant).toBe('None');
+  });
+
+  it('livre les 9 origines par sexe, chacune avec sa planche de carnation', () => {
+    const heads = items.filter(item => item.type === 'HEAD_TYPE');
+    expect(heads).toHaveLength(ORIGINS.length * TONES.length * 2);
+    for (const [sex, prefix] of [['male', 'Male'], ['female', 'Female']] as const) {
+      const own = heads.filter(item => item.sex === sex);
+      expect(own, sex).toHaveLength(ORIGINS.length * TONES.length);
+      // Chaque combinaison origine × teint est présente une fois, et pointe la géométrie de son origine.
+      const wanted = ORIGINS.flatMap(origin => TONES.map(tone => `${prefix}${origin}${tone}`));
+      expect(own.map(item => item.variant).sort()).toEqual(wanted.sort());
+      for (const origin of ORIGINS) {
+        for (const item of own.filter(row => row.variant.startsWith(`${prefix}${origin}`))) {
+          expect(typeof item.group, `${item.id} ${item.name}`).toBe('number');
+          expect([1, 32, 36], `${item.id} ${item.name}`).toContain(item.group);
+          // La carnation est une planche appliquée au corps : sans elle, tous les teints se ressemblent.
+          expect(item.colors.some(color => color.diffuse), `${item.id} ${item.name}`).toBe(true);
+        }
+      }
+    }
+  });
+
+  it('livre les coupes de cheveux et leurs planches de couleur', () => {
+    const hair = items.filter(item => item.type === 'HAIR');
+    // 21 coupes (6 d'homme, 6 bouclées, 9 de femme) et la coupe vide qui les retire.
+    expect(hair.filter(item => item.model).length).toBeGreaterThanOrEqual(20);
+    expect(hair.some(item => /^none$/i.test(item.variant))).toBe(true);
+    for (const item of hair.filter(row => row.model)) {
+      expect(has(`gear/${item.id}/model.glb`), `gear/${item.id}/model.glb`).toBe(true);
+      // Les coupes d'homme et de femme sont livrées pour leur sexe (les bouclées servent aux deux).
+      expect(['male', 'female'], `${item.id} ${item.name}`).toContain(item.sex);
+      // Le libellé décrit la coupe : les noms du catalogue (« GQ », « CHARTED »…) ne disent rien.
+      expect(item.name, `${item.id}`).not.toMatch(/^[A-Z0-9 ]+$/);
+    }
+    // Planches de couleur (2 × 3 cases : châtain, blond, roux, noir, gris, bleu), une par famille de coupe.
+    for (const name of ['male01', 'male02', 'female01']) {
+      for (const part of ['diffuse', 'normal']) {
+        expect(has(`hair/${name}/${part}.png`), `hair/${name}/${part}.png`).toBe(true);
+      }
+    }
   });
 
   it('donne une teinte à chaque coloris génériques', () => {

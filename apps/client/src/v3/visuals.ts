@@ -799,6 +799,10 @@ function withRealBaseKit(equipment: V3Equipment, sex: 'male' | 'female'): V3Equi
   // pièces du vestiaire faisait doublon et abîmait le cou.
   const base: NonNullable<V3Equipment['kit']> = {
     GLASSES: { id: 1937, color: 0 },
+    // Tête et coupe de départ : carnation claire de chaque origine blanche (le teint du modèle), cheveux courts
+    // pour l'homme, mi-longs pour la coureuse ; les 9 origines et les 21 coupes restent à choisir au vestiaire.
+    HEAD_TYPE: { id: female ? 1709 : 1700, color: 0 },
+    HAIR: { id: female ? 1691 : 1679, color: 0 },
     CYCLING_SHOES: { id: female ? 1965 : 1987, color: 0 },
     CYCLING_JERSEY: { id: 9001, color: 0 },
     SOCKS: { id: 9002, color: 0 },
@@ -1181,7 +1185,7 @@ const bikePath = (equipment: V3Equipment) => 'bike/' + encodeURIComponent(equipm
 const wheelPaths = (id: string) => ['wheel/' + id + '-av.glb', 'wheel/' + id + '-ar.glb'];
 const riderId = (sex: 'male' | 'female', body: V3Body) =>
   (sex === 'male' ? 'homme' : 'femme') + (body === 'skinny' ? '-mince' : body === 'big' && sex === 'male' ? '-fort' : '');
-const hairAtlasName = (item: V3Gear) => /^curly/i.test(item.name) ? 'male02' : item.sex === 'female' ? 'female01' : 'male01';
+const hairAtlasName = (item: V3Gear) => /^curly/i.test(item.variant) ? 'male02' : item.sex === 'female' ? 'female01' : 'male01';
 
 /** Fichiers d'un article porté : modèle, modèle de la paire, texture et relief (relief féminin s'il existe). */
 function gearFiles(item: V3Gear, selection: V3GearSelection, sex?: 'male' | 'female') {
@@ -1254,14 +1258,19 @@ export async function loadGearItem(item: V3Gear, selection: V3GearSelection, sex
   const value = <T>(part: PromiseSettledResult<T>) => part.status === 'fulfilled' ? part.value : undefined;
   const left = value(parts[0]);
   if (item.type === 'HAIR' && left) {
-    // Coiffure convertie sans texture (matériau presque noir) : planche de textures, une copie par modèle (décalage de couleur).
+    // Coupe convertie sans texture (matériau presque noir) : planche de couleur, décalée sur la case choisie et
+    // teintée (applyHairColors). Le matériau est copié pour ce coureur : celui du modèle est partagé par le cache.
     const atlas = await hairAtlas(item).catch(() => undefined);
-    if (atlas) for (const material of materialsOf(left)) {
+    if (atlas) left.traverse(node => {
+      const mesh = node as Mesh;
+      if (!mesh.isMesh) return;
+      const material = (mesh.material as MeshStandardMaterial).clone();
       material.map = atlas.map.clone();
       material.normalMap = atlas.normal?.clone() ?? null;
       material.color.set(0xffffff);
       material.needsUpdate = true;
-    }
+      mesh.material = material;
+    });
   }
   // Barbe en modèle : sa texture est décalée par coureur (case de couleur), donc copie propre à ce coureur.
   if (item.type === 'FACIAL_HAIR' && left) materialsOf(left).forEach(ownMaps);
