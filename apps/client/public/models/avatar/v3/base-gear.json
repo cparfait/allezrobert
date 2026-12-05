@@ -891,6 +891,21 @@
   ]
  },
  {
+  "id": 9004,
+  "type": "CYCLING_JERSEY",
+  "category": "KIT",
+  "name": "UAE Team Emirates XRG 2026",
+  "variant": "Pro_Teams_UAE_2026",
+  "sex": "tous",
+  "model": false,
+  "pair": false,
+  "offset": [0, 0, 0],
+  "rotation": [0, 0, 0],
+  "colors": [
+   { "name": "D’origine", "diffuse": true, "normal": true, "femaleNormal": true }
+  ]
+ },
+ {
   "id": 1742,
   "type": "HEAD_GEAR",
   "category": "KIT",

@@ -49,6 +49,8 @@ const TEAM_JERSEYS = [
   17, 89, 100, 171, 175, 245,
   // Maillots distinctifs : jaune (général), vert (points), à pois (montagne), blanc (jeune), champion du monde.
   450, 451, 452, 453, 957,
+  // Maillot UAE Team Emirates XRG 2026 peint par l'utilisateur (tools/v3_kits/uae2026).
+  9004,
 ];
 /** Corps que le jeu peut demander : trois corpulences d'homme, deux de femme (« fort » ramené au standard). */
 const BODIES = ['homme', 'homme-mince', 'homme-fort', 'femme', 'femme-mince'];

@@ -58,6 +58,8 @@ Vignettes de l’Atelier Réel (`apps/client/public/models/avatar/v3/previews/`)
 
 Mitaines unies de l’Atelier Réel (`base-gear.json`, article 9003). Elles utilisent le groupe de gants intégré aux modèles de coureurs Réel, avec les coloris du jeu et deux vignettes réalisées par le studio.
 
+Maillot « UAE Team Emirates XRG 2026 » de l’Atelier Réel (`base-gear.json`, article 9004, `gear/9004/`). Textures peintes pour Allez Robert par l’utilisateur avec les scripts `tools/v3_kits/uae2026/` (motifs projetés en 3D sur le coureur V3, d’après les photos produit de la tenue 2026), réduites à 1024². La normale féminine est celle du maillot 171. Le dessin reprend les couleurs et les partenaires d’une équipe réelle (marques de leurs propriétaires) : mise en ligne à la demande de l’utilisateur le 05/12/2026.
+
 Roues d’origine des Limoges. Le Route emploie la paire à jantes basses. Le Chrono reçoit le montage Zipp 858 et Super-9 lenticulaire de la bibliothèque du jeu (`apps/client/public/models/bikes/wheels.glb` et lettrage dans `apps/client/src/rider/rimDecal.ts`). Le Gravel et le VTT gardent leurs roues d’origine avec une matière unie appliquée dans `apps/client/src/v3/visuals.ts`. Ces montages sont repris dans les vignettes du catalogue Réel.
 
 Finitions du Limoges Chrono (`bike/base-tt.glb`) : le cintre et ses commandes passent en carbone satiné, la tige et le support de selle en anthracite et la selle en noir mat. `tools/blender/bikes/finish_limoges_tt.py` sépare les matières des pièces sur les trois niveaux de détail à partir des maillages ci-dessous, en gardant leurs sommets et les textures du bidon.
