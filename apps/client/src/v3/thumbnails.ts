@@ -1,7 +1,8 @@
 import * as THREE from 'three/webgpu';
 import { isCompiling } from '../engine/renderer.ts';
+import { REAL_V3 } from '../engine/style.ts';
 import { v3Resource } from '../engine/v3Access.ts';
-import { attachKit, BUILT_IN_BEARDS, freeGear, showSockHeight, getV3Catalog, getV3Gear, loadGearItem, loadRider, loadV3DisplayBike, loadV3DisplayWheel, restoreRider, showHairGeometry, type RiderVisual, type V3Gear } from './visuals.ts';
+import { attachKit, BUILT_IN_BEARDS, freeGear, freeV3Display, showSockHeight, showZip, getV3Catalog, getV3Gear, loadGearItem, loadRider, loadV3DisplayBike, loadV3DisplayWheel, restoreRider, showHairGeometry, V3_TEAM_BIKES, type RiderVisual, type V3Gear } from './visuals.ts';
 
 /**
  * Vignettes du vestiaire V3 pour les articles sans icône dans le catalogue (maillots, chaussettes, têtes, barbes…) :
@@ -15,10 +16,14 @@ const TIMING = import.meta.env.DEV || (typeof location !== 'undefined' && new UR
 const CACHE = 'ar-v3-vignettes-6';
 /** Version des photos gardées sur le serveur (out/v3/studio/<version>) : à changer avec CACHE quand le rendu change. */
 const STUDIO = v3Resource('studio/v6/');
+/** Photos Réel livrées avec les modèles, avant de chercher une photo en cache ou de la refaire. */
+const PREVIEWS = '/models/avatar/v3/previews/';
 /** Nombre de vélos photographiés d'avance (voir prewarm) : le reste se prend à l'affichage de la ligne. */
 const PREWARM_BIKES = 12;
 
-/** Vignette photographiée par le studio (sinon icône du catalogue, ou pastille de couleur pour les chaussettes). */
+const cleanShavenAccessory = (item: V3Gear) => REAL_V3 && (item.type === 'HEAD_GEAR' || item.type === 'GLASSES');
+const portraitTypes = new Set(['HEAD_TYPE', 'HEAD_GEAR', 'GLASSES', 'HAIR', 'FACIAL_HAIR']);
+
 /**
  * Clé de la photo d'un article ; têtes, coiffures et barbes en version « b » : photographiées sans la moustache
  * d'origine (les premières photos la montraient sur toutes les têtes).
@@ -26,12 +31,22 @@ const PREWARM_BIKES = 12;
 export function photoKey(item: V3Gear, sex: 'male' | 'female'): string {
   const own = item.sex === 'male' || item.sex === 'female' ? item.sex : sex;
   const base = item.id + '-' + own;
+  if (REAL_V3 && own === 'male' && portraitTypes.has(item.type)) return base + '-profil-lisse';
   // Photos féminines à suffixe refaites (« 2 ») : prises à tort sur le coureur (voir sexOfKey).
   const again = own === 'female' ? '2' : '';
   if (item.type === 'FACIAL_HAIR') return base + '-c' + again; // barbes montrées par les pièces du visage
   if (item.type === 'SOCKS') return base + '-d' + again; // chaussette seule, haute, de côté
   if (item.type === 'HAIR') return base + '-c' + again; // coiffures vues de trois quarts arrière
+  if (REAL_V3 && item.type === 'CYCLING_JERSEY') return base + '-col-ferme-4';
+  if (cleanShavenAccessory(item)) return base + '-visage-rase';
   return item.type === 'HEAD_TYPE' ? base + '-b' + again : base;
+}
+
+function bikePhotoKey(id: string): string {
+  const key = 'bike-' + id;
+  if (!REAL_V3) return key;
+  if (id === 'base-tt') return key + '-montage-7';
+  return key + (V3_TEAM_BIKES.has(id) ? '-montage-4' : '-montage-2');
 }
 
 /** Silhouette d'une photo d'après sa clé (« 1709-female-b2 », « 453-female ») : le suffixe ne doit pas la masquer. */
@@ -40,8 +55,7 @@ function sexOfKey(key: string): 'male' | 'female' {
 }
 
 export function needsPhoto(item: V3Gear): boolean {
-  // Maillots et coiffures toujours photographiés (icônes du catalogue : fond noir, ou mannequin d'un autre style).
-  return item.type === 'CYCLING_JERSEY' || item.type === 'HAIR' || !item.colors[0]?.icon;
+  return cleanShavenAccessory(item) || item.type === 'CYCLING_JERSEY' || item.type === 'HAIR' || !item.colors[0]?.icon;
 }
 
 /** Cadrage par type : centre (m, pose de repos debout, face vers +X) et demi-hauteur du champ. */
@@ -51,7 +65,7 @@ function framing(type: string): { y: number; half: number; z?: number; side?: nu
     case 'HEAD_TYPE': case 'FACIAL_HAIR': case 'HEAD_GEAR': case 'GLASSES': return { y: 1.63, half: 0.17 };
     case 'SOCKS': return { y: 0.19, half: 0.14 };
     case 'CYCLING_SHOES': return { y: 0.12, half: 0.18 };
-    case 'GLOVES': return { y: 1.0, half: 0.5 };
+    case 'GLOVES': return REAL_V3 ? { y: 1.20, z: 0.67, half: 0.105 } : { y: 1.0, half: 0.5 };
     default: return { y: 1.27, half: 0.36 };
   }
 }
@@ -73,9 +87,10 @@ export class V3ThumbnailStudio {
   /** Photos préparées d'avance, quand rien d'autre n'attend et que le garage est ouvert. */
   private readonly background: Array<() => Promise<void>> = [];
   private busy = false;
-  /** Clés déjà photographiées et gardées sur le serveur. */
-  private readonly stored: Promise<Set<string>> = fetch(STUDIO + 'index').then(r => (r.ok ? r.json() as Promise<string[]> : []))
-    .then(keys => new Set(keys)).catch(() => new Set<string>());
+  /** Clés des photos livrées avec le jeu Réel ou gardées sur le serveur Bêta. */
+  private readonly stored: Promise<Set<string>> = fetch(REAL_V3 ? PREVIEWS + 'index.json' : STUDIO + 'index')
+    .then(r => (r.ok ? r.json() as Promise<string[]> : []))
+      .then(keys => new Set(keys)).catch(() => new Set<string>());
   /** Garage ouvert : sinon les photos d'avance attendent (pas de rendu hors écran pendant une sortie). */
   active = () => true;
   private prewarmed = false;
@@ -107,7 +122,7 @@ export class V3ThumbnailStudio {
   }
 
   private async cached(key: string): Promise<string | undefined> {
-    if ((await this.stored).has(key)) return STUDIO + key + '.png';
+    if ((await this.stored).has(key)) return REAL_V3 ? PREVIEWS + key + '.webp' : STUDIO + key + '.png';
     try {
       const hit = await (await caches.open(CACHE)).match('/__v3-studio/' + key + '.png');
       if (!hit) return undefined;
@@ -121,6 +136,7 @@ export class V3ThumbnailStudio {
 
   /** Dépose une photo sur le serveur (out/v3/studio) : elle servira à tous les navigateurs, sans être refaite. */
   private async store(key: string, blob: Blob): Promise<void> {
+    if (REAL_V3) return;
     try {
       const response = await fetch(STUDIO + key + '.png', { method: 'POST', body: blob, headers: { 'Content-Type': 'image/png' } });
       if (response.ok) (await this.stored).add(key);
@@ -151,7 +167,7 @@ export class V3ThumbnailStudio {
       // rendu pour rien, et la vignette d'un vélo est de toute façon prise à l'affichage (photoBike, qui passe
       // avant la file de fond).
       for (const bike of catalog.bikes.slice(0, PREWARM_BIKES)) {
-        const key = 'bike-' + bike.id;
+        const key = bikePhotoKey(bike.id);
         if (!stored.has(key)) this.background.push(() => (this.done.has(key) ? Promise.resolve() : this.remember(key, this.shootBike(bike.id, key))));
       }
       void this.drain();
@@ -172,7 +188,10 @@ export class V3ThumbnailStudio {
         if (!stored.has(key) && !jobs.has(key)) jobs.set(key, () => this.photo(item, sex));
       }
     }
-    for (const bike of catalog.bikes) if (!stored.has('bike-' + bike.id)) jobs.set('bike-' + bike.id, () => this.photoBike(bike.id));
+    for (const bike of catalog.bikes) {
+      const key = bikePhotoKey(bike.id);
+      if (!stored.has(key)) jobs.set(key, () => this.photoBike(bike.id));
+    }
     for (const wheel of catalog.wheels ?? []) if (!wheel.preview && !stored.has('wheel-' + wheel.id)) jobs.set('wheel-' + wheel.id, () => this.photoWheel(wheel.id));
     const failed: string[] = [];
     let done = 0;
@@ -230,7 +249,7 @@ export class V3ThumbnailStudio {
 
   /** Vélo sans icône dans le catalogue : photo de profil, roues comprises (vignette 256 × 160, comme les icônes du catalogue). */
   photoBike(id: string, wanted: () => boolean = () => true): Promise<string> {
-    const key = 'bike-' + id;
+    const key = bikePhotoKey(id);
     let job = this.done.get(key);
     if (!job) {
       job = this.cached(key).then(hit => hit ?? this.enqueue(() => (wanted() ? this.shootBike(id, key) : Promise.reject(new Error('Vignette abandonnée.')))));
@@ -253,40 +272,55 @@ export class V3ThumbnailStudio {
   }
 
   private bikeTarget?: THREE.RenderTarget;
+  private wheelTarget?: THREE.RenderTarget;
 
   private shootBike(id: string, key: string): Promise<string> {
-    return this.shootProfile(loadV3DisplayBike(id), key);
+    return this.shootProfile(loadV3DisplayBike(id, undefined, REAL_V3 ? 0 : 1), key, REAL_V3);
   }
 
-  /** Photo de profil d'un modèle (vélo ou roue), cadré sur sa boîte, fond transparent. */
-  private async shootProfile(loading: Promise<THREE.Object3D>, key: string): Promise<string> {
+  /** Photo du modèle entier, cadrée sur les pièces visibles. */
+  private async shootProfile(loading: Promise<THREE.Object3D>, key: string, studioBike = false): Promise<string> {
     const node = await loading;
     try {
       this.scene.add(node);
       node.updateMatrixWorld(true);
-      const box = new THREE.Box3().setFromObject(node);
+      const box = new THREE.Box3();
+      const bounds = new THREE.Box3();
+      const anchor = (node.children[0] ?? node).getWorldPosition(new THREE.Vector3());
+      node.traverseVisible(child => {
+        const mesh = child as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+        if (!mesh.geometry.boundingBox) return;
+        bounds.copy(mesh.geometry.boundingBox).applyMatrix4(mesh.matrixWorld);
+        // Certains modèles rangent une pièce invisible à plusieurs mètres du cadre.
+        if (studioBike && bounds.distanceToPoint(anchor) > 2) return;
+        box.union(bounds);
+      });
       const size = box.getSize(new THREE.Vector3());
       const center = box.getCenter(new THREE.Vector3());
       // Profil : caméra sur l'axe horizontal le plus court (perpendiculaire au vélo), côté transmission.
       const across = size.x < size.z ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1);
-      const length = Math.max(size.x, size.z);
-      const w = 256, h = 160;
-      const halfW = Math.max(length, size.y * (w / h)) * 0.53;
-      const halfH = halfW * (h / w);
-      const cam = new THREE.OrthographicCamera(-halfW, halfW, halfH, -halfH, 0.1, 20);
+      const w = studioBike ? 512 : 256, h = studioBike ? 320 : 160;
+      if (studioBike) across.add(across.x ? new THREE.Vector3(0, 0.14, 0.24) : new THREE.Vector3(0.24, 0.14, 0));
+      const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 20);
       cam.position.copy(center).addScaledVector(across, 5);
       cam.lookAt(center);
+      cam.updateMatrixWorld(true);
+      const framed = box.clone().applyMatrix4(cam.matrixWorldInverse).getSize(new THREE.Vector3());
+      const halfW = Math.max(framed.x, framed.y * (w / h)) * (studioBike ? 0.56 : 0.53);
+      const halfH = halfW * (h / w);
+      cam.left = -halfW;
+      cam.right = halfW;
+      cam.top = halfH;
+      cam.bottom = -halfH;
       cam.updateProjectionMatrix();
-      this.bikeTarget ??= new THREE.RenderTarget(w, h, { type: THREE.HalfFloatType, samples: 4 });
-      return await this.capture(cam, this.bikeTarget, w, h, key);
+      const target = studioBike
+        ? this.bikeTarget ??= new THREE.RenderTarget(w, h, { type: THREE.HalfFloatType, samples: 4 })
+        : this.wheelTarget ??= new THREE.RenderTarget(w, h, { type: THREE.HalfFloatType, samples: 4 });
+      return await this.capture(cam, target, w, h, key);
     } finally {
-      node.removeFromParent();
-      node.traverse(child => {
-        const mesh = child as THREE.Mesh;
-        if (!mesh.isMesh) return;
-        mesh.geometry.dispose();
-        for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) material.dispose();
-      });
+      freeV3Display(node);
     }
   }
 
@@ -357,32 +391,36 @@ export class V3ThumbnailStudio {
     try {
       restoreRider(rider);
       attachKit(rider, [gear]);
-      // Têtes et coiffures : visage rasé (pas de moustache d'origine) pour bien voir l'article.
-      if (item.type === 'HEAD_TYPE' || item.type === 'HAIR') {
+      // Les accessoires du visage du Réel sont photographiés sur le même mannequin rasé que les têtes et coiffures.
+      if (cleanShavenAccessory(item) || item.type === 'HEAD_TYPE' || item.type === 'HAIR') {
         for (const { id, node } of rider.groups) if (BUILT_IN_BEARDS.includes(id)) node.visible = false;
       }
       if (item.type === 'HAIR') showHairGeometry(gear.left, 'none');
       // Maillot seul, sans le personnage : seules les surfaces du matériau du maillot restent visibles.
       // Chaussette seule, en version haute (plus de motif visible), sans la jambe ni la chaussure.
-      if (item.type === 'SOCKS') {
-        showSockHeight(rider, 'high');
+      if (item.type === 'SOCKS' || (REAL_V3 && item.type === 'GLOVES')) {
+        const materialName = item.type === 'SOCKS' ? /^SockKIT$/i : /^GloveKIT$/i;
+        if (item.type === 'SOCKS') showSockHeight(rider, 'high');
         rider.scene.traverse(node => {
           const mesh = node as THREE.Mesh;
           if (!mesh.isMesh) return;
           const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-          if (materials.some(material => /^SockKIT$/i.test(material.name))) return;
+          if (materials.some(material => materialName.test(material.name))) return;
           hidden.push(mesh);
           mesh.visible = false;
         });
       }
-      if (item.type === 'CYCLING_JERSEY') rider.scene.traverse(node => {
-        const mesh = node as THREE.Mesh;
-        if (!mesh.isMesh) return;
-        const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-        if (materials.some(material => /^CyclistKIT$/i.test(material.name))) return;
-        hidden.push(mesh);
-        mesh.visible = false;
-      });
+      if (item.type === 'CYCLING_JERSEY') {
+        if (REAL_V3) showZip(rider, 0, 0, false);
+        rider.scene.traverse(node => {
+          const mesh = node as THREE.Mesh;
+          if (!mesh.isMesh || !mesh.visible) return;
+          const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+          if (materials.some(material => /^CyclistKIT$/i.test(material.name))) return;
+          hidden.push(mesh);
+          mesh.visible = false;
+        });
+      }
       rider.scene.visible = true;
       // Trois quarts face, légèrement plongeant ; pieds vus un peu plus de côté.
       const { y, half, z = 0 } = framing(item.type);

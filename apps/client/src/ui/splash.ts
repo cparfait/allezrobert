@@ -38,10 +38,14 @@ export function bootLabel(label: string): void {
 }
 
 /** Fondu de sortie une fois le premier écran prêt. */
-export function bootDone(): void {
+export function bootDone(fade = true): void {
   const s = el('splash');
   if (!s) return;
   bootStep(100, 'Prêt');
+  if (!fade) {
+    s.remove();
+    return;
+  }
   s.classList.add('out');
   setTimeout(() => s.remove(), 600);
 }

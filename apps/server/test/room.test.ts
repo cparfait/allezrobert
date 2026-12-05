@@ -54,6 +54,27 @@ afterAll(async () => {
 });
 
 describe('salle ride', () => {
+  it('laisse monter une roue non acquise en groupe et exige un choix autorisé en course', async () => {
+    const host = await client('Atelier groupe');
+    const racer = await client('Atelier course');
+    const peer = await client('Atelier coureur');
+    const stock = { style: 'real' as const, bike: 'base', color: 0 };
+    const unowned = { ...stock, wheels: 'tune-wh-enve-67' };
+    try {
+      const group = await host.create({ mode: 'group', aiRiders: 0 }, { v3Equipment: unowned });
+      expect(group.roster.riders.find(rider => rider.id === group.selfId)?.v3Equipment).toMatchObject(unowned);
+      expect(group.bike?.massKg).toBe(7.3);
+
+      const race = await racer.create({ mode: 'race', aiRiders: 0, equalEquipment: false }, { v3Equipment: stock });
+      await expect(peer.joinByCode(race.inviteCode, { v3Equipment: unowned })).rejects.toThrow('Équipement non autorisé');
+      const joined = await peer.joinByCode(race.inviteCode, { v3Equipment: stock });
+      expect(joined.bike?.massKg).toBe(7.5);
+      expect(joined.roster.riders.find(rider => rider.id === joined.selfId)?.v3Equipment?.bike).toBe('base');
+    } finally {
+      await Promise.all([host.leave(), racer.leave(), peer.leave()]);
+    }
+  });
+
   it('création, code, invité anonyme, télémétrie, instantanés interpolés', async () => {
     const host = await client('Hôte');
     const w = await host.create({ mode: 'group', aiRiders: 2, allowGuests: true });

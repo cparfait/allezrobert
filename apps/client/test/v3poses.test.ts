@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { clipForBike, transitionClip } from '../src/v3/visuals.ts';
+import { atelierPostures, clipForBike, transitionClip } from '../src/v3/visuals.ts';
 
 const clips = new Set([
   'cyclistSeatedHoods', 'cyclistSeatedDrops', 'cyclistStandingHoods', 'cyclistSprint', 'cyclistSuperAero',
@@ -8,6 +9,29 @@ const clips = new Set([
   'cyclist_clipIn_TT', 'CyclistIdleRecumbent',
 ]);
 const exists = (name: string) => clips.has(name);
+
+describe('postures de l’Atelier Réel', () => {
+  it('propose des animations existantes pour les deux silhouettes et le type de vélo', () => {
+    const catalogue = JSON.parse(readFileSync(new URL('../public/models/avatar/v3/clips.json', import.meta.url), 'utf8')) as Array<{ name: string; rig: string }>;
+    const expected = {
+      route: 'cyclistSeatedDrops', gravel: 'cyclistSeatedDrops',
+      chrono: 'cyclistSeatedDrops_TT', vtt: 'CyclistSeatedHoodsMountain',
+    };
+    for (const [type, first] of Object.entries(expected)) {
+      const poses = atelierPostures(type);
+      expect(poses[0]?.clip).toBe(first);
+      for (const rig of ['Male', 'Female']) {
+        const names = new Set(catalogue.filter(clip => clip.rig === rig).map(clip => clip.name));
+        for (const { clip } of poses) {
+          expect(names.has(clipForBike(clip, type, name => names.has(name))), `${type} ${rig} ${clip}`).toBe(true);
+        }
+      }
+    }
+    expect(atelierPostures('chrono').map(pose => pose.clip)).toContain('cyclistSeatedHoods_TT');
+    expect(atelierPostures('vtt').map(pose => pose.clip)).toContain('CyclistSeatedDropsMountain');
+    expect(atelierPostures('vtt').map(pose => pose.clip)).not.toContain('cyclistSuperAero');
+  });
+});
 
 describe('postures V3 en sortie', () => {
   it('adapte la posture au type de vélo', () => {

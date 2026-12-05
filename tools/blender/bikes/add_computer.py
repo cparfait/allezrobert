@@ -1,7 +1,8 @@
 """Ajoute le compteur du vélo réel (Garmin du cintre) sur un vélo V3.
 
 Le compteur vient du modèle du vélo réel (`computer` + `computer_screen`, dans le maillage `cockpit`) ; il est
-posé sur le dessus du cintre du vélo V3, centré là où la surface est réellement haute, écran vers le haut.
+monté sur un bras déporté devant la partie centrale du cintre, écran vers le haut.
+`--no-mount` conserve la pose directe sur le dessus du cintre.
 
 Repères : les deux vélos sont en mètres et en Y vers le haut, mais l'avant du vélo réel est +Z (axle_front à
 z +0,59) et celui du V3 est +X (FrontWheel à x +0,577). Le passage de l'un à l'autre est donc un quart de
@@ -59,6 +60,9 @@ for o in [o for o in target_objs if o.type == 'MESH']:
     bpy.ops.object.mode_set(mode='OBJECT')
     o.select_set(False)
     print('compteur déjà présent, retiré de', o.name, '| faces restantes', len(o.data.polygons))
+    if not o.data.polygons:
+        target_objs.remove(o)
+        bpy.data.objects.remove(o, do_unlink=True)
 
 # Le cintre est dans le noeud Fork (le cadre ne contient que le tube de direction). --cockpit permet de
 # restreindre la recherche à un autre objet quand le poste de pilotage est rangé ailleurs.
@@ -73,10 +77,8 @@ central = [p for p in pts if abs(p.y) < 0.04 and p.x > 0.30]
 if not central:
     raise SystemExit('Cintre introuvable : aucun sommet haut dans l’axe.')
 
-# Le compteur se monte en porte-à-faux à l'avant du cintre, comme sur le vélo réel : son bord avant
-# s'arrête à INSET du bout du cintre (compteur z 0,534 -> 0,64 pour un cintre jusqu'à 0,67, soit 3 cm).
-# Le dessus du cintre n'étant pas plat, la hauteur se prend sur la surface réellement sous l'emprise.
-INSET = float(arg('--inset', '0.03'))
+# Dégagement entre le dos du boîtier et le bord avant de la partie centrale du cintre.
+GAP = float(arg('--gap', '0.012'))
 wide = [p for p in pts if p.z > 0.85 and abs(p.y) < 0.25 and p.x > 0.30]
 if not wide:
     raise SystemExit('Poste de pilotage introuvable : aucun sommet haut autour de l’axe.')
@@ -180,10 +182,10 @@ if flag('--no-mount'):
     dx = flat_front - hi.x
     print('pose : bord avant au bout du plat', round(flat_front, 3))
 else:
-    dx = (bar_front - INSET) - hi.x
+    dx = flat_front + GAP - lo.x
 dy = -(lo.y + hi.y) / 2
 foot = [p for p in pts if abs(p.y) < 0.04 and lo.x + dx - 0.005 <= p.x <= hi.x + dx + 0.005]
-surface = max((p.z for p in foot), default=top)
+surface = max((p.z for p in foot), default=top) if flag('--no-mount') else top
 print('surface sous le compteur :', round(surface, 3), '|', len(foot), 'sommets du cintre dans l’emprise')
 dz = (surface + LIFT) - lo.z
 for o in parts:
@@ -191,25 +193,69 @@ for o in parts:
 bpy.context.view_layer.update()
 print('décalage', [round(v, 4) for v in (dx, dy, dz)])
 
-# --- 5 bis. Bras de support : du dessus du cintre jusqu'au boîtier. Sans lui, en porte-à-faux, le
-# compteur flotte au-dessus du vide (le cintre du V3 plonge vers les cocottes à partir de x 0,52).
-mount = None
+def vertical_hit(objects, x, y, z, direction):
+    """Hauteur du premier contact dans la coupe verticale, repère monde."""
+    hits = []
+    for obj in objects:
+        inverse = obj.matrix_world.inverted()
+        origin = inverse @ Vector((x, y, z))
+        ray = (inverse.to_3x3() @ Vector((0, 0, direction))).normalized()
+        hit, point, _, _ = obj.ray_cast(origin, ray)
+        if hit:
+            hits.append((obj.matrix_world @ point).z)
+    if hits:
+        return min(hits) if direction > 0 else max(hits)
+    return None
+
+
+def rounded_mount(name, centre, dimensions, material):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=centre)
+    piece = bpy.context.active_object
+    piece.name = name
+    piece.scale = dimensions
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    bevel = piece.modifiers.new('Bords arrondis', 'BEVEL')
+    bevel.width = 0.0035
+    bevel.segments = 3
+    bpy.ops.object.modifier_apply(modifier=bevel.name)
+    piece.data.materials.append(material)
+    return piece
+
+
+# --- 5 bis. Le bras s'ancre dans le cintre et le disque rejoint le dos du boîtier.
+mounts = []
 if not flag('--no-mount'):
-    flat_front = max((p.x for p in pts if abs(p.y) < 0.04 and p.z > 0.85), default=surface)
-    arm_back = flat_front - 0.02
-    arm_front = (lo.x + hi.x) / 2 + dx + 0.01
-    if arm_front > arm_back + 0.02:
-        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0, 0, 0))
-        mount = bpy.context.active_object
-        mount.name = 'ComputerMount'
-        mount.scale = (arm_front - arm_back, 0.022, 0.007)
-        mount.location = ((arm_front + arm_back) / 2, 0.0, surface + 0.0035)
-        mount.rotation_mode = 'XYZ'
-        arm_mat = next((m for m in bpy.data.materials if (m.name or '').split('.')[0] == 'computer'), None)
-        if arm_mat:
-            mount.data.materials.append(arm_mat)
-        print('bras de support : x', round(arm_back, 3), '->', round(arm_front, 3),
-              '| z', round(surface, 3), '->', round(surface + 0.007, 3))
+    puck_x = (lo.x + hi.x) / 2 + dx
+    anchor_x = flat_front - 0.024
+    anchor_top = vertical_hit(cockpit, anchor_x, 0, top + 0.12, -1)
+    puck_hits = [vertical_hit(parts, puck_x + shift, 0, surface - 0.08, 1)
+                 for shift in (-0.009, 0, 0.009)]
+    if anchor_top is None or any(hit is None for hit in puck_hits):
+        raise SystemExit('Aucun appui sous le support du compteur.')
+
+    arm_back = anchor_x - 0.014
+    arm_front = puck_x + 0.012
+    arm_top = surface + LIFT - 0.005
+    arm_bottom = arm_top - 0.010
+    anchor_bottom = min(anchor_top, arm_bottom) - 0.007
+    anchor_end = arm_top - 0.001
+    puck_bottom = arm_top - 0.001
+    puck_top = max(puck_hits) + 0.0015
+    arm_mat = next(m for o in parts for m in o.data.materials if m and m.name.split('.')[0] == 'computer')
+    mounts.append(rounded_mount('ComputerMount',
+                                ((arm_front + arm_back) / 2, 0, (arm_top + arm_bottom) / 2),
+                                (arm_front - arm_back, 0.023, arm_top - arm_bottom), arm_mat))
+    mounts.append(rounded_mount('ComputerMountClamp',
+                                (anchor_x, 0, (anchor_end + anchor_bottom) / 2),
+                                (0.028, 0.030, anchor_end - anchor_bottom), arm_mat))
+    bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=0.019, depth=puck_top - puck_bottom,
+                                      location=(puck_x, 0, (puck_top + puck_bottom) / 2))
+    puck = bpy.context.active_object
+    puck.name = 'ComputerMountPuck'
+    puck.data.materials.append(arm_mat)
+    mounts.append(puck)
+    print('contacts du support : dessus du cintre', round(anchor_top, 4),
+          '| dos du boîtier', [round(hit, 4) for hit in puck_hits], '| haut du disque', round(puck_top, 4))
 
 moved = []
 for o in parts:
@@ -234,26 +280,22 @@ for o in target_objs:
 for o in parts:
     o.select_set(True)
     o.hide_set(False)
-if mount is not None:
+for mount in mounts:
     mount.select_set(True)
 for o in source_objs:
     if o not in parts:
         bpy.data.objects.remove(o, do_unlink=True)
 # --- Noms de matières attendus par le jeu : « computer » et « computer_screen » exactement (visuals.ts
 # repère l'écran sur ce nom). Un second passage sur le même vélo produisait computer.001, écran éteint.
+part_materials = {m for obj in parts for m in obj.data.materials if m}
 for base in ('computer', 'computer_screen'):
-    group = [m for m in bpy.data.materials if m.name.split('.')[0] == base and m.users > 0]
-    if not group:
+    material = next((m for m in part_materials if m.name.split('.')[0] == base), None)
+    if material is None:
         continue
-    keep = group[0]
-    for other in group[1:]:
-        other.name = base + '_ancien'
-    if keep.name != base:
-        holder = bpy.data.materials.get(base)
-        if holder is not None and holder is not keep:
-            holder.name = base + '_ancien'
-        print('matière renommée', keep.name, '->', base)
-        keep.name = base
+    holder = bpy.data.materials.get(base)
+    if holder is not None and holder is not material:
+        holder.name = base + '_ancien'
+    material.name = base
 
 bpy.ops.export_scene.gltf(filepath=OUT, use_selection=True, export_format='GLB', export_apply=False, export_yup=True)
 print('exporté:', OUT)

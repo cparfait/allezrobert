@@ -6,6 +6,8 @@
  */
 
 import type { RideWeather } from './weather.ts';
+import type { BikeSetup } from './rider.ts';
+import type { V3RideEquipment } from './v3Equipment.ts';
 
 export const NET_TICK_HZ = 10;
 export const MAX_RIDERS_PER_ROOM = 20;
@@ -395,6 +397,9 @@ export interface RideJoinOptions {
   role?: RideRole;
   /** Nom d'un invité anonyme (sans compte). */
   displayName?: string;
+  /** Identifiants des pièces choisies pour cette sortie. La salle reconstruit leur effet depuis le catalogue. */
+  equipped?: Record<string, string>;
+  v3Equipment?: V3RideEquipment;
   /** Salle publique : identifiant d'un coureur de la salle, près de qui apparaître (rejoindre un ami). */
   near?: string;
   /** SHA-256 du manifeste vérifié par le client, obligatoire sur le parcours pilote. */
@@ -410,6 +415,7 @@ export interface RosterEntry {
   id: string;
   name: string;
   avatar: AvatarLook;
+  v3Equipment?: V3RideEquipment;
   isAI: boolean;
   isGuest: boolean;
   isHost: boolean;
@@ -459,6 +465,7 @@ export interface WelcomeMsg {
   tickHz: number;
   route: RouteSummary;
   roster: RosterMsg;
+  bike?: BikeSetup;
   /** Empreinte autoritaire, présente uniquement pour une salle contrôlée. */
   collisionFingerprint?: string;
   /** Activation confirmée par la salle autoritaire. */

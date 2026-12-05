@@ -82,6 +82,20 @@
       "port": 4173
     },
     {
+      "name": "portrait-mains",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--filter",
+        "@allezrobert/client",
+        "exec",
+        "vite",
+        "--port",
+        "5361",
+        "--strictPort"
+      ],
+      "port": 5361
+    },
+    {
       "name": "client-5175",
       "runtimeExecutable": "pnpm",
       "runtimeArgs": [
@@ -339,6 +353,16 @@
       "url": "http://127.0.0.1:5303"
     },
     {
+      "name": "sons-spatiaux",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "set AR_HMR=0&& pnpm --filter @allezrobert/client exec vite --config ../../out/sons-spatiaux/vite.config.mts"
+      ],
+      "port": 5398,
+      "url": "http://127.0.0.1:5398"
+    },
+    {
       "name": "verif-paris",
       "runtimeExecutable": "cmd",
       "runtimeArgs": [
@@ -384,6 +408,53 @@
       ],
       "port": 5342,
       "url": "http://127.0.0.1:5342"
+    },
+    {
+      "name": "pays-de-robert",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "set AR_HMR=0&& pnpm --filter @allezrobert/client exec vite --port 5395 --strictPort"
+      ],
+      "port": 5395
+    },
+    {
+      "name": "hauteurs-routes",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "set AR_HMR=0&& pnpm --filter @allezrobert/client exec vite --port 5403 --strictPort"
+      ],
+      "port": 5403
+    },
+    {
+      "name": "capteurs-pause",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "set AR_HMR=0&& set VITE_WORLDS_URL=https://allezrobert.cparfait.ovh&& pnpm --filter @allezrobert/client exec vite --config ../../out/capteurs-pause/vite.config.mts"
+      ],
+      "port": 5411,
+      "url": "http://127.0.0.1:5411"
+    },
+    {
+      "name": "plan-ictrainer",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "set AR_HMR=0&& set VITE_WORLDS_URL=https://allezrobert.cparfait.ovh&& pnpm --filter @allezrobert/client exec vite --config ../../out/plan-ictrainer/vite.config.mts"
+      ],
+      "port": 5419,
+      "url": "http://127.0.0.1:5419"
+    },
+    {
+      "name": "compagnon-fin",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "pnpm --filter @allezrobert/companion exec vite --port 5427 --strictPort"
+      ],
+      "port": 5427
     }
   ]
 }

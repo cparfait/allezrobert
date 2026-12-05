@@ -49,6 +49,9 @@ async function main(): Promise<void> {
   const ok = await GltfRiderAvatar.load([], params.has('models') ? `/${params.get('models')}/` : undefined);
   log.textContent = ok ? 'modèles chargés' : 'ÉCHEC du chargement';
   if (!ok) return;
+  if (import.meta.env.DEV && params.has('morphologie')) {
+    return (await import('./dev/morphologyTrial.ts')).showMorphologyTrial(engine, params);
+  }
   // &lodscale=0.01 : niveaux de détail rapprochés (le banc montre le niveau 1 / 2 de près).
   if (params.has('lodscale')) GltfRiderAvatar.lodScale = Number(params.get('lodscale'));
   if (params.has('bikes')) return bikeSheet(engine, params.get('bikes') ?? '');

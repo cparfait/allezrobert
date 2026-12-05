@@ -6,11 +6,25 @@
  */
 import catalogJson from './cosmetics.json' with { type: 'json' };
 import { DEFAULT_BIKE, type BikeSetup } from './rider.ts';
-import { BIKES, migrateBikeId, type BikeType } from './bikes.ts';
+import { BIKES, bikeById, migrateBikeId, type BikeType } from './bikes.ts';
 import type { AvatarLook, CapLook, HelmetShape, JerseyStyle } from './net.ts';
 
 export const MAX_LEVEL = 50;
 export const MAX_XP_PER_RIDE = 4000;
+
+export function lookWithItem(look: AvatarLook, item: CosmeticItem): AvatarLook {
+  if (item.slot === 'helmet') return helmetLookOf(item, look);
+  if (item.slot === 'glasses') return glassesLookOf(item, look);
+  if (item.color) {
+    if (item.slot === 'jersey') return { ...look, ...jerseyLookOf(item) };
+    if (item.slot === 'socks') return { ...look, socks: item.color };
+  }
+  if (item.slot === 'bike') {
+    const { bikeModel: _old, ...rest } = look;
+    return { ...rest, bike: item.color ?? look.bike, bikeType: item.physics?.tyre ?? 'road', ...(bikeById(item.id) ? { bikeModel: item.id } : {}) };
+  }
+  return look;
+}
 
 /**
  * XP d'une sortie. Avec la puissance, l'XP suit le travail produit (1,2 XP par kJ) plus 4 XP par km : une

@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { LOW_POLY } from '../engine/style.ts';
 import { uv, mix, smoothstep, step, fract, vec2, vec3, vec4, float, floor, hash, uniform, mx_noise_float, positionWorld, clamp, abs, max, fwidth, mrt, normalMap, normalView, packNormalToRGB } from 'three/tsl';
 import type { RouteData, RoutePoint } from '@allezrobert/shared';
-import { asphaltGrain } from './asphalt.ts';
+import { asphaltGrain, polyAsphaltTone } from './asphalt.ts';
 import { ribbonEdges, ribbonIndex, roundCorners } from './ribbon.ts';
 import { cloudShade } from './clouds.ts';
 import { ROAD_FX, RoadLightingModel, asphaltColor, reflectAlpha, rippleNormal, wetAlbedo, wetMasks, wetRoughness } from './roadSurface.ts';
@@ -102,7 +102,7 @@ export class RoadMesh {
       const dashAA = smoothstep(float(0).sub(da), da, t).mul(float(1).sub(smoothstep(float(3 / 13).sub(da), float(3 / 13).add(da), t)));
       const edgeAA = band(half - 0.225, 0.075).mul(mk === 'full' ? 1 : 0);
       const centerAA = band(0, 0.07).mul(dashAA).mul(mk === 'none' ? 0 : 1);
-      col = mix(vec3(0.42, 0.4, 0.35), vec3(0.075, 0.078, 0.085), inside);
+      col = mix(vec3(0.42, 0.4, 0.35), vec3(0.075, 0.078, 0.085).mul(polyAsphaltTone()), inside);
       col = mix(col, vec3(0.92, 0.92, 0.9), max(edgeAA, centerAA).mul(inside));
       col = col.mul(float(1).sub(wet.mul(0.3).mul(inside)));
     }

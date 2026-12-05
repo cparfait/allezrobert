@@ -1,6 +1,7 @@
 import { withHeadgear, type GearKind } from './headgear.ts';
 import * as THREE from 'three/webgpu';
-import type { CompanionCommand, PublicPick, RideMode, RideWeather, RouteTrack, WelcomeMsg } from '@allezrobert/shared';
+import type { CompanionCommand, PublicPick, RideJoinOptions, RideMode, RideWeather, RouteTrack, WelcomeMsg } from '@allezrobert/shared';
+import { REAL_V3 } from '../engine/style.ts';
 import type { RiderState, RouteBuildingCollision, RouteObstaclePose } from '@allezrobert/physics';
 import { RideNetClient, type InterpolatedRider } from '../net/index.ts';
 import { CollisionPoseFollower, CollisionPrediction } from '../net/collision-follow.ts';
@@ -209,13 +210,13 @@ export class Multiplayer {
    * Monde ouvert : rejoint la salle conseillée par le serveur (celle des amis d'abord), sinon la première
    * salle non pleine de la zone, sinon en ouvre une. Compte requis.
    */
-  async connectPublic(routeId: string, name: string, friendId?: string, weather?: RideWeather): Promise<void> {
+  async connectPublic(routeId: string, name: string, friendId?: string, weather?: RideWeather, gear?: Pick<RideJoinOptions, 'equipped' | 'v3Equipment'>): Promise<void> {
     // Rejoindre un ami : si le serveur refuse (il est parti, salle pleine), on le dit au lieu de rouler ailleurs.
     const pick: PublicPick = await this.net.pickPublicRoom(routeId, friendId).catch((e: Error) => {
       if (friendId || /Connexion requise/.test(e.message)) throw e;
       return { friends: [] };
     });
-    const welcome = await this.net.joinPublic(routeId, { displayName: name, ...(pick.near ? { near: pick.near } : {}), collisionFingerprint: this.collisionFingerprint }, pick.roomId, weather);
+    const welcome = await this.net.joinPublic(routeId, { displayName: name, ...gear, ...(pick.near ? { near: pick.near } : {}), collisionFingerprint: this.collisionFingerprint }, pick.roomId, weather);
     this.isPublic = true;
     this.friendsHere = pick.roomId && pick.roomId === welcome.roomId ? pick.friends : [];
     this.proximity = welcome.proximity;
@@ -244,9 +245,9 @@ export class Multiplayer {
     return this.gaps.get(riderId) ?? null;
   }
 
-  async connect(opts: { worldId?: string; inviteCode?: string; mode: RideMode; guest: boolean; aiRiders: number; aiLevel?: number; targetKmh?: number; laps?: number; trainerDifficulty: number; name: string; weather: RideWeather; equalEquipment?: boolean }): Promise<string> {
+  async connect(opts: { worldId?: string; inviteCode?: string; mode: RideMode; guest: boolean; aiRiders: number; aiLevel?: number; targetKmh?: number; laps?: number; trainerDifficulty: number; name: string; weather: RideWeather; equalEquipment?: boolean } & Pick<RideJoinOptions, 'equipped' | 'v3Equipment'>): Promise<string> {
     const role = opts.guest ? 'guest' : 'rider';
-    const join = { role, displayName: opts.name, collisionFingerprint: this.collisionFingerprint, ...(this.wantsCollisionPilot ? { collisionPilot: true } as const : {}) } as const;
+    const join = { role, displayName: opts.name, equipped: opts.equipped, v3Equipment: opts.v3Equipment, collisionFingerprint: this.collisionFingerprint, ...(this.wantsCollisionPilot ? { collisionPilot: true } as const : {}) } as const;
     const welcome = opts.inviteCode
       ? await this.net.joinByCode(opts.inviteCode, join)
       : await this.net.create(
@@ -325,10 +326,10 @@ export class Multiplayer {
         const look = withHeadgear(r.avatar, this.gearKind, 1, { keepCap: true, bikeIndex: hashId(r.id) });
         const avatar = createAvatar(look);
         avatar.setFootDown?.(true);
-        // Bêta : sans cela, les autres coureurs (joueurs et IA du serveur) restaient en coureurs du mode Réel.
-        // Leur équipement V3 n'est pas transmis : profil validé choisi d'après leur identifiant.
         const seed = hashId(r.id);
-        const v3 = crowdV3(avatar, look, seed >> 1, (seed & 1) === 1, undefined, { kind: this.gearKind, roll: 1 });
+        const selected = this.net.roster.get(r.id)?.v3Equipment;
+        const equipment = selected?.style === (REAL_V3 ? 'real' : 'beta') ? selected : undefined;
+        const v3 = crowdV3(avatar, look, seed >> 1, (seed & 1) === 1, undefined, { kind: this.gearKind, roll: 1 }, equipment);
         rem = { avatar, label: null, ...(v3 ? { v3 } : {}) };
         this.scene.add(rem.avatar.root);
         this.remotes.set(r.id, rem);

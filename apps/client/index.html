@@ -17,11 +17,12 @@
       @font-face { font-family: 'Inter'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/inter-latin-wght-normal.woff2') format('woff2'); }
       /* Écran de chargement affiché avant le code du jeu (mis à jour ensuite par main.ts). */
       html, body { margin: 0; height: 100%; background: #0a0e16; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+      :root { --ar-entry-background: radial-gradient(ellipse at 70% 30%, rgba(255, 196, 92, 0.22), transparent 55%), linear-gradient(180deg, #1a2333 0%, #0a0e16 70%); }
       /* Écran tactile : pas de défilement ni de zoom de la page sous la scène 3D. */
       #scene { touch-action: none; }
       #splash { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; color: #f5f7fa;
         font-family: 'Inter Variable', Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
-        background: radial-gradient(ellipse at 70% 30%, rgba(255, 196, 92, 0.22), transparent 55%), linear-gradient(180deg, #1a2333 0%, #0a0e16 70%);
+        background: var(--ar-entry-background);
         transition: opacity 0.5s ease; }
       #splash.out { opacity: 0; pointer-events: none; }
       /* Fond vidéo du menu (au-dessus de la 3D, sous l'interface). */
@@ -65,19 +66,26 @@
       .world-wait-tip { display: block; min-height: 2.6em; margin-top: 16px; font-size: 12.5px; line-height: 1.3; color: rgba(230, 235, 242, 0.62); transition: opacity 0.35s ease; }
       .world-wait-tip:empty { display: none; }
       .world-wait-box > span { display: block; font-variant-numeric: tabular-nums; }
-      #splash .box { width: min(900px, 92vw); position: relative; top: -7vh; text-align: center; }
-      #splash .splash-rb { height: clamp(120px, 24vh, 190px); margin: 0 auto 10px; }
-      #splash h1 { margin: 0; font-size: clamp(54px, 6.4vw, 112px); font-weight: 900; letter-spacing: -0.035em; line-height: 0.95; }
-      #splash h1 em { color: #ffd23f; font-style: normal; }
-      #splash p { margin: 14px 0 28px; color: #c3cddb; font-size: clamp(16px, 1.5vw, 24px); font-weight: 600; letter-spacing: 0.01em; }
-      #splash .bar, #splash .step { width: min(460px, 86vw); margin-left: auto; margin-right: auto; }
-      #splash .bar { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
-      #splash .bar i { display: block; height: 100%; width: 4%; border-radius: 3px; background: #ffd23f; transition: width 0.4s ease; }
-      #splash .step { display: flex; justify-content: space-between; margin-top: 10px; font-size: 13px; color: #c9d1db; }
-      #splash .step span:last-child { color: #9aa5b1; font-variant-numeric: tabular-nums; }
-      #splash .road { position: absolute; left: 0; right: 0; bottom: 0; height: 32vh; pointer-events: none;
-        background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.35)), conic-gradient(from 180deg at 50% 0%, transparent 160deg, #222a36 172deg, #2b3442 180deg, #222a36 188deg, transparent 200deg);
-        -webkit-mask: linear-gradient(180deg, transparent, #000 40%); mask: linear-gradient(180deg, transparent, #000 40%); }
+      #splash .box {
+        box-sizing: border-box; width: min(680px, calc(100% - 32px)); display: grid; gap: 20px;
+        padding: clamp(22px, 4.5vw, 44px); border: 1px solid rgba(195, 205, 219, 0.18); border-radius: 16px;
+        background: rgba(10, 14, 22, 0.82);
+      }
+      .ar-entry-brand { display: flex; align-items: center; gap: 20px; }
+      .ar-entry-brand .world-wait-bike { flex: none; height: 128px; margin: 0; }
+      .ar-entry-brand .ar-entry-title { margin: 0; color: #f5f7fa; font-size: 3.5rem; font-weight: 780; letter-spacing: -0.05em; line-height: 1; text-wrap: balance; }
+      .ar-entry-title em { color: #ffd23f; font-style: normal; }
+      .ar-entry-brand .ar-entry-tagline { margin: 9px 0 0; color: #aeb9ca; font-size: 1rem; line-height: 1.45; }
+      .ar-entry-progress { display: grid; gap: 8px; padding-top: 20px; border-top: 1px solid rgba(195, 205, 219, 0.18); }
+      .ar-entry-bar { height: 5px; border-radius: 5px; background: rgba(255, 255, 255, 0.13); overflow: hidden; }
+      .ar-entry-bar i { display: block; height: 100%; width: 4%; border-radius: inherit; background: #ffd23f; transition: width 0.3s ease; }
+      .ar-entry-step { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; color: #c9d1db; line-height: 1.4; }
+      .ar-entry-step span:last-child { flex: none; color: #aeb9ca; font-variant-numeric: tabular-nums; }
+      @media (max-width: 520px) {
+        .ar-entry-brand { gap: 9px; }
+        .ar-entry-brand .world-wait-bike { height: 88px; }
+        .ar-entry-brand .ar-entry-title { font-size: clamp(1.9rem, 8vw, 2.6rem); }
+      }
     </style>
   </head>
   <body>
@@ -89,20 +97,28 @@
       <div id="ui" class="ui"></div>
     </div>
     <div id="splash" role="status" aria-live="polite">
-      <div class="road"></div>
       <div class="box">
-        <div class="world-wait-bike rb splash-rb" aria-hidden="true"><div class="rb-bike"><img src="/robert-velo/base.webp" alt=""><img class="rb-leg" src="/robert-velo/leg.webp" alt=""><div class="rb-upper"><img src="/robert-velo/upper.webp" alt=""><img class="rb-arm" src="/robert-velo/arm.webp" alt=""></div></div></div>
-        <h1>Allez <em>Robert</em> !</h1>
-        <p>Rouler ensemble, chacun chez soi.</p>
-        <div class="bar"><i id="splash-bar"></i></div>
-        <div class="step"><span id="splash-step">Chargement du jeu…</span><span id="splash-pct">4 %</span></div>
+        <header class="ar-entry-brand">
+          <div class="world-wait-bike rb splash-rb" aria-hidden="true"><div class="rb-bike"><img src="/robert-velo/base.webp" alt=""><img class="rb-leg" src="/robert-velo/leg.webp" alt=""><div class="rb-upper"><img src="/robert-velo/upper.webp" alt=""><img class="rb-arm" src="/robert-velo/arm.webp" alt=""></div></div></div>
+          <div>
+            <h1 class="ar-entry-title">Allez <em>Robert</em> !</h1>
+            <p class="ar-entry-tagline">Rouler ensemble, chacun chez soi.</p>
+          </div>
+        </header>
+        <div class="ar-entry-progress">
+          <div class="ar-entry-bar"><i id="splash-bar"></i></div>
+          <div class="ar-entry-step"><span id="splash-step">Chargement du jeu…</span><span id="splash-pct">4 %</span></div>
+        </div>
       </div>
     </div>
     <script>
       // Écran de chargement : Robert en low poly si le style jeu vidéo est choisi (voir src/engine/style.ts).
       try {
         const q = new URLSearchParams(location.search).get('style') || localStorage.getItem('ar.style');
-        if (q === 'lowpoly') document.querySelectorAll('.splash-rb img').forEach((i) => (i.src = i.src.replace('/robert-velo/', '/robert-velo-poly/')));
+        if (q === 'lowpoly') {
+          document.querySelector('.splash-rb')?.classList.add('rb-lp');
+          document.querySelectorAll('.splash-rb img').forEach((i) => (i.src = i.src.replace('/robert-velo/', '/robert-velo-poly/')));
+        }
       } catch {}
     </script>
     <script>

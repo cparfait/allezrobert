@@ -2,7 +2,6 @@ import {
   ALL_TUNE_SLOTS,
   COSMETICS,
   LEGACY_WHEELS,
-  bikeById,
   bikeSetupFor,
   creditsForRide,
   dayKey,
@@ -12,9 +11,7 @@ import {
   levelProgress,
   migrateCosmeticId,
   nextStreak,
-  jerseyLookOf,
-  helmetLookOf,
-  glassesLookOf,
+  lookWithItem,
   purchase,
   rideEvents,
   tuneItem,
@@ -153,22 +150,13 @@ export const SLOT_LABEL: Record<CosmeticSlot, { fr: string; en: string }> = {
   trainer: { fr: 'Home trainer', en: 'Home trainer' },
 };
 
-/** Équipe un cosmétique débloqué ; les cosmétiques à couleur et les vélos s'appliquent à l'avatar. */
+/** Monte un cosmétique au quotidien. L'éligibilité en course est vérifiée au départ. */
 export function equipItem(item: CosmeticItem, s: Settings): void {
   const p = loadProgress();
   p.equipped[item.slot] = item.id;
   saveProgress(p);
-  if (item.slot === 'helmet') s.look = helmetLookOf(item, s.look);
-  if (item.slot === 'glasses') s.look = glassesLookOf(item, s.look);
-  if (item.color) {
-    if (item.slot === 'jersey') s.look = { ...s.look, ...jerseyLookOf(item) };
-    if (item.slot === 'bike') s.look = { ...s.look, bike: item.color };
-    if (item.slot === 'socks') s.look = { ...s.look, socks: item.color };
-  }
-  // Vélo équipé : modèle du catalogue (cadre, livrée) ou VTT / gravel ; le modèle affiché suit les pneus.
+  s.look = lookWithItem(s.look, item);
   if (item.slot === 'bike') {
-    const { bikeModel: _old, ...rest } = s.look;
-    s.look = { ...rest, bikeType: item.physics?.tyre ?? 'road', ...(bikeById(item.id) ? { bikeModel: item.id } : {}) };
     // Nouveau vélo : il se montre avec sa propre livrée ; la peinture de l'atelier est démontée (toujours
     // possédée, elle se remonte à l'atelier).
     if (p.equipped.paint) {
@@ -211,10 +199,10 @@ function syncLook(p: Progress, s: Settings): void {
   saveSettings(s);
 }
 
-/** Monte une pièce possédée ; renvoie false si elle ne l'est pas. */
+/** Monte une pièce pour la tenue courante. L'achat la rend utilisable en course. */
 export function equipTune(item: TuneItem, s: Settings): boolean {
   const p = loadProgress();
-  if (!item.slot || !p.owned.includes(item.id)) return false;
+  if (!item.slot) return false;
   p.equipped[item.slot] = item.id;
   saveProgress(p);
   syncLook(p, s);
@@ -234,7 +222,7 @@ export function equipKit(kit: TuneItem, s: Settings): number {
   let n = 0;
   for (const id of kit.pieces ?? []) {
     const it = tuneItem(id);
-    if (!it?.slot || !p.owned.includes(id)) continue;
+    if (!it?.slot) continue;
     p.equipped[it.slot] = id;
     n++;
   }
@@ -273,7 +261,6 @@ export function applyServerAtelier(a: { credits: number; owned: string[]; events
   p.owned = [...a.owned];
   p.events = a.events.filter((e): e is TuneEvent => typeof e === 'string') as TuneEvent[];
   if (a.streak) p.streak = { ...a.streak };
-  for (const [slot, id] of Object.entries(p.equipped)) if (isTuneSlot(slot) && id && !p.owned.includes(id)) delete p.equipped[slot];
   saveProgress(p);
   syncLook(p, s);
 }

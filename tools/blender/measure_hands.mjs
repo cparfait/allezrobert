@@ -2,12 +2,17 @@
 // attrape le guidon » (les os ne sont que numérotés, rien ne le dit à l'œil dans le code).
 //
 //   node tools/blender/measure_hands.mjs <clip> <Male|Female> [modele.glb]
+//   node tools/blender/measure_hands.mjs --file <clip.json de l'étude> [modele.glb]
 //
 // Sortie : position des mains dans le repère du vélo (x avant, y latéral, z haut), à comparer aux bornes du
 // poste de pilotage données par tools/blender/bikes/inspect_mats.py.
 import { readFileSync } from 'node:fs';
 
-const [clipName, rig, modelPath = 'apps/client/public/models/avatar/v3/rider/homme.glb'] = process.argv.slice(2);
+const argv = process.argv.slice(2);
+const fileIndex = argv.indexOf('--file');
+const studyFile = fileIndex >= 0 ? argv[fileIndex + 1] : undefined;
+const rest = argv.filter((value, index) => index !== fileIndex && index !== fileIndex + 1);
+const [clipName, rig = 'Male', modelPath = 'apps/client/public/models/avatar/v3/rider/homme.glb'] = rest;
 const V3 = 'apps/client/public/models/avatar/v3/';
 
 function glbJson(path) {
@@ -81,8 +86,13 @@ function decompose(m) {
 }
 
 // --- clip
-const clips = JSON.parse(readFileSync(V3 + 'clips.json', 'utf8'));
-const clip = clips.find((entry) => entry.name === clipName && entry.rig === rig);
+// Un clip du jeu (clips.json) ou un clip d'origine de l'étude ({nom, duree, pistes}).
+const clip = studyFile
+  ? (() => {
+      const source = JSON.parse(readFileSync(studyFile, 'utf8'));
+      return { name: source.nom, rig: 'Origine', keys: source.pistes, duration: source.duree };
+    })()
+  : JSON.parse(readFileSync(V3 + 'clips.json', 'utf8')).find((entry) => entry.name === clipName && entry.rig === rig);
 if (!clip) throw new Error('clip introuvable : ' + clipName + '/' + rig);
 const poses = new Map();
 const push = (bone, key) => {

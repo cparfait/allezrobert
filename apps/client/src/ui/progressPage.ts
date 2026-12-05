@@ -26,7 +26,7 @@ import { rideHistory } from '../data/history/instance.ts';
 import { loadProgress } from './garage.ts';
 import { COIN, TUNE_SLOT_LABEL, bikeThumb, swatch as tuneSwatch } from './atelierPanel.ts';
 import { bikeThumbHtml } from './bikeThumb.ts';
-import { V3_STYLE } from '../engine/style.ts';
+import { V3_RIDERS } from '../engine/style.ts';
 import { V3_REWARD_CATS, v3RewardIcon, v3Rewards, type V3RewardCat } from '../v3/progression.ts';
 import { readV3Equipment } from '../v3/visuals.ts';
 import './blocks.css';
@@ -84,8 +84,8 @@ const REAL_CATS: Array<[Cat, string, string]> = [
   ['kit', 'Ensembles', 'Sets'],
 ];
 
-/** Catégories de la page : celles du style Beta (catalogue V3) ou celles du Réel et du Poly. */
-const CATS: Array<[Cat, string, string]> = V3_STYLE ? V3_REWARD_CATS : REAL_CATS;
+/** Les achats de pièces restent accessibles avec le catalogue du style affiché. */
+const CATS: Array<[Cat, string, string]> = V3_RIDERS ? [...V3_REWARD_CATS, ...REAL_CATS.filter(([cat]) => cat === 'tune' || cat === 'kit')] : REAL_CATS;
 
 /**
  * XP d'une heure de selle à allure d'endurance sur le plat (≈ 28 km/h, ≈ 170 W) avec la règle au travail produit
@@ -375,12 +375,11 @@ export class ProgressPage {
   // ————————————————————————————————————————————— Récompenses
 
   private rewards(level: number): Reward[] {
-    if (V3_STYLE) return this.v3Rewards(level);
     const L = fr();
     const lang = getLang();
     const p = loadProgress();
-    const out: Reward[] = [];
-    for (const c of COSMETICS) {
+    const out: Reward[] = V3_RIDERS ? this.v3Rewards(level) : [];
+    for (const c of V3_RIDERS ? [] : COSMETICS) {
       const open = c.level <= level;
       const on = (c.slot === 'trainer' ? trainerOf(p.equipped) : p.equipped[c.slot]) === c.id;
       const bike = c.slot === 'bike' ? bikeById(c.id) : undefined;
@@ -401,8 +400,8 @@ export class ProgressPage {
         name: c.name[lang],
         sub,
         thumb,
-        state: on ? 'on' : open ? 'open' : 'lock',
-        stateText: on ? (S('equipped')) : open ? (S('unlocked')) : `${S('level')} ${c.level}`,
+        state: !open ? 'lock' : on ? 'on' : 'open',
+        stateText: !open ? `${S('level')} ${c.level}` : on ? S('equipped') : S('unlocked'),
         tune: false,
         title: bike ? bike.desc[lang] : '',
       });
@@ -424,8 +423,8 @@ export class ProgressPage {
         sub: [kit ? (S('partSet').replace('{n}', String(t.pieces?.length ?? 0))) : t.slot ? TUNE_SLOT_LABEL[t.slot][L ? 0 : 1] : '', rar[lang]].filter(Boolean).join(' · '),
         thumb,
         rar: kit ? (t.badge ?? rar.color) : rar.color,
-        state: on ? 'on' : owned ? 'own' : open ? 'open' : 'lock',
-        stateText: on ? (S('equipped')) : owned ? (kit ? (S('complete')) : S('owned')) : open ? (kit ? (S('available')) : `${COIN} ${int(t.price)}`) : `${S('level')} ${lvl}`,
+        state: owned ? (on ? 'on' : 'own') : open ? 'open' : 'lock',
+        stateText: owned ? (on ? S('equipped') : kit ? S('complete') : S('owned')) : open ? (kit ? S('available') : `${COIN} ${int(t.price)}`) : `${S('level')} ${lvl}`,
         tune: true,
         title: `${t.desc[lang]} — ${t.effect[lang]}`,
       });
@@ -446,8 +445,8 @@ export class ProgressPage {
         name: r.name,
         sub: r.sub,
         thumb: r.image ? `<img class="pg-bikeimg" loading="lazy" alt="" data-pgv3="${r.cat}" src="${esc(r.image)}"/>` : v3RewardIcon(r.cat),
-        state: r.worn ? 'on' : open ? 'open' : 'lock',
-        stateText: r.worn ? (S('equipped')) : open ? (S('unlocked')) : `${S('level')} ${r.level}`,
+        state: !open ? 'lock' : r.worn ? 'on' : 'open',
+        stateText: !open ? `${S('level')} ${r.level}` : r.worn ? S('equipped') : S('unlocked'),
         tune: false,
         title: r.name,
         v3: true,
@@ -578,6 +577,7 @@ export class ProgressPage {
         <div class="pg-xpline"><b>${int(xp)} XP</b>${max ? '' : `<span>${fill(S('bXpBTo'), { a: int(left), b: level + 1 })}, ${S('about')} ${kmFor(left).replace('≈ ', '')} ${S('onTheFlat')}</span>`}</div>
         <div class="pg-xpbar"><i style="width:${pct(prog)}"></i><span>${int(cur)}</span><span>${max ? '' : int(next)}</span></div>
         <div class="pg-rules"><span>${S('earningXp')}</span><em>1,2 XP / kJ</em><em>4 XP / km</em><em class="dim">${S('withoutPower')}</em><em>${ICON.trophy} ${S('trophies')} +100 → +600</em><em class="dim">${S('max')} ${int(MAX_XP_PER_RIDE)} XP / ${S('ride')}</em></div>
+        <p class="mm-hint">${fr() ? 'Chaque mode rapporte de l’XP. Les niveaux et les achats débloquent le matériel pour les courses en ligne.' : 'Earn XP in every mode. Levels and purchases unlock equipment for online races.'}</p>
       </div>
       <div class="pg-tiles">
         ${tile(`${earned.size}<i>/${TROPHIES.length}</i>`, S('trophies2'), ICON.trophy)}

@@ -17,6 +17,12 @@ Quand le chantier est commité ou abandonné, supprimer l'entrée (ou passer l'�
 
 ---
 
+## Cartes de séances enrichies, style RYDR (Cartes séances)
+- Chantier : page « Choisis ta séance » refaite d'après la maquette validée le 2026-12-05 (familles en pastilles, grille de cartes à graphique de puissance, fiche avec déroulé regroupé, intensité et bouton jaune) ; demande et accord de l'utilisateur des 2026-12-04 et 05. En plus des réservations ci-dessous : 2 lignes de `render()` de `menu.ts` (défilement de la fenêtre des séances : `.ws-grid`, `.ws-card.is-on`) ; graphique du test FTP au même style : `apps/client/src/ui/ftpTestChart.ts` (fonction `ftpTestChartHtml`) et nouveau `ftpTestChart.css` ; programme du plan regardé : `programHtml` et branche sans plan de `planStripHtml` (planStrip.ts), `.ps-prog`/`.ps-pd` (planStrip.css), état `planPick`/`planOpen` et écouteurs `#plan-pick`/`[data-plan-prog]` de `menu.ts` ; bouton d'import en icône (en-tête de `workoutsHtml`) ; couleurs de survol/choix `.mm-dd-opt` de `menu.css` (listes déroulantes de toute l'appli, demandé par l'utilisateur)
+- Fichiers ou dossiers réservés : `workoutCard()` et ses constantes de zones dans `apps/client/src/ui/menu.ts` (sections seulement) + chaîne `workoutPickSub`, bloc `.mm-wk*` de `apps/client/src/ui/menu.css`, lignes `.mm-wks-grid .mm-wk*` de `apps/client/src/ui/franceMap.css` ; Studio (libéré par la session P1) : `workoutStudioHtml()` + `detailFiche()` + `row` compact dans `apps/client/src/ui/workoutStudio.ts`, et tout `apps/client/src/ui/workoutStudio.css` (réécrit, aligné blocks.css) ; bandeau plan (libéré par la session « idées icTrainer », publié 0.1.58) : `riderHtml()` + branche « sans plan » de `planStripHtml()` dans `apps/client/src/ui/planStrip.ts`, et `.ps-slim`/`.ps-rider` de `apps/client/src/ui/planStrip.css`. Ne commite que ces sections (git add -p) ; menu.ts a d'autres changements non commités d'autres sessions.
+- État : en cours (porté dans le jeu, non commité)
+- Mis à jour : 2026-12-05
+
 ## Communication entre sessions (Communication entre sessions)
 - Chantier : coordination des sessions, ce registre et CLAUDE.md
 - Fichiers ou dossiers réservés : `.claude/SESSIONS.md`, `CLAUDE.md`
@@ -584,7 +590,8 @@ Quand le chantier est commité ou abandonné, supprimer l'entrée (ou passer l'�
 - Chantier : météo de Paris sur l'île, sortie virtuelle à l'export, route du port et nouveaux parcours (régénération de `apps/client/public/worlds/ile-de-robert`, demandée par l'utilisateur), décor de Saint-Robert, de l'Anneau et de Kerbrou
 - Fichiers réservés : `tools/island/`, `apps/client/public/worlds/ile-de-robert/` et l'entrée de l'île dans `worlds/index.json` ; nouveau `game/virtualRide.ts` + test, `ui/ridepanels.ts` (titre, GPX), une ligne de `apps/server/src/integrations/uploads.ts`, trois endroits de `main.ts` (import, titre du brouillon, météo) ; `world/robertville.ts` et nouveaux fichiers de décor Poly ; `docs/SUIVI_MONDE_POLY.md`, `docs/ILE_DE_ROBERT.md`
 - Aussi touchés : `world/` `polySites.ts`, `polyHarbour.ts` (nouveaux), `roadsideLife.ts`, `network.ts` (walkHeightAt), `world.ts`, `traffic.ts`, `polyRoads.ts`, `robertvilleBuildings.ts`, `lowPolyProps.ts` (poubelles), `ui/islandAtlas.ts` et `.css` ; ville du joueur : nouveaux `game/communes.ts`, `ui/cityPicker.ts` et `.css`, `test/communes.test.ts`, `public/geo/communes-fr.txt`, `tools/communes/`, une ligne de `ui/settings.ts`, deux endroits de `ui/menu.ts` (Profil), `game/realWeather.ts` (heure locale) et son test, `data/komIndex.json`
-- État : troisième lot commité (950e8d53), quatrième lot commité (2878f2c2, poussé) ; fichiers libérés, serveur arrêté
+- Septième lot (26/11), non commité : `world/polyOutdoor.ts` (écluses, ports, étals), `world/islandWeather.ts` (nouveau), `world/finishBanners.ts` (arches intermédiaires), `world/polyWorlds.ts` (ordre des parcours de l'île), `ui/worldMap.ts` (Ramène-moi), `audio/audio.ts` (vagues et vent), sections de `main.ts` (TT_ROUTES, public Poly, météo de l'île, sons) et de `polySites.ts` (`?jour=`), `world.ts` (heure). Île régénérée (44 parcours).
+- État : quatrième lot publié (0.1.47). Sixième lot (26/11) non commité : `ui/photoFrame.ts` (nouveau), `main.ts` (photo, nuit du Phare), `world/polyOutdoor.ts`, `polySites.ts`, `world.ts`, `ui/islandAtlas.ts` et `.css`, `tools/island/src/build.ts`, île régénérée. Cinquième lot commité (5eb2e55a, non poussé) : `tools/island/src/build.ts`, île régénérée (worlds/ile-de-robert, index.json, komIndex.json), `world/` `polyOutdoor.ts`, `islandDiscover.ts` (nouveaux), `polySites.ts`, `polyRoadPlan.ts`, `polyRoads.ts`, `network.ts`, `skyLife.ts`, `world.ts`, `audio/` `spatial.ts`, `audio.ts`, `voices.ts`, `ui/islandAtlas.ts` et `.css`, `hud/hud.ts` et `.css` (place), `game/peloton.ts` (tirage), `game/directeur.ts` + test, `main.ts` (graine du tour), `docs/SUIVI_MONDE_POLY.md` ; serveur arrêté
 - Mis à jour : 2026-11-25
 
 ## Compteurs masqués au départ d'une course (demande de l'utilisateur du 2026-11-25)
@@ -605,9 +612,368 @@ Quand le chantier est commité ou abandonné, supprimer l'entrée (ou passer l'�
 - État : codé, types et tests OK, vu en Réel et Poly ; commité (voir git log « pied à terre »), non poussé, fichiers libérés
 - Mis à jour : 2026-11-25
 
+## Déploiement du serveur (demande de l'utilisateur du 2026-11-25)
+- Chantier : serveur de production sur l'image v3-950e8d53 (web inchangé v3-f90d6be2) ; tuiles de l'île non envoyées (incompatibles avec le site en ligne)
+- État : terminé, santé OK ; retour arrière par deploy/.env.avant-950e8d53
+- Mis à jour : 2026-11-25 17:52
+
+## Plaquette des positions Bêta (reprise de Codex, demande de l'utilisateur du 2026-11-25)
+- Chantier : images des positions Bêta homme et femme par famille de vélo, réunies en PDF
+- Fichiers réservés : `out/plaquette-positions-beta/`, `output/pdf/plaquette-positions-beta.pdf` (aucun fichier du jeu)
+- État : terminé, PDF de 14 pages ; serveur 5386 arrêté, fichiers libérés (serveur 5385 de Codex laissé tel quel)
+- Mis à jour : 2026-11-25
+
 ## Tour à étapes « Tour de l'Île » et menu de réglages du tour (demande de l'utilisateur du 2026-11-25)
 - Chantier : étapes découpées dans la boucle du Tour de l'Île (ou parcours de la zone), menu propre au tour dans l'onglet Rouler
 - Fichiers réservés : `apps/client/src/game/stageRace.ts`, `test/stageRace.test.ts`, nouveaux `game/tourPlan.ts`, `test/tourPlan.test.ts`, `ui/tourMenu.ts` et `.css`, `ui/tourPanel.ts` ; sections seulement : `game/direction.ts` (`findRoute`), `world/routeStore.ts` (`loadRouteForKey`), `ui/settings.ts` (réglages du tour), `ui/menu.ts` (`tourHtml`, carte Course de `rideHtml`, `checkRoute`, `start`), `game/peloton.ts` (`park`, `ttTimes`, `noteFinish`), `ui/summit.ts`, `main.ts` (lignes du tour et de `isTtRide`, `teardown`, `reachSummit`). Les changements non commités de `menu.ts` (atlas, garage) ne sont pas à cette session. Aucun fichier de `worlds/`.
 - État : codé, types et tests client OK, vu en Poly (menu, départ, trois arrivées, abandon) et en Réel (menu) ; non commité. IA : temps d'arrivée noté quand elles se rangent avant la ligne d'un parcours non bouclé (elles ne la franchissaient jamais). Serveur arrêté.
 - Mis à jour : 2026-11-25
 - Suite (25/11) : étapes de ville en ville calculées sur le graphe de la zone (aucun fichier de `worlds/` ni de `tools/island/`) : nouveaux `apps/client/src/game/tourRoutes.ts`, `test/tourRoutes.test.ts` ; sections de `ui/routePlanner.ts` (accès au graphe), `ui/menu.ts` (tour, `refreshMap`), `main.ts` (étape reconstruite au chargement), `ui/settings.ts`. Codé, types et tests client OK, essayé en Poly, non commité.
+
+## Diagnostic des coureurs Réel (demande de l'utilisateur du 2026-11-25)
+- Chantier : captures et mesures des déformations des coureurs MPFB, lecture seule
+- Fichiers réservés : `out/coureurs-reel-diagnostic/` seulement (aucun fichier du jeu)
+- État : terminé, serveur 5387 arrêté, fichiers libérés
+- Mis à jour : 2026-11-25
+
+## Diagnostic des coureurs Réel (demande de l’utilisateur du 2026-11-25)
+- Chantier : captures et mesures des déformations des coureurs MPFB, lecture seule
+- Fichiers réservés : `out/coureurs-reel-diagnostic/` seulement (aucun fichier du jeu)
+- État : terminé, serveur 5387 arrêté, fichiers libérés
+- Mis à jour : 2026-11-25
+
+## Reprise des hauteurs de routes (Zones generation summary, demande du 2026-11-25)
+- Chantier : correction des défauts de 54a2f64c (routes abaissées de 5,1 m aux bouts de ponts, abaissement sans fin en montagne, 5 zones sans chemin de boucle), scripts de reconstruction en parallèle. Reprend les fichiers de « Hauteurs des routes au bord » (session terminée).
+- Fichiers ou dossiers réservés : `tools/terrain/src/roads3d.ts`, `build-open.ts`, `build-climb.ts` (passages sous les ponts), `loop.ts` (SIDEPATH_COST), `tools/terrain/test/underpass.test.ts`, `sidepath.test.ts`, section « Corrections appliquées » de `docs/CONSTRUIRE_UNE_ZONE.md`, `D:/zzCACHE_ALLEZROBERT/zones-travail/hauteurs-routes-2`. Depuis le 26/11 (accord de l'utilisateur) : les 84 zones de `apps/client/public/worlds/` (toutes sauf `ile-de-robert` et `pays-de-robert`), `worlds/index.json` (régénéré par packs ; l'entrée `phare-de-nuit` non commitée n'est pas à moi), anciennes zones sauvegardées dans `D:/zzCACHE_ALLEZROBERT/zones-travail/worlds-avant-hauteurs-2`.
+- État : worlds/ remplacé (84 zones), 17 parcours VTT/gravel refaits, routes compactes, collisions de Chevreuse régénérées (empreinte 2bd7f7f8…), packs et index.json refaits ; vu en jeu (Moret, Chevreuse) ; commité c4b27421 ; 0.1.48 publiée le 26/11 (accord de l'utilisateur) : main poussé (8ef70c6b, avec les commits des autres sessions), tuiles et graphes des 86 zones envoyés, serveur et web v3-8ef70c6b, EXE/MSI/DMG 0.1.48 ; komIndex.json de la copie de travail fusionné (entrée de l'île non commitée gardée) ; fichiers libérés. Config « hauteurs-routes » de `.claude/launch.json` (port 5403, arrêté).
+- Mis à jour : 2026-11-26
+- Bord des routes Poly (demande et accord explicite de l'utilisateur le 25/11) : section ajoutée dans `apps/client/src/world/network.ts` (fichier du troisième/quatrième lot Poly, lignes de cette session non touchées) : bord d'enrobé irrégulier hors ville (attribut `side` et `inTown` en Poly). Vu en jeu ; serveur arrêté, non commité.
+- Suite (25/11) : portrait « Prêt à rouler ? » en Réel et Poly (`apps/client/src/ui/startRider.ts`, `beginStartCheck` et `prepareAtelier` de `main.ts`) ; couleurs et chargement des voitures (`apps/client/src/world/traffic.ts`, nouveaux `world/vehiclePaint.ts` et test, `ui/riderStand.ts`). Codé, types et tests client OK, vu en Réel et Poly, non commité. Bande de terre des routes Poly retirée (`network.ts`). Serveur arrêté.
+
+## Posture des coureurs Réel (essai P validé, demande de l'utilisateur du 2026-11-25)
+- Chantier : modèle MPFB reconstruit (dos, épaules, cou, fessiers), réglages de posture, cintre des vélos route et gravel avancé et baissé (Réel seulement)
+- Fichiers réservés : `tools/blender/avatars/build_avatar.py` (constantes), `apps/client/public/models/avatar/rider.glb`, `rider_lod1.glb`, `rider_lod2.glb`, `apps/client/src/rider/gltfAvatar.ts` (constantes et pose), `apps/client/src/rider/bikes.ts` (chargement, ancres), nouveau `apps/client/src/rider/cockpitFit.ts` et son test
+- État : commité (voir git log « posture, prise du cintre »), non poussé, fichiers libérés ; types et 1120 tests client OK, vu en Réel (banc : familles, tailles, poses ; sortie de nuit) ; non commité ; serveur arrêté
+- Mis à jour : 2026-11-25
+
+## Refonte de l'appli compagnon pour l'usage en pédalant (demande de l'utilisateur du 2026-11-25)
+- Chantier : interface du compagnon refaite (grosses zones, bandeau de chiffres permanent, pages sans défilement, carrefour et pause au pouce, réglages à l'arrêt à part) ; protocole inchangé
+- Fichiers ou dossiers réservés : `apps/companion/` (tout `src/`, nouveau `test/`, `index.html`, `public/sw.js`), `docs/GUIDE_COUREUR.md` (section compagnon seulement). Rien dans `packages/`, `apps/client`, `apps/server`.
+- État : codé, types et tests OK (`apps/companion/test/logic.test.ts`), vu en portrait, paysage, petit téléphone et tablette (sortie simulée `http://localhost:5174/?demo=solo|seance|equipe|groupe|depart|menu`), liaison réelle par le serveur essayée ; pas essayé sur un vrai téléphone ; commité (0dc67fc6), non poussé, fichiers libérés. Serveur « companion » (5174) laissé lancé.
+- Mis à jour : 2026-11-25
+
+## Portrait « Prêt à rouler ? » et proportions des coureurs Réel et Poly (demande de l’utilisateur du 2026-11-25)
+- Chantier : portrait « Prêt à rouler ? » (mains, doigts, cuissard Poly debout) et proportions des coureurs hommes Réel et Poly d’après le modèle de l’utilisateur (cycliste_cris_tof.glb, copie hors Git dans apps/client/out/portrait-mains/ref.glb) ; femmes ensuite
+- Fichiers réservés : `apps/client/src/ui/riderStand.ts`, `apps/client/src/rider/shortsShell.ts`, `apps/client/src/rider/sweptBody.ts`, `apps/client/src/rider/lowPolyRider.ts` (bras, épaules), `tools/blender/avatars/build_avatar.py`, nouveau `tools/blender/avatars/reference_body.json`, `apps/client/public/models/avatar/rider.glb`, `rider_lod1.glb`, `rider_lod2.glb`, config « portrait-mains » de `.claude/launch.json` (port 5361)
+- État : COMMITÉ 3afda991 (26/11, non poussé, accord de l’utilisateur) ; fichiers libérés (la config « portrait-mains » de launch.json reste, non commitée). Réel : ajustement aux mesures du modèle de l’utilisateur (fit_reference + reference_body.json, --fit), bras courts (HUMERUS_SCALE 0,97, --forearm 0,855, ARM_REACH 0,93), haut du dos arrondi (SPINE_SHAPE, NECK_DEG 40), nuque pleine, GLUTE_FLAT 0,15 ; TORSO_FILL coupé par défaut ; anciens GLB dans out/avant-proportions/. Poly : tronc, jambes, coque, bras 0,265/0,27 et épaules avancées, portrait reconstruit debout. 1134 tests client OK ; types : seule erreur main.ts:2632 (voiceOut, fichier d’une autre session). Vu en T, debout et en pédalant (route, VTT) sur le banc apps/client/out/portrait-mains ; pas vu en sortie ; chrono non vérifié. rider_female non reconstruit (le défaut --forearm change aussi pour lui). Mains : paume × 0,85, pouce × 0,83/0,8 (fit_hands, shorten_segment, HAND_PALM, HAND_THUMB). Mitaines : mains nues gardées par défaut (choix de l’utilisateur, 26/11). 1 test échoue hors de ce chantier (komCatalog, komIndex.json d’une autre session)
+- Mis à jour : 2026-11-26
+
+## Femmes et carrures (mince, costaud) des coureurs Réel et Poly (demande de l’utilisateur du 2026-11-26)
+- Chantier : coureuses et curseur de carrure ajustés aux mesures des corps de l’étude (mesures seulement, hors Git : apps/client/out/portrait-mains/zw-mesures.md)
+- Fichiers réservés : `tools/blender/avatars/build_avatar.py`, nouveau `tools/blender/avatars/reference_shapes.json`, `apps/client/public/models/avatar/rider*.glb` et `rider_female*.glb`, `apps/client/src/rider/sweptBody.ts`, `shortsShell.ts`, `lowPolyRider.ts` (corps), `apps/client/src/ui/riderStand.ts`, prise de main féminine de `apps/client/test/assetContract.test.ts`, en-tête des coureuses de `apps/client/src/rider/gltfAvatar.ts` (`FEMALES_PARAM`, `FEMALE_OWN_MODEL`, commentaire de `load`)
+- État : COMMITÉ a18bd961 puis 3c92db65 (26/11, non poussés), fichiers libérés ; pas encore vu en vraie sortie. Retouches de la coureuse : cou à la longueur de référence (fit_neck), dos comblé 6,5 cm, poitrine plus petite et lisse (cupsize 0,3, smooth_bust + smooth_bust_posed), plus de creusement des pectoraux ni de relevé du cou en jeu pour le modèle dédié. Modèle féminin dédié par défaut (accord de l’utilisateur, 26/11 ; ?femmes=zones = ancien rendu). Réel : femme dédiée (rider_female*, ?femmes=modele) et cibles weight−/+ (homme et femme) ajustées (fit_reference sur reference_shapes.json), bras femme 0,252/0,241 ; Poly : bodyFactors (femme, carrure) dans sweptBody.ts, girth dans lowPolyRider.ts, hipW/waistW dans shortsShell.ts. Vu sur le banc (T, profil, en selle). Types OK, tests OK sauf komCatalog (autre session). Anciens GLB : out/avant-carrures/. Par défaut le jeu habille encore les femmes Réel avec le corps des hommes + curseur sex (gltfAvatar.ts, pas à moi)
+- Mis à jour : 2026-11-26
+
+## FPS à 40 coureurs IA en course (session lancée depuis local_8bd41fd0, demande du 2026-11-25)
+- Chantier : mesurer puis améliorer les images par seconde d'une course à 40 IA (Réel, Bêta, Poly)
+- Fichiers réservés : `apps/client/src/game/riderLight.ts` (`textureAverage`, `partColor` exporté), `apps/client/test/riderLight.test.ts`, `apps/client/src/game/nearFade.ts` (copies gardées), `apps/client/test/nearFade.test.ts`, `apps/client/src/game/hiddenMatrices.ts`, `apps/client/test/hiddenMatrices.test.ts`, `skipHiddenLevels` de `apps/client/src/rider/gltfAvatar.ts`, nouveaux `apps/client/src/game/riderMid.ts` et `apps/client/test/riderMid.test.ts`, une ligne de `apps/client/src/game/smallParts.ts`, lignes riderMid/riderMerge de `Peloton.render`, `dispose` et imports dans `apps/client/src/game/peloton.ts`, import et ligne `warmups.add` de `apps/client/src/main.ts`. Banc hors Git `out/perf-40/` (port 5293, arrêté).
+- État : TERMINÉ, commité c919bc15 (non poussé) avec l'accord de l'utilisateur ; fichiers libérés. Réel 12,5 → 18,5 i/s, Bêta 24,0 → 27,2, Poly inchangé. Aucun serveur lancé.
+- Mis à jour : 2026-11-26
+
+## Voix du DS préenregistrée + chargement des tuiles (suite FPS à 40 coureurs, demande de l'utilisateur du 2026-11-26)
+- Chantier : toutes les phrases du directeur sportif enregistrées une fois (plus de synthèse Piper ni d'appel Cartesia en course) ; coût du chargement des tuiles de Boulogne en roulant
+- Fichiers réservés : `apps/client/src/audio/directorVoice.ts`, `apps/client/src/audio/coachVoice.ts` (plusieurs banques), nouveaux `apps/client/src/audio/dsLines.ts`, `apps/client/scripts/bake-ds-voice.ts`, `apps/client/public/voice/ds/`, `apps/client/test/dsLines.test.ts` ; `apps/client/src/game/directeur.ts`, lignes DS de `apps/client/src/main.ts` (création de la voix, phrase d’arrivée du chrono) ; `apps/client/src/world/streetProps.ts` (PropSink) ; deux lignes « Voix du directeur sportif » de `ASSETS_LICENSES.md`. Banc hors Git `out/perf-40/final2.sh`.
+- État : TERMINÉ, commité 171b21b6 (non poussé) avec l’accord de l’utilisateur ; fichiers libérés. Aucun serveur lancé.
+- Mis à jour : 2026-11-26
+
+## Deuxième monde Poly : le Pays de Robert (demande de l'utilisateur du 2026-11-25)
+- Chantier : second monde fictif pour le mode Poly (mer, montagne, lac, gorges, plaine), d'une traite : générateur, données, décor, choix du monde en Poly
+- Fichiers touchés (non commités) : nouveaux `tools/massif/`, `apps/client/public/worlds/pays-de-robert/` (tuiles non versionnées), `world/polyWorlds.ts`, `world/paysSites.ts`, `docs/PAYS_DE_ROBERT.md` ; entrée `pays-de-robert` de `worlds/index.json`, zone `pays-de-robert` de `src/data/komIndex.json` (régénéré ; la ligne de l'île y était déjà modifiée par une autre session) ; sections : `world/worlds.ts`, `zoneMap.ts`, `islandDiscover.ts` (lieux et clé par monde), `world.ts` (découvertes, monde actif), `roadsideLife.ts` et `traffic.ts` (circuit par monde), `game/tourPlan.ts`, `game/virtualRide.ts`, `ui/menu.ts` (onglets du monde Poly, nom du tour), `ui/islandAtlas.ts` et `.css` (monde affiché, onglets ; le défi du jour non commité n'est pas à moi), tests `worldStyle`, `virtualRide`, config « pays-de-robert » de `.claude/launch.json` (port 5395)
+- État : commité (6582f260, non poussé), seulement mes parties des fichiers partagés ; rien envoyé au serveur. Fichiers libérés. Serveur 5395 arrêté.
+- Mis à jour : 2026-11-26 06:00
+
+## Quatre nouveaux mondes Poly (session lancée depuis local_cd38e170, 26/11)
+- Chantier : Archipel des volcans, Grand Nord robertien, Désert rouge, Rizières et jungle — demande de l'utilisateur du 26/11, « d'une traite, tout »
+- Biomes des mondes Poly (26/11, non commité) : `PolyBiome` dans `world/lands/types.ts` ; essences et densité d'arbres dans `world/vegetation.ts` (setWorld, semis), quantité d'herbe dans `world/grass.ts` et `grassPlacement.ts`, mobilier de village et troupeaux dans `world/roadsideLife.ts`. Refonte de la géographie du Grand Nord, du Désert rouge et des Rizières en cours (agents).
+- Choix du monde repensé (26/11, non commité) : cartes à vignette dans `ui/islandAtlas.ts` (`worldCard`) et `.css` (bloc « Choix du monde Poly »).
+- Fichiers réservés : `tools/archipel-des-volcans/`, `tools/grand-nord/`, `tools/desert-rouge/`, `tools/rizieres/` ; `apps/client/public/worlds/<ces 4 id>/` ; `apps/client/src/world/lands/` ; docs `docs/MONDES_POLY.md` et `docs/<id>.md` ; sections de `world/worlds.ts`, `zoneMap.ts`, `polyWorlds.ts`, `polySites.ts`, `roadsideLife.ts`, `buildings.ts`, `terrain.ts`, `vegetation.ts`, `main.ts` (parcours « -de-nuit », « chrono- »), `ui/islandAtlas.ts`
+- Plus tard (en fin de chantier, prévenu ici) : `worlds/index.json` et `src/data/komIndex.json` régénérés
+- État : terminé, 0.1.49 publiée (38460ea8 poussé ; images v3-38460ea8 en service ; EXE/MSI/DMG en ligne). Fichiers libérés.
+- Mis à jour : 2026-11-26
+
+## Genoux de la coureuse et cou de l'homme (demande de l'utilisateur du 2026-11-26, suite de « Femmes et carrures »)
+- Chantier : jambes de la coureuse en X (genou 0,9 cm à l'intérieur de l'axe hanche-cheville) corrigées dans le modèle et en jeu ; cou de l'homme ramené à la longueur de référence (10,3 → ~5,8 cm)
+- Fichiers réservés : `tools/blender/avatars/build_avatar.py`, `apps/client/public/models/avatar/rider.glb`, `rider_lod1.glb`, `rider_lod2.glb`, `rider_female.glb`, `rider_female_lod1.glb`, `rider_female_lod2.glb`, pli des genoux (`solveChain` des jambes) de `apps/client/src/rider/gltfAvatar.ts` ; serveur « portrait-mains » (5361)
+- État : COMMITÉ 03a30759 (non poussé), fichiers libérés. Modèles reconstruits (genou +0,5/+0,6 cm hors de l'axe, KNEE_OUT ; cou homme 10,3 → 5,7 cm ; bas du dos comblé en selle, fill_back_posed/BACK_SAG fondu en cloche et lissé : femme 1,6 cm, homme 0,2), installés, vus en jeu de dos et de profil ; anciens GLB dans out/avant-genoux/ ; KNEE_POLE_OUT 0,025 en jeu. Types OK ; tests : 4 échecs hors chantier (komCatalog, herbe, toits). Pas encore revu en jeu (volet du navigateur masqué)
+- Mis à jour : 2026-11-26
+
+## Pas de voitures à Longchamp, tous styles (demande de l'utilisateur du 2026-11-26)
+- Fichiers réservés : ligne `vehiclesOn` de `apps/client/src/main.ts` (création du trafic)
+- État : COMMITÉ 03a30759 (non poussé), fichier libéré ; vérifié en Réel (aucun trafic créé à Longchamp)
+- Mis à jour : 2026-11-26
+
+## Refonte de la géographie du Désert rouge (sous-agent de « Quatre nouveaux mondes Poly », 26/11)
+- Chantier : nouvelle côte en croissant, grand canyon, plateaux en gradins, mer de dunes, oasis en étoile
+- Fichiers réservés : `tools/desert-rouge/`, `apps/client/public/worlds/desert-rouge/`, `apps/client/src/world/lands/desert-rouge.ts`, `desert-rougeSites.ts`, `docs/DESERT_ROUGE.md` ; construction dans `D:/zzCACHE_ALLEZROBERT/zones-travail/desert-rouge`
+- État : terminé, non commité : nouveau monde construit, vérifié (verify au vert, 39 parcours) et installé le 27/11 ; client (biome, terre crue, clôtures, coordonnées) et doc à jour ; tsc OK. Catalogue et komIndex à relancer par la session principale.
+- Mis à jour : 2026-11-27
+
+## Bosse au bas du dos du coureur Poly (demande de l'utilisateur du 2026-11-26)
+- Fichiers réservés : `apps/client/src/rider/shortsShell.ts`, matériau du corps dans `apps/client/src/rider/sweptBody.ts`
+- État : COMMITÉ (voir git log « bosse froissée »), non poussé, fichier libéré ; grille de la coque 7 → 5 cm (le froissé venait de la grille), fessier abaissé, taille rentrée sous le tronc, entrejambe lié aux cuisses seulement devant. Vu sur le banc (homme et femme, dos et profil). Types et tests client OK.
+- Mis à jour : 2026-11-26
+
+## Publication 0.1.49 (session de publication du 27/11)
+- Chantier : commit de version 0.1.49, push, tuiles des mondes Poly, images v3 sur le VPS, EXE/MSI/DMG
+- Fichiers ou dossiers réservés : `apps/desktop/package.json`, `apps/desktop/src-tauri/Cargo.lock`, `Cargo.toml`, `tauri.conf.json` (version seulement) ; build dans le worktree Codex v3-release
+- État : terminé, 0.1.49 publiée (38460ea8 poussé ; images v3-38460ea8 en service ; EXE/MSI/DMG en ligne). Fichiers libérés.
+- Mis à jour : 2026-11-27
+
+## Fesses du coureur Poly plus lisses (demande de l'utilisateur du 2026-11-27)
+- Fichiers réservés : `apps/client/src/rider/shortsShell.ts`, matériau du corps dans `apps/client/src/rider/sweptBody.ts` ; aussi (mise à jour des packs au lancement) `apps/client/src/world/packs.ts` (packStale, updateStalePacks) et l'appel dans `apps/client/src/main.ts` (après keepStorage)
+- État : COMMITÉ acf44e99 et 7e981777 (non poussés), fichiers libérés
+- Mis à jour : 2026-11-27
+
+## Publication 0.1.50 (session de publication du 27/11)
+- Chantier : commit de version 0.1.50, push, image web v3 sur le VPS (serveur inchangé), EXE/MSI/DMG
+- Fichiers ou dossiers réservés : aucun (libérés)
+- État : terminé, 0.1.50 publiée (6b99dd28 poussé ; web v3-6b99dd28, serveur v3-38460ea8 ; EXE/MSI/DMG en ligne)
+- Mis à jour : 2026-11-27
+
+## Scintillement des toits mitoyens (Archipel, demande du 2026-11-27)
+- Fichiers réservés : `apps/client/src/world/buildings.ts` (relevé des toits en pente, après l'abaissement des toits plats)
+- État : COMMITÉ (voir git log « toits en pente relevés »), non poussé, fichier libéré
+- Mis à jour : 2026-11-27
+
+## Façades de l'Archipel : scintillement et couleurs (demande du 2026-11-27)
+- Fichiers réservés : `apps/client/src/world/buildings.ts` (bords lissés des baies, encadrements et volets), `apps/client/src/world/lands/archipel-des-volcans.ts` (palette naturelle)
+- État : COMMITÉ (voir git log « volets lissés » et « enduits crème »), non poussé, fichiers libérés
+- Mis à jour : 2026-11-27
+
+## Décor propre des mondes Poly : bas-côtés et grands éléments (demande du 2026-11-27)
+- Fichiers réservés : `world/lands/types.ts` (PolyRoadside), `world/lowPolyProps.ts` (fern, tuft, boulder), section bas-côtés de `world/roadsideLife.ts`, ligne `biome` des 4 `world/lands/<id>.ts` ; 4 agents : `world/lands/<id>Sites.ts`
+- État : COMMITÉ (c885c72d et précédents), non poussé, fichiers libérés
+- Mis à jour : 2026-11-27
+
+## Identité des mondes Poly d'après de vrais paysages (demande du 2026-11-27)
+- Fichiers réservés : `world/lands/types.ts` (PolyLight), `world/environment.ts` (lumière du monde : horizon, brume, chaleur, saturation), `world/buildings.ts` (relevé des toits limité au Poly), `rider/lowPolyRider.ts` (chaussures plus grandes), `ui/packUpdateBadge.ts` et `.css` (centrée) ; 4 agents : `tools/<id>/`, `public/worlds/<id>/`, `world/lands/<id>.ts` et `<id>Sites.ts`, `docs/<ID>.md` des 4 mondes
+- État : COMMITÉ (c885c72d et précédents), non poussé, fichiers libérés
+- Mis à jour : 2026-11-27
+
+## Identité islandaise de l'Archipel des volcans (agent de la session principale)
+- Chantier : identité du monde Poly archipel-des-volcans inspirée de l'Islande (thème, lumière, biome, bâtiments, décor : cascades, églises, maisons de tôle, lave moussue, lupins, aiguilles)
+- Fichiers ou dossiers réservés : `apps/client/src/world/lands/archipel-des-volcans.ts`, `archipel-des-volcansSites.ts`, `docs/ARCHIPEL_DES_VOLCANS.md`
+- État : en attente de validation (non commité, monde non reconstruit)
+- Mis à jour : 2026-11-27
+
+## Façades par monde (adobe, asian, timber) et erreur WebGPU (demande du 2026-11-27)
+- Fichiers réservés : `world/types.ts` (champ facade), `world/buildings.ts` (FACADE_CODE, WallStyle), `world/buildingsLowPoly.ts` (shader des styles), `world/lands/rizieres.ts`, `world/lands/desert-rouge.ts`, `world/lowPolyVehicles.ts` (vitrage séparé), `world/traffic.ts` (vitres sans ombre)
+- État : COMMITÉ, poussé avec la 0.1.51, fichiers libérés
+- Mis à jour : 2026-11-27
+
+## Villages bas du Désert rouge (agent « Reliefs et villages des mondes Poly », 27/11)
+- Chantier : villages en pueblo (1-2 niveaux, toits plats, gradins, places et ruelles) dans le générateur, reconstruction du monde
+- Fichiers réservés : `tools/desert-rouge/`, `apps/client/public/worlds/desert-rouge/`, `apps/client/src/world/lands/desert-rouge.ts`, `desert-rougeSites.ts`, `docs/DESERT_ROUGE.md` ; construction dans `D:/zzCACHE_ALLEZROBERT/zones-travail/desert-rouge`
+- État : terminé, non commité : monde reconstruit, verify au vert, installé (carte et vignette refaites) ; tsc OK. Fichiers libérés.
+- Mis à jour : 2026-11-27
+
+## Reliefs de l'Archipel : falaises et cascades (agent de la session principale, 27/11)
+- Chantier : falaises côtières et rebord du plateau des Orgues, plages de sable noir, cascades verticales recalées ; reconstruction dans D:/zzCACHE_ALLEZROBERT/zones-travail/archipel-des-volcans
+- Fichiers ou dossiers réservés : `tools/archipel-des-volcans/`, `apps/client/public/worlds/archipel-des-volcans/`, `apps/client/src/world/lands/archipel-des-volcans.ts` et `archipel-des-volcansSites.ts`, `docs/ARCHIPEL_DES_VOLCANS.md`
+- État : terminé, en attente de validation (rien de commité) ; monde reconstruit et réinstallé, verify au vert
+- Mis à jour : 2026-11-27
+
+## Pitons de la plaine des Rizières (agent « Reliefs et villages des mondes Poly », 27/11)
+- Chantier : pitons calcaires de la plaine intégrés au relief (carte, sol), pitons de la baie gardés, décor recalé, reconstruction du monde
+- Fichiers réservés : `tools/rizieres/`, `apps/client/public/worlds/rizieres/`, `apps/client/src/world/lands/rizieres.ts`, `rizieresSites.ts`, `docs/RIZIERES.md` ; construction dans `D:/zzCACHE_ALLEZROBERT/zones-travail/rizieres`
+- État : terminé, non commité : monde reconstruit, verify au vert, installé, carte et vignette refaites ; tsc OK. Catalogue et komIndex à relancer par la session principale.
+- Mis à jour : 2026-11-27
+
+## Reliefs du Grand Nord (agent, demande de l'utilisateur du 2026-11-27)
+- Chantier : façade `timber` des maisons, lacets serrés du col du Renne, fjords plus creusés, reconstruction du monde `grand-nord`
+- Fichiers ou dossiers réservés : `tools/grand-nord/`, `apps/client/public/worlds/grand-nord/`, `apps/client/src/world/lands/grand-nord.ts`, `grand-nordSites.ts`, `docs/GRAND_NORD.md` ; construction dans `D:/zzCACHE_ALLEZROBERT/zones-travail/grand-nord`
+- État : terminé, en attente de validation (monde reconstruit et réinstallé, verify au vert), rien de commité
+- Mis à jour : 2026-11-27
+
+## Réglage de la caméra depuis le compagnon (session lancée depuis local_8bd41fd0, 27/11)
+- Chantier : hauteur et angle de la caméra de poursuite réglables depuis le téléphone pendant la sortie, gardés d'une sortie à l'autre
+- Fichiers ou dossiers réservés (sections) : `packages/shared/src/companion.ts` (commande `cameraTune`, état `cameraTune`, constantes CAMERA_TUNE), `apps/server/src/ride/PairRoom.ts` (une ligne zod), `apps/server/test/pair.test.ts` (un test), `apps/client/src/game/cameras.ts` (réglage `tune` de la poursuite), nouveau `apps/client/src/game/cameraTune.ts` + `apps/client/test/cameraTune.test.ts`, `apps/client/src/main.ts` (gestionnaire `cameraTune` de `companion.onCommand`, état envoyé au téléphone), `apps/companion/src/` (`panels.ts`, `commands.ts`, `state.ts`, `i18n.ts`, `dev/demo.ts`, `style.css` si besoin), une ligne de `docs/GUIDE_COUREUR.md`
+- État : fait et vérifié (compagnon ?demo=solo, chaîne réelle téléphone → serveur → jeu en ?style=lowpoly, gardé après rechargement), types et tests OK, commité (7b0212a8, non poussé). Fichiers libérés. Serveurs d'essai arrêtés.
+- Mis à jour : 2026-11-27
+
+## Publication 0.1.53 (session de publication du 28/11)
+- Chantier : commit de version 0.1.53, push, tuiles du Désert rouge, images web et serveur v3 sur le VPS, EXE/MSI/DMG
+- Fichiers ou dossiers réservés : aucun (libérés)
+- État : terminé, 0.1.53 publiée (ee79acdd poussé ; web et serveur v3-ee79acdd ; EXE/MSI/DMG en ligne)
+- Mis à jour : 2026-11-28
+
+## Idées de Golden Hour Ride (demande du 2026-11-29)
+- Chantier : cible de tour et écarts aux quarts, meneur d'allure à watts fixes, carte « nouveau monde », poteau de tour, compagnon (météo, résumé, fichier), gouttes sur l'objectif, neige et feuilles qui tombent, rayons de soleil, fumée de cheminée et murets, Noël daté
+- Fichiers ou dossiers réservés : nouveaux `apps/client/src/game/lapTarget.ts`, `game/pacer.ts`, `ui/newWorldCard.ts`, `world/lapPost.ts`, `apps/client/test/lapTarget.test.ts`, `newWorldCard.test.ts`, `apps/client/public/audio/ambience/` ; sections dans `apps/client/src/main.ts`, `ui/settings.ts`, `ui/menu.ts` (cible de tour, meneur, carte nouveau monde), `ui/summary.ts` (notes), `audio/audio.ts` (ambiances enregistrées), `packages/shared/src/companion.ts` (weather, rideFile, rideSummary), `apps/server/src/ride/PairRoom.ts` (2 lignes zod), `apps/companion/src/` (i18n, state, icons, panels, commands, main, style.css), `ASSETS_LICENSES.md` (2 lignes), `world/weather.ts` (neige, feuilles), `world/world.ts`, `engine/renderer.ts` (rayons du soleil), `world/buildings.ts` (hauts des cheminées), nouveaux `world/chimneySmoke.ts`, `world/christmasSky.ts`, `world/lowPolyProps.ts` + `world/roadsideLife.ts` (murets), `world/polySites.ts` (sapin), `audio/spatial.ts` (vaches seulement dans les prés, ruisseaux tous les 30 m), `audio/soundscape.ts` (vent, feuillage, rumeur moitié moins forts ; neige muette), `apps/client/test/soundscape.test.ts`, nouveau `apps/client/test/streamSources.test.ts`
+- État : terminé, publié en 0.1.54 (5b98e541 + a7d6e782 poussés ; web et serveur v3-a7d6e782, EXE/MSI/DMG en ligne), fichiers libérés. Vu en jeu en Réel ; rayons du soleil et compagnon non vérifiés en vrai. Aucune mesure GPU.
+- Mis à jour : 2026-11-29 13:05
+
+## Route à travers un bâtiment et saccades Bêta (demande du 2026-11-29 après-midi)
+- Chantier : bâtiments traversés par l'axe d'une rue retirés au chargement des tuiles ; mesure des saccades du départ en Bêta
+- Fichiers réservés : nouveaux `apps/client/src/world/roadPassage.ts`, `apps/client/test/roadPassage.test.ts` ; `apps/client/src/world/tileDecode.ts` (appel du filtre) ; `packages/shared/src/roadgraph.ts` (allées de service fermées) ; `apps/client/src/game/open.ts` (départ) ; `apps/client/src/main.ts` (fondu compilé avant le départ) ; sondes de dev dans `engine/perf.ts` et `engine/pipelineStats.ts`
+- État : terminé, publié en 0.1.55 (68d24951 poussé ; web v3-68d24951, EXE/MSI/DMG en ligne). Fichiers libérés. Serveur « client » (5173) lancé par cette session.
+- Mis à jour : 2026-11-29
+
+## Culs-de-sac interdits et parcours sans aller-retour (demande du 2026-11-29, soir)
+- Chantier : impasses (branches sans issue < 1,5 km) interdites en monde ouvert ; allers-retours courts retirés des parcours publiés ; fabrique des tours corrigée
+- Fichiers réservés : `packages/shared/src/roadgraph.ts`, `packages/shared/test/culDeSac.test.ts`, `apps/client/src/game/open.ts`, `tools/terrain/src/build-open.ts` (buildTour), nouveaux `tools/terrain/src/remove-spurs.ts` et `tools/terrain/test/remove-spurs.test.ts` ; `apps/client/public/worlds/*/routes/*.json` de 167 parcours (sauf chevreuse, montées célèbres, VTT/gravel), `apps/client/public/worlds/index.json`, `apps/client/src/data/komIndex.json`, `apps/server/test/fixtures/building-collision/donnemarie.json`
+- État : appliqué (167 parcours, catalogue : longueur et dénivelé seulement, komIndex, fixture de collision donnemarie régénérée), commité, non poussé ni envoyé. Fichiers libérés.
+- Mis à jour : 2026-11-29
+
+## Chevreuse sans aller-retour (suite du 2026-11-29, soir)
+- Chantier : 3 boucles de Chevreuse corrigées (dont la boucle pilote des collisions), manifeste de collision et fixture régénérés, tests de collision recalés (−70 m) ; butte Montmartre rétablie ; correcteur : parcours de moins de 5 km et Montmartre exclus
+- Fichiers réservés : `apps/client/public/worlds/chevreuse/routes/` (3 boucles), `apps/client/public/worlds/chevreuse/collisions/boucle-toussus-le-noble-villiers-le-bacle.json`, `apps/client/public/worlds/montmartre/routes/butte-montmartre.json`, `apps/client/public/worlds/index.json`, `apps/client/src/data/komIndex.json`, `apps/server/test/fixtures/building-collision/chevreuse.json`, `apps/server/test/building-collision-replay.test.ts`, `collision-pilot-replay.test.ts`, `collision-room.test.ts`, `tools/terrain/src/remove-spurs.ts`
+- État : terminé, publié en 0.1.56 (7033a847, web et serveur v3-7033a847). Fichiers libérés.
+- Mis à jour : 2026-11-29
+
+## Capteurs depuis la pause (session lancée depuis local_cee4633e, demande du 2026-11-29)
+- Chantier : bloc « Capteurs » dans la pause (écran des capteurs en mode sortie) ; « C’est parti » de « Prêt à rouler ? » depuis le compagnon (le téléphone revient seul sur l’accueil) ; ceinture cardio sans contact signalée au journal
+- Fichiers réservés : `apps/client/src/ui/startCheck.ts`, `startCheck.css`, `apps/client/test/startCheck.test.ts`, `showPause`/`PauseCallbacks` de `ui/ridepanels.ts`, règles `.pz-actions.ab-grid-4` de `hud/hud.css`, `togglePause`, `teardown`, `companion.provider`/`onCommand` de `apps/client/src/main.ts` ; `awaitingStart` de `packages/shared/src/companion.ts` ; `apps/companion/src/` : `updateScene`/`waitHtml` de `shell.ts`, `onState` de `main.ts`, 4 textes de `i18n.ts`, `.wait.has-go` de `style.css`, démo `pret` de `dev/demo.ts` ; `HeartRateMonitor` de `packages/devices/src/profiles/sensors.ts` ; config « capteurs-pause » de `.claude/launch.json` (port 5411, banc hors Git `out/capteurs-pause/`)
+- État : commité (82a9b84a) et publié en 0.1.57 (a3dc2c1d poussé ; web v3-a3dc2c1d, EXE/MSI/DMG en ligne) ; fichiers libérés. Non commitée : config « capteurs-pause » de `.claude/launch.json`. Serveurs 5411 et companion 5174 lancés.
+- Mis à jour : 2026-11-29
+
+## Neo 2 qui n'avance pas (Neo 2 Poly)
+- Chantier : home trainer pris pour des pédales (rôle puissance = rôle trainer → 0 W)
+- Fichiers ou dossiers réservés : `packages/devices/src/manager.ts`, `packages/devices/test/manager-trainer-power.test.ts`
+- État : commité (f687a681, 3e33e1b2, non poussés) ; fichiers libérés
+- Mis à jour : 2026-11-29
+
+## Préparation de la sortie plus courte (session lancée depuis local_cee4633e, 2026-11-29)
+- Chantier : seulement les tuiles proches avant le départ ; pas de fondu des coureurs proches en préréglage bas ; cache des shaders de l'appli PC à 1 Go
+- Fichiers réservés : `apps/client/src/world/world.ts` (preload), `apps/client/src/world/terrain.ts` (update, rayon), `apps/client/src/game/nearFade.ts` (activation), `apps/desktop/src-tauri/tauri.conf.json` (une option), éventuellement `apps/client/src/engine/quality.ts`. Pas `main.ts` (réservé par la session capteurs).
+- État : commité, non poussé ni publié. Fichiers libérés. Banc 5291 arrêté.
+- Mis à jour : 2026-11-29
+
+## Export .fit et Strava depuis l'historique (session lancée depuis local_5bef4e75, 2026-11-29)
+- Chantier : boutons « Exporter .fit » et « Envoyer sur Strava » (avec contrôle des doublons) sur chaque sortie de l'historique
+- Fichiers réservés : `apps/client/src/ui/historyPanel.ts`, `historyPanel.css`, `rideExports.ts` ; `apps/server/src/integrations/uploads.ts` (contrôle Strava), route `/activities/:id/upload` et nouvelle route `/activities/:id/strava` de `apps/server/src/http/api.ts`, `getUploadRef` de `apps/server/src/db/repos.ts`, scope Strava de `apps/server/src/auth/oauth.ts`, tests Strava de `apps/server/test/api.test.ts`
+- État : commité et poussé (e0cd4bae), fichiers libérés. L'import .fit de « Corrections Poly » reste non commité dans historyPanel.ts/.css (à elle).
+- Mis à jour : 2026-11-29 20:40
+
+## Corrections Poly : vitesse, danseuse, mini-carte (demande du 2026-11-29, soir)
+- Chantier : impression de vitesse trop lente en Poly, balancement de la danseuse trop fort, mini-carte de suivi du circuit plus petite et décalée
+- Fichiers réservés (sections) : `apps/client/src/game/cameras.ts` (cas `chase`, FOV de vitesse), `apps/client/src/rider/lowPolyRider.ts` (`rock` de la danseuse), `apps/companion/src/map.ts` (vue « Suivre » sur un petit circuit), `apps/client/src/world/asphalt.ts` (polyAsphaltTone), une ligne d'enrobé Poly dans `world/network.ts` et `world/road.ts` ; import d'un .fit : nouveaux `packages/fit/src/decoder.ts`, `apps/client/src/ui/fitImport.ts`, `apps/client/test/fitImport.test.ts`, sections import de `ui/historyPanel.ts` et `.css`, export dans `packages/fit/src/index.ts` ; config « lowpoly » de `.claude/launch.json` réutilisée (port 5192). `hud/hud.ts` non touché.
+- État : carte, danseuse, grain de l'enrobé Poly et champ de vitesse faits, non commités ; import .fit fait et essayé en local : bouton « Importer un .fit » ajouté dans `ui/historyPanel.ts` (importHtml, gestionnaire #hp-import, 6 textes) et une ligne `.hp-import` de `historyPanel.css`, avec l'accord de l'utilisateur malgré la réservation de « Export .fit et Strava » ; non commité
+- Mis à jour : 2026-11-29
+
+## Idées icTrainer : batterie, maintien, type de coureur, plan, échauffement (demande du 2026-11-29, soir)
+- Chantier : alerte batterie faible des capteurs, message de maintien FTMS, type de coureur d'après la courbe de puissance, plan d'entraînement et séance du jour, échauffement avant la sortie
+- Fichiers ou dossiers réservés : `packages/devices/src/profiles/ftms-trainer.ts`, `packages/devices/src/manager.ts` (bloc batterie), `messages.ts`, `types.ts` (code battery-low), `packages/devices/test/icTrainerIdeas.test.ts` (nouveau), `packages/physics/src/riderType.ts` (nouveau), `packages/physics/src/workout/plans.ts` (nouveau), une ligne de `packages/physics/src/index.ts` et de `workout/index.ts`, `packages/physics/test/plansRiderType.test.ts` (nouveau), `apps/client/src/game/trainingPlan.ts`, `apps/client/src/ui/planStrip.ts` et `.css` (nouveaux), `apps/client/src/game/devices.ts` (import + bloc batterie), sections de `apps/client/src/ui/menu.ts` (2 imports, `workoutChoiceHtml`, `workoutsHtml`, bloc des clics du plan) et de `apps/client/src/main.ts` (import `recordPlanWorkout`, 2 lignes dans `workout.onFinished`), config « plan-ictrainer » (5419) de `.claude/launch.json`. Échauffement : `packages/physics/src/workout/warmup.ts`, `apps/client/src/game/warmup.ts` (nouveaux), sections de `apps/client/src/ui/startCheck.ts` et `.css` (choix « Échauffement »), sections de `main.ts` (`beginStartCheck`, variables `warmup*`, boucle ERG, bandeau HUD)
+- État : terminé : publié en 0.1.58 (7728332b poussé ; web et serveur v3-7728332b, EXE/MSI/DMG en ligne, site mis à jour). Fichiers libérés. Le bloc « tutoriel » de main.ts et map.ts du compagnon ne sont pas à cette session.
+- Mis à jour : 2026-11-29 23:35
+
+## Comparaison des coureurs Réel avant/après Codex (demande de l'utilisateur du 2026-12-01)
+- Chantier : modèles du 26/11 (HEAD) remis à la place de la reconstruction Codex du 01/12, avec l'accord de l'utilisateur, pour comparer dans le garage. Versions Codex gardées dans out/avatars-reel-refonte/male et female-gabarit.
+- Fichiers réservés : les six `apps/client/public/models/avatar/rider*.glb` ; aucun (libérés)
+- État : modèles du 26/11 remis (identiques au commit), vus au garage. build_avatar.py remis au commit (réglages Codex gardés dans out/avatars-reel-refonte/build_avatar.codex.py). Terminé, fichiers libérés, rien à commiter.
+- Mis à jour : 2026-12-01
+
+## Coureurs Réel du 20/11 dans le jeu actuel (demande de l'utilisateur du 2026-12-01)
+- Chantier : remettre les coureurs Réel du 20/11 (f1d79046) sans le reste du jeu : retour des hunks posture/morphologie de dde23515, a18bd961, 3c92db65, 03a30759 dans gltfAvatar.ts et bikes.ts ; modèles et recette du 20/11. Pied à terre, perf peloton et Poly gardés.
+- Fichiers réservés : `apps/client/src/rider/gltfAvatar.ts`, `apps/client/src/rider/bikes.ts` (ligne fitCockpit), les six `apps/client/public/models/avatar/rider*.glb`, `tools/blender/avatars/build_avatar.py`, `reference_body.json`, `reference_shapes.json`, `apps/client/test/assetContract.test.ts` si besoin 
+- État : COMMITÉ faf6fbb1 (non poussé), fichiers libérés. Coureuse laissée comme au 20/11 (corps de l'homme + réglage féminin), à reprendre plus tard. Copie du jeu sur D: supprimée ; dossier à transmettre dans D:\zzCACHE_ALLEZROBERT\coureurs-reel-20-11(.zip).
+- Mis à jour : 2026-12-01
+
+## Coureurs Réel refaits depuis les modèles Zwift (V3→Réel)
+- Chantier : créer de NOUVEAUX corps de coureurs (homme+femme) propres à Allez Robert, réalistes à identité distincte, dérivés des corps Zwift MaleMaster/FemaleMaster (l'utilisateur a les droits), en conservant squelette Zwift (os_00..os_84) + clips + groupes/matériaux/UVs. Pipeline Blender paramétré (import → modification → export GLB → rendus d'aperçu) puis intégration au style Réel (vrais vélos conservés). Branchement code déjà fait (`?style=real&reelv3=1`).
+- Fichiers ou dossiers réservés : scripts Blender `tools/blender/avatars/` (nouveau), travail dans `D:\zzCACHE_ALLEZROBERT\zones-travail\coureurs-reel-v3\`, nouveau `apps/client/public/models/avatar/v3/`, `apps/client/src/engine/style.ts`, `apps/client/src/v3/visuals.ts`, `apps/client/src/game/v3Crowd.ts`, `game/ghost.ts`, `game/pacer.ts`, lignes rider/V3 de `main.ts`, `ASSETS_LICENSES.md`
+- État : avancé. Réel utilise les coureurs V3 par défaut (`REAL_V3`, ?reelv3=0 revient à MPFB).
+  Corps = exports Zwift d'origine (homme/femme), pas de refonte.
+  Tenue de base unie : chaussettes 9002 blanches semi-montantes (texture blanche + sockHeight 'mid'), maillot 9001
+  (texture du maillot jaune du Tour, recolorée : zones claires -> jaune #FDD800,
+  sombres -> noir #101014, donc maillot jaune + cuissard noir), lunettes 1937,
+  chaussures 1987/1965 blanches sans marque, gants 9000 = aucun, casque de base à coque blanche
+  (whiteHelmet : la coque est blanche au-dessus de y local -0,065 et le berceau/sangles restent sombres —
+  les deux casques livrés n'ont qu'un seul matériau, et passer tout le maillage en blanc faisait une
+  collerette blanche autour du cou).
+  Vélos : quatre vélos d'équipe pour les quatre familles, tous débrandés (cadre gris uni, jantes et pneus
+  sans marque) et marqués `LIMOGES By Robert` sur le tube oblique — `bike/base.glb` (route), `base-tt.glb`
+  (CLM), `base-gravel.glb` (gravel), `base-mtb.glb` (VTT), construits par `tools/blender/bikes/bike_team.py`.
+  Les quatre portent le compteur du vélo réel (`computer` + `computer_screen`, posé sur le plat du cintre
+  sans support par `tools/blender/bikes/add_computer.py`), dont l'écran est alimenté par
+  `V3Visual.setComputer` (appelé depuis `main.ts`, canevas `ComputerScreen`).
+  Nettoyage : `aimBone`, `footIk`, `turn`/`pedals` du montage V3 et le diagnostic `window.__v3feet` étaient
+  du code mort depuis l'abandon de l'IK des pieds — retirés. `docs/COUREURS_REEL_V3.md` réécrit sur l'état réel.
+  Corps : le défaut venait de `resolvedBody`, qui prenait le corps de l'IMC du joueur alors qu'un seul corps
+  par sexe était livré (`rider/homme-mince.glb` absent, le coureur ne se chargeait pas). Les trois
+  corpulences de Zwift sont maintenant livrées — `homme`, `homme-mince`, `homme-fort`, `femme`,
+  `femme-mince` — avec `helmet/<id>.glb` pour chacune (mêmes fichiers, le casque ne suit pas la
+  silhouette). Toutes les ressources possibles en Réel ont été vérifiées, toutes présentes.
+  Garage : ouvert en Réel (`v3Picker: V3_RIDERS`) avec un catalogue public réduit à nos quatre vélos
+  (`catalogue.json`) et une tenue ramenée aux six pièces portées ; les pièces d'origine Zwift du garage
+  (maillot du Tour, têtes, cheveux, barbe, chaussettes noires) sont retirées du catalogue et leurs fichiers
+  supprimés. La tenue enregistrée est relue en Réel. Assets V3 : 112 Mo.
+  Coloris génériques : `V3Color` porte un `swatch`, les pièces gardent une texture neutre (maillot blanc,
+  cuissard et logos noirs) et la teinte est appliquée sur `material.color` — 11 coloris pour le maillot,
+  8 pour les chaussettes, 9 pour les chaussures. Le col fermé suit le coloris (`collarColor` multiplie par
+  la couleur du matériau). `colorQuery` ne renvoie plus de paramètre en Réel : une seule texture par pièce.
+  Garde : `apps/client/test/reelAssets.test.ts` (8 contrôles) protège ces conventions — six pièces de tenue,
+  coloris 0 présent, teinte sur chaque coloris générique, fichiers livrés, texture du maillot neutre, cinq
+  corps avec leur casque, catalogue limité aux quatre vélos livrés.
+  Personnage : tête (trois teints, groupes 1/32/36), barbe (sans barbe + les sept barbes intégrées 24 à
+  30) et casque (« sans casque ») branchés sur la géométrie du corps, sans nouveau fichier ; silhouette et
+  corps étaient déjà dans le garage. Cheveux non livrés (modèles séparés).
+  Col : le style Réel prend le maillot à col rond (groupe 40, manches longues) par défaut — pas de V, donc
+  plus de couture au cou ; le corps « fort » et la coureuse gardent le col en V. Bug corrigé au passage :
+  `collarColor` multipliait la teinte du col par la couleur du matériau via `instanceof MeshStandardMaterial`,
+  faux pour le `MeshStandardNodeMaterial` du maillot — depuis la texture neutre, le col sortait blanc.
+  Garage complet : coloris de cadre (8 teintes, `V3_BIKE_COLORS`, peinture PAINT teintée) sans fichier par
+  couleur, et cadenas de progression retirés en Réel (`earned` dans wardrobe.ts, `bikeLevel` dans garage.ts).
+  Marquage : inscription sur les DEUX côtés du tube (face +Y avec un demi-tour de plus autour de sa
+  normale, sinon le texte se lit à l'envers) ; les quatre vélos régénérés depuis les GLB convertis du
+  Équipes pro : six maillots (Sky, UAE, Bora-Hansgrohe, Lotto-Soudal, Dimension Data, Team Sunweb) et le
+  vélo de leur marque (Pinarello Dogma F12, Colnago V3RS, Specialized Tarmac Pro, Ridley Helium, Cervélo R5,
+  Giant TCR Advanced SL). Sélection vérifiée : zone de cuissard sombre sur la texture (218/300 maillots OK) et
+  sponsor réel. `TEAM_V3_BIKES` évite le retour au vélo de base. +40 Mo (152,6 Mo d'assets V3).
+  Maillots distinctifs : jaune 453, vert 450, à pois 451, blanc 452 et champion du monde 957 (arc-en-ciel),
+  tous avec leur cuissard sombre sur la texture. Les leaders du Tour (`LEADER_V3_JERSEY`) s'affichent enfin en
+  course, faute d'être livrés jusqu'ici. +13 Mo, assets V3 à 165,5 Mo.
+  Cuissard : le maillot manches longues (g40) mappe le bassin sur la zone CLAIRE de la texture (100 % contre
+  34 % pour le maillot manches courtes) — d'où un cuissard jaune quand je l'avais pris par défaut pour son
+  col rond. Retour aux manches courtes, choix des manches masqué en Réel, et garde sur la part sombre de
+  la texture (le cuissard doit rester majoritairement noir).
+  pipeline V3 (out/v3/bike/), puis compteur remis.
+  `REAL_V3_BIKES` pointe dessus et `defaultBike` vaut le vélo route en Réel (avant, les coureurs IA
+  demandaient `canyonaeroad2024`, le Canyon encore marqué). Les quatre GLB Canyon marqués ne sont plus
+  livrés en public (ils restent dans la réserve Zwift sur D:).
+  Reste : couleur du cou (col du maillot, bug déjà présent en Bêta), à juger à l'essai.
+- Mis à jour : 2026-12-02 01:10
+
+## Audit complet de l'application (demande de l'utilisateur du 2026-12-01, soir)
+- Chantier : audit lecture seule de toute l'application (client, serveur, compagnon, paquets, build, déploiement, CI) pour la fonctionnalité, la vitesse et la performance ; rapport priorisé
+- Fichiers réservés : nouveaux `docs/AUDIT.md` et `docs/audit/` (4 annexes) uniquement, plus cette entrée. **Aucun fichier de code modifié** ; annexes brutes dans `out/audit/` (hors Git)
+- État : terminé (rapport écrit). Mesures faites : `tsc` client OK, `pnpm test` 2 335/2 344 avec 2 échecs analysés (komIndex.json sans `val-des-lanternes` ; p99 du test de charge), poids des bundles via sourcemaps, tailles disque. Aucune mesure GPU (pour ne pas fausser celles des autres sessions). Rien de commité.
+- Mis à jour : 2026-12-01 22:44
+
+## Lot 1 de l'audit (demande de l'utilisateur du 2026-12-01, nuit)
+- Chantier : corrections rapides tirées de docs/AUDIT.md : Piper retiré de public/ (déplacé sur D:), cartes de source en option, test de charge stabilisé
+- Fichiers réservés : `apps/client/vite.config.ts` (ligne build), `apps/server/test/load.test.ts`, dossier non suivi `apps/client/public/piper/`
+- État : commité (ac1e753e, non poussé), fichiers libérés (Piper gardé dans D:\zzCACHE_ALLEZROBERT\piper-retire)
+- Suite (lot 2) : build sans copier les tuiles de `public/worlds/*/tiles` dans `dist/`. Réservé : `apps/client/vite.config.ts` (plugin excludeWorldTiles), `apps/client/dist/` (un `pnpm build` à lancer, lecture seule de `public/`). Fait et vérifié (build en 12 s, dist/ = public/ sans tuiles ni __pose), commité, non poussé. Fichiers libérés.
+- Suite : à la demande de l'utilisateur, travail de la session Codex Verrière commité (9e790231 ; hors ligne MPFB d'ASSETS_LICENSES.md, network.ts et road.ts) puis index KOM régénéré (91 zones) et commité. Rien de poussé.
+- Suite : carte du Val des Lanternes refaite au niveau des autres mondes. Réservés : nouveau `tools/val-des-lanternes/map.ts`, `tools/val-des-lanternes/build.ts` (appel de la carte), `apps/client/public/worlds/val-des-lanternes/carte.png` et `vignette.png`. Abandonné (rien modifié) : l'utilisateur veut refaire le Val avec le générateur commun des mondes Poly (tools/massif). Plan en attente de validation, aucun fichier réservé pour l'instant.
+- Suite (refonte du Val des Lanternes, « fais tout » de l'utilisateur, 02/12) : vallée alpine 38 × 26 km sur la base de `tools/grand-nord` (non modifié). Réservés : `tools/val-des-lanternes/` (tout), nouveau `docs/VAL_DES_LANTERNES.md`, ligne du Val dans `docs/MONDES_POLY.md`, `apps/client/public/worlds/val-des-lanternes/` (sera remplacé), entrée du Val dans `worlds/index.json`, `apps/client/src/world/lands/val-des-lanternes.ts`, `verriere.ts`, `verriereTrack.ts`, `apps/client/test/verriere.test.ts`, `apps/client/src/data/komIndex.json`, ligne du Val dans `world/worlds.ts`. Essais dans `D:\zzCACHE_ALLEZROBERT\zones-travail\val-des-lanternes` (contrôles au vert). Construction officielle lancée le 02/12 : réécrit `apps/client/public/worlds/val-des-lanternes/` et l'entrée du Val dans `worlds/index.json` (aucun autre monde touché). Terminée à 9 h 46 : 38 parcours, `verify.ts` 47/47 au vert. Correctif des noms de côtes (`routes.ts` : noms imposés aux plus longues montées, « d'Ormeval ») appliqué aux parcours écrits sans reconstruire (script scratchpad `renomme-kom.ts`, positions inchangées) ; index KOM à jour ; `tsc` et 1 175 tests du client verts ; sortie sur le col essayée en Poly (serveur « pays-de-robert », 5395). Commité (ef3c94f6 ; tuiles du Val retirées du suivi Git) et publié le 02/12 à la demande de l'utilisateur : main poussé, tuiles envoyées (pack 587f902bd514), images web et serveur v3-ef3c94f6 en service. Fichiers libérés.
+- Mis à jour : 2026-12-02 11:00
+
+## Sons du décor spatialisés (session lancée depuis local_aa683e3e, 02/12)
+- Chantier : animaux, cloches, ruisseau, ressac, public, voitures, trains et moto entendus depuis leur position, écouteur rattaché à la caméra active, sources actives limitées aux plus proches
+- Fichiers ou dossiers réservés : `apps/client/src/audio/audio.ts`, `audio/rideSound.ts`, `audio/soundscape.ts` (section Trafic), nouveaux `audio/earFrame.ts` et `apps/client/test/earFrame.test.ts`, méthode `audible` de `world/trains.ts` et `world/railways.ts`, une ligne de `main.ts` (`new RideSound(`), `audio/spatial.ts` (pas de ruisseau au bord des lacs, fontaines), deux lignes de `world/roadsideLife.ts` (source sonore des fontaines), config « sons-spatiaux » de `.claude/launch.json` (port 5398, accès Bêta ouvert, `out/sons-spatiaux/`)
+- État : commité (e755b475, non poussé), fichiers libérés ; essai en jeu partiel (cloches placées vues en Bêta ; voitures, trains et animaux Poly pas encore entendus en jeu). Serveur « sons-spatiaux » (5398) lancé.
+- Mis à jour : 2026-12-02
+
+## Télécommande des menus depuis le compagnon (session lancée depuis local_bd8a2790)
+- Chantier : naviguer dans les menus du jeu depuis le téléphone, la manette et les commandes Zwift (cadre jaune, + / −, onglets, tutoriel du compagnon). Maquette validée le 2026-12-05 (`out/compagnon-telecommande/`).
+- Fichiers ou dossiers réservés : nouveaux `apps/client/src/ui/remoteFocus.ts` + `.css`, `apps/client/test/remoteFocus.test.ts`, `apps/companion/src/pages/remote.ts`, `apps/companion/src/remoteLogic.ts`, `apps/companion/test/remote.test.ts` ; sections : `apps/client/src/ui/focusNav.ts` (`SELECTED`, `initialFocus`, `moveFocus`), une ligne de test dans `apps/client/test/rideControls.test.ts` (navUp) et dans `apps/server/test/pair.test.ts` (commande nav), bloc compagnon / manette de l'accueil dans `apps/client/src/main.ts` (`remoteNav`, `companion.provider`/`onCommand` du menu, `MenuGamepad`, `devices.manager.on('shift')`, `menuBack` après `new MainMenu`), `refresh()` de `apps/client/src/game/companionLink.ts`, `hardwareCommand` de `game/rideControls.ts`, commande `nav` + `PairMenuNav` de `packages/shared/src/companion.ts`, `ShiftAction` de `packages/shared/src/sensors.ts`, `DEFAULT_ZWIFT_BUTTON_ACTIONS` de `packages/protocols/src/optional/zwift-controllers.ts`, une ligne zod de `apps/server/src/ride/PairRoom.ts`, tutoriel : étape avatar dans le vrai garage (`TutorialGarage`, `openGarage`, `leaveGarage`, `garageBack`, `inGarage`, textes `avatarGarage` de `apps/client/src/onboarding/onboarding.ts`, bloc `.ob-garage-bar` de `onboarding.css`, `menu.onTutorial` et `let tutorial` dans `main.ts`), compagnon : `shell.ts` (page remote, dock), `commands.ts` (data-nav, remote-tuto), `panels.ts` (bouton Revoir le tuto), `gestures.ts` (data-noswipe), `main.ts` (watchRemote, rememberState), `i18n.ts` (textes rm*), `style.css` (bloc .rm), `dev/demo.ts` (menu simulé), pastille « Compagnon connecté » du pied de page (`renderStatus`, `companionLinked`, `PHONE_ICO`, import `companion`, abonnement après `devices.onChange` dans `apps/client/src/ui/menu.ts` ; `.mm-chip-ico` de `menu.css`). Une condition de `apps/client/src/v3/visuals.ts` (pas de pieds sur les pédales pour les clips « Idle », portrait de « Prêt à rouler ? »), faite à la demande de l'utilisateur dans le fichier de la session « Coureurs Réel refaits depuis les modèles Zwift ». Pas `apps/companion/src/map.ts` (autre session).
+- État : commité 0d8f2961 (+ version 0.1.60 d0632931) et poussé le 05/12, publié (web/serveur v3-d0632931, EXE/MSI 0.1.60). Fichiers libérés. La condition « Idle » de `v3/visuals.ts` n'est PAS commitée (fichier de l'autre session, à commiter avec son travail).
+- Mis à jour : 2026-12-05
+
+## Maquette du site de présentation (Maquette site)
+- Chantier : maquette d'une refonte du site de présentation, plus simple, inspirée de tourdupain.app (demande de l'utilisateur du 2026-12-05). Le site actuel n'est pas touché.
+- Fichiers ou dossiers réservés : nouveaux `deploy/site/maquette.html`, `deploy/site/maquette.css`. Serveur « site » (port 8090).
+- État : en attente de validation, rien de commité
+- Mis à jour : 2026-12-05

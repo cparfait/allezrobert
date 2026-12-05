@@ -90,7 +90,7 @@ async function load(sex: 'male' | 'female'): Promise<void> {
       sub: TYPE_LABEL[bike.type] ?? bike.type, image: photo('bike-' + bike.id) ?? (bike.preview ? v3Resource('bike/' + bike.id + '.png') : undefined), worn: false,
       admin: ['bike', bike.id] as V3Reward['admin'],
     })),
-    ...wheels.map(wheel => ({
+    ...wheels.filter(wheel => !wheel.realTune).map(wheel => ({
       cat: 'wheel' as const, level: wheelLevel(wheel, wheels), id: 'wheel:' + wheel.id, name: name(wheel.brand, wheel.name),
       sub: (wheel.kind === 'gravel' ? 'Gravel' : wheel.kind === 'vtt' ? 'VTT' : 'Route') + ' · ' + wheel.weightG.toLocaleString('fr-FR') + ' g',
       image: wheel.preview ? v3Resource('wheel/' + wheel.id + '.png') : photo('wheel-' + wheel.id), worn: false,

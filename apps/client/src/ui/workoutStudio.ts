@@ -1,9 +1,11 @@
 /**
- * « Studio » du choix de séance, en trois colonnes sous une seule barre d'outils (recherche, durée, tri) : à gauche
- * l'échelle des familles (de la plus facile à la plus dure), au milieu la liste des séances (miniature du profil, durée,
- * TSS), à droite la fiche de la séance regardée : grand profil de puissance (repères en % de FTP et en watts),
- * répartition du temps par zone, déroulé des étapes ; en pied de fiche l'intensité réglable (80–120 %) et le bouton
- * pour la choisir. Un clic sur une ligne la montre ; « Choisir cette séance » la valide.
+ * Page « Choisis ta séance » : sous deux rangées d'outils (familles ; recherche, durée, tri), une grille de cartes à
+ * gauche et la fiche de la séance regardée à droite.
+ * - Carte : durée en grand, pastilles (famille, zones dures travaillées), étoile, graphique de puissance en barres
+ *   colorées par zone sur la silhouette du profil avec la ligne FTP, puis nom, TSS et IF. Un clic montre la fiche, un
+ *   double clic choisit la séance.
+ * - Fiche : grand graphique, durée / TSS / IF, déroulé regroupé (« 3 × 12 min · 90 % FTP », récupération en dessous,
+ *   watts à la FTP du joueur) ; en pied, l'intensité des cibles (80–120 %) et le bouton jaune « Choisir cette séance ».
  */
 import type { LibraryWorkout, WorkoutStep, WorkoutType } from '@allezrobert/physics';
 import { strings } from '../i18n/index.ts';
@@ -25,7 +27,7 @@ const S = strings(
     duration: 'Durée',
     decimal: ',',
     avgPower: 'Puissance moy.',
-    intensity: 'Intensité',
+    intensity: 'Intensité des cibles',
     lowerIntensity: 'Baisser l’intensité',
     raiseIntensity: 'Augmenter l’intensité',
     backTo100: 'Revenir à 100 %',
@@ -41,6 +43,10 @@ const S = strings(
     allOut: 'à fond',
     steps: 'Déroulé',
     families: 'Familles de séances',
+    chosenShort: '✓ Choisie',
+    recoveryAt: 'récupération {d} à {p}',
+    warmup: 'Échauffement',
+    cooldown: 'Retour au calme',
   },
   {
     nWorkouts: '{n} workouts',
@@ -56,7 +62,7 @@ const S = strings(
     duration: 'Duration',
     decimal: '.',
     avgPower: 'Avg power',
-    intensity: 'Intensity',
+    intensity: 'Target intensity',
     lowerIntensity: 'Lower intensity',
     raiseIntensity: 'Raise intensity',
     backTo100: 'Back to 100%',
@@ -72,6 +78,10 @@ const S = strings(
     allOut: 'all out',
     steps: 'Steps',
     families: 'Workout families',
+    chosenShort: '✓ Chosen',
+    recoveryAt: 'recovery {d} at {p}',
+    warmup: 'Warm-up',
+    cooldown: 'Cool-down',
   },
 );
 
@@ -185,7 +195,6 @@ const dur = (s: number) => {
   const min = Math.round(s / 60);
   return min >= 60 ? `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}` : `${min} min`;
 };
-const PMAX = 1.6;
 /** Effort « à fond » : dessiné et compté à 150 % de FTP, faute de cible (l'intensité ne le change pas). */
 const powerOf = (st: WorkoutStep, p: number, k = 1) => (st.mode === 'max' ? 1.5 : p * k);
 
@@ -231,191 +240,210 @@ function peakOf(steps: WorkoutStep[], k = 1): number {
   return steps.reduce((m, st) => Math.max(m, powerOf(st, st.powerStart, k), powerOf(st, st.powerEnd, k)), 0);
 }
 
-/** Polygones du profil (une forme par suite de paliers de même zone) dans une boîte W × H, l'axe vertical allant de 0 à `pmax` (fraction de FTP). */
-function shapes(steps: WorkoutStep[], total: number, W: number, H: number, zoneColor: (f: number) => string, gap = 1, k = 1, pmax = PMAX): string {
-  const y = (p: number) => (H - (Math.min(p, pmax) / pmax) * H).toFixed(1);
-  const runs: Array<{ color: string; pts: Array<[number, number]> }> = [];
-  let t = 0;
-  for (const st of steps) {
-    const x0 = (t / total) * W;
-    const x1 = ((t + st.durationS) / total) * W;
-    t += st.durationS;
-    const a = powerOf(st, st.powerStart, k);
-    const b = powerOf(st, st.powerEnd, k);
-    const color = zoneColor((a + b) / 2);
-    const last = runs.at(-1);
-    if (last && last.color === color) last.pts.push([x0, a], [x1, b]);
-    else runs.push({ color, pts: [[x0, a], [x1, b]] });
-  }
-  const minW = Math.max(2, W / 160);
-  return runs
-    .map((r, i) => {
-      const pts = r.pts.map(([x, p]) => [x, p] as [number, number]);
-      if (i > 0) pts[0]![0] += gap;
-      if (i < runs.length - 1) pts[pts.length - 1]![0] -= gap;
-      if (pts[pts.length - 1]![0] - pts[0]![0] < minW) {
-        const c = (pts[0]![0] + pts[pts.length - 1]![0]) / 2;
-        pts[0]![0] = c - minW / 2;
-        pts[pts.length - 1]![0] = c + minW / 2;
-      }
-      const top = pts.map(([x, p]) => `${x.toFixed(1)},${y(p)}`).join(' ');
-      return `<polygon points="${pts[0]![0].toFixed(1)},${H} ${top} ${pts[pts.length - 1]![0].toFixed(1)},${H}" fill="${r.color}"/>`;
-    })
-    .join('');
+/** Couleurs des zones dans l'ordre Z1 → Z7. */
+const ZONE_ORDER = ['#c3cbd5', '#3b82f6', '#22c55e', '#eab308', '#f97316', '#ef4444', '#a855f7'];
+const ZONE_LABELS = {
+  fr: ['Récup', 'Endurance', 'Tempo', 'Seuil', 'VO2max', 'Anaérobie', 'Sprint'],
+  en: ['Recovery', 'Endurance', 'Tempo', 'Threshold', 'VO2max', 'Anaerobic', 'Sprint'],
+} as const;
+/** Pixels pour 100 % de FTP dans le graphique d'une carte : les barres ont la même échelle d'une carte à l'autre. */
+const CARD_PX_PER_FTP = 76;
+const CLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+
+/** Étape « de repos » dans le graphique (dessinée en gris) : échauffement, retour au calme, récupération, roue libre. */
+const isEasy = (st: WorkoutStep) => st.kind === 'intervalOff' || st.kind === 'warmup' || st.kind === 'cooldown' || st.kind === 'freeRide';
+
+/** Durée d'une étape : « 30 s », « 1 min 30 », « 12 min », « 1 h 05 ». */
+function stepDur(s: number): string {
+  const r = Math.round(s);
+  if (r < 60) return `${r} s`;
+  if (r < 600 && r % 60) return `${Math.floor(r / 60)} min ${String(r % 60).padStart(2, '0')}`;
+  return dur(r);
 }
 
-/** Étapes lisibles : les paliers identiques qui se suivent sont réunis (« 6 × 3 min à 105 % »). */
-function stepRows(p: Profile, ctx: StudioCtx): string {
-  const rows: Array<{ n: number; step: WorkoutStep }> = [];
-  for (const st of p.steps) {
-    const last = rows.at(-1);
-    if (last && last.step.durationS === st.durationS && last.step.powerStart === st.powerStart && last.step.powerEnd === st.powerEnd && last.step.mode === st.mode) last.n++;
-    else rows.push({ n: 1, step: st });
+/**
+ * Graphique de puissance en barres arrondies sur la silhouette du profil, avec la ligne FTP. Échelle propre à la séance
+ * (la barre la plus haute touche presque le haut). Avec `pxPerFtp` (cartes), la hauteur suit cette échelle : une séance
+ * douce donne une carte plus courte, et les barres gardent la même taille d'une carte à l'autre.
+ */
+function plotHtml(steps: WorkoutStep[], total: number, k: number, zoneColor: (f: number) => string, pxPerFtp?: number): string {
+  const pmax = Math.max(1.12, peakOf(steps, k) * 1.06);
+  const ch = Math.max(30, total / 26);
+  const bars: string[] = [];
+  const sil: string[] = ['0,100'];
+  const sy = (p: number) => (100 - Math.min(100, (p / pmax) * 100 + 6)).toFixed(1);
+  let t = 0;
+  for (const st of steps) {
+    const a = powerOf(st, st.powerStart, k);
+    const b = powerOf(st, st.powerEnd, k);
+    const n = Math.max(1, Math.min(40, Math.round(st.durationS / ch)));
+    const easy = isEasy(st);
+    for (let i = 0; i < n; i++) {
+      const p = a + (b - a) * ((i + 0.5) / n);
+      bars.push(`<i class="ws-bar${easy ? ' rest' : ''}" style="flex:${Math.max(1, Math.round(st.durationS / n))};height:${((Math.min(p, pmax) / pmax) * 100).toFixed(1)}%;--c:${zoneColor(p)}"></i>`);
+    }
+    sil.push(`${((t / total) * 100).toFixed(2)},${sy(a)}`, `${(((t + st.durationS) / total) * 100).toFixed(2)},${sy(b)}`);
+    t += st.durationS;
   }
-  return rows
-    .map(({ n, step: st }) => {
-      const a = powerOf(st, st.powerStart, ctx.intensity);
-      const b = powerOf(st, st.powerEnd, ctx.intensity);
-      const pct = a === b ? `${Math.round(a * 100)} %` : `${Math.round(a * 100)} → ${Math.round(b * 100)} %`;
-      const watts = a === b ? `${Math.round(a * ctx.ftp)} W` : `${Math.round(a * ctx.ftp)} → ${Math.round(b * ctx.ftp)} W`;
-      const what = st.mode === 'max' ? S('allOut') : `${pct} FTP`;
-      return `<li><i style="background:${ctx.zoneColor((a + b) / 2)}"></i><b>${n > 1 ? `${n} × ` : ''}${dur(st.durationS)}</b><span>${what}</span><em>${st.mode === 'max' ? '' : watts}</em></li>`;
-    })
-    .join('');
+  sil.push('100,100');
+  const h = pxPerFtp ? ` style="height:${Math.round(pmax * pxPerFtp)}px"` : '';
+  return `<div class="ws-plot"${h} aria-hidden="true"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><polygon points="${sil.join(' ')}"/></svg><span class="ws-bars">${bars.join('')}</span><i class="ws-ftp" style="bottom:${((1 / pmax) * 100).toFixed(1)}%"><span>FTP</span></i></div>`;
+}
+
+/**
+ * Pastilles d'une séance : la famille (quand la liste mélange les familles), puis jusqu'à deux zones plus dures
+ * travaillées pendant la séance (ex. une séance d'endurance avec des accélérations VO2max).
+ */
+function pillsHtml(w: LibraryWorkout, p: Profile, ctx: StudioCtx, zoneIndex: (f: number) => number, withFamily: boolean): string {
+  const lang = ctx.fr ? 'fr' : 'en';
+  const famColor = ctx.typeColors[w.type];
+  const famLabel = ctx.typeLabels[w.type][lang];
+  const zones = new Set<number>();
+  for (const st of p.steps) if (!isEasy(st)) zones.add(zoneIndex((powerOf(st, st.powerStart, ctx.intensity) + powerOf(st, st.powerEnd, ctx.intensity)) / 2));
+  const extra = w.type === 'sweetspot' ? [] : [...zones].filter((z) => z >= 2 && ZONE_ORDER[z] !== famColor && ZONE_LABELS[lang][z] !== famLabel).slice(0, 2);
+  return [
+    withFamily ? `<span class="ws-pill" style="--c:${famColor}">${esc(famLabel)}</span>` : '',
+    ...extra.map((z) => `<span class="ws-pill" style="--c:${ZONE_ORDER[z]}">${ZONE_LABELS[lang][z]}</span>`),
+  ].join('');
+}
+
+/**
+ * Déroulé lisible : un effort suivi de sa récupération, répété, devient « 3 × 12 min · 90 % FTP » avec « récupération
+ * 4 min à 55 % » en dessous ; les paliers identiques qui se suivent sont réunis ; l'échauffement et le retour au calme
+ * sont nommés. À droite, les watts à la FTP du joueur.
+ */
+function stepRows(p: Profile, ctx: StudioCtx): string {
+  const k = ctx.intensity;
+  const s = p.steps;
+  const same = (a: WorkoutStep | undefined, b: WorkoutStep | undefined) =>
+    !!a && !!b && a.kind === b.kind && a.durationS === b.durationS && a.powerStart === b.powerStart && a.powerEnd === b.powerEnd && a.mode === b.mode;
+  const range = (st: WorkoutStep, f: (x: number) => string) => {
+    const a = powerOf(st, st.powerStart, k);
+    const b = powerOf(st, st.powerEnd, k);
+    return a === b ? f(a) : `${f(a)} → ${f(b)}`;
+  };
+  const pct = (x: number) => `${Math.round(x * 100)} %`;
+  const watts = (x: number) => `${Math.round(x * ctx.ftp)} W`;
+  const what = (st: WorkoutStep) => (st.mode === 'max' ? S('allOut') : `${range(st, pct)} FTP`);
+  const color = (st: WorkoutStep) => ctx.zoneColor((powerOf(st, st.powerStart, k) + powerOf(st, st.powerEnd, k)) / 2);
+  const row = (st: WorkoutStep, n: number, sub: string) =>
+    `<li style="--c:${color(st)}"><i></i><span><b>${n > 1 ? `${n} × ` : ''}${stepDur(st.durationS)}</b> · ${what(st)}${sub ? `<small>${sub}</small>` : ''}</span><em>${st.mode === 'max' ? '' : range(st, watts)}</em></li>`;
+  const out: string[] = [];
+  let i = 0;
+  while (i < s.length) {
+    const a = s[i]!;
+    const b = s[i + 1];
+    if (a.kind === 'intervalOn' && b?.kind === 'intervalOff') {
+      let n = 1;
+      while (same(s[i + 2 * n], a) && same(s[i + 2 * n + 1], b)) n++;
+      out.push(row(a, n, S('recoveryAt').replace('{d}', stepDur(b.durationS)).replace('{p}', range(b, pct))));
+      i += 2 * n;
+      continue;
+    }
+    let n = 1;
+    while (same(s[i + n], a)) n++;
+    out.push(row(a, n, a.kind === 'warmup' ? S('warmup') : a.kind === 'cooldown' ? S('cooldown') : ''));
+    i += n;
+  }
+  return out.join('');
 }
 
 export function workoutStudioHtml(ctx: StudioCtx): string {
   const { fr, filter } = ctx;
   const lang = fr ? 'fr' : 'en';
-  const zoneIndex = (f: number) => {
-    const col = ctx.zoneColor(f);
-    return Math.max(0, ZONE_ORDER.indexOf(col));
-  };
+  const zoneIndex = (f: number) => Math.max(0, ZONE_ORDER.indexOf(ctx.zoneColor(f)));
   const k = ctx.intensity;
-  const all = [...ctx.library, ...ctx.mine];
   const visible = visibleWorkouts(ctx);
   const narrowed = !!(normalizeSearch(ctx.query) || ctx.dur);
-  const selected = all.find((w) => w.id === ctx.selected) ?? all.find((w) => w.id === ctx.current) ?? visible[0];
   const count = (f: WorkoutType | 'mine' | '') => (f === '' ? ctx.library.length : f === 'mine' ? ctx.favs.size + ctx.mine.length : ctx.library.filter((w) => w.type === f).length);
 
-  // Échelle des familles : une famille = une couleur de zone et 1 à 6 barres ; « Toutes » porte les six couleurs.
-  const bars = (level: number) => [1, 2, 3, 4, 5, 6].map((i) => `<i${i <= level ? ' class="on"' : ''}></i>`).join('');
-  const allBars = ctx.types.slice(0, 6).map((t) => `<i class="on" style="background:${ctx.typeColors[t]}"></i>`).join('');
-  const fam = (f: WorkoutType | 'mine' | '', label: string, mark: string, color: string) =>
-    `<button type="button" class="ws-fam${f === filter ? ' on' : ''}" data-wkfilter="${f}" aria-pressed="${f === filter}" style="--wk:${color}"><span class="ws-lvl">${mark}</span><b>${esc(label)}</b><small>${count(f)}</small></button>`;
-  const rail =
-    fam('', S('all'), allBars, '#ffd23f') +
-    ctx.types.map((t, i) => fam(t, ctx.typeLabels[t][lang], bars(i + 1), ctx.typeColors[t])).join('') +
-    fam('mine', S('mine'), '<em>★</em>', '#ffd23f');
+  // Familles, de la plus facile à la plus dure : une pastille de couleur et le nombre de séances.
+  const chip = (f: WorkoutType | 'mine' | '', label: string, color: string) =>
+    `<button type="button" class="ws-chip${f === filter ? ' on' : ''}" data-wkfilter="${f}" aria-pressed="${f === filter}" style="--c:${color}">${f === 'mine' ? '<span aria-hidden="true">★</span>' : '<i></i>'}${esc(label)}<small>${count(f)}</small></button>`;
+  const chips = chip('', S('all'), '#ffd23f') + ctx.types.map((t) => chip(t, ctx.typeLabels[t][lang], ctx.typeColors[t])).join('') + chip('mine', S('mine'), '#ffd23f');
 
   const grouped = !filter && ctx.sort === 'type';
-  const row = (w: LibraryWorkout) => {
+  // La pastille de famille n'apparaît que si la liste mélange les familles sans les ranger par section.
+  const showFam = !grouped && (filter === '' || filter === 'mine');
+  const all = [...ctx.library, ...ctx.mine];
+  const selected = all.find((w) => w.id === ctx.selected) ?? all.find((w) => w.id === ctx.current) ?? visible[0];
+
+  // Carte : durée, pastilles et étoile ; graphique de puissance ; nom, TSS et IF en pied. Clic = fiche, double clic = choisir.
+  const card = (w: LibraryWorkout) => {
     const p = profileOf(w, zoneIndex, k);
-    const isSel = selected?.id === w.id;
     const fav = ctx.favs.has(w.id);
-    const sub = grouped ? `TSS ${p.tss}` : `${ctx.typeLabels[w.type][lang]} · TSS ${p.tss}`;
-    return `<div class="ws-row${isSel ? ' sel' : ''}${w.id === ctx.current ? ' cur' : ''}" data-wksel="${esc(w.id)}" role="button" tabindex="0" style="--wk:${ctx.typeColors[w.type]}">
-      <svg class="ws-spark" viewBox="0 0 120 40" preserveAspectRatio="none" aria-hidden="true">${shapes(p.steps, p.total, 120, 40, ctx.zoneColor, 0.5, k, Math.max(1, peakOf(p.steps, k) * 1.08))}</svg>
-      <span class="ws-name"><b>${esc(w.name[lang])}</b><small>${sub}</small></span>
-      <em>${dur(p.total)}</em>
-      <span class="mm-wk-fav${fav ? ' on' : ''}" data-fav="${esc(w.id)}" role="button" tabindex="0" aria-pressed="${fav}" title="${S(fav ? 'unfav' : 'fav')}">${fav ? '★' : '☆'}</span>
+    const cur = w.id === ctx.current;
+    return `<div class="ws-card${selected?.id === w.id ? ' is-on' : ''}" role="button" tabindex="0" data-wksel="${esc(w.id)}" style="--wk:${ctx.typeColors[w.type]}">
+      <div class="ws-card-top"><span class="ws-dur">${CLOCK}${dur(p.total)}</span><span class="ws-pills">${cur ? `<span class="ws-chosen">${S('chosenShort')}</span>` : ''}${pillsHtml(w, p, ctx, zoneIndex, showFam)}</span><span class="ws-star${fav ? ' on' : ''}" data-fav="${esc(w.id)}" role="button" tabindex="0" aria-pressed="${fav}" title="${S(fav ? 'unfav' : 'fav')}">${fav ? '★' : '☆'}</span></div>
+      ${plotHtml(p.steps, p.total, k, ctx.zoneColor, CARD_PX_PER_FTP)}
+      <div class="ws-card-foot"><b>${esc(w.name[lang])}</b><span class="ws-stat"><small>TSS</small>${p.tss}</span><span class="ws-stat"><small>IF</small>${p.ifv.toFixed(2).replace('.', S('decimal'))}</span></div>
     </div>`;
   };
-  // Liste : rangée par famille (de la plus facile à la plus dure) quand « Toutes » est choisi et triée par famille.
   const empty = narrowed
     ? `<p class="ws-empty">${S('noWorkoutMatchesChange')} <button class="mm-link" data-wkreset>${S('showAll')}</button></p>`
     : `<p class="ws-empty">${S('starWorkoutsToFind')}</p>`;
-  const list = !visible.length
+  const grid = !visible.length
     ? empty
     : !grouped
-      ? visible.map(row).join('')
+      ? visible.map(card).join('')
       : ctx.types
           .map((t) => {
             const items = visible.filter((w) => w.type === t);
-            return items.length ? `<h4 class="ws-sec" style="--wk:${ctx.typeColors[t]}">${ctx.typeLabels[t][lang]}<small>${items.length}</small></h4>${items.map(row).join('')}` : '';
+            return items.length ? `<h4 class="ws-sec" style="--c:${ctx.typeColors[t]}"><i></i>${ctx.typeLabels[t][lang]}<small>${items.length}</small></h4>${items.map(card).join('')}` : '';
           })
           .join('');
 
-  let actions = '';
-  let detail = `<p class="ws-empty">${S('pickAWorkoutFrom')}</p>`;
-  if (selected) {
-    const p = profileOf(selected, zoneIndex, k);
-    const W = 640;
-    const H = 220;
-    // Échelle verticale ajustée à la séance : le profil remplit le cadre au lieu de rester tassé en bas.
-    const pmax = Math.max(1.25, peakOf(p.steps, k) * 1.12);
-    const marks = pmax >= 1.6 ? [0.5, 1, 1.5] : [0.5, 1];
-    const grid = marks
-      .map((f) => {
-        const yy = H - (f / pmax) * H;
-        return `<line x1="0" x2="${W}" y1="${yy.toFixed(1)}" y2="${yy.toFixed(1)}"${f === 1 ? ' class="ftp"' : ''}/>`;
-      })
-      .join('');
-    const gridLabels = marks
-      .map((f) => `<span${f === 1 ? ' class="ftp"' : ''} style="bottom:${((f / pmax) * 100).toFixed(1)}%">${f === 1 ? 'FTP · ' : ''}${Math.round(f * 100)} % · ${Math.round(f * ctx.ftp)} W</span>`)
-      .join('');
-    const tick = p.total > 5400 ? 1800 : p.total > 2400 ? 900 : 600;
-    const ticks: string[] = [];
-    for (let t = tick; t < p.total - tick / 3; t += tick) ticks.push(`<span style="left:${((t / p.total) * 100).toFixed(1)}%">${dur(t)}</span>`);
-    const zoneBar = p.zones
-      .map((s, i) => {
-        if (s <= 0) return '';
-        const share = s / p.total;
-        const label = share > 0.2 ? `Z${i + 1} · ${dur(s)}` : share > 0.07 ? `Z${i + 1}` : '';
-        return `<i style="flex:${s};background:${ZONE_ORDER[i]}" title="Z${i + 1} · ${dur(s)}"><span>${label}</span></i>`;
-      })
-      .join('');
-    const isCur = selected.id === ctx.current;
-    const changed = Math.abs(k - 1) > 1e-6;
-    detail = `<div class="ws-hero" style="--wk:${ctx.typeColors[selected.type]}">
-        <div class="ws-head"><span class="ws-type">${ctx.typeLabels[selected.type][lang]}</span><h3 class="ws-title">${esc(selected.name[lang])}</h3><p class="ws-desc">${esc(selected.description[lang])}</p></div>
-        <div class="ws-stats">
-          <div><small>${S('duration')}</small><b>${dur(p.total)}</b></div>
-          <div><small>TSS</small><b>${p.tss}</b></div>
-          <div><small>IF</small><b>${p.ifv.toFixed(2).replace('.', S('decimal'))}</b></div>
-          <div><small>${S('avgPower')}</small><b>${Math.round(p.avg * ctx.ftp)} W</b></div>
-        </div>
-        <div class="ws-graph">
-          <div class="ws-chart"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${grid}<g class="shapes">${shapes(p.steps, p.total, W, H, ctx.zoneColor, 1.5, k, pmax)}</g></svg><div class="ws-marks">${gridLabels}</div></div>
-          <div class="ws-zones" title="${S('timeInZone')}">${zoneBar}</div>
-          <div class="ws-ticks">${ticks.join('')}</div>
-        </div>
-        <h4 class="ab-section ws-h">${S('steps')}</h4>
-        <ol class="ws-steps">${stepRows(p, ctx)}</ol>
-      </div>`;
-    actions = `<div class="ws-actions">
-        <div class="ws-int${changed ? ' changed' : ''}" title="${S('allWorkoutTargetsFor')}">
-          <span class="ws-int-lbl">${S('intensity')}</span>
-          <button type="button" class="ws-int-btn" data-wkint="-1" aria-label="${S('lowerIntensity')}"${k <= 0.8 + 1e-6 ? ' disabled' : ''}>−</button>
-          <b class="ws-int-val">${Math.round(k * 100)} %</b>
-          <button type="button" class="ws-int-btn" data-wkint="1" aria-label="${S('raiseIntensity')}"${k >= 1.2 - 1e-6 ? ' disabled' : ''}>+</button>
-          ${changed ? `<button type="button" class="mm-link ws-int-reset" data-wkint="0">${S('backTo100')}</button>` : ''}
-        </div>
-        <button type="button" class="ab-btn ab-go ws-go${isCur ? ' is-cur' : ''}" data-preset="${esc(selected.id)}">${isCur ? S('chosen') : S('chooseThisWorkout')}</button>
-      </div>`;
-  }
-
   const durs = WORKOUT_DUR_FILTERS.map((d) => `<button type="button" class="ws-seg${d.id === ctx.dur ? ' on' : ''}" data-wkdur="${d.id}" aria-pressed="${d.id === ctx.dur}">${d[lang]}</button>`).join('');
-  const sorts: Array<[WorkoutSort, string]> = [
-    ['type', S('family')],
-    ['dur', S('length')],
-    ['tss', 'TSS'],
-    ['name', S('name')],
-  ];
-  const toolbar = `<div class="ws-tools">
-      <label class="ws-search"><span aria-hidden="true">⌕</span><input type="search" id="ws-q" value="${esc(ctx.query)}" placeholder="${S('searchWorkouts')}" autocomplete="off" spellcheck="false" /></label>
-      <div class="ws-segs" role="group" aria-label="${S('length')}">${durs}</div>
-      <label class="ws-sort">${S('sortBy')}<select id="ws-sort">${sorts.map(([v, l]) => `<option value="${v}"${v === ctx.sort ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
-      <span class="ws-count">${S(visible.length > 1 ? 'nWorkouts' : 'oneWorkout').replace('{n}', String(visible.length))}</span>
+  const tools = `<div class="ws-tools">
+      <div class="ws-tools-row ws-chips" role="group" aria-label="${S('families')}">${chips}</div>
+      <div class="ws-tools-row">
+        <label class="ws-search"><span aria-hidden="true">⌕</span><input type="search" id="ws-q" value="${esc(ctx.query)}" placeholder="${S('searchWorkouts')}" autocomplete="off" spellcheck="false" /></label>
+        <div class="ws-segs" role="group" aria-label="${S('length')}">${durs}</div>
+        <span class="ws-sp"></span>
+        <span class="ws-count">${S(visible.length > 1 ? 'nWorkouts' : 'oneWorkout').replace('{n}', String(visible.length))}</span>
+      </div>
     </div>`;
 
-  return `${toolbar}
+  return `${tools}
     <div class="ws-body">
-      <nav class="ws-rail" aria-label="${S('families')}">${rail}</nav>
-      <div class="ws-list mm-wks-grid">${list}</div>
-      <section class="ws-detail"><div class="ws-scroll">${detail}</div>${actions}</section>
+      <div class="ws-grid">${grid}</div>
+      <section class="ws-detail"${selected ? ` style="--wk:${ctx.typeColors[selected.type]}"` : ''}>${detailFiche(selected, ctx, zoneIndex)}</section>
     </div>`;
 }
 
-/** Couleurs des zones dans l'ordre Z1 → Z7 (repère de la répartition du temps). */
-const ZONE_ORDER = ['#c3cbd5', '#3b82f6', '#22c55e', '#eab308', '#f97316', '#ef4444', '#a855f7'];
+/**
+ * Fiche de la séance regardée : pastilles, nom, description, grand graphique de puissance, trois chiffres (durée, TSS,
+ * IF) et le déroulé, qui défilent ; en pied, fixes, l'intensité des cibles (80–120 %) et l'unique bouton jaune.
+ */
+function detailFiche(w: LibraryWorkout | undefined, ctx: StudioCtx, zoneIndex: (f: number) => number): string {
+  if (!w) return `<p class="ws-empty">${S('pickAWorkoutFrom')}</p>`;
+  const lang = ctx.fr ? 'fr' : 'en';
+  const k = ctx.intensity;
+  const p = profileOf(w, zoneIndex, k);
+  const isCur = w.id === ctx.current;
+  const changed = Math.abs(k - 1) > 1e-6;
+  return `<div class="ws-fiche-scroll">
+      <div class="ws-fiche-head">
+        <span class="ws-pills">${pillsHtml(w, p, ctx, zoneIndex, true)}</span>
+        <h3 class="ws-fiche-title">${esc(w.name[lang])}</h3>
+        <p class="ws-fiche-desc">${esc(w.description[lang])}</p>
+      </div>
+      ${plotHtml(p.steps, p.total, k, ctx.zoneColor)}
+      <div class="ws-vals">
+        <div><b>${dur(p.total)}</b><small>${S('duration')}</small></div>
+        <div><b>${p.tss}</b><small>TSS</small></div>
+        <div><b>${p.ifv.toFixed(2).replace('.', S('decimal'))}</b><small>IF</small></div>
+      </div>
+      <h4 class="ws-steps-h">${S('steps')}</h4>
+      <ol class="ws-steps">${stepRows(p, ctx)}</ol>
+    </div>
+    <div class="ws-act">
+      <div class="ws-int${changed ? ' changed' : ''}" title="${S('allWorkoutTargetsFor')}">
+        <span class="ws-int-lbl">${S('intensity')}</span>
+        <button type="button" class="ws-int-btn" data-wkint="-1" aria-label="${S('lowerIntensity')}"${k <= 0.8 + 1e-6 ? ' disabled' : ''}>−</button>
+        ${changed ? `<button type="button" class="ws-int-val" data-wkint="0" title="${S('backTo100')}">${Math.round(k * 100)} %</button>` : `<b class="ws-int-val">${Math.round(k * 100)} %</b>`}
+        <button type="button" class="ws-int-btn" data-wkint="1" aria-label="${S('raiseIntensity')}"${k >= 1.2 - 1e-6 ? ' disabled' : ''}>+</button>
+      </div>
+      <button type="button" class="ab-btn ab-go ws-go ws-choose${isCur ? ' is-cur' : ''}" data-preset="${esc(w.id)}">${isCur ? S('chosen') : S('chooseThisWorkout')}</button>
+    </div>`;
+}

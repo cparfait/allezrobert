@@ -91,16 +91,22 @@ function renderPauseWeather(box: HTMLElement, weather: NonNullable<PauseCallback
     box.insertAdjacentHTML('beforeend', `<p class="pz-help">${time} · ${labels[weather.preset]} · ${fr ? 'Conditions partagées par la salle.' : 'Conditions shared by the room.'}</p>`);
     return;
   }
+  // Curseur à la souris sur toute la journée : 00:00 → 23:59, par pas de 1 minute.
+  const slider = Math.min(1439 / 60, Math.max(0, weather.hour));
   box.insertAdjacentHTML('beforeend', `
-    <div class="mm-opt mm-opt-first"><label class="mm-opt-l" for="p-weather-hour"><b>${fr ? 'Heure dans le jeu' : 'In-game time'}</b></label>
-      <input id="p-weather-hour" type="time" value="${time}" step="60"></div>
+    <div class="mm-opt mm-opt-first"><label class="mm-opt-l" for="p-weather-hour"><b>${fr ? 'Heure dans le jeu' : 'In-game time'} <span id="p-weather-hourv">${time}</span></b></label>
+      <input id="p-weather-hour" type="range" min="0" max="23.9833333333" step="0.0166666667" value="${slider}"></div>
     <div class="pz-seg" role="group" aria-label="${fr ? 'Météo' : 'Weather'}">${PAIR_WEATHERS.map(preset =>
       `<button type="button" class="${preset === weather.preset ? 'on' : ''}" aria-pressed="${preset === weather.preset}" data-weather="${preset}">${labels[preset]}</button>`
     ).join('')}</div>`);
   const hour = box.querySelector<HTMLInputElement>('#p-weather-hour')!;
-  hour.addEventListener('change', () => {
-    const value = hour.valueAsNumber / 3600000;
-    if (Number.isFinite(value)) weather.onHour?.(value);
+  const hourv = box.querySelector<HTMLElement>('#p-weather-hourv')!;
+  hour.addEventListener('input', () => {
+    const value = hour.valueAsNumber;
+    if (!Number.isFinite(value)) return;
+    const m = Math.floor(value * 60) % (24 * 60);
+    hourv.textContent = `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+    weather.onHour?.(value);
   });
   const buttons = box.querySelectorAll<HTMLButtonElement>('[data-weather]');
   buttons.forEach((button, i) => button.addEventListener('click', () => {

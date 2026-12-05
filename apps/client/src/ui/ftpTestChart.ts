@@ -4,6 +4,7 @@
  * 75 % égale la FTP actuelle). Les données viennent des protocoles du jeu (`ftpTestWorkout`).
  */
 import { ftpTestWorkout, stepTargetWatts, type FtpTestProtocol } from '@allezrobert/physics';
+import './ftpTestChart.css';
 
 export interface FtpChartSeg {
   /** Début et durée (s). */
@@ -68,42 +69,49 @@ const fmtMin = (s: number): string => {
   return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${m} min`;
 };
 
-/** Graphique HTML (SVG et repères) du protocole, prêt à insérer dans l'encart du test. */
+/**
+ * Graphique du protocole, au même style que les cartes de séances (ui/workoutStudio) : barres arrondies colorées par
+ * zone posées sur la silhouette du profil, ligne FTP en pointillés, effort libre hachuré, fin probable de la rampe en
+ * rouge, repères de temps dessous.
+ */
 export function ftpTestChartHtml(p: FtpTestProtocol, ftpWatts: number, fr: boolean): string {
   const ftp = Math.max(50, Math.round(ftpWatts));
   const prof = ftpTestProfile(p, ftp);
-  const W = 600;
-  const H = 150;
   const shown = prof.segs.filter((s) => s.t0 < prof.shownS);
-  const maxW = Math.max(...shown.map((s) => Math.max(s.a, s.b)), ftp) * 1.12;
-  const x = (t: number) => (Math.min(t, prof.shownS) / prof.shownS) * W;
-  const y = (w: number) => H - (w / maxW) * H;
+  const maxW = Math.max(...shown.map((s) => Math.max(s.a, s.b)), ftp) * 1.08;
   const pct = (v: number, of: number) => `${((v / of) * 100).toFixed(2)}%`;
-  const shapes = shown
-    .map((s) => {
-      const x0 = x(s.t0);
-      const x1 = x(s.t0 + s.d);
-      // Fin de segment coupée à la partie dessinée : la consigne est interpolée.
-      const cut = s.t0 + s.d > prof.shownS ? (prof.shownS - s.t0) / s.d : 1;
-      const bEnd = s.a + (s.b - s.a) * cut;
-      const gap = x1 - x0 > 3 ? 0.6 : 0;
-      const pts = `${(x0 + gap).toFixed(1)},${H} ${(x0 + gap).toFixed(1)},${y(s.a).toFixed(1)} ${(x1 - gap).toFixed(1)},${y(bEnd).toFixed(1)} ${(x1 - gap).toFixed(1)},${H}`;
-      return s.free
-        ? `<polygon points="${pts}" fill="url(#ftpc-hatch)" stroke="#9aa5b1" stroke-width="1" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/>`
-        : `<polygon points="${pts}" fill="${zoneColor((s.a + bEnd) / 2, ftp)}"/>`;
-    })
-    .join('');
-  const ftpY = y(ftp);
-  const endX = prof.probableEndS === null ? null : x(prof.probableEndS);
+  const h = (w: number) => ((Math.min(w, maxW) / maxW) * 100).toFixed(1);
+  // Un palier d'une minute = une barre ; les longues étapes (échauffement, retour au calme) sont découpées.
+  const ch = prof.shownS / 36;
+  const bars: string[] = [];
+  const sil: string[] = ['0,100'];
+  for (const s of shown) {
+    const d = Math.min(s.d, prof.shownS - s.t0);
+    // Fin de segment coupée à la partie dessinée : la consigne est interpolée.
+    const bEnd = s.a + (s.b - s.a) * (d / s.d);
+    sil.push(`${pct(s.t0, prof.shownS).slice(0, -1)},${(100 - Number(h(s.a)) + 4).toFixed(1)}`, `${pct(s.t0 + d, prof.shownS).slice(0, -1)},${(100 - Number(h(bEnd)) + 4).toFixed(1)}`);
+    if (s.free) {
+      bars.push(`<i class="ftpc-bar free" style="flex:${Math.round(d)};height:${h(s.a)}%"><svg aria-hidden="true"><rect width="100%" height="100%" fill="url(#ftpc-hatch)"/></svg></i>`);
+      continue;
+    }
+    const n = Math.max(1, Math.min(24, Math.floor(d / ch)));
+    for (let i = 0; i < n; i++) {
+      const w = s.a + (bEnd - s.a) * ((i + 0.5) / n);
+      bars.push(`<i class="ftpc-bar" style="flex:${Math.max(1, Math.round(d / n))};height:${h(w)}%;--c:${zoneColor(w, ftp)}"></i>`);
+    }
+  }
+  sil.push('100,100');
+  const ftpPct = h(ftp);
   const tick = prof.shownS > 3600 ? 900 : prof.shownS > 1500 ? 600 : 300;
   const ticks: string[] = [];
-  for (let t = tick; t < prof.shownS - tick / 3; t += tick) ticks.push(`<span style="position:absolute;left:${pct(t, prof.shownS)};transform:translateX(-50%)">${fmtMin(t)}</span>`);
+  for (let t = tick; t < prof.shownS - tick / 3; t += tick) ticks.push(`<span style="left:${pct(t, prof.shownS)}">${fmtMin(t)}</span>`);
   const free = prof.segs.find((s) => s.free);
+  const endPct = prof.probableEndS === null ? null : (prof.probableEndS / prof.shownS) * 100;
   const caption =
     p === 'ftp20'
       ? fr
-        ? `Durée totale ${fmtMin(prof.totalS)} · les 20 minutes libres (hachures) se font à ton allure ; la ligne jaune est ta FTP actuelle (${ftp} W).`
-        : `Total ${fmtMin(prof.totalS)} · the 20 free minutes (hatched) are at your own pace; the yellow line is your current FTP (${ftp} W).`
+        ? `Durée totale ${fmtMin(prof.totalS)} · les 20 minutes libres (hachures) se font à ton allure ; la ligne en pointillés est ta FTP actuelle (${ftp} W).`
+        : `Total ${fmtMin(prof.totalS)} · the 20 free minutes (hatched) are at your own pace; the dashed line is your current FTP (${ftp} W).`
       : prof.probableEndS !== null
         ? fr
           ? `Avec ta FTP actuelle (${ftp} W), le test devrait s’arrêter vers ${fmtMin(prof.probableEndS)}, au palier de ${prof.probableStepW} W (75 % de ${prof.probableStepW} W ≈ ${ftp} W).`
@@ -111,19 +119,17 @@ export function ftpTestChartHtml(p: FtpTestProtocol, ftpWatts: number, fr: boole
         : fr
           ? `Ta FTP actuelle (${ftp} W) dépasse les paliers de ce protocole : choisis la rampe standard.`
           : `Your current FTP (${ftp} W) is beyond this protocol's steps: choose the standard ramp.`;
-  return `<figure class="ftpc" style="margin:4px 0 12px">
-    <div style="position:relative;padding-bottom:18px">
-      <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true" style="display:block;width:100%;height:140px;border-radius:10px;background:rgba(0,0,0,.25)">
-        <defs><pattern id="ftpc-hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="rgba(154,165,177,.12)"/><line x1="0" y1="0" x2="0" y2="8" stroke="rgba(154,165,177,.55)" stroke-width="3"/></pattern></defs>
-        ${shapes}
-        <line x1="0" x2="${W}" y1="${ftpY.toFixed(1)}" y2="${ftpY.toFixed(1)}" stroke="#ffd23f" stroke-width="1.5" stroke-dasharray="6 4" vector-effect="non-scaling-stroke"/>
-        ${endX === null ? '' : `<line x1="${endX.toFixed(1)}" x2="${endX.toFixed(1)}" y1="0" y2="${H}" stroke="#ef4444" stroke-width="2" stroke-dasharray="5 4" vector-effect="non-scaling-stroke"/>`}
-      </svg>
-      <span style="position:absolute;left:6px;top:${Math.max(2, Math.round((ftpY / H) * 140 - 16))}px;font-size:11px;font-weight:700;color:#ffd23f">FTP ${ftp} W</span>
-      ${endX === null ? '' : `<span style="position:absolute;top:4px;left:${pct(endX, W)};transform:translateX(${(endX ?? 0) > W * 0.7 ? 'calc(-100% - 6px)' : '6px'});font-size:11px;font-weight:700;color:#fca5a5;white-space:nowrap">${fr ? 'fin probable' : 'likely end'}</span>`}
-      ${free ? `<span style="position:absolute;top:4px;left:${pct(x(free.t0 + free.d / 2), W)};transform:translateX(-50%);font-size:11px;font-weight:700;color:#cbd5e1;white-space:nowrap">${fr ? '20 min libres' : '20 free min'}</span>` : ''}
-      <div style="position:absolute;left:0;right:0;bottom:0;height:16px;font-size:11px;color:#aab4c2">${ticks.join('')}</div>
+  return `<figure class="ftpc">
+    <div class="ftpc-box">
+      <div class="ftpc-plot" aria-hidden="true">
+        <svg class="ftpc-sil" viewBox="0 0 100 100" preserveAspectRatio="none"><defs><pattern id="ftpc-hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="rgba(154,165,177,.12)"/><line x1="0" y1="0" x2="0" y2="8" stroke="rgba(190,200,215,.5)" stroke-width="3"/></pattern></defs><polygon points="${sil.join(' ')}"/></svg>
+        <span class="ftpc-bars">${bars.join('')}</span>
+        <i class="ftpc-ftp" style="bottom:${ftpPct}%"><span>FTP ${ftp} W</span></i>
+        ${endPct === null ? '' : `<i class="ftpc-end" style="left:${endPct.toFixed(2)}%"><span class="${endPct > 70 ? 'l' : 'r'}">${fr ? 'fin probable' : 'likely end'}</span></i>`}
+        ${free ? `<span class="ftpc-free-lbl" style="left:${pct(free.t0 + free.d / 2, prof.shownS)}">${fr ? '20 min libres' : '20 free min'}</span>` : ''}
+      </div>
+      <div class="ftpc-ticks">${ticks.join('')}</div>
     </div>
-    <figcaption class="mm-hint" style="margin-top:4px">${caption}</figcaption>
+    <figcaption class="mm-hint">${caption}</figcaption>
   </figure>`;
 }

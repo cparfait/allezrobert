@@ -4,7 +4,7 @@ import { LOW_POLY } from '../engine/style.ts';
 import { longchampInfieldRoads } from './longchampRacecourse.ts';
 import type { LoadedTile, TileRoad } from './types.ts';
 import type { Season } from './environment.ts';
-import { asphaltGrain } from './asphalt.ts';
+import { asphaltGrain, polyAsphaltTone } from './asphalt.ts';
 import { isRouteTwin } from './splat.ts';
 import { chainPieces, ribbonIndex, sideRoadStrips, type RouteFootprint } from './ribbon.ts';
 import { cloudShade } from './clouds.ts';
@@ -306,8 +306,8 @@ export class RoadNetwork {
     const ax = abs(across);
     const n = mx_noise_float(positionWorld.xz.mul(1.7)).mul(0.5).add(0.5);
     const n2 = mx_noise_float(positionWorld.xz.mul(0.08)).mul(0.5).add(0.5);
-    // Style jeu vidéo : enrobé foncé uni (même teinte que la route de l'itinéraire, road.ts).
-    const asphalt = LOW_POLY ? vec3(0.075, 0.078, 0.085) : vec3(0.24, 0.245, 0.26).mul(asphaltGrain()).mul(n2.mul(0.2).add(0.9));
+    // Style jeu vidéo : enrobé foncé, plaques et gravillons en aplats (même teinte que la route de l'itinéraire, road.ts).
+    const asphalt = LOW_POLY ? vec3(0.075, 0.078, 0.085).mul(polyAsphaltTone()) : vec3(0.24, 0.245, 0.26).mul(asphaltGrain()).mul(n2.mul(0.2).add(0.9));
     // Style jeu vidéo : chemins de terre bruns (le gris clair se lisait comme une dalle de béton).
     const gravel = LOW_POLY ? trailColor(across, along, half, ax, info.z) : vec3(0.5, 0.46, 0.38).mul(n.mul(0.35).add(0.7));
     // revêtement entier ; + 0,25 sur un pont (le ruban y sert de tablier : bas-côté jamais découpé, voir P2.2c)

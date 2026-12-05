@@ -69,11 +69,17 @@ export function createProfilesCard(options: { current(): V3Equipment; load(equip
   body.className = 'v3-profiles-body';
   body.hidden = true;
   card.append(head, body);
-  toggle.onclick = () => {
-    body.hidden = !body.hidden;
-    toggle.setAttribute('aria-expanded', String(!body.hidden));
+  function setOpen(open: boolean): void {
+    if (open === !body.hidden) return;
+    body.hidden = !open;
+    toggle.setAttribute('aria-expanded', String(open));
+    if (!open) {
+      editing = undefined;
+      deleting = undefined;
+    }
     render();
-  };
+  }
+  toggle.onclick = () => setOpen(Boolean(body.hidden));
 
   let editing: string | undefined;
   let deleting: string | undefined;
@@ -214,5 +220,5 @@ export function createProfilesCard(options: { current(): V3Equipment; load(equip
   }
 
   render();
-  return { element: card, sync: render };
+  return { element: card, sync: render, close: () => setOpen(false) };
 }

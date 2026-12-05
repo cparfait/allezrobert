@@ -295,9 +295,10 @@ export class CameraRig {
   update(dt: number, t: CameraTarget): void {
     const cam = this.camera;
     if (this.mode !== 'tv') {
-      // Poursuite : le champ s'ouvre avec la vitesse dès 11 km/h (+5° vers 50 km/h ; +9° rapetissait trop le coureur),
-      // lissé : sensation de vitesse.
-      const boost = this.mode === 'chase' ? 5 * THREE.MathUtils.smoothstep(t.speedMs, 3, 14) : 0;
+      // Poursuite : le champ s'ouvre avec la vitesse dès 5 km/h (+6° vers 43 km/h ; +9° rapetissait trop le coureur),
+      // lissé : sensation de vitesse. Ouvert plus tôt le 29/11/2026 (+3,6° à 27 km/h au lieu de +2°) : à 25-30 km/h,
+      // on avait l'impression de rouler au ralenti.
+      const boost = this.mode === 'chase' ? 6 * THREE.MathUtils.smoothstep(t.speedMs, 1.5, 12) : 0;
       this.fovBoost += (boost - this.fovBoost) * (1 - Math.exp(-dt * 1.2));
       const fov = this.fovFor(this.mode) + this.fovBoost;
       if (Math.abs(cam.fov - fov) > 0.01) {

@@ -10,11 +10,11 @@
  * `data-plan-stop`, `data-plan-toggle`.
  */
 import {
-  RIDER_TYPE_HINTS,
   RIDER_TYPE_LABELS,
   TRAINING_PLANS,
   WORKOUT_LIBRARY,
   recommendedPlan,
+  resolvePlan,
   type LibraryWorkout,
   type RiderTypeResult,
   type WorkoutType,
@@ -45,6 +45,10 @@ const S = strings(
     another: 'Choisir un autre plan',
     toggle: 'Cocher ou décocher',
     fromFtp: '(20 min tirées de ta FTP)',
+    picked: 'Plan choisi',
+    hideProg: 'Masquer le programme',
+    weekShort: 'S{n}',
+    perWeek: '{m} par semaine',
   },
   {
     myPlan: 'My plan',
@@ -67,6 +71,10 @@ const S = strings(
     another: 'Pick another plan',
     toggle: 'Tick or untick',
     fromFtp: '(20 min taken from your FTP)',
+    picked: 'Chosen plan',
+    hideProg: 'Hide the programme',
+    weekShort: 'W{n}',
+    perWeek: '{m} a week',
   },
 );
 
@@ -83,17 +91,51 @@ export interface PlanStripCtx {
   typeLabels: Record<WorkoutType, { fr: string; en: string }>;
   /** Séance choisie pour la sortie (pour marquer « choisie »). */
   current: string | undefined;
+  /** Sans plan suivi : plan regardé dans la liste (sinon le plan conseillé) et programme déplié ou non. */
+  pick?: string | null;
+  open?: boolean;
+  /** Séance regardée dans la fiche (sa case du programme est entourée). */
+  selected?: string;
 }
 
+const hm = (min: number) => (min >= 60 ? `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}` : `${min} min`);
+
+/**
+ * Programme d'un plan, semaine par semaine : une ligne par semaine, sept cases (lundi → dimanche), chaque séance
+ * prévue à la couleur de sa famille avec sa durée, et le total de la semaine à droite.
+ */
+function programHtml(plan: (typeof TRAINING_PLANS)[number], ctx: PlanStripCtx): string {
+  const lang = ctx.fr ? 'fr' : 'en';
+  const resolved = resolvePlan(plan, WORKOUT_LIBRARY);
+  // En-tête : les jours, et la croix qui replie le programme au-dessus de la colonne des totaux.
+  const head = `<span></span>${DAYS[lang].map((d) => `<em>${d}</em>`).join('')}<button type="button" class="ps-prog-x" data-plan-prog aria-label="${S('hideProg')}" title="${S('hideProg')}">×</button>`;
+  const rows = Array.from({ length: plan.weeks }, (_, week) => {
+    const slots = resolved.filter((x) => x.week === week);
+    const byDay = new Map(slots.map((x) => [x.weekday, x]));
+    const cells = DAYS[lang]
+      .map((_, d) => {
+        const x = byDay.get(d);
+        // Case cliquable : la séance réellement prévue par le plan s'ouvre dans la fiche (double clic : la choisir).
+        return x
+          ? `<button type="button" class="ps-pd${x.workoutId === ctx.selected ? ' is-on' : ''}" data-wksel="${esc(x.workoutId)}" style="--wk:${ctx.typeColors[x.type]}" title="${esc(workout(x.workoutId)?.name[lang] ?? '')} · ${hm(x.minutes)}"><b>${esc(ctx.typeLabels[x.type][lang])}</b><i>${x.minutes}′</i></button>`
+          : '<span class="ps-pd rest"></span>';
+      })
+      .join('');
+    const total = slots.reduce((a, x) => a + x.minutes, 0);
+    return `<b class="ps-pw">${S('weekShort').replace('{n}', String(week + 1))}</b>${cells}<small class="ps-pt">${hm(total)}</small>`;
+  }).join('');
+  return `<div class="ps-prog">${head}${rows}</div>`;
+}
+
+/** Profil compact : étiquette, type de coureur et les quatre barres. Vide tant qu'il n'y a pas assez de records. */
 function riderHtml(ctx: PlanStripCtx): string {
   const lang = ctx.fr ? 'fr' : 'en';
   const r = ctx.rider;
-  if (!r) return `<div class="ps-rider"><small>${S('riderType')}</small><p class="ps-note">${S('notEnough')}</p></div>`;
+  if (!r) return '';
   const bars = r.scores
     .map((s) => `<span class="ps-bar${s.durationS === r.weakest ? ' weak' : ''}${s.durationS === r.strongest ? ' strong' : ''}" title="${esc(DUR_LABEL[s.durationS]![lang])} · ${s.watts} W · ${String(s.wkg).replace('.', ctx.fr ? ',' : '.')} W/kg${s.fromFtp ? ` ${S('fromFtp')}` : ''}"><i style="height:${Math.round(12 + s.score * 88)}%"></i><em>${s.durationS < 60 ? `${s.durationS}s` : `${s.durationS / 60}′`}</em></span>`)
     .join('');
-  return `<div class="ps-rider"><small>${S('riderType')}</small><b>${RIDER_TYPE_LABELS[r.type][lang]}</b><div class="ps-bars" aria-hidden="true">${bars}</div>
-    <p class="ps-note">${esc(RIDER_TYPE_HINTS[r.type][lang])} ${S('toWork')} : ${esc(DUR_LABEL[r.weakest]![lang])}.</p></div>`;
+  return `<div class="ps-rider"><div class="ps-rider-h"><small>${S('riderType')}</small><b>${RIDER_TYPE_LABELS[r.type][lang]}</b></div><div class="ps-bars" aria-hidden="true">${bars}</div></div>`;
 }
 
 export function planStripHtml(ctx: PlanStripCtx): string {
@@ -101,12 +143,15 @@ export function planStripHtml(ctx: PlanStripCtx): string {
   const a = ctx.plan;
   if (!a) {
     const rec = recommendedPlan(ctx.rider?.focus);
-    const options = TRAINING_PLANS.map((p) => `<option value="${p.id}"${p.id === rec.id ? ' selected' : ''}>${esc(p.name[lang])}</option>`).join('');
-    return `<section class="ps" aria-label="${S('myPlan')}">
+    // Plan regardé : celui choisi dans la liste, sinon le plan conseillé.
+    const shown = TRAINING_PLANS.find((p) => p.id === ctx.pick) ?? rec;
+    const options = TRAINING_PLANS.map((p) => `<option value="${p.id}"${p.id === shown.id ? ' selected' : ''}>${esc(p.name[lang])}</option>`).join('');
+    return `<section class="ps ps-slim${ctx.rider ? ' has-rider' : ''}${ctx.open ? ' is-open' : ''}" aria-label="${S('myPlan')}">
       ${riderHtml(ctx)}
-      <div class="ps-main"><small>${S('suggested')}</small><b>${esc(rec.name[lang])}</b><p class="ps-note">${esc(rec.description[lang])}</p></div>
+      <div class="ps-main"><small>${S(shown.id === rec.id ? 'suggested' : 'picked')}</small><b>${esc(shown.name[lang])}</b><p class="ps-note${ctx.open ? '' : ' ps-clamp'}">${esc(shown.description[lang])}</p></div>
       <div class="ps-act"><label class="ps-pick"><span class="sr">${S('another')}</span><select id="plan-pick" aria-label="${S('another')}">${options}</select></label>
-        <button type="button" class="ab-btn ab-go" data-plan-start>${S('start')}</button></div>
+        <button type="button" class="ab-btn" data-plan-start>${S('start')}</button></div>
+      ${ctx.open ? programHtml(shown, ctx) : ''}
     </section>`;
   }
   const t = a.today;

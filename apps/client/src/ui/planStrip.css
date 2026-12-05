@@ -6,19 +6,46 @@
 .ps-note { margin: 3px 0 0; font-size: 14px; line-height: 1.35; color: #c3cddb; }
 .ps-wk { border-left: 5px solid var(--wk, #ffd23f); padding-left: 9px; }
 .ps-main { min-width: 0; display: grid; gap: 2px; align-content: center; }
+
+/* Version allégée (aucun plan suivi) : une barre fine sur une ligne, textes courts, une seule action neutre. */
+.ps-slim { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 18px; padding: 9px 16px; border-radius: 16px; align-items: center; }
+.ps-slim.has-rider { grid-template-columns: auto minmax(0, 1fr) auto; }
+.ps-slim b { font-size: 17px; }
+.ps-slim small { font-size: 12.5px; }
+.ps-clamp { margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ps-slim .ps-act { flex-direction: row; align-items: center; gap: 8px; }
+.ps-slim .ps-pick select { padding: 7px 10px; font-size: 14px; }
+.ps-slim .ps-bars { height: 34px; gap: 4px; }
+.ps-slim .ps-bar { width: 16px; }
+.ps-slim .ps-bar em { font-size: 10px; margin-top: 2px; }
 .ps-main .ps-go { justify-self: start; margin-top: 8px; padding: 10px 20px; }
 .ps-go.is-cur { opacity: 0.7; }
 .ps-act { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
 .ps-pick select { font: inherit; font-size: 15px; padding: 8px 10px; border-radius: 10px; color: var(--ar-fg, #f5f7fa); background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(255, 255, 255, 0.18); }
 .ps .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
-/* Profil : quatre barres (5 s, 1 min, 5 min, 20 min), la plus forte en jaune, la plus faible soulignée. */
-.ps-rider { display: grid; grid-template-columns: auto 1fr; grid-template-areas: 'lbl bars' 'name bars' 'note note'; column-gap: 14px; align-items: end; }
-.ps-rider > small { grid-area: lbl; }
-.ps-rider > b { grid-area: name; }
-.ps-rider > .ps-note { grid-area: note; }
-.ps-rider > .ps-note:only-of-type:first-of-type { grid-column: 1 / -1; }
-.ps-bars { grid-area: bars; display: flex; gap: 6px; height: 54px; justify-self: end; }
+/* Programme du plan regardé (déplié) : semaines en lignes, jours en colonnes, une case par séance à la couleur de sa famille. */
+.ps-prog-x { justify-self: end; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.1); color: #dbe3ed; font: inherit; font-size: 17px; line-height: 1; cursor: pointer; }
+.ps-prog-x:hover { background: rgba(255, 255, 255, 0.18); color: #fff; }
+.ps-prog-x:focus-visible { outline: 3px solid var(--ar-accent, #ffd23f); outline-offset: 2px; }
+.ps-prog { grid-column: 1 / -1; display: grid; grid-template-columns: 34px repeat(7, minmax(0, 1fr)) 58px; gap: 5px 6px; align-items: center; margin-top: 4px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.ps-prog > em { font-style: normal; font-size: 12px; font-weight: 700; color: #8f9bab; text-align: center; }
+.ps .ps-pw { font-size: 13px; font-weight: 800; color: #c3cddb; }
+.ps .ps-pt { display: block; font-size: 12.5px; font-weight: 700; color: #9fb0c6; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ps-pd { min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 4px; height: 30px; padding: 0 8px; border-radius: 9px; border: 1px solid color-mix(in srgb, var(--wk) 45%, transparent); background: color-mix(in srgb, var(--wk) 20%, rgba(0, 0, 0, 0.3)); }
+.ps-pd b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; font-weight: 800; color: #f5f7fa; }
+.ps-pd i { flex: none; font-style: normal; font-size: 12px; font-weight: 700; color: color-mix(in srgb, var(--wk) 45%, #fff); font-variant-numeric: tabular-nums; }
+button.ps-pd { appearance: none; width: 100%; font: inherit; text-align: left; cursor: pointer; transition: border-color 0.12s, background 0.12s; }
+button.ps-pd:hover { border-color: var(--wk); background: color-mix(in srgb, var(--wk) 30%, rgba(0, 0, 0, 0.3)); }
+button.ps-pd.is-on { border-color: #ffd23f; box-shadow: 0 0 0 1px #ffd23f; }
+button.ps-pd:focus-visible { outline: 3px solid var(--ar-accent, #ffd23f); outline-offset: 2px; }
+.ps-pd.rest { border: 1px dashed rgba(255, 255, 255, 0.07); background: none; }
+.ps-slim.is-open .ps-act { align-self: start; }
+
+/* Profil compact : étiquette et type à gauche, quatre barres (5 s, 1 min, 5 min, 20 min) à droite ; la plus forte en jaune, la plus faible en rouge. */
+.ps-rider { display: flex; align-items: center; gap: 12px; }
+.ps-rider-h { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.ps-bars { display: flex; gap: 6px; height: 54px; }
 .ps-bar { position: relative; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; width: 26px; }
 .ps-bar i { display: block; width: 100%; border-radius: 6px 6px 3px 3px; background: #5b6b82; }
 .ps-bar.strong i { background: var(--ar-accent, #ffd23f); }

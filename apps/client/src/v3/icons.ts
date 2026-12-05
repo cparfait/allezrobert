@@ -18,6 +18,7 @@ export const V3_ICON = {
 const S = strings(
   {
     CYCLING_JERSEY: 'Maillot',
+    BIB_SHORTS: 'Cuissard',
     HEAD_GEAR: 'Casque',
     GLASSES: 'Lunettes',
     GLOVES: 'Gants',
@@ -29,6 +30,7 @@ const S = strings(
   },
   {
     CYCLING_JERSEY: 'Jersey',
+    BIB_SHORTS: 'Bib shorts',
     HEAD_GEAR: 'Helmet',
     GLASSES: 'Glasses',
     GLOVES: 'Gloves',
@@ -43,6 +45,7 @@ const S = strings(
 /** Pictogramme et libellé court de chaque type d'équipement V3, dans l'ordre du garage Réel ; libellé dans la langue de l'interface. */
 export const V3_SLOTS: Record<string, { label: string; icon: string }> = {
   CYCLING_JERSEY: { get label() { return S('CYCLING_JERSEY'); }, icon: svg('<path d="M8 3 3 6l2 4 2-1v12h10V9l2 1 2-4-5-3c-.5 1.6-2 2.5-4 2.5S8.5 4.6 8 3Z"/>', 26) },
+  BIB_SHORTS: { get label() { return S('BIB_SHORTS'); }, icon: svg('<path d="M7 3h3v7h4V3h3v8l2 10h-5l-2-6-2 6H5l2-10Z"/>', 26) },
   HEAD_GEAR: { get label() { return S('HEAD_GEAR'); }, icon: svg('<path d="M3 15a9 8 0 0 1 18 0v2H3Z"/><path d="M8 8.5 9.5 15M12 7v8M16 8.5 14.5 15"/><path d="M6 17v2.5M18 17v2.5"/>', 26) },
   GLASSES: { get label() { return S('GLASSES'); }, icon: svg('<path d="M2.5 9.5h19"/><path d="M4 9.5c0 4.5 2 6 4.5 6S11 13 11 10M13 10c0 3 .8 5.5 3.5 5.5S20 14 20 9.5"/>', 26) },
   GLOVES: { get label() { return S('GLOVES'); }, icon: svg('<path d="M7 21v-8L5.5 9.5c-.5-1.2 1-2 1.8-1L9 11V4.5c0-1.3 2-1.3 2 0V10V3.5c0-1.3 2-1.3 2 0V10V4.5c0-1.3 2-1.3 2 0V11V6.5c0-1.3 2-1.3 2 0V15c0 3.5-2 6-5.5 6Z"/>', 26) },

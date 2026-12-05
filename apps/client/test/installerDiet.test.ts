@@ -22,6 +22,8 @@ function dist(): string {
 }
 
 describe('pruneDist, modèles de développement', () => {
+  const riderFiles = ['rider.glb', 'rider_female.glb', 'rider_female_lod1.glb', 'rider_female_lod2.glb', 'rider_lod1.glb', 'rider_lod2.glb'];
+
   function withModels(): string {
     const d = dist();
     mkdirSync(join(d, 'models', 'crowd'), { recursive: true });
@@ -29,22 +31,26 @@ describe('pruneDist, modèles de développement', () => {
     writeFileSync(join(d, 'models', 'crowd', 'index.json'), JSON.stringify({ models: ['mpfb_homme'] }));
     writeFileSync(join(d, 'models', 'crowd', 'index_tripo.json'), JSON.stringify({ models: ['spectateur', 'enfant', 'mpfb_homme'] }));
     for (const n of ['spectateur', 'enfant', 'mpfb_homme']) for (const e of ['bin', 'json', 'webp']) writeFileSync(join(d, 'models', 'crowd', `${n}.${e}`), 'x');
-    for (const f of ['rider.glb', 'rider_lod1.glb', 'rider_female.glb', 'rider_female_lod2.glb']) writeFileSync(join(d, 'models', 'avatar', f), 'x');
+    for (const f of riderFiles) writeFileSync(join(d, 'models', 'avatar', f), 'x');
     return d;
   }
 
-  it('installateur : retire les spectateurs Tripo et le modèle féminin, garde le repli « spectateur »', () => {
+  it('installateur : retire les spectateurs Tripo et livre les deux avatars Réel dans le manifeste', () => {
     const d = withModels();
     pruneDist(d, true);
     expect(readdirSync(join(d, 'models', 'crowd')).sort()).toEqual(['index.json', 'mpfb_homme.bin', 'mpfb_homme.json', 'mpfb_homme.webp', 'spectateur.bin', 'spectateur.json', 'spectateur.webp']);
-    expect(readdirSync(join(d, 'models', 'avatar')).sort()).toEqual(['rider.glb', 'rider_lod1.glb']);
+    const out = join(d, 'media');
+    const manifest = extractMedia(d, out);
+    expect(manifest.files.filter((file) => file.p.startsWith('models/avatar/')).map((file) => file.p))
+      .toEqual(riderFiles.map((file) => `models/avatar/${file}`));
+    expect(readdirSync(join(out, 'models', 'avatar')).sort()).toEqual(riderFiles);
   });
 
   it('web : garde tout', () => {
     const d = withModels();
     pruneDist(d, false);
     expect(readdirSync(join(d, 'models', 'crowd'))).toHaveLength(11);
-    expect(readdirSync(join(d, 'models', 'avatar'))).toHaveLength(4);
+    expect(readdirSync(join(d, 'models', 'avatar')).sort()).toEqual(riderFiles);
   });
 
   it('installateur sans index.json lisible : ne retire aucun spectateur', () => {

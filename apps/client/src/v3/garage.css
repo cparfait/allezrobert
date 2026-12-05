@@ -7,8 +7,10 @@
 .v3-head:empty { display: none; }
 .v3-top [hidden], .ar-v3-garage [hidden] { display: none !important; }
 .v3-head .gr-slots { grid-template-columns: repeat(min(var(--n, 4), 4), minmax(0, 1fr)); }
-/* Tenue : six emplacements en deux rangs de trois (dé de la tenue à droite). */
+/* Tenue : deux rangées d’emplacements, dé de la tenue à droite. */
 .v3-head .v3-navrow .gr-slots { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.v3-head .v3-navrow .gr-slots:has([data-v3-slot="BIB_SHORTS"]) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.v3-head .gr-slots:has([data-v3-slot="BIB_SHORTS"]) .gr-slot small { display: block; font: 600 .68rem/1.2 var(--font, system-ui); text-transform: none; }
 .v3-head .gr-typename { margin-top: 0; }
 
 .ar-v3-garage .field { display: grid; gap: 6px; font-size: 14px; font-weight: 700; color: #c3cddb; }
@@ -34,6 +36,7 @@
 .ar-v3-garage .v3-cap-thumb .gr-chip span, .ar-v3-garage .v3-cap-thumb .gr-chip u { display: none; }
 
 .v3-tools { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
+.v3-wardrobe .v3-remove { justify-self: start; }
 .v3-chip { overflow: hidden; background: rgba(255, 255, 255, 0.06); }
 .v3-chip img { width: 92%; height: 92%; object-fit: contain; pointer-events: none; }
 .v3-chip > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
@@ -50,6 +53,11 @@
 .v3-settings > [hidden] { display: none; }
 .v3-color-row { display: grid; gap: 8px; }
 .v3-color-title { font-size: 14px; font-weight: 700; color: #c3cddb; }
+.v3-paint-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.v3-paint-name { color: var(--ar-fg); text-align: end; }
+.v3-paint-swatches { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; justify-items: center; padding: 4px 0; }
+.v3-paint-swatches .gr-sw { width: min(30px, 100%); height: auto; aspect-ratio: 1; }
+.v3-paint-swatches .gr-sw:focus-visible { outline: 2px solid var(--ar-accent); outline-offset: 3px; }
 /* Coloris : pastille de la couleur dominante ; « Couleur principale » : piste des couleurs possibles. */
 .v3-color-dot { display: inline-block; width: 12px; height: 12px; margin-right: 7px; border-radius: 50%; vertical-align: -1px; background: rgba(255, 255, 255, 0.15); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35); }
 .v3-color-dot.neutral { background: linear-gradient(135deg, #f2f2f2 0 50%, #1d1d1f 50% 100%); }
@@ -70,15 +78,14 @@
 .ar-v3-garage .v3-ride .field { grid-template-columns: auto 1fr; align-items: center; gap: 12px; }
 .ar-v3-garage .v3-play { min-width: 110px; justify-content: center; padding: 10px 16px; border-radius: 14px; font-size: 15px; font-weight: 700; }
 .ar-v3-garage .v3-play:focus-visible, .ar-v3-garage .gr-sub:focus-visible { outline: 3px solid var(--ar-accent, #ffd23f); outline-offset: 2px; }
-.ar-v3-garage .v3-fold.v3-setting-toggle { font-size: 14px; font-weight: 700; color: #c3cddb; text-transform: none; letter-spacing: 0; }
-.ar-v3-garage .v3-fold.v3-setting-toggle::before { content: none; }
-.ar-v3-garage .v3-fold.v3-setting-toggle span { color: #fff; }
-.ar-v3-garage .v3-fold.v3-setting-toggle::after { content: '›'; margin-left: 10px; font-size: 17px; line-height: 1; color: #8d98a6; transition: transform 0.15s; }
-.ar-v3-garage .v3-fold.v3-setting-toggle[aria-expanded="true"]::after { transform: rotate(90deg); }
+:is(.ar-v3-garage, .v3-top) .v3-fold.v3-setting-toggle { font-size: 14px; font-weight: 700; color: #c3cddb; text-transform: none; letter-spacing: 0; }
+:is(.ar-v3-garage, .v3-top) .v3-fold.v3-setting-toggle::before { content: none; }
+:is(.ar-v3-garage, .v3-top) .v3-fold.v3-setting-toggle span { color: #fff; }
+:is(.ar-v3-garage, .v3-top) .v3-fold.v3-setting-toggle::after { content: '›'; margin-left: 10px; font-size: 17px; line-height: 1; color: #8d98a6; transition: transform 0.15s; }
+:is(.ar-v3-garage, .v3-top) .v3-fold.v3-setting-toggle[aria-expanded="true"]::after { transform: rotate(90deg); }
 /* Profils de coureur : carte en tête du panneau. */
-.ar-v3-garage .v3-profiles { margin-bottom: 4px; }
-.ar-v3-garage .v3-profiles[hidden] { display: none; }
-.v3-profiles-body { display: grid; gap: 6px; }
+.v3-profiles-body { display: grid; gap: 6px; max-height: min(250px, 30vh); overflow-y: auto; }
+.v3-profiles .v3-setting-toggle span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .v3-profiles-label { display: inline-flex; align-items: center; gap: 8px; font-style: normal; }
 .v3-profiles-label svg { color: var(--ar-accent, #ffd23f); }
 .v3-profiles-body[hidden] { display: none; }
@@ -95,9 +102,9 @@
 .v3-icon-button:focus-visible { outline: 3px solid var(--ar-accent, #ffd23f); outline-offset: 2px; }
 .v3-profile-save { display: grid; gap: 6px; margin-top: 2px; }
 .v3-profile-new { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
-.ar-v3-garage .v3-profiles input[type=text] { min-width: 0; padding: 8px 11px; border: 2px solid rgba(255, 255, 255, 0.12); border-radius: 12px; background: rgba(0, 0, 0, 0.25); color: #fff; font: inherit; font-size: 14px; }
-.ar-v3-garage .gr-sub.v3-accent { background: var(--ar-accent, #ffd23f); border-color: var(--ar-accent, #ffd23f); color: #0a0e16; }
-.ar-v3-garage .gr-sub.v3-danger { border-color: #e5484d; color: #ff8589; }
+.v3-profiles input[type=text] { min-width: 0; padding: 8px 11px; border: 2px solid rgba(255, 255, 255, 0.12); border-radius: 12px; background: rgba(0, 0, 0, 0.25); color: #fff; font: inherit; font-size: 14px; }
+.v3-profiles .gr-sub.v3-accent { background: var(--ar-accent, #ffd23f); border-color: var(--ar-accent, #ffd23f); color: #0a0e16; }
+.v3-profiles .gr-sub.v3-danger { border-color: #e5484d; color: #ff8589; }
 /* Catalogue : intitulé (titre de section « gros blocs », casse normale), puis type, recherche et dé sur une ligne. */
 .ar-v3-garage .v3-subtitle { margin: 10px 0 0; font: 800 18px/1.2 var(--font, system-ui); letter-spacing: -0.01em; text-transform: none; color: var(--ar-fg, #f5f7fa); }
 .ar-v3-garage .v3-catalog-row { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr) auto; }
@@ -114,15 +121,15 @@ span.mm-bikeicon { display: block; }
 /* Pastille en attente de sa photo : pictogramme de la catégorie. */
 .v3-chip-wait svg { width: 46%; height: 46%; color: #6f7a88; }
 /* Familles de maillots repliables : l'intertitre est un bouton, chevron selon l'état. */
-.ar-v3-garage .v3-fold {
+:is(.ar-v3-garage, .v3-top) .v3-fold {
   all: unset; box-sizing: border-box; display: flex; align-items: baseline; justify-content: space-between; width: 100%;
   cursor: pointer; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit;
 }
-.ar-v3-garage .v3-fold::before { content: '▸'; margin-right: 8px; transition: transform 0.15s; }
-.ar-v3-garage .v3-fold[aria-expanded="true"]::before { transform: rotate(90deg); }
-.ar-v3-garage .v3-fold span { margin-left: auto; }
-.ar-v3-garage .v3-fold:hover { color: #fff; }
-.ar-v3-garage .v3-fold:focus-visible { outline: 3px solid var(--ar-accent, #ffd23f); outline-offset: 2px; }
+:is(.ar-v3-garage, .v3-top) .v3-fold::before { content: '▸'; margin-right: 8px; transition: transform 0.15s; }
+:is(.ar-v3-garage, .v3-top) .v3-fold[aria-expanded="true"]::before { transform: rotate(90deg); }
+:is(.ar-v3-garage, .v3-top) .v3-fold span { margin-left: auto; }
+:is(.ar-v3-garage, .v3-top) .v3-fold:hover { color: #fff; }
+:is(.ar-v3-garage, .v3-top) .v3-fold:focus-visible { outline: 3px solid var(--ar-accent, #ffd23f); outline-offset: 2px; }
 .ar-v3-garage .mm-seg button { width: auto; border: 0; }
 /* Personnage : silhouette et corps en tête, avant les catégories (deux rangées de boutons segmentés). */
 .v3-identity { display: grid; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid var(--mm-line); }
@@ -222,6 +229,51 @@ span.mm-bikeicon { display: block; }
 /* Choix du type de vélo : six chips au plus, qui passent à la ligne sur une colonne étroite. */
 .v3-typechips { display: flex; flex-wrap: wrap; gap: 6px; }
 .v3-typechips button { white-space: nowrap; }
+
+/* Les réglages du vélo restent alignés quand le panneau est étroit. */
+.gr-panel-v3 {
+  --workshop-surface: oklch(0.245 0.012 76);
+  --workshop-raised: oklch(0.30 0.013 76);
+  --workshop-line: oklch(0.36 0.013 76);
+  --workshop-muted: oklch(0.75 0.015 76);
+  width: min(440px, calc(100vw - 24px));
+  border: 1px solid var(--workshop-line);
+  border-radius: 14px;
+  background: var(--workshop-surface);
+  box-shadow: 0 8px 26px rgb(22 17 12 / 18%);
+  backdrop-filter: none;
+}
+.gr-panel-v3 .gr-top, .gr-panel-v3 .gr-foot { background: transparent; border-color: var(--workshop-line); padding-inline: 16px; }
+.gr-panel-v3 .gr-body { padding-inline: 16px; overflow-x: hidden; }
+.gr-panel-v3 .gr-coins { background: none; padding-inline: 3px 6px; color: var(--workshop-muted); }
+.gr-panel-v3 .gr-lvl b { color: var(--ar-fg); font-size: .85rem; }
+.gr-panel-v3 .gr-groups { border: 0; border-radius: 0; background: transparent; }
+.gr-panel-v3 .gr-group { min-width: 0; padding: 8px 4px; border-radius: 7px; font-size: .79rem; font-weight: 630; }
+.gr-panel-v3 .gr-group svg { width: 15px; height: 15px; flex: none; }
+.gr-panel-v3 .gr-group.on { background: var(--workshop-raised); color: var(--ar-accent); box-shadow: none; }
+.gr-panel-v3 :is(.v3-dice, .v3-admin-open) { width: 34px; height: 34px; border-radius: 7px; border: 1px solid var(--workshop-line); background: transparent; color: var(--workshop-muted); box-shadow: none; }
+.gr-panel-v3 .v3-navrow { gap: 5px; }
+.gr-panel-v3 .v3-settings { background: none; border: 0; border-radius: 0; border-block: 1px solid var(--workshop-line); overflow: visible; }
+.gr-panel-v3 .v3-settings > * { min-width: 0; padding: 10px 0; border-color: var(--workshop-line); }
+.gr-panel-v3 .v3-ride { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.gr-panel-v3 .v3-ride .field { grid-template-columns: auto minmax(0, 1fr); gap: 8px; }
+.gr-panel-v3 :is(.mm-dd, .mm-dd-btn, .mm-dd-btn span) { min-width: 0; }
+.gr-panel-v3 .mm-dd-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gr-panel-v3 .mm-dd-btn, .gr-panel-v3 .ar-v3-garage input[type="search"] { border: 1px solid var(--workshop-line); border-radius: 7px; background: var(--workshop-raised); }
+.gr-panel-v3 .ar-v3-garage .v3-play { min-width: 0; padding: 8px 10px; border: 1px solid var(--workshop-line); border-radius: 7px; color: var(--ar-fg); background: transparent; box-shadow: none; font-size: .8rem; }
+.gr-panel-v3 .v3-effect { color: var(--workshop-muted) !important; font-weight: 500; }
+.gr-panel-v3 .v3-typechips, .gr-panel-v3 .mm-seg { background: transparent; box-shadow: none; }
+.gr-panel-v3 .v3-typechips button { flex: 0 1 auto; }
+.gr-panel-v3 .mm-seg button.on { color: var(--ar-accent); background: var(--workshop-raised); box-shadow: none; }
+.gr-panel-v3 .v3-profiles .ab-tile, .gr-panel-v3 .v3-profiles .v3-setting-toggle { background: transparent; border-color: var(--workshop-line); border-radius: 7px; }
+.gr-panel-v3 .mm-bike { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 10px; padding: 7px; border: 1px solid transparent; border-radius: 7px; background: none; }
+.gr-panel-v3 .mm-bike .mm-bikeicon { grid-row: span 2; }
+.gr-panel-v3 .mm-bike .mm-bike-side { grid-column: 2; align-items: flex-start; }
+.gr-panel-v3 .mm-bike .mm-bike-side:empty { display: none; }
+.gr-panel-v3 .mm-bike :is(.mm-bike-txt, .mm-bikeicon) { opacity: 1; }
+.gr-panel-v3 .mm-bike:hover, .gr-panel-v3 .mm-bike.on { background: var(--workshop-raised); border-color: var(--workshop-line); }
+.gr-panel-v3 .mm-bike-state { color: var(--workshop-muted); font-weight: 500; white-space: normal; }
+.gr-panel-v3 .v3-subtitle { margin: 4px 0 0; font-size: 1rem; font-weight: 690; }
 
 /* Clignotement jaune d'une ligne d'objet, comme dans la Bêta (menu.css, mm-blink) : quatre pulsations de
    650 ms pour repérer la pièce choisie ou la récompense venue de la page Progression. */

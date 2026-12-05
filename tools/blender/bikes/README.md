@@ -284,8 +284,8 @@ devant la potence (`z 0,954 → 0,99`).
 ## Poser le compteur du vélo réel sur un vélo V3 (add_computer.py)
 
 Le compteur du cintre existe déjà dans les modèles du style Réel (`computer` + `computer_screen`,
-dans le maillage `cockpit`). `add_computer.py` l'extrait et le pose sur le dessus du cintre d'un vélo
-V3, écran vers le haut. C'est ce qui équipe `bike/base.glb`.
+dans le maillage `cockpit`). `add_computer.py` l'extrait et le fixe devant le cintre du vélo de route
+V3 (`bike/base.glb`), écran vers le haut.
 
 ```powershell
 blender -b --factory-startup --python tools/blender/bikes/add_computer.py -- `
@@ -310,12 +310,11 @@ que le tube de direction, large de 4,8 cm).
 
 Deux poses, au choix :
 
-- **par défaut, en porte-à-faux** comme le vélo réel, dont le compteur va de z 0,534 à 0,64 pour un cintre
-  jusqu'à 0,67, soit 3 cm du bout. Le bord avant se place alors à `--inset` (3 cm) du point le plus avancé
-  du cintre, et un bras de support (`ComputerMount`) relie le cintre au boîtier ;
+- **par défaut, en porte-à-faux**. Le dos du boîtier est à `--gap` (12 mm) devant le plat central du cintre.
+  Le bras `ComputerMount` relie le cintre au disque de fixation `ComputerMountPuck` sous le boîtier ;
 - **`--no-mount`, posé sur le cintre** : rien n'est ajouté, et le **bord avant** du compteur vient au bout
   du plat central (`flat_front`). Centré sur le plat il paraît trop en arrière ; au-delà du plat le cintre
-  du V3 n'existe plus. C'est la pose des quatre vélos livrés.
+  du V3 n'existe plus. C'est la pose des vélos CLM, gravel et VTT livrés.
 
 Le dessus du cintre **n'est pas plat**, et c'est ce qui rend la pose délicate : sur l'Aeroad le centre des
 tubes monte à 0,881 sur la plage **x 0,44 → 0,52** seulement, avec un creux de 9 cm juste devant la

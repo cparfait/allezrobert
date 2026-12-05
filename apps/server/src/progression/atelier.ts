@@ -7,7 +7,9 @@
 import { EQUALIZED_BIKE, tunedBikeSetup } from '@allezrobert/physics';
 import {
   LEGACY_WHEELS,
+  MAX_LEVEL,
   TUNE_EVENTS,
+  TUNE_ITEMS,
   bikeSetupFor,
   creditsForRide,
   dayKey,
@@ -111,8 +113,10 @@ export function migrateLegacyWheels(equipped: Record<string, string>, a: Atelier
  * seulement), cosmétiques à effet puis pièces de l'atelier (plafonnées). « Équipement égalisé » :
  * le même vélo pour tous. Renvoie aussi les pièces à afficher (avatar.tune autoritaire).
  */
-export function serverBike(equipped: Record<string, string>, level: number, owned: readonly string[], equalized: boolean): { bike: BikeSetup; tune: string[] } {
-  const clean = sanitizeEquipped(equipped, level, owned);
+const allParts = TUNE_ITEMS.map(item => item.id);
+
+export function serverBike(equipped: Record<string, string>, level: number, owned: readonly string[], equalized: boolean, competitive = true): { bike: BikeSetup; tune: string[] } {
+  const clean = sanitizeEquipped(equipped, competitive ? level : MAX_LEVEL, competitive ? owned : allParts);
   const tune = equippedTuneIds(clean);
   if (equalized) return { bike: { ...EQUALIZED_BIKE }, tune };
   return { bike: tunedBikeSetup(bikeSetupFor(clean), tune).bike, tune };

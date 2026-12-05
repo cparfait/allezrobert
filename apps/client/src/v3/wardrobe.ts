@@ -1,4 +1,4 @@
-import { getV3Gear, isBare, itemFits, resolvedBody, V3_DEFAULT_KIT, V3_HAIR_COLORS, V3_OPENINGS, V3_POCKETS, V3_ZIPS, type V3Color, type V3Equipment, type V3Gear, type V3SockHeight } from './visuals.ts';
+import { getV3Gear, isBare, itemFits, resolvedBody, V3_DEFAULT_KIT, V3_DEFAULT_SHORTS_COLOR, V3_HAIR_COLORS, V3_OPENINGS, V3_POCKETS, V3_REAL_DEFAULT_GLASSES, V3_REAL_PLAIN_GLOVES, V3_ZIPS, type V3Color, type V3Equipment, type V3Gear, type V3SockHeight } from './visuals.ts';
 import { gearLevel, playerLevel } from './levels.ts';
 import { V3_SLOTS } from './icons.ts';
 import { v3Select } from './dropdown.ts';
@@ -6,7 +6,7 @@ import { v3Shown } from './catalogAdmin.ts';
 import { css, shiftHue, type Rgb } from './swatch.ts';
 import { needsPhoto } from './thumbnails.ts';
 import { v3Resource } from '../engine/v3Access.ts';
-import { strings } from '../i18n/index.ts';
+import { getLang, strings } from '../i18n/index.ts';
 import { REAL_V3 } from '../engine/style.ts';
 
 /** Textes du vestiaire Beta ; `{n}`, `{slot}`… : valeurs remplacées à l'appel (voir `fill`). */
@@ -21,6 +21,7 @@ const S = strings(
     famSpecials: 'Spéciaux',
     famPacks: 'Packs',
     others: 'Autres accessoires',
+    baseGlasses: 'Modèle de base',
     teams: 'Équipes',
     otherJerseys: 'Autres',
     tint: 'Teinte',
@@ -31,6 +32,9 @@ const S = strings(
     stock: 'D’origine',
     stockTitle: 'Rétablir la pièce d’origine',
     remove: 'Retirer',
+    removeGlasses: 'Retirer les lunettes',
+    removeHelmet: 'Retirer le couvre-chef',
+    removeGloves: 'Retirer les gants',
     removeTitle: 'Retirer la pièce ({slot})',
     sockAria: 'Hauteur des chaussettes',
     sockLow: 'Basses',
@@ -39,6 +43,12 @@ const S = strings(
     height: 'Hauteur',
     sleevesAria: 'Manches du maillot',
     sleeves: 'Manches',
+    shortsColour: 'Couleur du cuissard',
+    bibLength: 'Longueur du cuissard',
+    bibColourLabel: 'Couleur',
+    bibLengthLabel: 'Longueur',
+    shortBib: 'Court',
+    longBib: 'Long',
     pocketsAria: 'Poches du maillot',
     pockets: 'Poches',
     zipAria: 'Fermeture du maillot',
@@ -65,6 +75,7 @@ const S = strings(
     famSpecials: 'Specials',
     famPacks: 'Packs',
     others: 'Other accessories',
+    baseGlasses: 'Default model',
     teams: 'Teams',
     otherJerseys: 'Others',
     tint: 'Tint',
@@ -75,6 +86,9 @@ const S = strings(
     stock: 'Stock',
     stockTitle: 'Restore the stock item',
     remove: 'Remove',
+    removeGlasses: 'Remove glasses',
+    removeHelmet: 'Remove headwear',
+    removeGloves: 'Remove gloves',
     removeTitle: 'Remove the item ({slot})',
     sockAria: 'Sock height',
     sockLow: 'Low',
@@ -83,6 +97,12 @@ const S = strings(
     height: 'Height',
     sleevesAria: 'Jersey sleeves',
     sleeves: 'Sleeves',
+    shortsColour: 'Bib shorts colour',
+    bibLength: 'Bib length',
+    bibColourLabel: 'Colour',
+    bibLengthLabel: 'Length',
+    shortBib: 'Short',
+    longBib: 'Long',
     pocketsAria: 'Jersey pockets',
     pockets: 'Pockets',
     zipAria: 'Jersey zip',
@@ -172,11 +192,24 @@ const BRAND_TYPES = new Set(['HEAD_GEAR', 'GLASSES', 'GLOVES', 'CYCLING_SHOES', 
 const OTHERS = () => S('others');
 const TEAM_GROUP = () => S('teams');
 
+function brandText(item: V3Gear): string {
+  return (item.name + ' ' + item.variant).toLowerCase().replace(/^(cycling )?(headgear|headhear|glasses|cycling shoes|socks) /, '').replace(/\s+/g, '');
+}
+
+const gearBrand = (text: string) => BRANDS.find(([pattern]) => pattern.test(text))?.[1];
+const isRealBaseGlasses = (item: V3Gear) => REAL_V3 && item.type === 'GLASSES' && item.id === V3_REAL_DEFAULT_GLASSES.id;
+
+export function allowedWardrobeGear(item: V3Gear): boolean {
+  if (!REAL_V3) return true;
+  if (item.type === 'GLASSES') return isRealBaseGlasses(item) || !!gearBrand(brandText(item));
+  return item.type !== 'CYCLING_SHOES' || familyOf(item) !== OTHERS();
+}
+
 function familyOf(item: V3Gear): string {
+  if (isRealBaseGlasses(item) || (REAL_V3 && item.id === V3_REAL_PLAIN_GLOVES)) return S('baseGlasses');
   if (BRAND_TYPES.has(item.type)) {
-    const text = (item.name + ' ' + item.variant).toLowerCase().replace(/^(cycling )?(headgear|headhear|glasses|cycling shoes|socks) /, '').replace(/\s+/g, '');
-    const brand = BRANDS.find(([pattern]) => pattern.test(text))?.[1];
-    return brand ?? (TEAMS.test(text) ? TEAM_GROUP() : OTHERS());
+    const text = brandText(item);
+    return gearBrand(text) ?? (TEAMS.test(text) ? TEAM_GROUP() : OTHERS());
   }
   if (item.type !== 'CYCLING_JERSEY') return '';
   const prefix = item.variant.split('_')[0] ?? '';
@@ -186,6 +219,7 @@ function familyOf(item: V3Gear): string {
 
 /** Ordre des familles : maillots dans l'ordre fixé, marques par ordre alphabétique, puis équipes et le reste. */
 function familyRank(name: string): [number, string] {
+  if (name === S('baseGlasses')) return [-1, ''];
   const jersey = JERSEY_FAMILIES.findIndex(([, key]) => S(key) === name);
   if (jersey >= 0) return [jersey, ''];
   if (name === TEAM_GROUP()) return [101, ''];
@@ -254,12 +288,8 @@ export function addWardrobe(head: HTMLElement, parent: HTMLElement, settings: ()
   const riderSex = () => actions.sex?.() ?? settings().sex ?? 'male';
   // Articles de la silhouette seulement (sexe du catalogue ou indiqué par le nom).
   const fits = (item: V3Gear) => itemFits(item, riderSex());
-  // Tout le catalogue est montré ; les articles pas encore gagnés (progression Beta, levels.ts) portent un cadenas
-  // et s'essaient sans s'équiper. Celui porté compte comme gagné.
-  const earned = (item: V3Gear) => REAL_V3
-    // Style Réel : catalogue réduit à ce qu'on livre, donc rien à débloquer (les niveaux sont une mécanique
-    // du style Bêta). Sans ça, deux chaussures du même type en mettaient une sous cadenas.
-    || settings().kit?.[item.type]?.id === item.id || gearLevel(item, items) <= playerLevel();
+  // Le cadenas concerne uniquement le départ en course en ligne.
+  const earned = (item: V3Gear) => gearLevel(item, items) <= playerLevel();
   const slots = document.createElement('div');
   slots.className = 'gr-slots';
   const typeName = document.createElement('div');
@@ -302,10 +332,10 @@ export function addWardrobe(head: HTMLElement, parent: HTMLElement, settings: ()
   // Retirer la pièce (gants, casque, lunettes, chaussettes) : article « None » du catalogue, mains ou tête nues.
   const remove = document.createElement('button');
   remove.type = 'button';
-  remove.className = 'gr-sub';
+  remove.className = 'gr-sub v3-remove';
   remove.textContent = S('remove');
   remove.hidden = true;
-  tools.append(search, remove, reset);
+  tools.append(search, reset);
   const grid = document.createElement('div');
   grid.className = 'v3-families';
   const status = document.createElement('output');
@@ -363,9 +393,12 @@ export function addWardrobe(head: HTMLElement, parent: HTMLElement, settings: ()
   zipSeg.setAttribute('role', 'radiogroup');
   zipSeg.setAttribute('aria-label', S('sleevesAria'));
   function showZipChoice() {
-    const current = settings().zip ?? 0;
+    const threeQuarter = riderSex() === 'male' && resolvedBody(settings(), 'male') !== 'big';
+    const saved = settings().zip ?? (REAL_V3 && threeQuarter ? 1 : 0);
+    const current = REAL_V3 && saved === 1 && !threeQuarter ? 0 : saved;
     zipSeg.querySelectorAll<HTMLButtonElement>('button').forEach((button, i) => {
       const on = i === current;
+      button.hidden = REAL_V3 && i === 1 && !threeQuarter;
       button.classList.toggle('on', on);
       button.setAttribute('aria-checked', String(on));
     });
@@ -383,6 +416,65 @@ export function addWardrobe(head: HTMLElement, parent: HTMLElement, settings: ()
   });
   zipField.append(S('sleeves'), zipSeg);
   zipField.hidden = true;
+
+  const bibField = document.createElement('div');
+  bibField.className = 'field';
+  const bibSeg = document.createElement('div');
+  bibSeg.className = 'mm-seg';
+  bibSeg.setAttribute('role', 'radiogroup');
+  bibSeg.setAttribute('aria-label', S('bibLength'));
+  function showBibChoice(): void {
+    const active = Number(settings().longBib === true);
+    Array.from(bibSeg.children).forEach((button, index) => {
+      button.classList.toggle('on', index === active);
+      button.setAttribute('aria-checked', String(index === active));
+    });
+  }
+  [S('shortBib'), S('longBib')].forEach((label, index) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.setAttribute('role', 'radio');
+    button.textContent = label;
+    button.onclick = () => {
+      actions.equipment({ ...settings(), longBib: index === 1 ? true : undefined });
+      showBibChoice();
+    };
+    bibSeg.append(button);
+  });
+  bibField.append(S('bibLengthLabel'), bibSeg);
+
+  const shortsRow = document.createElement('div');
+  shortsRow.className = 'gr-colors';
+  const shortsLabel = document.createElement('small');
+  shortsLabel.textContent = S('bibColourLabel');
+  const shortsControls = document.createElement('div');
+  const shortsSwatch = document.createElement('label');
+  shortsSwatch.className = 'gr-sw gr-custom';
+  shortsSwatch.title = S('shortsColour');
+  const shortsPicker = document.createElement('input');
+  shortsPicker.type = 'color';
+  shortsPicker.setAttribute('aria-label', S('shortsColour'));
+  shortsSwatch.append(shortsPicker);
+  const shortsReset = document.createElement('button');
+  shortsReset.type = 'button';
+  shortsReset.className = 'gr-sub';
+  shortsReset.textContent = S('stock');
+  function showShortsColor(): void {
+    const color = settings().shortsColor;
+    shortsPicker.value = color ?? V3_DEFAULT_SHORTS_COLOR;
+    shortsSwatch.style.background = shortsPicker.value;
+    shortsReset.disabled = !color;
+  }
+  shortsPicker.oninput = () => {
+    actions.equipment({ ...settings(), shortsColor: shortsPicker.value });
+    showShortsColor();
+  };
+  shortsReset.onclick = () => {
+    actions.equipment({ ...settings(), shortsColor: undefined });
+    showShortsColor();
+  };
+  shortsControls.append(shortsSwatch, shortsReset);
+  shortsRow.append(shortsLabel, shortsControls);
   // Poches arrière du maillot, de vides (d'origine) à pleines.
   const pocketField = document.createElement('div');
   pocketField.className = 'field';
@@ -489,17 +581,26 @@ export function addWardrobe(head: HTMLElement, parent: HTMLElement, settings: ()
   }
   const hairColor = hairColorRow(S('hairColour'), 'hairColor', 'hairTint');
   const beardColor = hairColorRow(S('beardColour'), 'beardColor', 'beardTint');
+  const bibSettings = document.createElement('div');
+  bibSettings.className = 'v3-wardrobe';
+  bibSettings.hidden = true;
+  bibSettings.append(bibField, shortsRow);
   // Personnage (tête, cheveux, barbe) : pas de carte « Équipé », l'article choisi est coché dans la grille.
   caption.hidden = character;
-  panel.append(caption, sockField, zipField, openField, pocketField, hairColor.row, beardColor.row, colorLabel, hue.field, tools, status, grid);
-  parent.append(panel);
+  panel.append(caption, remove, sockField, zipField, openField, pocketField, hairColor.row, beardColor.row, colorLabel, hue.field, tools, status, grid);
+  parent.append(panel, bibSettings);
 
   let items: V3Gear[] = [];
   let category = '';
-  const current = () => {
-    const equipped = settings().kit?.[category];
-    return items.find(item => item.id === equipped?.id);
+  const realStock = () => {
+    if (!REAL_V3) return undefined;
+    if (category === 'GLASSES') return V3_REAL_DEFAULT_GLASSES;
+    if (category === 'GLOVES') return { id: 9000, color: 0 };
+    return undefined;
   };
+  const origin = () => realStock() ?? V3_DEFAULT_KIT[category];
+  const selection = () => settings().kit?.[category] ?? realStock();
+  const current = () => items.find(item => item.id === selection()?.id);
   const label = (item: V3Gear) => item.name || item.variant;
   const bareItem = () => items.find(item => item.type === category && isBare(item));
 
@@ -525,7 +626,7 @@ export function addWardrobe(head: HTMLElement, parent: HTMLElement, settings: ()
   /** « Niveau 12 · dans 11 niv. » : article pas encore gagné. */
   function lockText(item: V3Gear): string {
     const level = gearLevel(item, items);
-    return fill(S('lockState'), { need: level, n: Math.max(1, level - playerLevel()) });
+    return getLang() === 'fr' ? `Course en ligne au niveau ${level}` : `Online races at level ${level}`;
   }
   function equip(item: V3Gear, index: number, value?: number) {
     const equipment = settings();
@@ -541,7 +642,7 @@ export function addWardrobe(head: HTMLElement, parent: HTMLElement, settings: ()
     showColor();
   }
   function markEquipped() {
-    const id = String(settings().kit?.[category]?.id ?? '');
+    const id = String(selection()?.id ?? '');
     for (const chip of grid.querySelectorAll<HTMLButtonElement>('.gr-chip')) {
       const on = chip.dataset.v3Item === id;
       chip.classList.toggle('on', on);
@@ -552,15 +653,17 @@ export function addWardrobe(head: HTMLElement, parent: HTMLElement, settings: ()
   }
   function showColor() {
     const item = current();
-    const chosen = settings().kit?.[category];
+    const chosen = selection();
     color.replaceChildren(...(item?.colors ?? []).map((option, index) => new Option(option.name || fill(S('colourwayN'), { n: index + 1 }), String(index))));
     if (chosen) color.value = String(chosen.color);
     colorLabel.hidden = !item || color.options.length <= 1;
-    const origin = V3_DEFAULT_KIT[category];
-    reset.disabled = origin ? chosen?.id === origin.id : !chosen;
+    const stock = origin();
+    reset.disabled = stock ? chosen?.id === stock.id && (!realStock() || chosen.color === stock.color && chosen.hue === stock.hue) : !chosen;
     const none = bareItem();
-    remove.hidden = !none;
-    remove.disabled = !!none && chosen?.id === none.id;
+    remove.hidden = !none || chosen?.id === none.id;
+    const removeLabel = category === 'GLASSES' ? 'removeGlasses' : category === 'HEAD_GEAR' ? 'removeHelmet'
+      : category === 'GLOVES' ? 'removeGloves' : 'remove';
+    remove.textContent = S(removeLabel);
     remove.title = fill(S('removeTitle'), { slot: (V3_SLOTS[category]?.label ?? category).toLowerCase() });
     hue.set(item?.colors[Number(color.value)], chosen?.hue);
     showCaption();
@@ -619,23 +722,19 @@ export function addWardrobe(head: HTMLElement, parent: HTMLElement, settings: ()
     button.onclick = () => {
       blink();
       if (settings().kit?.[item.type]?.id === item.id) return;
-      // Pas encore gagné : essai sur le coureur (non enregistré), la légende le dit.
-      if (locked) {
-        actions.tryOn?.(item);
-        showCaption(item);
-        capState.textContent = fill(S('preview'), { lock: lockText(item) });
-        return;
-      }
       equip(item, 0);
     };
     return button;
   }
   /** Familles ouvertes, par catégorie : toutes repliées à l'arrivée dans la rubrique (l'article porté est en tête). */
   const openFamilies = new Set<string>();
+  const offered = (item: V3Gear) => fits(item) && !isBare(item) && v3Shown('gear', item.id)
+    && allowedWardrobeGear(item)
+    && !(REAL_V3 && item.type === 'HEAD_GEAR' && familyOf(item) === OTHERS());
   function filter() {
     const query = search.value.trim().toLowerCase();
     // Objets masqués par la page de gestion : hors de la liste (un coureur qui les porte les garde).
-    const matches = items.filter(item => item.type === category && fits(item) && !isBare(item) && v3Shown('gear', item.id) && (item.name + ' ' + item.variant).toLowerCase().includes(query));
+    const matches = items.filter(item => item.type === category && offered(item) && (item.name + ' ' + item.variant).toLowerCase().includes(query));
     const families = new Map<string, V3Gear[]>();
     for (const item of matches) {
       const family = familyOf(item);
@@ -657,7 +756,7 @@ export function addWardrobe(head: HTMLElement, parent: HTMLElement, settings: ()
         title.className = 'mm-presets-title mm-pack';
         const count = document.createElement('span');
         count.textContent = String(list.length);
-        if (foldable) {
+        if (foldable && family !== S('baseGlasses')) {
           const open = openFamilies.has(category + '|' + family);
           const toggle = document.createElement('button');
           toggle.type = 'button';
@@ -688,7 +787,7 @@ export function addWardrobe(head: HTMLElement, parent: HTMLElement, settings: ()
       blocks.push(row);
       return blocks;
     }));
-    status.textContent = matches.length ? '' : S('noMatch');
+    status.textContent = families.size ? '' : S('noMatch');
     markEquipped();
     showColor();
   }
@@ -701,11 +800,20 @@ export function addWardrobe(head: HTMLElement, parent: HTMLElement, settings: ()
       tile.classList.toggle('on', on);
       tile.setAttribute('aria-pressed', String(on));
     }
+    const isBib = type === 'BIB_SHORTS';
+    bibSettings.hidden = !isBib;
+    panel.hidden = isBib;
+    if (isBib) {
+      showBibChoice();
+      showShortsColor();
+      typeName.textContent = V3_SLOTS[type]?.label ?? type;
+      return;
+    }
     sockField.hidden = type !== 'SOCKS';
     showSockHeight();
     // Maillot ouvert : corps masculin seulement (le modèle féminin n'en a pas).
     // Manches longues : coureur seulement, et pas le corps fort (le maillot à manches longues n'y existe pas).
-    zipField.hidden = REAL_V3 || type !== 'CYCLING_JERSEY' || riderSex() !== 'male' || resolvedBody(settings(), 'male') === 'big';
+    zipField.hidden = type !== 'CYCLING_JERSEY' || (!REAL_V3 && (riderSex() !== 'male' || resolvedBody(settings(), 'male') === 'big'));
     showZipChoice();
     pocketField.hidden = type !== 'CYCLING_JERSEY';
     showPocketChoice();
@@ -716,7 +824,7 @@ export function addWardrobe(head: HTMLElement, parent: HTMLElement, settings: ()
     beardColor.row.hidden = type !== 'FACIAL_HAIR';
     hairColor.sync();
     beardColor.sync();
-    const count = items.filter(item => item.type === type && fits(item) && !isBare(item) && v3Shown('gear', item.id)).length;
+    const count = items.filter(item => item.type === type && offered(item)).length;
     typeName.textContent = (V3_SLOTS[type]?.label ?? type) + ' · ' + count;
     // Arrivée dans la rubrique : familles repliées ; l'article porté est montré en tête (légende).
     for (const id of [...openFamilies]) if (id.startsWith(type + '|')) openFamilies.delete(id);
@@ -734,8 +842,8 @@ export function addWardrobe(head: HTMLElement, parent: HTMLElement, settings: ()
   reset.onclick = () => {
     const equipment = settings();
     const kit = { ...equipment.kit };
-    const origin = V3_DEFAULT_KIT[category];
-    if (origin) kit[category] = { ...origin };
+    const stock = origin();
+    if (stock) kit[category] = { ...stock };
     else delete kit[category];
     actions.equipment({ ...equipment, kit });
     markEquipped();
@@ -748,8 +856,9 @@ export function addWardrobe(head: HTMLElement, parent: HTMLElement, settings: ()
     if (!items.length) return;
     for (const tile of slots.querySelectorAll<HTMLButtonElement>('.gr-slot')) {
       // Pas de barbe pour la coureuse (seul « Clean Shaven », commun aux deux, y figurerait).
-      tile.hidden = !items.some(item => item.type === tile.dataset.v3Slot && fits(item))
-        || (tile.dataset.v3Slot === 'FACIAL_HAIR' && riderSex() === 'female');
+      const type = tile.dataset.v3Slot;
+      tile.hidden = type !== 'BIB_SHORTS' && (!items.some(item => item.type === type && fits(item))
+        || (type === 'FACIAL_HAIR' && riderSex() === 'female'));
     }
     const visible = [...slots.querySelectorAll<HTMLButtonElement>('.gr-slot')].filter(tile => !tile.hidden);
     const next = visible.some(tile => tile.dataset.v3Slot === category) ? category : visible[0]?.dataset.v3Slot;
@@ -763,6 +872,7 @@ export function addWardrobe(head: HTMLElement, parent: HTMLElement, settings: ()
     pending = getV3Gear().then(result => {
       items = result.filter(item => ['HEAD_TYPE', 'HAIR', 'FACIAL_HAIR'].includes(item.type) === character);
       const present = new Set(items.map(item => item.type));
+      if (REAL_V3 && !character) present.add('BIB_SHORTS');
       const types = [...Object.keys(V3_SLOTS).filter(type => present.has(type)), ...[...present].filter(type => !(type in V3_SLOTS))];
       slots.style.setProperty('--n', String(types.length));
       for (const type of types) {
@@ -803,7 +913,7 @@ export function addWardrobe(head: HTMLElement, parent: HTMLElement, settings: ()
     openFamilies.add(item.type + '|' + familyOf(item));
     filter();
     showCaption(item);
-    if (!earned(item)) capState.textContent = fill(S('preview'), { lock: lockText(item) });
+    if (!earned(item)) capState.textContent = lockText(item);
     return grid.querySelector<HTMLElement>(`[data-v3-item="${item.id}"]`) ?? caption;
   }
   /**

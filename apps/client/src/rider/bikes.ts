@@ -448,13 +448,13 @@ function tagWheel(w: THREE.Object3D, type: string, build: BikeBuild): void {
 }
 
 /**
- * Roue seule d'une paire de roues de l'atelier (décor : roues accrochées au mur), habillée comme
- * sur le vélo : jante, bande décor à la marque, flancs, moyeu. `rear` : roue arrière de la paire
- * (p. ex. la lenticulaire). Null tant que la bibliothèque de roues n'est pas chargée.
+ * Roue seule de l'atelier. Sans référence de paire, utilise une jante basse à rayons, sans marque.
+ * `rear` choisit la roue arrière (p. ex. la lenticulaire). Null avant le chargement de la bibliothèque.
  */
-export function loneWheel(tuneId: string, rear = false): THREE.Object3D | null {
+export function loneWheel(tuneId: string | undefined, rear = false): THREE.Object3D | null {
   if (!wheels || !families.has(PLAIN_BIKE_FAMILY)) return null;
-  const build = bikeOfLook({ bike: '#1e2024', tune: [tuneId] });
+  const build = bikeOfLook({ bike: '#1e2024', tune: tuneId ? [tuneId] : undefined });
+  if (!tuneId) build.params = { ...build.params, wheels: ['box', 'box'] };
   const type = build.params.wheels[rear ? 1 : 0];
   const src = wheels[0].scene.getObjectByName(`wheel_${type}_${rear ? 'R' : 'F'}`);
   if (!src) return null;

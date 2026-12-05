@@ -83,6 +83,7 @@ import {
   type RideResult,
   type RideRoomOptions,
   type RosterEntry,
+  type V3RideEquipment,
   type RouteData,
   type SnapshotRow,
   type WeatherNow,
@@ -104,6 +105,7 @@ export interface SimRiderInit {
   riderMassKg?: number;
   ftpWatts?: number;
   bike?: BikeSetup;
+  v3Equipment?: V3RideEquipment;
   /** Diffuser la FC aux autres coureurs (consentement du profil). */
   shareHr?: boolean;
   aiProfile?: AiProfileName;
@@ -169,6 +171,8 @@ export class SimRider {
   readonly userId: string | undefined;
   name: string;
   avatar: AvatarLook;
+  readonly bike: BikeSetup;
+  readonly v3Equipment?: V3RideEquipment;
   readonly riderMassKg: number;
   readonly ftpWatts: number;
   readonly params: RiderPhysicsParams;
@@ -242,14 +246,16 @@ export class SimRider {
     this.userId = init.userId;
     this.name = init.name;
     this.avatar = init.avatar ?? DEFAULT_LOOK;
+    this.bike = init.bike ?? DEFAULT_BIKE;
+    this.v3Equipment = init.v3Equipment;
     this.riderMassKg = init.riderMassKg ?? 75;
     this.ftpWatts = init.ftpWatts ?? 200;
     // Morphologie des coureurs humains (taille du profil du compte, bornée) : même CdA que la prédiction du client.
     // IA : CdA du vélo tel quel (leur taille n'est qu'un habillage).
     const heightCm = init.kind !== 'ai' && typeof init.avatar?.heightCm === 'number' && Number.isFinite(init.avatar.heightCm) ? Math.min(Math.max(init.avatar.heightCm, 120), 230) : undefined;
-    const base = paramsFromBike(this.riderMassKg, init.bike ?? DEFAULT_BIKE);
+    const base = paramsFromBike(this.riderMassKg, this.bike);
     this.params = heightCm === undefined ? base : rideParams(base, heightCm, this.riderMassKg);
-    this.tyre = init.bike?.tyre ?? 'road';
+    this.tyre = this.bike.tyre ?? 'road';
     this.state = createRiderState();
     this.shareHr = init.shareHr ?? false;
     this.joinedAt = now;
@@ -1372,6 +1378,7 @@ export class RideSimulation {
       id: r.id,
       name: r.name,
       avatar: r.avatar,
+      ...(r.v3Equipment ? { v3Equipment: r.v3Equipment } : {}),
       isAI: r.kind === 'ai',
       isGuest: r.kind === 'guest',
       isHost: r.id === hostId,

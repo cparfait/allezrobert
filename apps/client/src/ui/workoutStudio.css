@@ -1,131 +1,139 @@
 /*
- * Studio de séances : une barre d'outils (recherche, durée, tri), puis trois colonnes : échelle des familles,
- * liste des séances, fiche de la séance regardée avec son pied d'action (intensité à gauche, choix à droite).
+ * Page « Choisis ta séance » (ui/workoutStudio.ts), au langage des écrans d'accueil (ui/blocks.css) : surfaces sombres
+ * à coins ronds, un seul bouton jaune. Sous deux rangées d'outils, une grille de cartes à graphique de puissance et la
+ * fiche de la séance regardée.
  */
-.mm-picker.wk-dialog.ws { width: min(1320px, 96vw) !important; height: min(calc(100vh - 80px), 900px); display: flex; flex-direction: column; gap: 14px; padding: 22px 26px 24px; background: linear-gradient(180deg, rgba(24, 33, 50, 0.97), rgba(12, 17, 27, 0.97)); }
+.mm-picker.wk-dialog.ws { width: min(1320px, 96vw) !important; height: min(calc(100vh - 80px), 880px); display: flex; flex-direction: column; gap: 14px; padding: 22px 26px 22px; background: linear-gradient(180deg, rgba(24, 33, 50, 0.98), rgba(12, 17, 27, 0.98)); }
 .ws > header { flex: none; align-items: flex-start; gap: 12px; }
 .ws > header .pk-head { flex: 1 1 auto; min-width: 0; }
-.ws > header .ab-sub { margin-top: 2px; font-size: 15px; }
-.ws-import { flex: none; display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px; font-size: 14.5px; white-space: nowrap; }
+.ws > header .ab-sub { margin-top: 2px; }
+/* Import d'une séance : bouton rond à icône, comme la croix de fermeture ; le nom du fichier importé s'affiche à côté. */
+.ws-import { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 38px; height: 38px; padding: 0 10px; border-radius: 19px; font-size: 14px; white-space: nowrap; cursor: pointer; }
+.ws-import svg { width: 19px; height: 19px; flex: none; }
 .ws-import span:empty { display: none; }
-.ws-import span { max-width: 180px; overflow: hidden; text-overflow: ellipsis; color: var(--ar-accent, #ffd23f); }
+.ws-import span { max-width: 170px; overflow: hidden; text-overflow: ellipsis; color: var(--ar-accent, #ffd23f); }
 .ws-import:focus-within { outline: 3px solid var(--ar-accent, #ffd23f); outline-offset: 3px; }
 
-/* Barre d'outils : recherche, durée, tri, nombre de séances. */
-.ws-tools { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.ws-search { flex: 1 1 220px; display: flex; align-items: center; gap: 8px; padding: 0 14px; height: 44px; border-radius: 14px; border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(0, 0, 0, 0.25); }
-.ws-search:focus-within { border-color: var(--ar-accent, #ffd23f); box-shadow: 0 0 0 2px var(--ar-accent, #ffd23f); }
-.ws-search span { color: #aab4c2; font-size: 17px; }
-.ws-search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: none; background: transparent; color: var(--ar-fg, #f5f7fa); font: inherit; font-size: 15px; }
-.ws-segs { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 14px; background: rgba(0, 0, 0, 0.22); border: 1px solid rgba(255, 255, 255, 0.08); }
-.ws-seg { appearance: none; border: 0; border-radius: 10px; padding: 7px 11px; background: transparent; color: #c3cddb; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+/* Listes déroulantes sombres (tri, choix du plan) : sans cela, la liste ouverte s'affiche en gris clair. */
+.ws select { color-scheme: dark; }
+.ws select option { background: #151c2a; color: #f5f7fa; }
+
+/* Outils : familles sur la première rangée ; recherche, durée, tri et nombre sur la seconde. */
+.ws-tools { flex: none; display: flex; flex-direction: column; gap: 10px; }
+.ws-tools-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.ws-sp { flex: 1; }
+.ws-chip { appearance: none; display: inline-flex; align-items: center; gap: 7px; height: 40px; padding: 0 11px; border-radius: 13px; border: 1px solid color-mix(in srgb, var(--c) 30%, transparent); background: color-mix(in srgb, var(--c) 13%, rgba(0, 0, 0, 0.3)); color: #dbe3ed; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.ws-chip i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); box-shadow: 0 0 6px var(--c); }
+.ws-chip > span { color: var(--c); }
+.ws-chip small { font-size: 12.5px; color: color-mix(in srgb, var(--c) 35%, #8492a4); font-variant-numeric: tabular-nums; }
+.ws-chip:hover { color: #fff; background: color-mix(in srgb, var(--c) 20%, rgba(0, 0, 0, 0.3)); border-color: color-mix(in srgb, var(--c) 50%, transparent); }
+/* Famille choisie : fond plus franc et bord plein à sa couleur. */
+.ws-chip.on { color: #fff; background: color-mix(in srgb, var(--c) 32%, rgba(0, 0, 0, 0.2)); border-color: var(--c); box-shadow: 0 0 14px color-mix(in srgb, var(--c) 30%, transparent); }
+.ws-chip.on small { color: #fff; }
+.ws-search { flex: 0 1 250px; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border-radius: 13px; border: 1px solid rgba(255, 255, 255, 0.12); background: rgba(0, 0, 0, 0.25); }
+/* Champ actif : bord simplement éclairci, sans cadre jaune (ni autour, ni sur le champ lui-même). */
+.ws-search:focus-within { border-color: rgba(255, 255, 255, 0.32); background: rgba(0, 0, 0, 0.32); }
+.ws .ws-search input:focus, .ws .ws-search input:focus-visible { outline: none !important; box-shadow: none !important; }
+.ws-search span { color: #9aa6b5; font-size: 16px; }
+/* Sélecteur renforcé : une règle générale des champs du menu ajoute sinon un fond gris dans le champ. */
+.ws .ws-search input { appearance: none; flex: 1; min-width: 0; height: 100%; margin: 0; padding: 0; border: 0; border-radius: 0; outline: none; box-shadow: none; background: transparent; color: var(--ar-fg, #f5f7fa); font: inherit; font-size: 15px; }
+.ws .ws-search input::placeholder { color: #8492a4; }
+.ws .ws-search input::-webkit-search-cancel-button { filter: invert(0.7); cursor: pointer; }
+.ws-segs { display: flex; flex-wrap: wrap; gap: 3px; padding: 4px; border-radius: 13px; background: rgba(0, 0, 0, 0.22); }
+.ws-seg { appearance: none; border: 0; border-radius: 9px; padding: 6px 11px; background: transparent; color: #c3cddb; font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; white-space: nowrap; }
 .ws-seg:hover { color: #fff; background: rgba(255, 255, 255, 0.06); }
-.ws-seg.on { background: rgba(255, 210, 63, 0.18); color: #ffd23f; box-shadow: inset 0 0 0 1px rgba(255, 210, 63, 0.55); }
-.ws-sort { display: flex; align-items: center; gap: 8px; font-size: 14px; color: #c3cddb; }
-.ws-count { margin-left: auto; font-size: 14px; font-weight: 700; color: #c3cddb; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.ws-fam:focus-visible, .ws-row:focus-visible, .ws-seg:focus-visible, .ws-int-btn:focus-visible { outline: 3px solid var(--ar-accent, #ffd23f); outline-offset: 3px; }
+.ws-seg.on { background: rgba(255, 210, 63, 0.16); color: #ffd23f; }
+.ws-sort { display: flex; align-items: center; gap: 6px; font-size: 14px; color: #c3cddb; }
+.ws-sort select { padding: 6px 10px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(0, 0, 0, 0.3); color: var(--ar-fg, #f5f7fa); font: inherit; font-size: 14px; }
+.ws-count { font-size: 14px; font-weight: 700; color: #c3cddb; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
-.ws-body { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 206px minmax(300px, 390px) minmax(0, 1fr); gap: 16px; }
-
-/* Échelle des familles, de la plus facile à la plus dure. */
-.ws-rail { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; scrollbar-width: thin; }
-.ws-fam { appearance: none; flex: none; display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 10px 12px 10px 10px; border: 0; border-radius: 14px; background: transparent; color: #dbe3ed; font: inherit; text-align: left; cursor: pointer; transition: background 0.12s; }
-.ws-fam:hover { background: rgba(255, 255, 255, 0.07); }
-.ws-fam.on { background: color-mix(in srgb, var(--wk) 22%, rgba(255, 255, 255, 0.04)); color: #fff; box-shadow: inset 3px 0 0 var(--wk); }
-.ws-fam b { font-size: 15px; font-weight: 800; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ws-fam small { font-size: 13.5px; font-weight: 700; color: #aab4c2; font-variant-numeric: tabular-nums; }
-.ws-fam.on small { color: #fff; }
-.ws-lvl { display: flex; align-items: flex-end; gap: 2px; height: 18px; }
-.ws-lvl i { width: 5px; border-radius: 1.5px; background: rgba(255, 255, 255, 0.16); }
-.ws-lvl i:nth-child(1) { height: 6px; } .ws-lvl i:nth-child(2) { height: 8px; } .ws-lvl i:nth-child(3) { height: 11px; } .ws-lvl i:nth-child(4) { height: 13px; } .ws-lvl i:nth-child(5) { height: 16px; } .ws-lvl i:nth-child(6) { height: 18px; }
-.ws-lvl i.on { background: var(--wk); }
-.ws-lvl em { font-style: normal; font-size: 19px; line-height: 18px; color: var(--ar-accent, #ffd23f); }
-
-/* Liste des séances. */
-.ws-list { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding: 0 8px 6px 0; }
-.ws-sec { position: sticky; top: 0; z-index: 2; margin: 10px 0 2px; padding: 6px 2px; display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 800; letter-spacing: 0; text-transform: none; color: #f0f3f7; background: rgb(18, 25, 38); }
+/* Corps : grille de cartes à gauche, fiche à droite. */
+.ws-body { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 410px; gap: 18px; }
+.ws-grid { position: relative; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: max-content; gap: 14px; padding: 2px 10px 18px 2px; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.2) transparent; }
+.ws-sec { grid-column: 1 / -1; display: flex; align-items: center; gap: 9px; margin: 8px 0 -2px; font-size: 15px; font-weight: 800; color: #e7ecf3; text-transform: none; letter-spacing: 0; }
 .ws-sec:first-child { margin-top: 0; }
-.ws-sec::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--wk); }
-.ws-sec small { color: #aab4c2; font-size: 14px; letter-spacing: 0; }
-.ws-row { flex: none; display: grid; grid-template-columns: 80px minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 9px 10px 9px 9px; border-radius: 14px; border: 2px solid transparent; background: rgba(255, 255, 255, 0.04); cursor: pointer; transition: background 0.12s, border-color 0.12s; }
-/* Une séance sur deux plus claire. */
-.ws-row:nth-child(even of .ws-row:not([hidden])) { background: rgba(255, 255, 255, 0.085); }
-.ws-row:hover { background: rgba(255, 255, 255, 0.12); }
-.ws-row.sel, .ws-row.sel:nth-child(n) { background: color-mix(in srgb, var(--wk) 20%, rgba(255, 255, 255, 0.04)); border-color: var(--wk); }
-.ws-row.cur .ws-name b::after { content: ' ✓'; color: #86efac; }
-.ws-spark { width: 80px; height: 36px; border-radius: 7px; background: rgba(0, 0, 0, 0.3); }
-.ws-name { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.ws-name b { font-size: 15px; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.ws-name small { font-size: 13px; color: #b9c4d3; }
-.ws-row em { font-style: normal; font-size: 15px; font-weight: 800; color: #f0f3f7; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.ws-row .mm-wk-fav { margin: 0; }
-.ws-empty { color: #c3cddb; font-size: 15px; line-height: 1.5; padding: 14px; }
+.ws-sec i { width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
+.ws-sec small { font-size: 13px; font-weight: 700; color: #8492a4; }
+.ws-empty { grid-column: 1 / -1; padding: 30px; text-align: center; color: #c3cddb; font-size: 15px; line-height: 1.5; }
 .ws-empty .mm-link { margin-left: 4px; }
 
-/* Fiche : un seul grand bloc ; le contenu défile, le pied d'action reste en bas. */
-.ws-detail { min-height: 0; display: flex; flex-direction: column; overflow: hidden; border-radius: 22px; border: 2px solid rgba(255, 255, 255, 0.1); background: linear-gradient(180deg, rgba(22, 29, 43, 0.92), rgba(12, 16, 25, 0.9)); }
-.ws-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
-.ws-hero { display: flex; flex-direction: column; gap: 14px; min-height: 100%; box-sizing: border-box; padding: 20px 22px 18px; background: radial-gradient(110% 260px at 0% 0%, color-mix(in srgb, var(--wk) 24%, transparent), transparent 70%); }
-.ws-type { display: inline-block; padding: 4px 13px; border-radius: 999px; font-size: 13.5px; font-weight: 800; background: color-mix(in srgb, var(--wk) 34%, transparent); color: #fff; }
-.ws .ws-title { margin: 8px 0 4px; font-size: clamp(26px, 2.6vw, 36px); font-weight: 800; line-height: 1.1; letter-spacing: -0.02em; text-transform: none; color: var(--ar-fg, #f5f7fa); }
-.ws .ws-desc { margin: 0; color: #cbd5e1; font-size: 15.5px; line-height: 1.4; }
-.ws-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-.ws-stats div { padding: 11px 16px 12px; border-radius: 16px; background: rgba(0, 0, 0, 0.26); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.ws-stats small { font-size: 13.5px; color: #b9c4d3; font-weight: 700; white-space: nowrap; }
-.ws-stats b { font-size: clamp(22px, 2.1vw, 30px); font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Carte : teinte de la famille, durée en grand, graphique, pied sombre. */
+.ws-card { position: relative; display: flex; flex-direction: column; border-radius: 22px; border: 1px solid color-mix(in srgb, var(--wk) 40%, rgba(255, 255, 255, 0.12)); background:
+    radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--wk) 36%, transparent) 0%, transparent 62%),
+    linear-gradient(180deg, color-mix(in srgb, var(--wk) 20%, #121826) 0%, #0e131e 100%);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.12); overflow: hidden; cursor: pointer; color: var(--ar-fg, #f5f7fa); text-align: left; }
+.ws-card:hover { border-color: color-mix(in srgb, var(--wk) 70%, rgba(255, 255, 255, 0.2)); }
+.ws-card.is-on { border-color: #ffd23f; box-shadow: 0 0 0 2px #ffd23f, 0 10px 26px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.14); }
+.ws-card-top { display: flex; align-items: flex-start; gap: 8px; padding: 15px 14px 0 17px; margin-bottom: 10px; }
+.ws-dur { display: flex; align-items: center; gap: 8px; flex: 1; font-size: 26px; font-weight: 900; letter-spacing: -0.01em; white-space: nowrap; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.4); }
+.ws-dur svg { width: 21px; height: 21px; opacity: 0.85; }
+.ws-pills { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.ws-pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 9px; border: 1px solid color-mix(in srgb, var(--c) 55%, transparent); background: rgba(6, 10, 18, 0.55); color: color-mix(in srgb, var(--c) 55%, #fff); font-size: 11.5px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; box-shadow: 0 0 12px color-mix(in srgb, var(--c) 26%, transparent); white-space: nowrap; }
+.ws-pill::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--c); box-shadow: 0 0 6px var(--c); }
+.ws-chosen { padding: 2px 9px; border-radius: 999px; background: rgba(34, 197, 94, 0.2); color: #86efac; font-size: 12.5px; font-weight: 800; white-space: nowrap; }
+.ws-star { padding: 2px 0 0 2px; font-size: 18px; line-height: 1; color: rgba(255, 255, 255, 0.4); cursor: pointer; }
+.ws-star:hover { color: rgba(255, 255, 255, 0.75); }
+.ws-star.on { color: #ffd23f; }
+.ws-card-foot { display: flex; align-items: center; gap: 7px; padding: 11px 14px 13px 17px; background: linear-gradient(180deg, rgba(8, 11, 18, 0.55), rgba(8, 11, 18, 0.9)); border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.ws-card-foot b { flex: 1; min-width: 0; font-size: 16.5px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ws-stat { padding: 2px 9px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); font-size: 13px; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ws-stat small { margin-right: 4px; font-size: 11px; color: #9aa6b5; }
 
-/* Profil de puissance, répartition par zone collée dessous, puis repères de temps. */
-.ws-chart { position: relative; }
-.ws-chart svg { display: block; width: 100%; height: clamp(170px, 27vh, 270px); border-radius: 14px 14px 0 0; background: linear-gradient(180deg, rgba(0, 0, 0, 0.16), rgba(0, 0, 0, 0.34)); }
-.ws-chart line { stroke: rgba(255, 255, 255, 0.14); stroke-width: 1; vector-effect: non-scaling-stroke; }
-.ws-chart line.ftp { stroke: rgba(255, 210, 63, 0.75); stroke-dasharray: 5 4; }
-.ws-chart .shapes { filter: drop-shadow(0 0 8px color-mix(in srgb, var(--wk) 35%, transparent)); }
-.ws-marks { position: absolute; inset: 0; pointer-events: none; }
-.ws-marks span { position: absolute; left: 8px; margin-bottom: 3px; padding: 1px 6px; border-radius: 6px; font-size: 12.5px; font-weight: 700; color: #dbe3ed; background: rgba(10, 14, 22, 0.6); font-variant-numeric: tabular-nums; }
-.ws-marks span.ftp { color: #ffd23f; }
-.ws-zones { display: flex; height: 26px; margin-top: 2px; border-radius: 0 0 10px 10px; overflow: hidden; gap: 1px; }
-.ws-zones i { display: grid; place-items: center; font-style: normal; min-width: 0; }
-.ws-zones i span { font-size: 12.5px; font-weight: 800; color: rgba(0, 0, 0, 0.75); white-space: nowrap; }
-.ws-ticks { position: relative; height: 18px; margin-top: 5px; }
-.ws-ticks span { position: absolute; transform: translateX(-50%); font-size: 12.5px; color: #aab4c2; font-variant-numeric: tabular-nums; }
+/* Graphique de puissance : silhouette du profil, barres arrondies colorées par zone, ligne FTP. */
+.ws-plot { position: relative; flex: none; margin-top: auto; }
+.ws-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ws-plot polygon { fill: rgba(190, 205, 230, 0.13); }
+.ws-bars { position: absolute; inset: 0 14px; display: flex; align-items: flex-end; gap: 2px; }
+.ws-bar { min-width: 2px; border-radius: 5px 5px 0 0; background: linear-gradient(180deg, color-mix(in srgb, var(--c) 78%, #fff) 0%, var(--c) 38%, color-mix(in srgb, var(--c) 72%, #000) 100%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 0 10px color-mix(in srgb, var(--c) 35%, transparent); }
+.ws-bar.rest { background: linear-gradient(180deg, rgba(200, 210, 225, 0.42), rgba(140, 150, 170, 0.22)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22); }
+.ws-ftp { position: absolute; left: 14px; right: 14px; border-top: 1px dashed rgba(255, 255, 255, 0.38); }
+.ws-ftp span { position: absolute; right: 0; bottom: 2px; font-size: 10px; font-style: normal; font-weight: 800; letter-spacing: 0.06em; color: rgba(255, 255, 255, 0.6); }
 
-/* Déroulé des étapes. */
-.ws .ws-h { margin: 2px 0 -4px; }
-.ws-steps { list-style: none; margin: 0; padding: 0; columns: 2 340px; column-gap: 8px; }
-.ws-steps li { break-inside: avoid; display: grid; grid-template-columns: 10px auto minmax(0, 1fr) auto; align-items: center; gap: 10px; margin-bottom: 5px; padding: 8px 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.05); font-size: 14.5px; }
-.ws-steps i { width: 10px; height: 10px; border-radius: 3px; }
-.ws-steps b { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.ws-steps span { color: #dbe3ed; white-space: nowrap; }
-.ws-steps em { font-style: normal; color: #aab4c2; font-variant-numeric: tabular-nums; white-space: nowrap; }
-
-/* Pied de la fiche : intensité (80–120 %) à gauche, l'unique action jaune à droite. */
-.ws-actions { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 14px 22px; border-top: 1px solid rgba(255, 255, 255, 0.1); background: rgba(8, 11, 18, 0.5); }
-.ws-int { display: flex; align-items: center; gap: 8px; }
-.ws-int-lbl { margin-right: 4px; font-size: 15px; color: #c3cddb; font-weight: 700; }
-.ws-int-btn { appearance: none; width: 40px; height: 40px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(255, 255, 255, 0.07); color: #fff; font: 800 19px/1 inherit; cursor: pointer; }
+/* Fiche : le contenu défile, l'intensité et le bouton restent en bas. */
+.ws-detail { min-height: 0; display: flex; flex-direction: column; overflow: hidden; border-radius: 22px; border: 1px solid color-mix(in srgb, var(--wk, #556) 40%, rgba(255, 255, 255, 0.12)); background:
+    radial-gradient(120% 50% at 0% 0%, color-mix(in srgb, var(--wk, #556) 28%, transparent), transparent 62%),
+    linear-gradient(180deg, #151c2a, #0e131e); }
+.ws-detail > .ws-empty { margin: auto; max-width: 280px; }
+.ws-fiche-scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.2) transparent; }
+.ws-fiche-head { padding: 18px 20px 0; }
+.ws-fiche-head .ws-pills { justify-content: flex-start; }
+.ws .ws-fiche-title { margin: 12px 0 4px; font-size: 23px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.15; text-transform: none; color: var(--ar-fg, #f5f7fa); }
+.ws-fiche-desc { margin: 0; font-size: 14.5px; line-height: 1.45; color: #c3cddb; }
+.ws-detail .ws-plot { height: 158px; margin: 14px 6px 0; }
+.ws-vals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 14px 20px 0; }
+.ws-vals div { padding: 9px 12px; border-radius: 13px; background: rgba(0, 0, 0, 0.28); }
+.ws-vals b { display: block; font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ws-vals small { font-size: 12.5px; font-weight: 700; color: #9aa6b5; }
+.ws .ws-steps-h { margin: 18px 20px 6px; font-size: 16px; font-weight: 800; text-transform: none; letter-spacing: 0; color: var(--ar-fg, #f5f7fa); }
+.ws-steps { margin: 0; padding: 0 20px 14px; list-style: none; }
+.ws-steps li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid rgba(255, 255, 255, 0.06); font-size: 14px; }
+.ws-steps li i { width: 10px; height: 10px; border-radius: 3px; background: var(--c); }
+.ws-steps li b { font-weight: 800; font-variant-numeric: tabular-nums; }
+.ws-steps li span { color: #c3cddb; }
+.ws-steps li small { display: block; margin-top: 1px; font-size: 12.5px; color: #8f9bab; }
+.ws-steps li em { font-style: normal; color: #aab4c2; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ws-act { flex: none; display: flex; flex-direction: column; gap: 10px; padding: 12px 20px 16px; border-top: 1px solid rgba(255, 255, 255, 0.1); background: rgba(8, 11, 18, 0.55); }
+.ws-int { display: flex; align-items: center; gap: 7px; }
+.ws-int-lbl { flex: 1; font-size: 14px; font-weight: 700; color: #c3cddb; }
+.ws-int-btn { appearance: none; width: 34px; height: 34px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(255, 255, 255, 0.07); color: #fff; font: 800 17px/1 inherit; cursor: pointer; }
 .ws-int-btn:hover:not(:disabled) { border-color: rgba(255, 210, 63, 0.7); }
 .ws-int-btn:disabled { opacity: 0.35; cursor: default; }
-.ws-int-val { min-width: 66px; text-align: center; font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.ws-int-val { min-width: 52px; text-align: center; font-size: 17px; font-weight: 800; color: #fff; font-variant-numeric: tabular-nums; }
 .ws-int.changed .ws-int-val { color: #ffd23f; }
-.ws-actions .ws-go { margin-left: auto; }
-.ws .ws-go.is-cur, .ws .ws-go.is-cur:hover { background: rgba(34, 197, 94, 0.16); color: #86efac; box-shadow: inset 0 0 0 2px rgba(34, 197, 94, 0.6); filter: none; }
+button.ws-int-val { appearance: none; height: 34px; padding: 0 4px; border: 0; border-radius: 10px; background: none; font: inherit; font-size: 17px; font-weight: 800; cursor: pointer; text-decoration: underline dotted rgba(255, 210, 63, 0.6); text-underline-offset: 4px; }
+button.ws-int-val:hover { background: rgba(255, 210, 63, 0.1); }
+.ws .ws-choose { width: 100%; white-space: nowrap; }
+.ws .ws-choose.is-cur, .ws .ws-choose.is-cur:hover { background: rgba(34, 197, 94, 0.16); color: #86efac; box-shadow: inset 0 0 0 2px rgba(34, 197, 94, 0.6); filter: none; }
 
-@media (max-width: 1180px) {
-  .ws-body { grid-template-columns: 186px minmax(260px, 330px) minmax(0, 1fr); gap: 12px; }
-  .ws-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ws-chip:focus-visible, .ws-card:focus-visible, .ws-seg:focus-visible, .ws-int-btn:focus-visible, .ws-star:focus-visible { outline: 3px solid var(--ar-accent, #ffd23f); outline-offset: 3px; }
+
+@media (max-width: 1100px) {
+  .ws-body { grid-template-columns: minmax(0, 1fr) 340px; }
+  .ws-grid { grid-template-columns: 1fr; }
 }
-@media (max-width: 980px) {
+@media (max-width: 820px) {
   .ws-body { grid-template-columns: 1fr; grid-auto-rows: max-content; overflow-y: auto; }
-  .ws-fam b { overflow: visible; }
-  .ws-rail { flex-direction: row; overflow-x: auto; overflow-y: hidden; padding-bottom: 4px; }
-  .ws-fam { grid-template-columns: auto auto auto; }
-  .ws-fam.on { box-shadow: inset 0 -3px 0 var(--wk); }
-  .ws-list { max-height: 260px; }
-  .ws-detail { overflow: visible; }
-  .ws-scroll { overflow: visible; }
-  .ws-count { margin-left: 0; }
+  .ws-chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
+  .ws-grid { max-height: 420px; }
   .ws-import span { display: none; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .ws-fam, .ws-row { transition: none; }
 }

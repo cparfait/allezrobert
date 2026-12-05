@@ -5,6 +5,7 @@
 import type { AvatarLook, TuneEvent } from '@allezrobert/shared';
 import type { RideRegistry } from './registry.ts';
 import type { RouteStore } from './routes.ts';
+import type { v3RaceCatalog } from '../progression/v3Equipment.ts';
 
 export interface AuthedUser {
   userId: string;
@@ -38,6 +39,7 @@ export interface RideServices {
   /** Jeton de jeu (options de connexion) ou cookie de session (même origine). */
   authenticate(token: string | undefined, cookieHeader: string | undefined): Promise<AuthedUser | null>;
   loadProfile(userId: string): Promise<RiderProfileInfo | null>;
+  v3Catalog?: ReturnType<typeof v3RaceCatalog>;
   personalBests(userId: string, routeId: string): Promise<Array<[string, number]>>;
   recordEffort(e: { userId: string; routeId: string; segmentId: string; elapsedMs: number; rideId: string }): Promise<void>;
   /** Récompenses de l'atelier gagnées en salle (podium, victoire). */

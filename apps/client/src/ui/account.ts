@@ -7,6 +7,7 @@ import { getLang, strings } from '../i18n/index.ts';
 import { saveSettings, type Settings } from './settings.ts';
 import { inDesktopApp, setDesktopSession, startDesktopLogin } from '../net/desktopAuth.ts';
 import { applyServerAtelier, equippedForServer } from './garage.ts';
+import { bootDone } from './splash.ts';
 
 /** Base de l'API du serveur (même hôte que les salles Colyseus). */
 export function apiBase(): string {
@@ -106,15 +107,9 @@ export async function pushProfile(s: Settings, level?: number): Promise<boolean>
 
 const S = strings(
   {
-    tagline: 'Connecte-toi pour rouler en groupe, garder ta progression et envoyer tes sorties.',
-    withAccount: 'Avec un compte',
-    withoutAccount: 'Sans compte',
-    with1: 'Amis et sorties de groupe',
-    with2: 'Progression et historique',
-    with3: 'Envoi vers Strava',
-    without1: 'Sorties solo, tous les parcours',
-    without2: 'Tout reste sur cet appareil',
-    without3: 'Tu pourras te connecter plus tard',
+    tagline: 'Roule avec tes amis et retrouve tes sorties sur tes appareils.',
+    solo: 'Rouler en solo',
+    localProgress: 'Tes sorties et ta progression restent sur cet appareil.',
     signIn: 'Se connecter',
     google: 'Continuer avec Google',
     discord: 'Continuer avec Discord',
@@ -124,28 +119,18 @@ const S = strings(
     getLink: 'Recevoir un lien',
     devSignIn: 'Connexion locale (dev)',
     devName: 'Nom du coureur (connexion locale)',
-    oauthMissing: 'Google et Discord apparaîtront une fois leurs identifiants OAuth configurés sur le serveur.',
-    unreachable: 'Serveur injoignable : tu peux rouler seul sans compte.',
-    unreachableState: 'Injoignable',
-    unreachableDev: 'Google, Discord et le compagnon demandent le serveur : lance <code>pnpm dev</code> (client + serveur + compagnon) à la racine du projet.',
+    unreachable: 'La connexion est momentanément indisponible.',
     skip: 'Continuer sans compte',
     finishInBrowser: 'Termine la connexion dans ton navigateur, puis reviens ici…',
     invalidEmail: 'Adresse e-mail invalide : vérifie-la avant de recevoir le lien.',
     linkSent: 'Lien envoyé : ouvre ton e-mail sur cet ordinateur.',
     linkFailed: 'Envoi impossible pour le moment.',
-    loading: 'Chargement du jeu en arrière-plan',
     ready: 'Le jeu est prêt.',
   },
   {
-    tagline: 'Sign in to ride with friends, keep your progress and upload rides.',
-    withAccount: 'With an account',
-    withoutAccount: 'Without an account',
-    with1: 'Friends and group rides',
-    with2: 'Progress and history',
-    with3: 'Upload to Strava',
-    without1: 'Solo rides, every route',
-    without2: 'Everything stays on this device',
-    without3: 'You can sign in later',
+    tagline: 'Ride with friends and find your rides across devices.',
+    solo: 'Ride solo',
+    localProgress: 'Your rides and progress stay on this device.',
     signIn: 'Sign in',
     google: 'Continue with Google',
     discord: 'Continue with Discord',
@@ -155,16 +140,12 @@ const S = strings(
     getLink: 'Get a link',
     devSignIn: 'Local sign-in (dev)',
     devName: 'Rider name (local sign-in)',
-    oauthMissing: 'Google and Discord appear once their OAuth credentials are set on the server.',
-    unreachable: 'Server unreachable: you can ride solo without an account.',
-    unreachableState: 'Unreachable',
-    unreachableDev: 'Google, Discord and the companion need the server: run <code>pnpm dev</code> (client + server + companion) at the project root.',
+    unreachable: 'Sign-in is temporarily unavailable.',
     skip: 'Continue without account',
     finishInBrowser: 'Finish signing in in your browser, then come back here…',
     invalidEmail: 'Invalid email address: check it before getting the link.',
     linkSent: 'Link sent: open your email on this computer.',
     linkFailed: 'Could not send the link right now.',
-    loading: 'Loading the game in the background',
     ready: 'The game is ready.',
   },
 );
@@ -187,30 +168,29 @@ export async function showLogin(root: HTMLElement, s: Settings, done: (me: Me | 
   const stravaBtn = prov?.strava ? `<button type="button" class="strava-connect lg-strava" id="l-strava" aria-label="${S('strava')}"><img src="${STRAVA_BUTTON}" alt="Connect with Strava" width="237" height="48" /></button>` : '';
   // Boutons des fournisseurs : aux couleurs de Google et de Discord (chartes des marques), forme des blocs.
   const btn = (id: string, label: string, cls: string, icon: string, on: boolean) => (on ? `<button type="button" class="ab-btn lg-prov ${cls}" id="${id}">${icon}${label}</button>` : '');
-  const list = (items: string[]) => `<ul class="lg-list">${items.map((x) => `<li>${x}</li>`).join('')}</ul>`;
-  // Une seule page : la carte de connexion, avec le personnage du tutoriel à côté du titre.
-  root.innerHTML = `<div class="menu"><div class="card panel lg-card">
+  const providers = btn('l-google', S('google'), 'lg-google', GOOGLE_G, !!prov?.google)
+    + btn('l-discord', S('discord'), 'lg-discord', DISCORD_LOGO, !!prov?.discord) + stravaBtn;
+  const canSignIn = prov && (providers || prov.email || prov.dev);
+  root.innerHTML = `<div class="menu lg-page"><main class="card lg-card">
     <header class="lg-head"><span class="lg-robert" aria-hidden="true"></span>
-    <div><h1 class="ab-title lg-title">Allez <em>Robert</em> !</h1><p class="ab-sub">${S('tagline')}</p></div></header>
-    <div class="ab-grid ab-grid-2 lg-modes">
-      <div class="ab-tile is-on"><span class="ab-name">${S('withAccount')}</span><div class="lg-tile-body">${list([S('with1'), S('with2'), S('with3')])}</div></div>
-      <div class="ab-tile"><span class="ab-name">${S('withoutAccount')}</span><div class="lg-tile-body">${list([S('without1'), S('without2'), S('without3')])}</div></div>
-    </div>
+    <div><h1 class="lg-title">Allez <em>Robert</em> !</h1>${canSignIn ? `<p>${S('tagline')}</p>` : ''}</div></header>
     ${
-      prov
-        ? `<section class="lg-signin"><h2 class="ab-section">${S('signIn')}</h2>
-      <div class="lg-provs">${btn('l-google', S('google'), 'lg-google', GOOGLE_G, prov.google)}${btn('l-discord', S('discord'), 'lg-discord', DISCORD_LOGO, prov.discord)}${stravaBtn}</div>
+      canSignIn && prov
+        ? `<section class="lg-signin" aria-label="${S('signIn')}">
+      ${providers ? `<div class="lg-provs">${providers}</div>` : ''}
       ${
         prov.email
           ? `<form id="l-magic" class="lg-form"><input id="l-email" type="email" required placeholder="${S('emailPlaceholder')}" aria-label="${S('emailLabel')}" class="lg-input"/><button class="ab-btn" type="submit">${S('getLink')}</button></form><div id="l-msg" class="lg-msg" role="status"></div>`
           : ''
       }
       ${prov.dev ? `<form id="l-dev" class="lg-form"><input id="l-devname" value="${esc(s.name)}" aria-label="${S('devName')}" class="lg-input"/><button class="ab-btn" type="submit">${S('devSignIn')}</button></form>` : ''}
-      ${!prov.google && !prov.discord ? `<p class="lg-msg">${S('oauthMissing')}</p>` : ''}</section>`
-        : `<div class="ab-tile ab-plain is-bad lg-offline" role="status"><span class="ab-state"><i></i>${S('unreachableState')}</span><p>${S('unreachable')}</p>${import.meta.env.DEV ? `<p class="lg-dev">${S('unreachableDev')}</p>` : ''}</div>`
+      </section>`
+        : `<p class="lg-offline" role="status">${S('unreachable')}</p>`
     }
-    <div class="ab-foot"><span id="l-wait" class="lg-msg" role="status"></span><div class="ab-btns"><button type="button" class="ab-btn ab-go" id="l-skip">${S('skip')}</button></div></div>
-  </div></div>`;
+    <section class="lg-solo"><div><h2>${S('solo')}</h2><p>${S('localProgress')}</p></div>
+    <button type="button" class="ab-btn${canSignIn ? ' lg-secondary' : ' ab-go'}" id="l-skip">${S('skip')}</button></section>
+    <p id="l-wait" class="lg-msg" role="status"></p>
+  </main></div>`;
   const $ = (id: string) => root.querySelector(`#${id}`) as HTMLElement | null;
   // Application Windows : la connexion se fait dans le navigateur du PC, puis on récupère la session.
   const desktop = inDesktopApp ? startDesktopLogin(apiBase()) : null;
@@ -263,43 +243,32 @@ export async function showLogin(root: HTMLElement, s: Settings, done: (me: Me | 
 }
 
 /**
- * Choix « connexion ou sans compte » dès le démarrage, par-dessus l'écran de chargement : le jeu continue de se charger
- * derrière. Résolu tout de suite si une session existe ou si le joueur a déjà choisi de rouler sans compte.
+ * Choix « connexion ou sans compte » une fois l'accueil prêt. La vérification de session a lieu pendant le chargement.
  */
-export async function earlyLogin(s: Settings): Promise<Me | null> {
-  const me = await fetchMe();
+export async function startupLogin(s: Settings, session: Promise<Me | null>): Promise<Me | null> {
+  const me = await session;
   // Session déjà ouverte : on laisse l'application continuer (écran de démarrage puis accueil).
   if (me) return me;
-  // Le choix « Continuer sans compte » n'est plus mémorisé : la demande revient à chaque lancement, dès
-  // l'écran de démarrage, pendant que le jeu charge en tâche de fond.
+  // Le choix « Continuer sans compte » n'est pas mémorisé.
   try {
     localStorage.removeItem('ar.skipLogin');
   } catch { /* stockage indisponible */ }
   const host = document.createElement('div');
   host.id = 'early-login';
   document.body.appendChild(host);
-  return new Promise<Me | null>((resolve) => {
-    let timer: ReturnType<typeof setInterval> | undefined;
+  return new Promise<Me | null>((resolve, reject) => {
     void showLogin(host, s, (m) => {
-      clearInterval(timer);
       host.remove();
       resolve(m);
     }).then(() => {
-      // Avancement du chargement, repris de l'écran de chargement (caché derrière) : rien n'attend la réponse du joueur.
-      const card = host.querySelector('.card');
-      if (!card) return;
       const line = document.createElement('p');
       line.className = 'lg-load meta';
-      card.appendChild(line);
-      const sync = () => {
-        const step = document.getElementById('splash-step')?.textContent;
-        const pct = document.getElementById('splash-pct')?.textContent;
-        line.textContent = document.getElementById('splash')
-          ? `${S('loading')} · ${pct ?? ''}${step ? ` · ${step}` : ''}`
-          : S('ready');
-      };
-      sync();
-      timer = setInterval(sync, 400);
+      line.textContent = S('ready');
+      host.querySelector('.card')?.append(line);
+      bootDone(false);
+    }).catch(error => {
+      host.remove();
+      reject(error);
     });
   });
 }

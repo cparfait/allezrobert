@@ -19,6 +19,7 @@ import {
   COLLISION_VERSION_ERROR,
   COLLISION_PILOT_ERROR,
   COLLISION_PILOT_DISABLED,
+  COSMETICS,
   MAX_RIDERS_PER_ROOM,
   NET_MSG,
   NET_TICK_HZ,
@@ -27,6 +28,7 @@ import {
   PUBLIC_VOICE_FAR_M,
   PUBLIC_VOICE_NEAR_M,
   encodeSnapshot,
+  lookWithItem,
   type CompanionCommand,
   type RideEventMsg,
   type RideResult,
@@ -36,8 +38,9 @@ import {
   type RosterMsg,
   type FriendsHereMsg,
   type WelcomeMsg,
+  type V3RideEquipment,
 } from '@allezrobert/shared';
-import { COLLISION_PILOT_ROUTE, createPilotBuildingCollision, type RouteBuildingCollision } from '@allezrobert/physics';
+import { COLLISION_PILOT_ROUTE, createPilotBuildingCollision, tunedBikeSetup, type RouteBuildingCollision } from '@allezrobert/physics';
 import { pilotCollisionAuthority } from './collision-authority.ts';
 import { reconnectionCollisionProof } from './ride-transport.ts';
 import { RideSimulation, resolveRideOptions, type SimRider } from './simulation.ts';
@@ -47,6 +50,8 @@ import type { RouteEntry } from './routes.ts';
 import { TickStats } from './tick-stats.ts';
 import { sanitizeName } from '../db/repos.ts';
 import { serverBike } from '../progression/atelier.ts';
+import { validateEquipped } from '../progression/xp.ts';
+import { resolveV3RideEquipment } from '../progression/v3Equipment.ts';
 
 const finite = z.number().refine(Number.isFinite, 'nombre fini attendu');
 
@@ -90,6 +95,18 @@ const JoinOptionsSchema = z
     token: z.string().max(4096).optional(),
     role: z.enum(['rider', 'guest', 'companion']).optional(),
     displayName: z.string().max(60).optional(),
+    equipped: z.record(z.string().max(40), z.string().max(100)).refine(value => Object.keys(value).length <= 30).optional(),
+    v3Equipment: z.object({
+      style: z.enum(['real', 'beta']),
+      bike: z.string().min(1).max(100),
+      wheels: z.string().max(100).optional(),
+      color: z.number().int().min(0).max(500),
+      livery: z.string().regex(/^(?:stock|[a-f0-9]{16}\.webp)$/).optional(),
+      hue: finite.optional(),
+      sex: z.enum(['male', 'female']).optional(),
+      kit: z.record(z.string().max(40), z.object({ id: z.number().int(), color: z.number().int().min(0).max(500), hue: finite.optional() }))
+        .refine(value => Object.keys(value).length <= 30).optional(),
+    }).optional(),
     near: z.string().max(40).optional(),
   })
   .passthrough();
@@ -144,6 +161,8 @@ interface AuthData {
   name: string;
   /** Salle publique : coureur près de qui apparaître. */
   near?: string;
+  equipped?: Record<string, string>;
+  v3Equipment?: V3RideEquipment;
 }
 
 interface ClientData {
@@ -313,7 +332,7 @@ export class RideRoom extends Room {
       if (role === 'guest' && this.svc.allowAnonymousGuests) return { role, name: sanitizeName(o.displayName ?? '') || 'Invité' };
       throw new ServerError(401, 'Connexion requise');
     }
-    return { role, userId: user.userId, name: user.name, ...(pub && o.near ? { near: o.near } : {}) };
+    return { role, userId: user.userId, name: user.name, equipped: o.equipped, v3Equipment: o.v3Equipment, ...(pub && o.near ? { near: o.near } : {}) };
   }
 
   override async onJoin(client: Client, _options?: unknown): Promise<void> {
@@ -343,15 +362,36 @@ export class RideRoom extends Room {
       const kind = auth.role === 'guest' ? 'guest' : 'human';
       // Vélo recalculé par le serveur à partir des pièces possédées (jamais des valeurs du client) ;
       // pièces affichées = pièces équipées. Invité : vélo par défaut.
-      const setup = profile && kind === 'human' ? serverBike(profile.equipped ?? {}, profile.level ?? 1, profile.owned ?? [], this.sim.options.equalEquipment) : null;
+      const rankedEquipment = this.sim.options.mode === 'race';
+      const level = profile?.level ?? 1, owned = profile?.owned ?? [];
+      const equalized = this.sim.options.equalEquipment;
+      if (rankedEquipment && kind === 'human' && auth.equipped) {
+        const locked = validateEquipped(auth.equipped, level, owned);
+        if (locked) throw new ServerError(403, locked);
+      }
+      const setup = profile && kind === 'human' ? serverBike(auth.equipped ?? profile.equipped ?? {}, level, owned, equalized, rankedEquipment) : null;
+      let v3: ReturnType<typeof resolveV3RideEquipment>;
+      if (auth.v3Equipment && kind === 'human' && this.svc.v3Catalog) {
+        const catalog = await this.svc.v3Catalog(auth.v3Equipment.style).catch(() => undefined);
+        if (catalog) v3 = resolveV3RideEquipment(auth.v3Equipment, catalog, level, owned, rankedEquipment);
+        if (rankedEquipment && !v3) throw new ServerError(403, 'Équipement non autorisé dans cette course. Vérifie les pièces et le niveau du compte.');
+      }
+      const bike = v3 && !equalized ? tunedBikeSetup(v3.setup, (setup?.tune ?? []).filter(id => id !== auth.equipped?.wheelset)).bike : setup?.bike;
+      let avatar = profile?.avatar;
+      if (avatar && auth.equipped && !v3) {
+        for (const item of COSMETICS) {
+          if (item.id === auth.equipped[item.slot] && item.id !== profile?.equipped?.[item.slot]) avatar = lookWithItem(avatar, item);
+        }
+      }
       const added = this.sim.addRider(
         {
           id: `r${++this.riderSeq}`,
           name: profile?.displayName ?? auth.name,
           kind,
           ...(auth.userId ? { userId: auth.userId } : {}),
-          ...(profile ? { avatar: { ...profile.avatar, tune: setup?.tune ?? [], ...(profile.heightCm ? { heightCm: profile.heightCm } : {}) }, riderMassKg: profile.weightKg, ftpWatts: profile.ftpWatts } : {}),
-          ...(setup ? { bike: setup.bike } : {}),
+          ...(profile ? { avatar: { ...avatar!, tune: setup?.tune ?? [], ...(profile.heightCm ? { heightCm: profile.heightCm } : {}) }, riderMassKg: profile.weightKg, ftpWatts: profile.ftpWatts } : {}),
+          ...(bike ? { bike } : {}),
+          ...(v3 ? { v3Equipment: v3.equipment } : {}),
           shareHr: kind === 'human' && !!profile?.consentHr,
         },
         now,
@@ -825,6 +865,7 @@ export class RideRoom extends Room {
       tickHz: NET_TICK_HZ,
       route: route.summary,
       roster: this.rosterMsg(),
+      bike: this.sim.get(selfId)?.bike,
       ...(this.collisionFingerprint ? { collisionFingerprint: this.collisionFingerprint } : {}),
       ...(this.collisionPilot ? { collisionPilot: true } : {}),
     };

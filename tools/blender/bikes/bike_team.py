@@ -10,7 +10,7 @@ out/check_mark2.cjs, qui vérifie que la plaque dépasse bien de la surface du c
 Usage :
   blender -b --factory-startup --python tools/blender/bikes/bike_team.py -- \
       --bike <source.glb> --out <sortie.glb> [--color "#d1d4d9"] [--mark "LIMOGES By Robert"] \
-      [--text-size 0.045] [--render <apercu.png>] [--no-mark]
+      [--text-size 0.045] [--render <apercu.png>] [--no-mark] [--markers-only] [--fork-solid] [--seatpost-solid]
 """
 import bpy
 import math
@@ -40,8 +40,9 @@ OUT = arg('--out')
 MARK = arg('--mark', 'LIMOGES By Robert')
 TEXT_SIZE = float(arg('--text-size', '0.045'))
 COVER = float(arg('--cover', '0.62'))           # part de la longueur du tube occupée par l'inscription
-MARK_RISE = float(arg('--mark-rise', '0.009'))  # remontée de l'inscription vers le haut du tube (m)
+MARK_RISE = float(arg('--mark-rise', '-0.011')) # décalage transversal pour centrer l'inscription sur la face du tube (m)
 MARK_TILT = float(arg('--mark-tilt', '-3.5'))   # correction d'inclinaison par rapport à l'axe du tube (°)
+MARK_FORWARD = float(arg('--mark-forward', '0.13')) # décalage le long du tube vers la direction (m)
 COLOR = hex_rgb(arg('--color', '#d1d4d9'))     # peinture du cadre, gris clair
 RIM = (0.05, 0.05, 0.06, 1.0)                  # jantes unies, très foncées
 CARBON = (0.085, 0.085, 0.095, 1.0)             # carbone uni : cintre, potence, pédalier, sans marque
@@ -153,6 +154,20 @@ if parts_material is not None:
     if moved:
         print('pièces : fourche / cintre / potence ne prendront pas la couleur du cadre')
 
+# Route : finition unie sur les fourreaux, sous la direction. Le cintre et le frein gardent leurs matières.
+if flag('--fork-solid'):
+    fork_material = bpy.data.materials.new('fourche|anthracite')
+    plain(fork_material, (0.022, 0.022, 0.027, 1.0), 0.1, 0.46, 'fourreaux')
+    source_material = parts_material or frame_material
+    front_axle = next(o for o in objs if o.name == 'FrontWheel')
+    fork_top_z = front_axle.matrix_world.translation.z + 0.375
+    for o in [x for x in objs if x.type == 'MESH' and x.data.name.startswith('Fork_LOD')]:
+        o.data.materials.append(fork_material)
+        slot = len(o.data.materials) - 1
+        for poly in o.data.polygons:
+            if o.data.materials[poly.material_index] is source_material and (o.matrix_world @ poly.center).z < fork_top_z:
+                poly.material_index = slot
+
 for m in bpy.data.materials:
     base = m.name.split('.')[0]
     if m.name == frame_mat_name:
@@ -224,14 +239,23 @@ print('cadre bbox', [round(v, 3) for v in lo], [round(v, 3) for v in hi])
 selle = selle_material
 saddle_z = hi.z - 0.12
 saddle_x = lo.x + (hi.x - lo.x) * 0.45
+seatpost = None
+if flag('--seatpost-solid'):
+    seatpost = bpy.data.materials.new('tige|anthracite')
+    plain(seatpost, (0.022, 0.022, 0.027, 1.0), 0.1, 0.46, 'tige de selle')
 # Tous les niveaux de détail du cadre, pas seulement le premier.
 for o in [x for x in objs if x.type == 'MESH' and x.data.name.startswith('Frame_LOD')]:
     o.data.materials.append(selle)
     slot = len(o.data.materials) - 1
+    if seatpost is not None:
+        o.data.materials.append(seatpost)
     painted = 0
     for poly in o.data.polygons:
         c = o.matrix_world @ poly.center
-        if c.z > saddle_z and c.x < saddle_x:
+        # Le pied a de longs triangles verticaux dont le centre arrive à hauteur du tube supérieur.
+        if seatpost is not None and 0.765 < c.z < hi.z - 0.035 and -0.235 < c.x < -0.132 and abs(c.y) < 0.0157 and max((o.matrix_world @ o.data.vertices[i].co).z for i in poly.vertices) > 0.808:
+            poly.material_index = slot + 1
+        elif c.z > saddle_z and c.x < saddle_x:
             poly.material_index = slot
             painted += 1
     print('selle :', painted, 'faces avec la matière d’origine sur', o.name)
@@ -357,10 +381,7 @@ if DO_MARK:
         bsdf.inputs['Base Color'].default_value = (0.06, 0.07, 0.09, 1)
         bsdf.inputs['Roughness'].default_value = 0.5
 
-    # --- Emplacement : le milieu du tube oblique mesuré (pédalier → bas du tube de direction). Le balayage du
-    # cadre le long du tube sert de contrôle, pas de recentrage : le tube de direction compte aussi comme
-    # « cadre », et s'en servir décalait l'inscription vers le haut — c'est ce qui la faisait paraître trop
-    # levée et pas centrée.
+    # Emplacement mesuré depuis le milieu du tube oblique. Le balayage du cadre contrôle l'appui du texte.
     def supported(s: float) -> bool:
         probe = mid + axis_dir * s
         for side_sign in (-1, 1):
@@ -369,15 +390,13 @@ if DO_MARK:
                 return False
         return True
 
-    # L'inscription se lit le long du tube, un peu au-dessus de son axe (le long du bord haut) et un peu
-    # moins inclinée que l'axe : collée à l'axe, elle paraissait plonger d'un bout à l'autre (le haut du
-    # tube est plus long que son axe, qui coupe la courbure du bas).
-    centre = mid - lat_dir * MARK_RISE
+    # L'inscription suit le milieu de la face visible du tube, relevé entre ses deux bords.
+    centre = mid + axis_dir * MARK_FORWARD - lat_dir * MARK_RISE
     plate_angle = angle + MARK_TILT
     tube_half = (top - bb).length / 2.0
     steps = [round(-0.24 + 0.01 * i, 3) for i in range(49)]
     covered = sum(1 for s in steps if supported(s))
-    print('tube : inscription centrée sur le milieu du tube', [round(v, 3) for v in centre],
+    print('tube : position de l’inscription', [round(v, 3) for v in centre],
           f'| {covered}/{len(steps)} tranches de 1 cm portent du cadre des deux côtés')
 
     for sign, name in ((-1, 'LimogesMark'), (1, 'LimogesMarkR')):
@@ -467,9 +486,10 @@ else:
 
 # --- Export
 bpy.ops.object.select_all(action='DESELECT')
-for o in objs:
-    o.select_set(True)
-    o.hide_set(False)
+if not flag('--markers-only'):
+    for o in objs:
+        o.select_set(True)
+        o.hide_set(False)
 for mark in marks:
     mark.select_set(True)
 bpy.ops.export_scene.gltf(filepath=OUT, use_selection=True, export_format='GLB', export_apply=False, export_yup=True)

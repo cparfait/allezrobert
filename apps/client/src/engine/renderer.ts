@@ -751,11 +751,11 @@ function lensPass(chain: Vec4Node, sunUv: THREE.Node<'vec2'>, amount: THREE.Node
       const t = float(i).add(jitter).div(20).mul(0.9);
       const c = tex.sample(screenUV.add(dir.mul(t))).rgb;
       const l = dot(c, vec3(0.3, 0.6, 0.1));
-      acc = acc.add(c.mul(smoothstep(0.75, 1.6, l)).mul(w));
+      acc = acc.add(c.mul(smoothstep(2.6, 5.0, l)).mul(w));
       tot += w;
       w *= 0.94;
     }
-    col = col.add(acc.div(tot).mul(amount).mul(0.8));
+    col = col.add(acc.div(tot).mul(amount).mul(0.15));
   }
   return vec4(col, float(1)) as unknown as Vec4Node;
 }

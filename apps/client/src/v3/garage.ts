@@ -1,5 +1,5 @@
-import { getV3Catalog, type V3Glow, type V3Part, getV3Clips, getV3Colors, getV3Gear, type V3SockHeight, readV3Equipment, V3_HAIR_COLORS, saveV3Equipment, V3_POSES, type V3Bike, type V3Body, type V3Color, type V3Equipment, type V3Gear, mountedWheel, wheelsFor, type V3Wheel, resolvedBody, riderBmi, itemFits, V3_BIKE_COLORS, paintColor } from './visuals.ts';
-import { addWardrobe, createHueControl, onScreen, V3_LOCK, whenVisible } from './wardrobe.ts';
+import { atelierPostures, availableV3Equipment, getV3Catalog, type V3Glow, type V3Part, getV3Colors, getV3Gear, type V3SockHeight, readV3Equipment, V3_HAIR_COLORS, saveV3Equipment, type V3Bike, type V3Body, type V3Color, type V3Equipment, type V3Gear, mountedWheel, wheelsFor, type V3Wheel, resolvedBody, riderBmi, itemFits, V3_BIKE_COLORS, paintColor } from './visuals.ts';
+import { addWardrobe, allowedWardrobeGear, createHueControl, onScreen, V3_LOCK, whenVisible } from './wardrobe.ts';
 import { bikeLevel, playerLevel, wheelLevel } from './levels.ts';
 import { V3_ICON } from './icons.ts';
 import { COSMETICS, DEFAULT_BIKE, DEFAULT_TRAINER } from '@allezrobert/shared';
@@ -9,6 +9,7 @@ import { canManageV3, onV3AdminChange, openV3Admin, v3Shown } from './catalogAdm
 import { v3Select } from './dropdown.ts';
 import { bikeSwatch, css, type Rgb } from './swatch.ts';
 import { roadEffectHtml } from '../ui/roadEffect.ts';
+import { loadProgress } from '../ui/garage.ts';
 import { loadSettings } from '../ui/settings.ts';
 import { v3Resource } from '../engine/v3Access.ts';
 import { getLang, strings } from '../i18n/index.ts';
@@ -45,6 +46,7 @@ const S = strings(
     byBmi: 'Selon ton {v} (Mensurations)',
     diceCharacter: 'Personnage au hasard (corps, tête, cheveux, barbe)',
     mainColour: 'Couleur principale',
+    paintTint: 'Teinte',
     mainColourHint: 'Change les parties colorées de la peinture ; le noir, le gris et le blanc restent.',
     hueTitle: 'Fait tourner les couleurs de la peinture (coloris réglable) ; le noir, le gris et le blanc ne changent pas.',
     posture: 'Posture',
@@ -55,9 +57,8 @@ const S = strings(
     stock: 'D’origine',
     drag: 'traînée',
     equipped: '✓ Équipé',
-    lockState: 'Niveau {need} · dans {n} niv.',
-    wheelLocked: 'Pas encore débloquée : cliquer pour l’essayer',
-    bikeLocked: 'Pas encore débloqué : cliquer pour l’essayer',
+    lockState: 'Course en ligne · niveau {need}',
+    racePurchase: 'Achat requis en course',
     previewSuffix: ' · aperçu, niveau {n}',
     preview: 'Aperçu · niveau {n}',
     stockWith: 'Livrées avec ce vélo : {name}',
@@ -78,7 +79,6 @@ const S = strings(
     colourway: 'Coloris',
     colourwayN: 'Coloris {n}',
     onlyColour: 'Ce vélo est disponible dans un seul coloris, sans teinte réglable.',
-    variants: 'Variantes par type de vélo',
     typeRoute: 'Route',
     typeChrono: 'Chrono',
     typeGravel: 'Gravel',
@@ -116,6 +116,7 @@ const S = strings(
     byBmi: 'From your {v} (Measurements)',
     diceCharacter: 'Random character (body, head, hair, beard)',
     mainColour: 'Main colour',
+    paintTint: 'Tint',
     mainColourHint: 'Changes the coloured parts of the paint; black, grey and white stay.',
     hueTitle: 'Rotates the paint colours (adjustable colourway); black, grey and white do not change.',
     posture: 'Position',
@@ -126,9 +127,8 @@ const S = strings(
     stock: 'Stock',
     drag: 'drag',
     equipped: '✓ Equipped',
-    lockState: 'Level {need} · in {n} lv.',
-    wheelLocked: 'Not unlocked yet: click to try them',
-    bikeLocked: 'Not unlocked yet: click to try it',
+    lockState: 'Online races · level {need}',
+    racePurchase: 'Purchase required for races',
     previewSuffix: ' · preview, level {n}',
     preview: 'Preview · level {n}',
     stockWith: 'Supplied with this bike: {name}',
@@ -149,7 +149,6 @@ const S = strings(
     colourway: 'Colourway',
     colourwayN: 'Colourway {n}',
     onlyColour: 'This bike comes in one colourway, with no adjustable tint.',
-    variants: 'Variants by bike type',
     typeRoute: 'Road',
     typeChrono: 'Time trial',
     typeGravel: 'Gravel',
@@ -168,7 +167,7 @@ const locale = (): string => (getLang() === 'fr' ? 'fr-FR' : 'en-GB');
 
 export interface V3GarageActions {
   equipment(equipment: V3Equipment): void;
-  pose(name: string): void;
+  pose(name: string | undefined): void;
   playing(on: boolean): void;
   /** Pièce à faire pulser sur le coureur (récompense venue de la page Progression). */
   highlight?(target: V3Glow, delayed?: boolean): void;
@@ -190,7 +189,10 @@ const BIKE_TYPES: Array<[string, Parameters<typeof S>[0]]> = [
   ['concept', 'typeConcept'], ['tricycle', 'typeTricycle'], ['handbike', 'typeHandbike'], ['couché', 'typeRecumbent'],
 ];
 const typeLabel = (type: string) => { const key = BIKE_TYPES.find(([id]) => id === type)?.[1]; return key ? S(key) : type; };
-const bikeName = (bike: V3Bike) => (bike.name.toLowerCase().startsWith(bike.brand.toLowerCase()) ? bike.name : bike.brand + ' ' + bike.name).trim();
+const bikeName = (bike: V3Bike) => {
+  const model = bike.name.replace(/\b(20\d{2})\s+20\d{2}$/, '$1');
+  return (model.toLowerCase().startsWith(bike.brand.toLowerCase()) ? model : bike.brand + ' ' + model).trim();
+};
 
 function field(parent: HTMLElement, label: string, control: HTMLElement): HTMLLabelElement {
   const wrap = document.createElement('label');
@@ -318,11 +320,11 @@ export function createV3Garage(actions: V3GarageActions) {
   const profiles = createProfilesCard({
     current: () => equipment,
     load: value => {
-      apply(value);
+      apply(availableV3Equipment(value));
       refreshAll();
     },
   });
-  panel.append(profiles.element);
+  top.append(profiles.element);
   /**
    * Effet du vélo et des accessoires sur la sortie (poids, traînée) d'après leurs caractéristiques dans le catalogue :
    * affiché sous la fiche du vélo et enregistré pour la prochaine sortie en style V3.
@@ -386,8 +388,6 @@ export function createV3Garage(actions: V3GarageActions) {
     actions.bareHead?.(id === 'character' && characterType === 'HAIR');
     // Comme dans les garages Réel et Poly : pas d'effet sur la route pour le visage et le corps.
     road.hidden = !id || id === 'character';
-    // Aucune rubrique ouverte : seul l'en-tête (niveau, rubriques, dé) est visible, profils compris repliés.
-    profiles.element.hidden = !id;
     panel.parentElement?.scrollTo({ top: 0 });
     // Chaque menu s'ouvre sur l'équipement porté (famille ou marque dépliée, article visible).
     if (id === 'kit') openKit();
@@ -540,6 +540,7 @@ export function createV3Garage(actions: V3GarageActions) {
     for (const type of ['CYCLING_JERSEY', 'HEAD_GEAR', 'GLASSES', 'GLOVES', 'SOCKS', 'CYCLING_SHOES']) {
       // Casque : un vrai casque de vélo (ni casquette, bandeau ou écouteurs, ni déguisement comme le T-Rex de Garmin Unbound).
       const pool = items.filter(item => item.type === type && itemFits(item, sex) && !/^none$/i.test(item.variant)
+        && allowedWardrobeGear(item)
         && (type !== 'HEAD_GEAR' || (item.hairGeom === undefined && !HELMET_COSTUME.test(item.variant))));
       // Toujours une autre pièce que celle portée.
       const others = pool.filter(item => item.id !== equipment.kit?.[type]?.id);
@@ -576,8 +577,9 @@ export function createV3Garage(actions: V3GarageActions) {
   bikes.section.append(focus);
   // Teinte des coloris réglables : fait tourner les couleurs de la peinture (noir, gris et blanc restent).
   // Proposée avec les coloris, sous le vélo choisi dans la liste.
-  const hue = createHueControl(value => apply({ ...equipment, hue: value }), S('mainColour'), S('mainColourHint'));
-  hue.field.title = S('hueTitle');
+  const hue = createHueControl(value => apply({ ...equipment, hue: value }), S(REAL_V3 ? 'paintTint' : 'mainColour'),
+    REAL_V3 ? undefined : S('mainColourHint'));
+  if (!REAL_V3) hue.field.title = S('hueTitle');
   // Réglages du vélo équipé, regroupés dans une carte : une ligne par réglage (posture, roues, home trainer).
   const settingsCard = document.createElement('div');
   settingsCard.className = 'v3-settings';
@@ -590,20 +592,34 @@ export function createV3Garage(actions: V3GarageActions) {
   const ride = document.createElement('div');
   ride.className = 'v3-ride';
   const poses = select(ride, S('posture'));
-  for (const [id, label] of Object.entries(V3_POSES)) poses.add(new Option(label, id));
+  poses.dataset.v3Posture = '';
+  let poseType: string | undefined;
+  function showPostures(bike: string, reset = false): void {
+    const type = catalogBikes.find(row => row.id === bike)?.type
+      ?? ({ 'base-tt': 'chrono', 'base-gravel': 'gravel', 'base-mtb': 'vtt' } as Record<string, string>)[bike] ?? 'route';
+    if (poseType === type && !reset) return;
+    poseType = type;
+    const options = atelierPostures(type);
+    poses.closest('label')!.hidden = options.length === 0;
+    poses.replaceChildren(...options.map(({ clip, label }) => new Option(label, clip)));
+    actions.pose(options[0]?.clip);
+  }
   const play = document.createElement('button');
   play.type = 'button';
   play.className = 'gr-sub v3-play';
-  play.textContent = S('pedal');
   play.title = S('pedalTitle');
-  play.setAttribute('aria-pressed', 'false');
-  play.onclick = () => {
-    const on = play.getAttribute('aria-pressed') === 'false';
+  function setPlaying(on: boolean): void {
     play.setAttribute('aria-pressed', String(on));
     play.classList.toggle('on', on);
     play.textContent = S(on ? 'pause' : 'pedal');
     actions.playing(on);
-  };
+  }
+  play.onclick = () => setPlaying(play.getAttribute('aria-pressed') === 'false');
+  function resetRide(): void {
+    profiles.close();
+    showPostures(equipment.bike, true);
+    setPlaying(true);
+  }
   ride.append(play);
   settingsCard.append(ride);
   // Roues (les pneus sont inclus). Même présentation que la liste des
@@ -669,13 +685,14 @@ export function createV3Garage(actions: V3GarageActions) {
     const origin = bike?.wheels?.id ? catalogWheels.find(wheel => wheel.id === bike.wheels?.id) : undefined;
     wheelName.textContent = current ? wheelLabel(current) : S('stock');
     if (wheelList.hidden) return;
+    const owned = new Set(loadProgress().owned);
     // Poids et traînée de la paire par rapport aux roues d'origine du vélo.
     const versus = (wheel: V3Wheel) => {
       const own = bike?.wheels;
       const kind = S(wheel.kind === 'gravel' ? 'typeGravel' : 'typeRoute');
-      if (!own) return kind + ' · ' + wheel.weightG.toLocaleString(locale()) + ' g';
-      const grams = Math.round(wheel.weightG - own.weightG);
-      const drag = Math.round((wheel.cdaBias - own.cdaBias) / DEFAULT_BIKE.cda * 1000) / 10;
+      if (!own && !wheel.realTune) return kind + ' · ' + wheel.weightG.toLocaleString(locale()) + ' g';
+      const grams = Math.round(wheel.weightG - (wheel.realTune ? 0 : own?.weightG ?? 0));
+      const drag = Math.round((wheel.cdaBias - (wheel.realTune ? 0 : own?.cdaBias ?? 0)) / DEFAULT_BIKE.cda * 1000) / 10;
       return kind + ' · ' + (grams > 0 ? '+' : '') + grams.toLocaleString(locale()) + ' g · ' + S('drag') + ' ' + (drag > 0 ? '+' : '') + drag.toLocaleString(locale()) + ' %';
     };
     const row = (wheel: V3Wheel | undefined, name: string, detail: string) => {
@@ -695,19 +712,15 @@ export function createV3Garage(actions: V3GarageActions) {
       side.className = 'mm-bike-side';
       if (on) side.innerHTML = '<span class="mm-bike-state">' + S('equipped') + '</span>';
       if (wheel) button.dataset.v3Wheel = wheel.id;
-      const need = wheel && !on ? wheelLevel(wheel, catalogWheels) : 0;
-      if (need > level) {
+      const need = wheel && !wheel.realTune ? wheelLevel(wheel, catalogWheels) : 0;
+      if (need > level || (wheel?.realTune && !owned.has(wheel.id))) {
         button.classList.add('locked');
-        side.innerHTML = '<span class="mm-bike-state v3-locked">' + V3_LOCK + ' ' + fill(S('lockState'), { need, n: need - level }) + '</span>';
-        button.title = S('wheelLocked');
+        const note = wheel?.realTune ? S('racePurchase') : fill(S('lockState'), { need });
+        side.innerHTML = '<span class="mm-bike-state v3-locked">' + V3_LOCK + ' ' + note + '</span>';
+        button.title = note;
       }
       button.append(wheelIcon(wheel ?? origin), text, side);
       button.onclick = () => {
-        if (need > level && wheel) {
-          startTrial({ ...equipment, wheels: wheel.id });
-          wheelName.textContent = wheelLabel(wheel) + fill(S('previewSuffix'), { n: need });
-          return;
-        }
         apply({ ...equipment, wheels: wheel?.id });
         showWheels();
       };
@@ -779,7 +792,7 @@ export function createV3Garage(actions: V3GarageActions) {
   trainerField.append(trainerToggle, trainers);
   settingsCard.append(trainerField);
   showTrainer();
-  // Compteur du cintre : affiché ou masqué (le vélo de base et le CLM le portent, les autres non).
+  // Compteur du cintre : affiché ou masqué avec son support.
   const computerField = document.createElement('div');
   computerField.className = 'field';
   const computerSeg = document.createElement('div');
@@ -844,6 +857,7 @@ export function createV3Garage(actions: V3GarageActions) {
     focus.firstElementChild?.replaceWith(bikeIcon(bike, true));
     focusName.textContent = bike ? bikeName(bike) : equipment.bike;
     focusType.textContent = bike ? typeLabel(bike.type) : '';
+    showPostures(equipment.bike);
   }
   const openBrands = new Set<string>();
   function fillBikes() {
@@ -855,9 +869,9 @@ export function createV3Garage(actions: V3GarageActions) {
     for (const bike of earned) counts.set(bike.type, (counts.get(bike.type) ?? 0) + 1);
     const known = BIKE_TYPES.filter(([id]) => counts.has(id));
     const other = [...counts.keys()].filter(id => !BIKE_TYPES.some(([type]) => type === id)).map(id => [id, id] as [string, string]);
-    const options: Array<[string, string]> = [['all', fill(S('allTypes'), { n: earned.length })],
+    const options: Array<[string, string]> = [['all', getLang() === 'fr' ? 'Tous' : 'All'],
       ...[...known, ...other].map(([id, label]): [string, string] =>
-        [id, (BIKE_TYPES.some(([type]) => type === id) ? typeLabel(id) : label) + ' (' + (counts.get(id) ?? 0) + ')'])];
+        [id, BIKE_TYPES.some(([type]) => type === id) ? typeLabel(id) : label])];
     // Le type demandé peut avoir disparu (recherche, catalogue) : on retombe sur « Tous ».
     if (!options.some(([id]) => id === bikeType)) bikeType = 'all';
     // Les libellés portent les effectifs : on reconstruit quand ils changent (pas seulement leur nombre).
@@ -925,25 +939,15 @@ export function createV3Garage(actions: V3GarageActions) {
       const side = document.createElement('span');
       side.className = 'mm-bike-side';
       if (on) side.innerHTML = '<span class="mm-bike-state">' + S('equipped') + '</span>';
-      // Style Réel : aucun vélo sous cadenas, le catalogue ne contient que ce qu'on livre.
-      const need = on || REAL_V3 ? 0 : bikeLevel(bike, catalogBikes);
+      const need = bikeLevel(bike, catalogBikes);
       if (need > level) {
         row.classList.add('locked');
-        side.innerHTML = '<span class="mm-bike-state v3-locked">' + V3_LOCK + ' ' + fill(S('lockState'), { need, n: need - level }) + '</span>';
-        row.title = S('bikeLocked');
+        const note = fill(S('lockState'), { need });
+        side.innerHTML = '<span class="mm-bike-state v3-locked">' + V3_LOCK + ' ' + note + '</span>';
+        row.title = note;
       }
       row.append(bikeIcon(bike), text, side);
-      row.onclick = () => {
-        if (need > level) {
-          // Essai sur le coureur (non enregistré) ; la fiche du haut le montre le temps de l'essai.
-          startTrial({ ...equipment, bike: bike.id, color: 0, hue: undefined });
-          focus.firstElementChild?.replaceWith(bikeIcon(bike, true));
-          focusName.textContent = bikeName(bike);
-          focusType.textContent = fill(S('preview'), { n: need });
-          return;
-        }
-        choose(bike.id);
-      };
+      row.onclick = () => choose(bike.id);
       rows.push(row);
     }
     if (!rows.length) {
@@ -963,18 +967,17 @@ export function createV3Garage(actions: V3GarageActions) {
    */
   async function randomBike(usual = false): Promise<void> {
     const catalog = await getV3Catalog();
-    const level = playerLevel();
-    const list = catalog.bikes.filter(row => v3Shown('bike', row.id) && bikeLevel(row, catalog.bikes) <= level);
+    const list = catalog.bikes.filter(row => v3Shown('bike', row.id));
     const pool = usual ? list.filter(row => ['route', 'gravel', 'chrono', 'vtt'].includes(row.type)) : list;
     // Toujours un autre vélo que celui monté (peu de vélos au début : sinon le dé semblait sans effet).
     const others = pool.filter(row => row.id !== equipment.bike);
     const bike = pick(others.length ? others : pool);
     if (!bike) return;
     const { colors: options } = await getV3Colors(bike.id).catch(() => ({ colors: [] as V3Color[] }));
-    const offered = wheelsFor(bike.type, catalog.wheels ?? []).filter(wheel => v3Shown('wheel', wheel.id) && wheel.kind === (bike.type === 'gravel' ? 'gravel' : 'route')
-      && wheelLevel(wheel, catalog.wheels ?? []) <= level);
+    const offered = wheelsFor(bike.type, catalog.wheels ?? []).filter(wheel => v3Shown('wheel', wheel.id) && wheel.kind === (bike.type === 'gravel' ? 'gravel' : 'route'));
     const wheels = offered.length && Math.random() < 0.6 ? pick(offered)?.id : undefined;
-    apply({ ...equipment, bike: bike.id, color: options.length > 1 ? Math.floor(Math.random() * options.length) : 0, hue: undefined, wheels });
+    const color = options.length > 1 ? Math.floor(Math.random() * options.length) : 0;
+    apply({ ...equipment, bike: bike.id, color, hue: undefined, livery: options[color]?.livery, wheels });
     showFocus();
     fillBikes();
     showWheels();
@@ -992,10 +995,12 @@ export function createV3Garage(actions: V3GarageActions) {
   /** Coloris (s'il y en a plusieurs) et teinte (coloris réglable) du vélo équipé, en tête des réglages. */
   let inlineFor = '';
   function markInline() {
-    colorRow.querySelectorAll<HTMLButtonElement>('.v3-inline-colors button').forEach((button, i) => {
-      const on = i === equipment.color;
+    const name = colorRow.querySelector('.v3-paint-name');
+    colorRow.querySelectorAll<HTMLButtonElement>('button[role="radio"]').forEach((button, i) => {
+      const on = button.dataset.livery ? button.dataset.livery === (equipment.livery ?? 'stock') : i === equipment.color;
       button.classList.toggle('on', on);
       button.setAttribute('aria-checked', String(on));
+      if (name && on) name.textContent = button.getAttribute('aria-label');
     });
   }
   /**
@@ -1008,9 +1013,15 @@ export function createV3Garage(actions: V3GarageActions) {
   };
   async function showInlineColors(id: string) {
     inlineFor = id;
+    if (REAL_V3) colorRow.hidden = true;
     const options = (await getV3Colors(id).catch((error: unknown) => { report(error); return { colors: [] as V3Color[] }; })).colors;
     if (inlineFor !== id || equipment.bike !== id) return;
-    // Toujours affichée : un seul coloris (sans teinte réglable) est dit tel quel.
+    if (REAL_V3 && !options.length) {
+      colorRow.hidden = true;
+      colorRow.replaceChildren();
+      return;
+    }
+    // En Bêta, un coloris de catalogue sans teinte réglable reste indiqué par son nom.
     colorRow.hidden = false;
     if (options.length <= 1 && options[0]?.hue === undefined) {
       const only = document.createElement('div');
@@ -1025,6 +1036,12 @@ export function createV3Garage(actions: V3GarageActions) {
     const title = document.createElement('div');
     title.className = 'v3-color-title';
     title.textContent = S('colourway');
+    if (REAL_V3) {
+      title.classList.add('v3-paint-heading');
+      const current = document.createElement('span');
+      current.className = 'v3-paint-name';
+      title.append(current);
+    }
     // Pastille de couleur de chaque coloris (couleur dominante de sa peinture), noms du catalogue souvent peu parlants.
     const dot = (index: number) => {
       const swatch = document.createElement('i');
@@ -1036,28 +1053,53 @@ export function createV3Garage(actions: V3GarageActions) {
       return swatch;
     };
     const box = document.createElement('div');
-    box.className = 'v3-inline-colors';
+    box.className = REAL_V3 && !options[0]?.livery ? 'v3-paint-swatches' : 'v3-inline-colors';
     box.setAttribute('role', 'radiogroup');
     box.setAttribute('aria-label', S('colourway'));
+    function showHue() {
+      const index = equipment.color;
+      const option = options[index];
+      const base = REAL_V3 && option?.swatch ? paintColor(option.swatch) : undefined;
+      // La rotation de teinte n'agit pas sur le blanc, le noir ou le gris de la palette Réel.
+      const neutral = base && Math.max(...base) - Math.min(...base) < 14;
+      hue.set(neutral ? undefined : option, equipment.hue);
+      hue.paint(undefined);
+      if (!hue.field.hidden) void swatchOf(id, index).then(color => {
+        if (equipment.bike === id && equipment.color === index) hue.paint(color);
+      });
+    }
     if (options.length > 1) options.forEach((option, i) => {
       const button = document.createElement('button');
       button.type = 'button';
-      button.className = 'gr-sub';
       button.setAttribute('role', 'radio');
-      button.append(dot(i), option.name || fill(S('colourwayN'), { n: i + 1 }));
+      const label = option.name || fill(S('colourwayN'), { n: i + 1 });
+      button.setAttribute('aria-label', label);
+      if (REAL_V3 && option.swatch) {
+        button.className = 'gr-sw';
+        button.style.backgroundColor = option.swatch;
+        button.title = label;
+        button.setAttribute('aria-label', label);
+      } else if (option.livery) {
+        button.className = 'gr-sub';
+        button.dataset.livery = option.livery;
+        button.textContent = label;
+      } else {
+        button.className = 'gr-sub';
+        button.append(dot(i), label);
+      }
       button.onclick = () => {
-        apply({ ...equipment, color: i, hue: undefined });
-        hue.set(option);
-        void swatchOf(id, i).then(color => hue.paint(color));
+        apply({ ...equipment, color: i, hue: undefined, livery: option.livery });
+        showHue();
         markInline();
       };
       box.append(button);
     });
-    hue.set(options[equipment.color], equipment.hue);
-    hue.paint(undefined);
-    if (options[equipment.color]?.hue !== undefined) void swatchOf(id, equipment.color).then(color => { if (equipment.bike === id) hue.paint(color); });
-    box.append(hue.field);
-    colorRow.replaceChildren(title, box);
+    showHue();
+    if (REAL_V3) colorRow.replaceChildren(title, box, hue.field);
+    else {
+      box.append(hue.field);
+      colorRow.replaceChildren(title, box);
+    }
     markInline();
   }
   /**
@@ -1088,7 +1130,7 @@ export function createV3Garage(actions: V3GarageActions) {
   }
   function choose(bike: string) {
     if (bike === equipment.bike) return;
-    apply({ ...equipment, bike, color: 0, hue: undefined });
+    apply({ ...equipment, bike, color: 0, hue: undefined, livery: undefined });
     showFocus();
     fillBikes();
     showWheels();
@@ -1097,14 +1139,7 @@ export function createV3Garage(actions: V3GarageActions) {
     flash(list.querySelector<HTMLElement>(`[data-v3-bike="${CSS.escape(bike)}"]`));
     actions.highlight?.({ kind: 'bike', id: bike });
   }
-  poses.onchange = () => {
-    actions.pose(poses.value);
-    const timeTrial = catalogBikes.find(bike => bike.id === equipment.bike)?.type === 'chrono';
-    if (/_TT$/i.test(poses.value) && !timeTrial) {
-      const speedmax = catalogBikes.find(bike => bike.id === 'canyonspeedmaxcfr2026') ?? catalogBikes.find(bike => bike.type === 'chrono');
-      if (speedmax) choose(speedmax.id);
-    }
-  };
+  poses.onchange = () => actions.pose(poses.value);
   searchBike.oninput = fillBikes;
   void getV3Catalog().then(catalog => {
     catalogBikes = catalog.bikes;
@@ -1115,13 +1150,6 @@ export function createV3Garage(actions: V3GarageActions) {
     showFocus();
     openBrandOf(equipment.bike);
     fillBikes();
-  }).catch(report);
-  void getV3Clips().then(clips => {
-    const alternatives = [...new Set(clips.map(clip => clip.name))].filter(name => !(name in V3_POSES));
-    const group = document.createElement('optgroup');
-    group.label = S('variants');
-    for (const name of alternatives) group.append(new Option(name, name));
-    poses.add(group);
   }).catch(report);
   // Gestion des objets changée : listes du garage refaites.
   onV3AdminChange(() => refreshAll());
@@ -1153,6 +1181,7 @@ export function createV3Garage(actions: V3GarageActions) {
   function startTrial(trial: V3Equipment) {
     trying = true;
     actions.equipment(trial);
+    showPostures(trial.bike);
   }
   /**
    * Ligne ou pastille de la pièce mise en vue : elle clignote en jaune dans la liste (comme la Bêta), et la
@@ -1178,7 +1207,7 @@ export function createV3Garage(actions: V3GarageActions) {
     const key = id.slice(cut + 1);
     if (kind === 'gear') {
       const item = (await getV3Gear()).find(row => String(row.id) === key);
-      if (!item) return;
+      if (!item || !allowedWardrobeGear(item)) return;
       show('kit');
       flash(await kitWardrobe.reveal(item));
       if (equipment.kit?.[item.type]?.id !== item.id) startTrial({ ...equipment, kit: { ...equipment.kit, [item.type]: { id: item.id, color: 0 } } });
@@ -1197,7 +1226,7 @@ export function createV3Garage(actions: V3GarageActions) {
       openBrands.add(bike.brand);
       fillBikes();
       const row = list.querySelector<HTMLElement>(`[data-v3-bike="${CSS.escape(bike.id)}"]`);
-      if (equipment.bike !== bike.id) startTrial({ ...equipment, bike: bike.id, color: 0, hue: undefined });
+      if (equipment.bike !== bike.id) startTrial({ ...equipment, bike: bike.id, color: 0, hue: undefined, livery: undefined });
       actions.highlight?.({ kind: 'bike', id: bike.id }, true);
       // Vélo pas encore gagné (absent de la liste) : la fiche du haut le montre le temps de l'essai.
       if (!row) {
@@ -1267,5 +1296,6 @@ export function createV3Garage(actions: V3GarageActions) {
   }
   // Le garage s'ouvre replié : en-tête seul, rubriques au choix.
   show(null);
-  return { top, panel, road, report, reveal, focusPart };
+  resetRide();
+  return { top, panel, road, report, reveal, focusPart, resetRide };
 }

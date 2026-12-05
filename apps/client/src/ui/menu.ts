@@ -9,7 +9,7 @@ import { crossedArmsSrc } from './waitBike.ts';
 import type { AvatarLook, CosmeticItem, RouteData, RouteSegment, WorldCatalogue } from '@allezrobert/shared';
 import type { WorldRoutes } from '../world/routeStore.ts';
 import { ROAD_FEEL, ROAD_FEEL_TEXT, clampRoadFeel, roadFeelLevel } from '@allezrobert/shared';
-import { GRAPHIC_STYLE, V3_AVAILABLE, V3_RIDERS, setGraphicStyle, type GraphicStyle } from '../engine/style.ts';
+import { GRAPHIC_STYLE, REAL_V3, V3_AVAILABLE, V3_RIDERS, setGraphicStyle, type GraphicStyle } from '../engine/style.ts';
 import { readKomRecord } from '../game/challenge.ts';
 import { zoneClimbs, type KomIndex } from './komCatalog.ts';
 import { COUNTRIES, BIKE_BRANDS, BIKE_GROUPS, BIKE_TEAMS, COSMETICS, DEFAULT_BIKE, bikeById, routesForBike, mirrorStartM, rankRouteId, lookSex, tuneItem, withSex, bottleCapacity, bikeSetupFor, jerseyLookOf, helmetLookOf, glassesLookOf, levelProgress, xpForLevel, SHOE_MARKS, equippedTuneIds, trainerOf, type BikeCollection, type BikeType, type CapLook, type CosmeticSlot } from '@allezrobert/shared';
@@ -116,7 +116,7 @@ const S = strings(
     pairYourTrainerAnd: 'Associe ton home trainer et tes capteurs. Une seule appli à la fois par capteur Bluetooth.',
     myProfile: 'Mon profil',
     level: 'Niveau',
-    creditsOpenTheGarage: 'Crédits : ouvrir l’atelier du garage pour les dépenser',
+    creditsOpenTheGarage: 'Crédits : ouvrir l’atelier pour les dépenser',
     signOut: 'Déconnexion',
     signIn: 'Se connecter',
     quitAllezRobert: 'Quitter Allez Robert !',
@@ -156,7 +156,7 @@ const S = strings(
     chooseYourWorkout: 'Choisis ta séance',
     close: 'Fermer',
     orImportAWorkout: 'Importer une séance',
-    workoutPickSub: 'Regarde le profil, règle l’intensité, puis choisis.',
+    workoutPickSub: 'Touche une séance pour la voir en détail, puis choisis.',
     t8MinFrom50: '8 min de 50 à 80 W',
     t1530Min: '15 à 30 min',
     t5MinAt100: '5 min à 100 W',
@@ -480,7 +480,7 @@ const S = strings(
     pairYourTrainerAnd: 'Pair your trainer and sensors. One app at a time per Bluetooth sensor.',
     myProfile: 'My profile',
     level: 'Level',
-    creditsOpenTheGarage: 'Credits: open the garage workshop to spend them',
+    creditsOpenTheGarage: 'Credits: open the workshop to spend them',
     signOut: 'Sign out',
     signIn: 'Sign in',
     quitAllezRobert: 'Quit Allez Robert!',
@@ -520,7 +520,7 @@ const S = strings(
     chooseYourWorkout: 'Choose your workout',
     close: 'Close',
     orImportAWorkout: 'Import a workout',
-    workoutPickSub: 'Look at the profile, set the intensity, then choose.',
+    workoutPickSub: 'Tap a workout to see its detail, then choose.',
     t8MinFrom50: '8 min from 50 to 80 W',
     t1530Min: '15–30 min',
     t5MinAt100: '5 min at 100 W',
@@ -1024,7 +1024,7 @@ const MX = strings(
     confirmRemove: 'Supprimer la zone « {name} » de cet appareil ? Tu pourras la télécharger de nouveau.',
     levelsToGo: 'dans {n} niv.',
     previewUnlocks: 'Aperçu · se débloque au niveau {n}',
-    garageTitle: 'Garage',
+    garageTitle: 'Atelier',
     garageSub: 'Ta tenue, ton vélo et ton home trainer.',
     menu: 'Menu',
     spSteps: 'Déclarer le jeu chez Spotify',
@@ -1054,7 +1054,7 @@ const MX = strings(
     confirmRemove: 'Remove “{name}” from this device? You can download it again.',
     levelsToGo: '{n} to go',
     previewUnlocks: 'Preview · unlocks at level {n}',
-    garageTitle: 'Garage',
+    garageTitle: 'Workshop',
     garageSub: 'Your kit, your bike and your smart trainer.',
     menu: 'Menu',
     spSteps: 'Declare the game on Spotify',
@@ -1221,6 +1221,20 @@ const isFaceSlot = (sl: GarageSlot): sl is 'face' | 'skin' | 'hair' | 'beard' =>
 const ZONE_LIMITS = [0.55, 0.75, 0.9, 1.05, 1.2, 1.5];
 const ZONE_COLORS = ['#c3cbd5', '#3b82f6', '#22c55e', '#eab308', '#f97316', '#ef4444', '#a855f7'];
 const zoneColorOf = (ftp: number) => ZONE_COLORS[ZONE_LIMITS.findIndex((z) => ftp < z) === -1 ? 6 : ZONE_LIMITS.findIndex((z) => ftp < z)] as string;
+const zoneIdx = (ftp: number) => {
+  const i = ZONE_LIMITS.findIndex((z) => ftp < z);
+  return i === -1 ? 6 : i;
+};
+/** Nom court des zones Z1 à Z7 (pastilles des cartes de séance). */
+const ZONE_NAMES: ReadonlyArray<{ fr: string; en: string }> = [
+  { fr: 'Récup', en: 'Recovery' },
+  { fr: 'Endurance', en: 'Endurance' },
+  { fr: 'Tempo', en: 'Tempo' },
+  { fr: 'Seuil', en: 'Threshold' },
+  { fr: 'VO2max', en: 'VO2max' },
+  { fr: 'Anaérobie', en: 'Anaerobic' },
+  { fr: 'Sprint', en: 'Sprint' },
+];
 
 /** Couleur d'un type de séance : la zone où se joue l'essentiel (mêmes teintes que le graphe). */
 const TYPE_COLORS: Record<WorkoutType, string> = {
@@ -1240,72 +1254,64 @@ const fmtWkDur = (s: number) => {
 };
 
 /**
- * Carte d'une séance : nom et durée, type (couleur de sa zone), TSS et IF estimés (puissance normalisée
- * calculée sur les paliers), description, puis profil des paliers (hauteur = % de FTP, couleur = zone,
- * ligne FTP repérée). L'échelle est la même pour toutes les cartes (0 à 160 % de FTP) : on compare d'un coup d'œil.
+ * Carte d'une séance, style enrichi : durée en gros et pastilles de zones en tête, profil en barres
+ * arrondies posées sur une silhouette (hauteur = % de FTP, couleur = zone, ligne FTP repérée), puis un
+ * bandeau nom / TSS / IF. Même échelle (0 à 160 % de FTP) pour toutes les cartes : on compare d'un coup d'œil.
  */
 function workoutCard(w: (typeof WORKOUT_LIBRARY)[number], on: boolean, opens?: string, fav?: boolean): string {
   const lang = getLang();
   const steps = w.build().steps;
   const total = steps.reduce((a, st) => a + st.durationS, 0) || 1;
-  const H = 56;
-  const W = 300;
   const PMAX = 1.6;
-  const y = (p: number) => (H - (Math.min(p, PMAX) / PMAX) * (H - 2)).toFixed(1);
-  // Effort « à fond » (sprint) : dessiné et compté à 150 % de FTP, faute de cible.
+  // Effort « à fond » (sprint) : compté et dessiné à 150 % de FTP, faute de cible.
   const powerOf = (st: WorkoutStep, p: number) => (st.mode === 'max' ? 1.5 : p);
+  const CH = 300; // un palier long est découpé en barres de ~5 min
+  const bars: string[] = [];
+  const sil: Array<[number, number]> = [];
   let t = 0;
   let p4 = 0;
-  // Paliers voisins de la même zone : une seule forme (pas de couture ton sur ton) ; 1 px d'écart
-  // entre deux zones différentes, pour que chaque bloc se lise.
-  const runs: Array<{ color: string; pts: Array<[number, number]> }> = [];
   for (const st of steps) {
-    const x0 = (t / total) * W;
-    const x1 = ((t + st.durationS) / total) * W;
-    t += st.durationS;
     const a = powerOf(st, st.powerStart);
     const b = powerOf(st, st.powerEnd);
-    const mid = (a + b) / 2;
-    p4 += mid ** 4 * st.durationS;
-    const color = zoneColorOf(mid);
-    const last = runs.at(-1);
-    if (last && last.color === color) last.pts.push([x0, a], [x1, b]);
-    else runs.push({ color, pts: [[x0, a], [x1, b]] });
-  }
-  const GAP = 1;
-  // Effort très court (sprint de 15 s sur 45 min) : 3 unités de large au moins, dessiné par-dessus ses voisins.
-  const MIN_W = 3;
-  const wide: string[] = [];
-  const narrow: string[] = [];
-  runs.forEach((r, i) => {
-    const pts = r.pts.map(([x, p]) => [x, p] as [number, number]);
-    if (i > 0) pts[0]![0] += GAP;
-    if (i < runs.length - 1) pts[pts.length - 1]![0] -= GAP;
-    const x0 = pts[0]![0];
-    const x1 = pts[pts.length - 1]![0];
-    const thin = x1 - x0 < MIN_W;
-    if (thin) {
-      const c = (x0 + x1) / 2;
-      pts[0]![0] = c - MIN_W / 2;
-      pts[pts.length - 1]![0] = c + MIN_W / 2;
+    p4 += ((a + b) / 2) ** 4 * st.durationS;
+    const rest = st.kind === 'intervalOff';
+    const n = Math.max(1, Math.min(24, Math.round(st.durationS / CH)));
+    for (let i = 0; i < n; i++) {
+      const p = a + (b - a) * ((i + 0.5) / n);
+      const h = (Math.min(p, PMAX) / PMAX) * 100;
+      bars.push(`<i class="mm-wk-bar${rest ? ' rest' : ''}" style="flex:${(st.durationS / n).toFixed(0)};height:${h.toFixed(1)}%${rest ? '' : `;--c:${zoneColorOf(p)}`}"></i>`);
     }
-    const top = pts.map(([x, p]) => `${x.toFixed(1)},${y(p)}`).join(' ');
-    (thin ? narrow : wide).push(`<polygon points="${pts[0]![0].toFixed(1)},${H} ${top} ${pts[pts.length - 1]![0].toFixed(1)},${H}" fill="${r.color}"/>`);
-  });
-  const shapes = wide.join('') + narrow.join('');
+    sil.push([t / total, a], [(t + st.durationS) / total, b]);
+    t += st.durationS;
+  }
+  const sy = (p: number) => (100 - (Math.min(p, PMAX) / PMAX) * 100).toFixed(1);
+  const silPts = `0,100 ${sil.map(([x, p]) => `${(x * 100).toFixed(1)},${sy(p)}`).join(' ')} 100,100`;
   const ifv = (p4 / total) ** 0.25;
   const tss = Math.round((total / 3600) * ifv * ifv * 100);
   const dur = fmtWkDur(total);
-  const ftpPct = (((1 / PMAX) * (H - 2)) / H) * 100;
+  const ftpPct = ((1 / PMAX) * 100).toFixed(1);
+  // Pastilles : le type, puis les zones de travail distinctes qui s'en distinguent (sauf sweet spot).
+  const typeLabel = WORKOUT_TYPE_LABELS[w.type][lang];
+  const pills = [`<span class="mm-wk-type">${typeLabel}</span>`];
+  if (w.type !== 'sweetspot') {
+    const seen = new Set<number>();
+    for (const st of steps) {
+      if (st.kind !== 'intervalOn' && st.kind !== 'steady') continue;
+      const zi = zoneIdx((powerOf(st, st.powerStart) + powerOf(st, st.powerEnd)) / 2);
+      if (zi < 2 || seen.has(zi) || ZONE_NAMES[zi]![lang] === typeLabel) continue;
+      seen.add(zi);
+      pills.push(`<span class="mm-wk-zone" style="--c:${ZONE_COLORS[zi]}">${ZONE_NAMES[zi]![lang]}</span>`);
+      if (pills.length >= 3) break;
+    }
+  }
   const favHtml =
     fav === undefined
       ? ''
       : `<span class="mm-wk-fav${fav ? ' on' : ''}" data-fav="${w.id}" role="button" tabindex="0" aria-pressed="${fav}" title="${MX(fav ? 'favRemove' : 'favAdd')}">${fav ? '★' : '☆'}</span>`;
   return `<button class="mm-wk${on ? ' on' : ''}" ${opens ? `data-picker="${opens}"` : `data-preset="${w.id}"`} style="--wk:${TYPE_COLORS[w.type]}">
-    <span class="mm-wk-head"><b>${esc(w.name[lang])}</b><em>${dur}</em>${favHtml}</span>
-    <span class="mm-wk-meta"><span class="mm-wk-type">${WORKOUT_TYPE_LABELS[w.type][lang]}</span><span class="mm-wk-stat"><small>TSS</small>${tss}</span><span class="mm-wk-stat"><small>IF</small>${dec(ifv, 2)}</span>${on && !opens ? `<span class="mm-wk-chosen">✓ ${S('selected')}</span>` : ''}</span>
-    <span class="mm-wk-desc">${esc(w.description[lang])}</span>
-    <span class="mm-wk-graph" aria-hidden="true"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${shapes}</svg><i class="mm-wk-ftp" style="bottom:${ftpPct.toFixed(1)}%"><span>FTP</span></i></span>
+    <span class="mm-wk-top"><span class="mm-wk-dur"><svg class="mm-wk-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>${dur}</span><span class="mm-wk-pills">${pills.join('')}</span>${favHtml}</span>
+    <span class="mm-wk-graph" aria-hidden="true"><svg class="mm-wk-sil" viewBox="0 0 100 100" preserveAspectRatio="none"><polygon points="${silPts}"/></svg><span class="mm-wk-bars">${bars.join('')}</span><i class="mm-wk-ftp" style="bottom:${ftpPct}%"><span>FTP</span></i></span>
+    <span class="mm-wk-foot"><b>${esc(w.name[lang])}</b><span class="mm-wk-stat"><small>TSS</small>${tss}</span><span class="mm-wk-stat"><small>IF</small>${dec(ifv, 2)}</span>${on && !opens ? `<span class="mm-wk-chosen">✓ ${S('selected')}</span>` : ''}</span>
   </button>`;
 }
 
@@ -1644,6 +1650,9 @@ export class MainMenu {
   private wkScrollKey: string | null = null;
   /** Séance regardée dans la fiche du studio (pas encore choisie). */
   private wkSel: string | null = null;
+  /** Plan regardé dans le bandeau des séances (null : le plan conseillé) et programme déplié. */
+  private planPick: string | null = null;
+  private planOpen = false;
   /** Recherche, filtre de durée et ordre de la liste du studio (le temps de la session). */
   private wkQuery = '';
   private wkDur: WorkoutDurFilter = '';
@@ -1713,6 +1722,7 @@ export class MainMenu {
   private yaw = 0;
   /** Distance de la caméra du garage (molette) : 1 = cadrage normal. */
   private zoom = 1;
+  private cameraOffset: AtelierState['cameraOffset'];
   private readonly onKey = (e: KeyboardEvent) => {
     if (this.picker && e.key === 'Escape') {
       e.preventDefault();
@@ -1787,7 +1797,7 @@ export class MainMenu {
     return this.tab === 'garage' && isFaceSlot(this.garageSlot) && this.bareHead;
   }
   /** Cadrage 3D demandé par le menu : photo du groupe ou vue du garage (rotation en radians). */
-  onScene?: (view: 'poster' | GarageView, yaw: number, bikeOnly?: boolean, zoom?: number) => void;
+  onScene?: (view: 'poster' | GarageView, yaw: number, bikeOnly?: boolean, zoom?: number, offset?: AtelierState['cameraOffset']) => void;
   /** Style V3 : emplacements du panneau du garage (corps, tête du panneau) à remplir par l'atelier. */
   onV3Garage?: (body: HTMLElement | null, top: HTMLElement | null) => void;
   /** Style Beta : récompense de la page Progression (`gear:…`, `bike:…`, `wheel:…`) à montrer au garage. */
@@ -2036,7 +2046,7 @@ export class MainMenu {
         this.leaveProgress();
         if (this.garageSlot !== 'atelier') this.garageSlot = 'atelier';
         this.atelier.openItem(id);
-        this.go('garage');
+        this.go('garage', 'atelier');
         this.atelier.blink(id);
         // Même clignotement jaune que pour un équipement : la pastille de la pièce dans la liste de l'atelier.
         const chip = this.root.querySelector<HTMLElement>(`[data-tune="${CSS.escape(id)}"]`);
@@ -2138,7 +2148,13 @@ export class MainMenu {
     this.fromProgress = true;
   }
 
-  private go(tab: Tab): void {
+  private go(tab: Tab, slot?: GarageSlot): void {
+    if (REAL_V3 && tab === 'garage' && this.tab !== 'garage') {
+      this.view = '3q';
+      this.yaw = 0;
+      this.zoom = 1;
+      this.cameraOffset = undefined;
+    }
     if (tab !== 'garage') clearInterval(this.blinkTimer);
     if (tab !== 'garage') this.fromProgress = false;
     this.picker = null;
@@ -2148,12 +2164,12 @@ export class MainMenu {
       this.onPreviewLook?.(null);
     }
     this.tab = tab;
-    if (V3_RIDERS && tab === 'garage') this.garageSlot = 'jersey';
+    if (tab === 'garage' && (slot || V3_RIDERS)) this.garageSlot = slot ?? 'jersey';
     this.render();
     // Garage resté sur l'atelier : sa pièce 3D ; sinon la photo ou le coureur du garage.
     if (tab === 'garage' && this.garageSlot === 'atelier') return this.atelier.emit();
     if (this.garageSlot === 'atelier') this.atelier.leave();
-    this.onScene?.(tab === 'garage' ? this.view : 'poster', tab === 'garage' ? this.yaw : 0, tab === 'garage' && this.garageSlot === 'bike', this.zoom);
+    this.onScene?.(tab === 'garage' ? this.view : 'poster', tab === 'garage' ? this.yaw : 0, tab === 'garage' && this.garageSlot === 'bike', this.zoom, this.cameraOffset);
   }
 
   /** Croix de fermeture d'un panneau (retour à l'onglet Rouler, comme Échap). */
@@ -2493,7 +2509,7 @@ export class MainMenu {
   private render(): void {
     const tabs: Array<[Tab, string]> = [
       ['ride', t('ride')],
-      ['garage', 'Garage'],
+      ['garage', MX('garageTitle')],
       ['progress', S('progress')],
       ['profile', t('profile')],
       ['friends', S('friends')],
@@ -2546,7 +2562,7 @@ export class MainMenu {
     this.panelKey = key;
     // Fenêtre des séances : même défilement après une étoile ; à l'ouverture, la séance choisie en vue.
     const wkKey = this.picker === 'workouts' ? `${this.wkFilter}|${this.wkDur}|${this.wkSort}|${this.wkQuery}` : null;
-    const wkScroll = wkKey !== null && wkKey === this.wkScrollKey ? (this.root.querySelector('.mm-wks-grid')?.scrollTop ?? 0) : null;
+    const wkScroll = wkKey !== null && wkKey === this.wkScrollKey ? (this.root.querySelector('.ws-grid')?.scrollTop ?? 0) : null;
     this.wkScrollKey = wkKey;
     // Arrivée dans le garage : le panneau glisse en place une seule fois (pas à chaque nouveau rendu).
     const enter = this.tab === 'garage' && !this.garageEntered;
@@ -2583,8 +2599,8 @@ export class MainMenu {
     if (this.tab === 'devices') this.renderDevices();
     const side = this.root.querySelector('.gr-body') ?? this.root.querySelector('.mm-side');
     if (side) side.scrollTop = scroll;
-    const wks = this.root.querySelector<HTMLElement>('.mm-wks-grid');
-    const wkOn = wks?.querySelector<HTMLElement>('.mm-wk.on');
+    const wks = this.root.querySelector<HTMLElement>('.ws-grid');
+    const wkOn = wks?.querySelector<HTMLElement>('.ws-card.is-on');
     if (wks) wks.scrollTop = wkScroll ?? (wkOn ? wkOn.offsetTop - (wks.clientHeight - wkOn.offsetHeight) / 2 : 0);
     // Recherche du studio : la frappe redessine l'écran, le champ garde le focus et la place du curseur.
     if (this.wkQueryCaret !== null) {
@@ -2686,12 +2702,18 @@ export class MainMenu {
       ${this.weatherHtml()}
       ${
         s.mode === 'race'
-          ? `<div class="mm-card"><div class="mm-opt mm-opt-first mm-opt-col"><div class="mm-opt-l"><b>${S('raceFormat')}</b><small>${S(s.raceFormat === 'tour' ? 'raceFormatTour' : 'raceFormatHint')}</small></div>${this.seg('m-raceformat', s.raceFormat ?? 'road', [['road', S('formatRoad')], ['tt', S('formatTt')], ['tour', S('formatTour')]])}</div></div>`
+          ? `<div class="mm-card"><div class="mm-opt mm-opt-first mm-opt-col"><div class="mm-opt-l"><b>${S('raceFormat')}</b><small>${S(s.raceFormat === 'tour' ? 'raceFormatTour' : 'raceFormatHint')}</small></div>${this.seg('m-raceformat', s.raceFormat ?? 'road', [['road', S('formatRoad')], ['tt', S('formatTt')], ['tour', S('formatTour')]])}</div>${!s.raceFormat || s.raceFormat === 'road' ? `<div class="mm-opt mm-opt-col"><div class="mm-opt-l"><b>${fr() ? 'Adversaires' : 'Opponents'}</b><small>${fr() ? 'XP dans les deux modes. Matériel débloqué requis entre joueurs.' : 'Earn XP in either mode. Unlocked gear required against players.'}</small></div>${this.seg('m-race-opponents', s.raceSolo ? 'ai' : 'online', [['online', fr() ? 'Joueurs en ligne' : 'Online players'], ['ai', fr() ? 'IA uniquement' : 'AI only']])}</div>` : ''}</div>`
           : ''
       }
       ${
         this.tourMode()
           ? this.tourHtml()
+          : s.mode === 'race' && (s.raceSolo || s.raceFormat === 'tt')
+          ? `<div class="mm-card mm-groupopts">
+              ${r?.loop && s.raceFormat !== 'tt' ? `<div class="mm-opt"><div class="mm-opt-l"><b>${S('laps')}</b></div>${this.stepper('m-laps', 1, 20, s.raceLaps)}</div>` : ''}
+              <div class="mm-opt"><div class="mm-opt-l"><b>${S('aiRiders')}</b><small>${S('eachHasItsOwn')}</small></div>${this.stepper('m-ai', 0, 40, s.aiRiders)}</div>
+              <div class="mm-opt mm-opt-col"><div class="mm-opt-l"><b>${S('aiLevel')}</b><small>${S('theirPowerAsA')}</small></div>${this.aiLevelSeg()}</div>
+            </div>`
           : s.mode === 'group' || s.mode === 'race'
           ? `<div class="mm-card">
               <h3 class="mm-card-t">${S('joinARide')}</h3>
@@ -2769,7 +2791,7 @@ export class MainMenu {
     const L = fr();
     return `<div class="mm-modal mm-picker-modal" data-picker-close>
       <div class="mm-dialog mm-picker wk-dialog ws" role="dialog" aria-modal="true">
-        <header><div class="pk-head"><h2 class="ab-title">${S('chooseYourWorkout')}</h2><p class="ab-sub">${S('workoutPickSub')}</p></div><label class="ab-btn ws-import" title=".zwo / .erg / .mrc">${S('orImportAWorkout')}<input id="m-workout" type="file" accept=".zwo,.erg,.mrc" hidden /><span id="m-wname">${this.workoutFile ? esc(this.workoutFile.name) : ''}</span></label><button class="mm-x" data-picker-close aria-label="${S('close')}">×</button></header>
+        <header><div class="pk-head"><h2 class="ab-title">${S('chooseYourWorkout')}</h2></div><label class="ab-btn ws-import" title="${S('orImportAWorkout')} (.zwo / .erg / .mrc)" aria-label="${S('orImportAWorkout')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 14v4.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V14"/></svg><input id="m-workout" type="file" accept=".zwo,.erg,.mrc" hidden /><span id="m-wname">${this.workoutFile ? esc(this.workoutFile.name) : ''}</span></label><button class="mm-x" data-picker-close aria-label="${S('close')}">×</button></header>
         ${planStripHtml({
           fr: L,
           plan: activePlan(),
@@ -2777,6 +2799,9 @@ export class MainMenu {
           typeColors: TYPE_COLORS,
           typeLabels: WORKOUT_TYPE_LABELS,
           current: this.workoutFile ? undefined : this.s.workoutPreset,
+          pick: this.planPick,
+          open: this.planOpen,
+          selected: this.wkSel ?? undefined,
         })}
         ${workoutStudioHtml({
           fr: L,
@@ -2793,7 +2818,8 @@ export class MainMenu {
           zoneColor: zoneColorOf,
           query: this.wkQuery,
           dur: this.wkDur,
-          sort: this.wkSort,
+          // Plus de choix d'ordre dans la fenêtre : toujours rangé par famille.
+          sort: 'type',
           intensity: clampWorkoutIntensity(this.s.workoutIntensity),
         })}
       </div></div>`;
@@ -3556,9 +3582,10 @@ export class MainMenu {
   // ————————————————————————————————————————————— Garage
 
   private garageHtml(): string {
-    if (!V3_RIDERS && this.garageSlot === 'atelier') {
+    if (this.garageSlot === 'atelier') {
       const xp = loadProgress().xp;
-      return this.atelier.html(this.garageHeader(levelProgress(xp), xp), this.garageNav());
+      const nav = V3_RIDERS ? `<div class="gr-subs"><button class="gr-sub" data-slot="jersey">‹ ${fr() ? 'Équipement' : 'Equipment'}</button>${this.fromProgress ? `<button class="gr-sub" data-grback>${S('backToProgress')}</button>` : ''}</div>` : this.garageNav();
+      return this.atelier.html(this.garageHeader(levelProgress(xp), xp), nav);
     }
     const lang = getLang();
     const p = loadProgress();
@@ -3574,12 +3601,12 @@ export class MainMenu {
     ];
     const camera = `<div class="mm-dragzone" id="m-dragzone"></div>
       <div class="mm-views">${views.map(([v, label]) => `<button class="mm-view ${v === this.view ? 'on' : ''}" data-view="${v}">${label}</button>`).join('')}
-        <span class="mm-drag">${ICON.rotate} ${S('dragToRotate')}</span></div>`;
+        <span class="mm-drag">${ICON.rotate} ${getLang() === 'fr' ? 'Glisser pour tourner · Clic droit pour déplacer · Molette pour zoomer' : 'Drag to orbit · Right-drag to pan · Scroll to zoom'}</span></div>`;
     const reopen = `<button class="gr-reopen ab-btn" data-gr="open" ${this.grFolded ? '' : 'hidden'}>‹ ${MX('menu')}</button>`;
     // Venu d'une fiche de la page Progression : retour direct à la frise, au même endroit.
     const back = this.fromProgress ? `<button class="gr-back ab-btn" data-grback>‹ ${S('backToProgress')}</button>` : '';
     if (V3_RIDERS) return `${camera}${back}${reopen}
-      <section class="mm-panel mm-side gr-panel${this.grFolded ? ' gr-folded' : ''}">
+      <section class="mm-panel mm-side gr-panel gr-panel-v3${this.grFolded ? ' gr-folded' : ''}">
         <div class="gr-top">${this.garageHeader(lp, p.xp)}<div data-v3-top></div></div>
         <div class="gr-body" data-v3-garage></div>
         <div class="gr-foot">
@@ -4741,6 +4768,18 @@ export class MainMenu {
     this.root.querySelector<HTMLElement>('[data-plan-start]')?.addEventListener('click', () => {
       const pick = this.root.querySelector<HTMLSelectElement>('#plan-pick');
       if (pick?.value) beginPlan(pick.value);
+      this.planPick = null;
+      this.planOpen = false;
+      this.render();
+    });
+    // Choisir un plan dans la liste le montre et déplie son programme ; le bouton plie ou déplie.
+    this.root.querySelector<HTMLSelectElement>('#plan-pick')?.addEventListener('change', (e) => {
+      this.planPick = (e.target as HTMLSelectElement).value || null;
+      this.planOpen = true;
+      this.render();
+    });
+    this.root.querySelector<HTMLElement>('[data-plan-prog]')?.addEventListener('click', () => {
+      this.planOpen = !this.planOpen;
       this.render();
     });
     // Rappel du plan : « Y aller » passe en Entraînement avec la séance du jour ; le texte ouvre les séances (plan détaillé).
@@ -5237,6 +5276,7 @@ export class MainMenu {
           this.yaw = 0;
         }
         this.render();
+        this.cameraOffset = undefined;
         this.onScene?.(this.view, this.yaw, this.garageSlot === 'bike', this.zoom);
         if (isFaceSlot(was) !== isFaceSlot(this.garageSlot)) this.onLookLive?.(s.look, this.bareHeadPreview);
       }),
@@ -5281,15 +5321,6 @@ export class MainMenu {
       el.addEventListener('click', () => {
         const item = COSMETICS.find((c) => c.id === el.dataset.item);
         if (!item) return;
-        const locked = item.level > levelProgress(loadProgress().xp).level;
-        if (locked) {
-          // Verrouillé : simple aperçu sur le coureur, rien n'est équipé ni enregistré.
-          if (this.previews.get(item.slot) === item.id) this.previews.delete(item.slot);
-          else this.previews.set(item.slot, item.id);
-          this.sendPreview();
-          this.render();
-          return;
-        }
         this.previews.delete(item.slot);
         equipItem(item, s);
         changed();
@@ -5302,6 +5333,7 @@ export class MainMenu {
         this.view = el.dataset.view as GarageView;
         this.yaw = 0;
         this.zoom = 1;
+        this.cameraOffset = undefined;
         this.root.querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('on', b === el));
         this.onScene?.(this.view, this.yaw, this.garageSlot === 'bike', this.zoom);
       }),
@@ -5317,32 +5349,47 @@ export class MainMenu {
     );
     const zone = this.root.querySelector<HTMLElement>('#m-dragzone');
     if (zone) {
-      let lastX: number | null = null;
-      let downAt: [number, number] | null = null;
+      let drag: { id: number; x: number; y: number; pan: boolean; moved: boolean } | undefined;
+      const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+      const scene = () => this.garageSlot === 'atelier' ? this.atelier.emit() :
+        this.onScene?.(this.view, this.yaw, this.garageSlot === 'bike', this.zoom, this.cameraOffset);
       zone.addEventListener('pointerdown', (e) => {
-        lastX = e.clientX;
-        downAt = [e.clientX, e.clientY];
+        if (drag || e.button > 2) return;
+        drag = { id: e.pointerId, x: e.clientX, y: e.clientY, pan: e.button !== 0 || e.shiftKey, moved: false };
+        if (drag.pan) e.preventDefault();
         zone.setPointerCapture(e.pointerId);
       });
       zone.addEventListener('pointermove', (e) => {
-        if (lastX === null) return;
-        if (this.garageSlot === 'atelier') {
-          this.atelier.yaw -= (e.clientX - lastX) * 0.008;
-          lastX = e.clientX;
-          this.atelier.emit();
-          return;
+        if (!drag || drag.id !== e.pointerId) return;
+        const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+        if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+        drag.moved = true;
+        drag.x = e.clientX;
+        drag.y = e.clientY;
+        const legacy = this.garageSlot === 'atelier';
+        const offset = { pitch: 0, panX: 0, panY: 0, ...(legacy ? this.atelier.cameraOffset : this.cameraOffset) };
+        if (drag.pan) {
+          const scale = 2 / Math.max(1, zone.clientHeight);
+          offset.panX = clamp(offset.panX - dx * scale, -0.75, 0.75);
+          offset.panY = clamp(offset.panY + dy * scale, -0.5, 0.5);
+        } else {
+          offset.pitch = clamp(offset.pitch + dy * 0.004, -0.35, 0.9);
+          if (legacy) this.atelier.yaw -= dx * 0.008;
+          else this.yaw -= dx * 0.008;
         }
-        this.yaw -= (e.clientX - lastX) * 0.008;
-        lastX = e.clientX;
-        this.onScene?.(this.view, this.yaw, this.garageSlot === 'bike', this.zoom);
+        if (legacy) this.atelier.cameraOffset = offset;
+        else this.cameraOffset = offset;
+        scene();
       });
       const up = (e: PointerEvent) => {
-        lastX = null;
+        if (!drag || drag.id !== e.pointerId) return;
+        const pick = e.type === 'pointerup' && !drag.pan && !drag.moved;
+        drag = undefined;
         // Simple clic (sans glisser) sur une pièce du vélo : la catégorie correspondante s'ouvre.
-        if (e.type === 'pointerup' && downAt && this.garageSlot === 'atelier' && Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) < 5) {
+        if (pick && this.garageSlot === 'atelier') {
           const slot = this.onAtelierPick?.(e.clientX, e.clientY);
           if (slot) this.atelier.focusSlot(slot);
-        } else if (e.type === 'pointerup' && downAt && V3_RIDERS && Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) < 5) {
+        } else if (pick && V3_RIDERS) {
           // Style Beta : la pièce cliquée (vélo, roue, maillot, gants…) ouvre sa rubrique et pulse sur le coureur.
           if (this.grFolded && this.onV3Pick?.(e.clientX, e.clientY)) {
             this.grFolded = false;
@@ -5350,26 +5397,25 @@ export class MainMenu {
             this.root.querySelector<HTMLElement>('.gr-reopen')?.toggleAttribute('hidden', true);
           } else this.onV3Pick?.(e.clientX, e.clientY);
         }
-        downAt = null;
       };
+      zone.addEventListener('contextmenu', (e) => e.preventDefault());
       // Molette : avance / recule la caméra, entre 0,6 (près) et 1,6 (loin) du cadrage normal.
       zone.addEventListener(
         'wheel',
         (e) => {
           e.preventDefault();
-          const z = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, (this.garageSlot === 'atelier' ? this.atelier.zoom : this.zoom) * (e.deltaY > 0 ? 1.08 : 1 / 1.08)));
-          if (this.garageSlot === 'atelier') {
-            this.atelier.zoom = z;
-            this.atelier.emit();
-          } else {
-            this.zoom = z;
-            this.onScene?.(this.view, this.yaw, this.garageSlot === 'bike', this.zoom);
-          }
+          const legacy = this.garageSlot === 'atelier';
+          const delta = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? zone.clientHeight : 1);
+          const z = clamp((legacy ? this.atelier.zoom : this.zoom) * Math.exp(clamp(delta * 0.002, -0.3, 0.3)), ZOOM_MIN, ZOOM_MAX);
+          if (legacy) this.atelier.zoom = z;
+          else this.zoom = z;
+          scene();
         },
         { passive: false },
       );
       zone.addEventListener('pointerup', up);
       zone.addEventListener('pointercancel', up);
+      zone.addEventListener('lostpointercapture', up);
     }
     const color = (id: string, key: 'jersey' | 'jerseyAccent' | 'helmet' | 'bike' | 'skin' | 'hair' | 'shoes' | 'shoeAccent' | 'socks') =>
       on<HTMLInputElement>(id, 'input', (el) => {
@@ -5687,6 +5733,11 @@ export class MainMenu {
     });
     on<HTMLSelectElement>('m-raceformat', 'change', (el) => {
       s.raceFormat = el.value === 'tt' || el.value === 'tour' ? el.value : 'road';
+      changed();
+      this.render();
+    });
+    on<HTMLSelectElement>('m-race-opponents', 'change', (el) => {
+      s.raceSolo = el.value === 'ai';
       changed();
       this.render();
     });

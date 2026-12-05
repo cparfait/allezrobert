@@ -10,6 +10,7 @@ export * from './native-bridge.ts';
 export * from './track.ts';
 export * from './geo.ts';
 export * from './progression.ts';
+export * from './v3Equipment.ts';
 export * from './roadgraph.ts';
 export * from './reverse.ts';
 export * from './rotate.ts';

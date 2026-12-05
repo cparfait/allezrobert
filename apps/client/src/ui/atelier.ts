@@ -42,6 +42,7 @@ export interface AtelierState {
   yaw: number;
   /** Distance de la caméra (molette) : 1 = cadrage normal, moins = plus près. */
   zoom?: number;
+  cameraOffset?: { pitch: number; panX: number; panY: number };
   /** Matériaux à faire briller brièvement (pièce qui vient d'être changée). */
   pulse?: readonly string[];
   /** Tête nue (éditeur de visage : casque retiré le temps de l'aperçu). */
@@ -83,6 +84,9 @@ export const SLOT_PARTS: Record<TuneSlot, readonly string[]> = {
 };
 
 export type Shot = { cam: [number, number, number]; look: [number, number, number]; fov: number };
+
+/** Vue basse depuis la transmission, assez large pour inclure le tapis et le home trainer. */
+export const REAL_ATELIER_ENTRANCE: Shot = { cam: [-2.8, 0.92, 1.23], look: [0, 0.795, 0.04], fov: 49 };
 /** Cadrages (repère du vélo : +z avant, +x à gauche, côté transmission en −x). */
 const SHOTS: Record<'overview' | 'wheel' | 'cockpit' | 'drive' | 'rotor' | 'saddle' | 'frame' | 'bottles', Shot> = {
   overview: { cam: [2.05, 1.3, 1.65], look: [0, 0.7, 0], fov: 36 },
@@ -264,6 +268,9 @@ export class AtelierHost {
   /** Caméra : position et cible courantes, interpolées vers le cadrage demandé. */
   private readonly camPos = new THREE.Vector3(2.5, 1.6, 2.1);
   private readonly camLook = new THREE.Vector3(0, 0.9, 0);
+  private readonly cameraRight = new THREE.Vector3();
+  private readonly cameraUp = new THREE.Vector3();
+  private readonly cameraDelta = new THREE.Vector3();
   private camFov = 36;
   private readonly goalPos = new THREE.Vector3();
   private readonly goalLook = new THREE.Vector3();
@@ -649,14 +656,14 @@ export class AtelierHost {
       ['route', ['pinarellodogmaf122020'], hang(-1.6, 1.3, 3.22, -Math.PI / 2)],
       ['route', ['colnagov3rs2020'], hang(0.1, 1.3, 3.22, -Math.PI / 2)],
       ['route', ['specializedtarmac2021', 'cervelos52026'], hang(1.8, 1.3, 3.22, -Math.PI / 2)],
-      ['gravel', ['canyongrail2025', 'canyongrailgravel'], hang(1.85, 1.3, -2.82, Math.PI / 2)],
+      ['gravel', ['canyongrail2025', 'canyongrailgravel'], REAL_V3 ? hang(-2.94, 1.3, -0.9, 0) : hang(1.85, 1.3, -2.82, Math.PI / 2)],
       ['route', ['bmcteammachine2022'], hang(-2.9, 1.3, 2.15, 0)],
       ['route', ['cannondalesupersixevo2026', 'cannondalesupersixevo2020'], lean(-0.7, -2.62, Math.PI / 2, 0, -0.1)],
       // Deux vélos de marque contre le mur (à la place du vélo de chrono et du Factor) : un ancien
       // (Pinarello Dogma 65.1, freins sur jante) et un récent à roue pleine (Tarmac SL9, roues Princeton Mach / Blur).
       ['route', ['dogma65-1', 'pinarellof8'], lean(3.02, -1.7, 0, 1, -0.1)],
       ['route', ['specializedtarmacsl92026', 'sworkstarmacsl82024'], lean(3.02, 0.9, 0, 1, -0.1), 'princetoncarbonworks-machtsv2blur'],
-      ['vtt', ['scottsparkmtb2022'], lean(1.9, -2.5, Math.PI / 2, 0, -0.08)],
+      ['vtt', ['scottsparkmtb2022'], REAL_V3 ? lean(-2.64, -0.9, 0, 1, 0.08) : lean(1.9, -2.5, Math.PI / 2, 0, -0.08)],
     ];
     await Promise.all(slots.map(async ([type, preferred, place, wheels]) => {
       const id = pick(type, preferred);
@@ -690,7 +697,7 @@ export class AtelierHost {
     this.scene.environment = studioEnvironment(this.engine.renderer);
     this.scene.environmentIntensity = 0.75;
     const posters = buildPosters();
-    this.scene.add(buildRoom(), posters.group, buildTools());
+    this.scene.add(buildRoom(REAL_V3, buildTools()), posters.group);
     this.scene.add(new THREE.HemisphereLight(0xfff0dc, 0x6a5a48, 0.6));
     // Éclairage de studio : lumière principale douce de côté (à droite du coureur, à l'opposé des
     // caméras de l'atelier : le volume se lit), plafonnier (ombre au sol), contre-jours froids qui
@@ -718,7 +725,8 @@ export class AtelierHost {
       this.scene.add(rim, rim.target);
     }
     const benchLight = new THREE.PointLight(0xffc58a, 4, 4, 1.5);
-    benchLight.position.set(-2.4, 1.9, -0.9);
+    if (REAL_V3) benchLight.position.set(1.6, 1.9, -2.2);
+    else benchLight.position.set(-2.4, 1.9, -0.9);
     this.scene.add(benchLight);
     const fill = new THREE.PointLight(0xfff0dc, 2, 6, 1.2);
     fill.position.set(2.4, 1.4, 2.4);
@@ -762,7 +770,11 @@ export class AtelierHost {
   private ensureV3(): V3Visual | undefined {
     if (!V3_RIDERS || !(this.avatar instanceof GltfRiderAvatar)) return undefined;
     // Vélo V3 chargé ou changé : home trainer recalé sur ses roues.
-    this.v3 ??= new V3Visual(this.avatar.v3Mount(), () => { this.frames = Math.max(this.frames, 2); if (this.trainer) this.fitTrainer(); }, error => this.v3Panel?.report(error));
+    this.v3 ??= new V3Visual(this.avatar.v3Mount(), () => {
+      if (REAL_V3) this.v3?.setComputer({ speedKmh: 0, watts: 0, cadence: 0 });
+      this.frames = Math.max(this.frames, 2);
+      if (this.trainer) this.fitTrainer();
+    }, error => this.v3Panel?.report(error));
     return this.v3;
   }
 
@@ -860,6 +872,7 @@ export class AtelierHost {
     }
     this.build();
     const first = !this.state;
+    const openingRider = st.v3Picker && !this.state?.v3Picker;
     this.state = st;
     const key = JSON.stringify(st.look);
     if (!this.avatar) {
@@ -879,6 +892,7 @@ export class AtelierHost {
     this.mountTrainer(st.rider ? (V3_RIDERS ? this.v3TrainerId() : st.trainer) : undefined);
     if (!V3_RIDERS) this.updateRoubaix(st);
     this.setV3(st);
+    if (openingRider) this.v3Panel?.resetRide();
     if (st.pose) for (let i = 0; i < st.pose.frames; i++) this.avatar.update(1 / 60, st.pose.cadence, st.pose.speed ?? 5, st.pose.pose);
     else for (let i = 0; i < 4; i++) this.avatar.update(1 / 60, 0, 0, 'coasting');
     if (st.pulse?.length) {
@@ -888,7 +902,10 @@ export class AtelierHost {
     const tune = st.look.tune ?? [];
     this.animated = tune.some((id) => /^tune-(gl-|ev-streak30|fi-irise|rd-holo|pa-aurore)/.test(id));
     this.aim(first);
-    if (first) this.intro = 0;
+    if (first) {
+      this.intro = REAL_V3 && st.v3Picker ? 1 : 0;
+      if (this.intro === 1) for (const [light, intensity] of this.lamps) light.intensity = intensity;
+    }
     this.frames = Math.max(this.frames, 3);
   }
 
@@ -1031,6 +1048,24 @@ export class AtelierHost {
       this.goalLook.set(...st.view.look);
       this.goalFov = st.view.fov;
     } else this.aimShot(st);
+    const offset = st.cameraOffset;
+    if (offset) {
+      const direction = this.cameraDelta.subVectors(this.goalPos, this.goalLook);
+      this.cameraRight.set(direction.z, 0, -direction.x).normalize();
+      const elevation = Math.atan2(direction.y, Math.hypot(direction.x, direction.z));
+      const pitch = THREE.MathUtils.clamp(elevation + offset.pitch, -0.3, 1.25) - elevation;
+      direction.applyAxisAngle(this.cameraRight, -pitch);
+      const scale = direction.length() * Math.tan(this.goalFov * Math.PI / 360);
+      this.cameraUp.crossVectors(direction, this.cameraRight).normalize();
+      this.goalLook.addScaledVector(this.cameraRight, offset.panX * scale).addScaledVector(this.cameraUp, offset.panY * scale);
+      this.goalPos.copy(this.goalLook).add(direction);
+    }
+    if (offset || (!st.view && st.zoom && st.zoom !== 1)) {
+      this.goalPos.clampScalar(-3.2, 3.2);
+      this.goalPos.y = THREE.MathUtils.clamp(this.goalPos.y, 0.12, 2.85);
+      this.goalPos.x = Math.max(-2.8, this.goalPos.x);
+      this.goalPos.z = Math.max(-2.6, this.goalPos.z);
+    }
     if (snap) {
       this.camPos.copy(this.goalPos);
       this.camLook.copy(this.goalLook);

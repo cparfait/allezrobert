@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Allez Robert ! Maquette du site</title>
+  <meta name="robots" content="noindex" />
+  <link rel="icon" href="/site/favicon.svg" type="image/svg+xml" />
+  <!-- Maquette : polices chargées chez Google. À héberger dans /site/fonts à l'intégration. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=Instrument+Sans:wght@400..700&display=swap" />
+  <link rel="stylesheet" href="/site/maquette.css" />
+</head>
+<body>
+  <a class="skip" href="#contenu">Aller au contenu</a>
+
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="#contenu">Allez Robert<span class="bang">!</span></a>
+      <nav aria-label="Navigation principale">
+        <a href="#jeu">Le jeu</a>
+        <a href="#zones">Où rouler</a>
+        <a href="#installer">Installer</a>
+        <a href="#questions">Questions</a>
+      </nav>
+      <a class="btn" href="/jouer">Jouer en ligne</a>
+    </div>
+  </header>
+
+  <main id="contenu" class="page">
+    <!-- Départ -->
+    <section class="intro">
+      <h1>Le vélo d'intérieur entre amis, sur les vraies routes de France</h1>
+      <p class="lead">Allez Robert&nbsp;! est un simulateur de vélo d'intérieur. Tu branches ton home-trainer,
+        tu choisis une route, et tu roules avec tes copains sur l'Alpe d'Huez, le Ventoux ou la vallée de
+        Chevreuse, reconstruits en 3D à partir des données de l'IGN. Tu sens chaque pente dans les jambes.</p>
+      <div class="actions">
+        <a class="btn big" href="/jouer">Jouer en ligne</a>
+        <a class="btn big plain" href="/telechargement/allez-robert-setup.exe">Télécharger pour Windows</a>
+        <a class="btn big plain" href="/telechargement/allez-robert.dmg">Télécharger pour Mac <small>bêta</small></a>
+      </div>
+      <p class="note">Gratuit, sans compte. Version 0.1.60 pour Windows 10 et 11.</p>
+    </section>
+
+    <figure class="wide">
+      <img src="/site/img/hero.jpg" alt="Un coureur sur une route de montagne dans le jeu" width="1920" height="1080" />
+      <figcaption>Une sortie dans le jeu. Le relief, les villages et les routes viennent des cartes de l'IGN et d'OpenStreetMap.</figcaption>
+    </figure>
+
+    <!-- Le jeu -->
+    <section id="jeu" class="text">
+      <h2>Ce qu'on y fait</h2>
+      <p>On roule, seul ou à plusieurs. Le jeu lit la puissance de ton home-trainer et règle sa résistance
+        selon la pente de la route. Le reste sert à rendre l'heure de selle moins longue.</p>
+      <ul>
+        <li><strong>Des sorties de groupe</strong> avec regroupement, des courses avec classement, et la voix
+          pour se parler en roulant.</li>
+        <li><strong>Un peloton de coureurs virtuels</strong> quand les copains ne sont pas là.</li>
+        <li><strong>Des plans d'entraînement</strong> de 4 à 6 semaines, des séances en mode ERG et un test FTP.</li>
+        <li><strong>Un garage</strong> qui se remplit en roulant&nbsp;: vélos de route, chrono, gravel et VTT,
+          maillots, casques, du niveau 1 au niveau 50.</li>
+        <li><strong>Ton téléphone en télécommande</strong> par QR code&nbsp;: vitesses, caméras, carrefours, musique.</li>
+      </ul>
+    </section>
+
+    <div class="pair wide">
+      <figure>
+        <img src="/site/img/course.jpg" alt="L'écran de course : puissance, cadence, pente et profil" loading="lazy" width="1920" height="1080" />
+        <figcaption>En course. Puissance, cadence, pente et profil se lisent d'un coup d'œil.</figcaption>
+      </figure>
+      <figure>
+        <img src="/site/img/garage.jpg" alt="Le garage : le coureur et son vélo" loading="lazy" width="1600" height="900" />
+        <figcaption>Le garage. Ton coureur, ton vélo, ton home-trainer.</figcaption>
+      </figure>
+    </div>
+
+    <!-- Deux rendus -->
+    <section id="rendus" class="text">
+      <h2>Deux façons de voir la route</h2>
+      <p>Tu choisis au premier lancement et tu changes quand tu veux dans les réglages.
+        Fais glisser la poignée pour comparer.</p>
+    </section>
+
+    <figure class="wide">
+      <div class="compare" id="compare" style="--p:50%">
+        <img src="/site/img/alpe-lowpoly.jpg" alt="Le rendu Jeu vidéo : facettes et aplats de couleur" loading="lazy" width="1920" height="1080" />
+        <img class="over" src="/site/img/alpe-real.jpg" alt="Le rendu Réaliste : relief, lumière, textures" loading="lazy" width="1920" height="1080" />
+        <span class="tag left">Réaliste</span><span class="tag right">Jeu vidéo</span>
+        <i class="handle" aria-hidden="true"></i>
+        <input type="range" min="0" max="100" value="50" aria-label="Comparer les deux rendus" id="compare-range" />
+      </div>
+      <figcaption><strong>Réaliste</strong>&nbsp;: les vraies routes de France.
+        <strong>Jeu vidéo</strong>&nbsp;: six mondes inventés pour le vélo, plus légers pour les petites machines.</figcaption>
+    </figure>
+
+    <!-- Zones -->
+    <section id="zones" class="text">
+      <h2>Où rouler</h2>
+      <p>Il y a <span id="zone-n">91</span> zones, des grands cols à la banlieue parisienne. L'application reste
+        légère&nbsp;: tu télécharges une zone depuis le menu, une seule fois, et elle reste sur ton ordinateur.</p>
+    </section>
+
+    <div class="quad wide">
+      <figure><img src="/site/img/alpe-zone.jpg" alt="" loading="lazy" width="1100" height="618" /><figcaption>Alpe d'Huez</figcaption></figure>
+      <figure><img src="/site/img/tourmalet.jpg" alt="" loading="lazy" width="1100" height="618" /><figcaption>Tourmalet</figcaption></figure>
+      <figure><img src="/site/img/etretat.jpg" alt="" loading="lazy" width="1100" height="618" /><figcaption>Étretat</figcaption></figure>
+      <figure><img src="/site/img/chevreuse.jpg" alt="" loading="lazy" width="1100" height="618" /><figcaption>Chevreuse</figcaption></figure>
+    </div>
+
+    <div class="wide zonebox">
+      <div class="zone-tools">
+        <label class="search"><span>Chercher une zone</span>
+          <input id="zone-q" type="search" placeholder="Ventoux, Annecy, Versailles" autocomplete="off" /></label>
+        <div class="sorts" role="group" aria-label="Trier la liste">
+          <button type="button" class="chip" data-sort="name" aria-pressed="true">Nom</button>
+          <button type="button" class="chip" data-sort="gain" aria-pressed="false">Dénivelé</button>
+          <button type="button" class="chip" data-sort="len" aria-pressed="false">Distance</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Zone</th><th>Région</th><th class="num">Parcours</th><th class="num">Le plus long</th><th class="num">Dénivelé max.</th><th class="num">Taille</th></tr></thead>
+          <tbody id="zone-rows">
+            <tr><td>Alpe d'Huez</td><td>Isère · Oisans</td><td class="num">1</td><td class="num">15,0 km</td><td class="num">1 139 m</td><td class="num">168 Mo</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note" id="zone-empty" hidden>Aucune zone ne porte ce nom.</p>
+      <button type="button" class="btn plain" id="zone-more" hidden>Afficher toutes les zones</button>
+    </div>
+
+    <!-- Matériel -->
+    <section id="materiel" class="text">
+      <h2>Ce qui se branche</h2>
+      <p>Si ton home-trainer parle Bluetooth ou ANT+, il y a de bonnes chances qu'il marche.</p>
+    </section>
+
+    <div class="wide table-wrap">
+      <table>
+        <thead><tr><th>Matériel</th><th>Ce que le jeu en fait</th></tr></thead>
+        <tbody>
+          <tr><td>Home-trainer connecté</td><td>Bluetooth (FTMS), ANT+ par clé USB (FE-C), Wahoo Direct Connect</td></tr>
+          <tr><td>Capteurs</td><td>Puissance, fréquence cardiaque, cadence. Alerte quand une pile faiblit.</td></tr>
+          <tr><td>Ventilateur Wahoo HEADWIND</td><td>Piloté par le jeu</td></tr>
+          <tr><td>Téléphone</td><td>Appli compagnon par QR code, sans rien installer</td></tr>
+          <tr><td>Ta sortie, une fois finie</td><td>Fichier FIT, Strava, intervals.icu</td></tr>
+          <tr><td>Aucun matériel</td><td>Le mode Simulateur permet d'essayer au clavier</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Installer -->
+    <section id="installer" class="text">
+      <h2>Installer en quatre étapes</h2>
+      <p>Compte dix minutes, téléchargement de la première zone compris.</p>
+      <ol class="steps">
+        <li><h3>Télécharger</h3>
+          <p>Sur Windows, <a href="/telechargement/allez-robert-setup.exe">l'installateur (.exe)</a> s'installe dans
+            ton compte, sans droits d'administrateur. Sur Mac, ouvre <a href="/telechargement/allez-robert.dmg">le fichier .dmg</a>
+            et glisse l'application dans Applications.</p></li>
+        <li><h3>Lancer</h3>
+          <p>L'application n'est pas encore signée. Sur Windows, si SmartScreen s'affiche, clique sur
+            «&nbsp;Informations complémentaires&nbsp;» puis «&nbsp;Exécuter quand même&nbsp;». Sur Mac, fais un clic droit sur
+            l'application, puis «&nbsp;Ouvrir&nbsp;» deux fois.</p></li>
+        <li><h3>Choisir une zone</h3>
+          <p>Au premier lancement, choisis une zone et télécharge-la (de 12 à 450&nbsp;Mo). Elle reste ensuite
+            disponible, même hors ligne.</p></li>
+        <li><h3>Brancher ton vélo</h3>
+          <p>Allume le home-trainer, donne quelques coups de pédale pour le réveiller, puis associe-le depuis le menu.</p></li>
+      </ol>
+
+      <h3 class="sub">Ce qu'il te faut</h3>
+      <ul>
+        <li>Windows 10 ou 11 en 64 bits, ou macOS 12 et plus (bêta, Apple silicon et Intel).</li>
+        <li>Une carte graphique récente. Un portable de bureau récent suffit en qualité réduite.</li>
+        <li>Le Bluetooth 4.0 ou plus, ou une clé ANT+ USB.</li>
+        <li>Une connexion internet pour télécharger les zones et rouler à plusieurs.</li>
+      </ul>
+    </section>
+
+    <!-- Questions -->
+    <section id="questions" class="text">
+      <h2>Questions</h2>
+      <div class="faq">
+        <details><summary>C'est vraiment gratuit&nbsp;?</summary>
+          <p>Oui. C'est un projet entre amis, sans abonnement, et tu peux rouler sans créer de compte.</p></details>
+        <details><summary>Je n'ai pas de home-trainer, je peux essayer&nbsp;?</summary>
+          <p>Oui. Le mode Simulateur remplace le home-trainer, le temps de voir si le jeu te plaît.</p></details>
+        <details><summary>Faut-il installer quelque chose&nbsp;?</summary>
+          <p>Non. Le jeu tourne aussi dans Chrome ou Edge, qui savent parler à un home-trainer en Bluetooth.
+            L'application Windows ou Mac ajoute l'ANT+ et garde les zones sur ton ordinateur.</p></details>
+        <details><summary>Pourquoi Windows m'affiche-t-il une alerte au lancement&nbsp;?</summary>
+          <p>Parce que l'application n'est pas encore signée. Clique sur «&nbsp;Informations complémentaires&nbsp;»
+            puis «&nbsp;Exécuter quand même&nbsp;».</p></details>
+        <details><summary>Combien de place prend le jeu&nbsp;?</summary>
+          <p>L'application est légère. Chaque zone pèse de 12 à 450&nbsp;Mo et tu ne prends que celles où tu veux rouler.</p></details>
+        <details><summary>D'où viennent les routes&nbsp;?</summary>
+          <p>Des données ouvertes de l'IGN pour le relief et les photos aériennes, et d'OpenStreetMap pour les
+            routes et les bâtiments.</p></details>
+      </div>
+    </section>
+  </main>
+
+  <!-- Arrivée -->
+  <section class="finish" aria-labelledby="fin">
+    <div class="finish-in">
+      <div>
+        <h2 id="fin">Allez, Robert&nbsp;!</h2>
+        <p>Gratuit, sans compte. Tu roules dans deux minutes depuis le navigateur.</p>
+        <div class="actions">
+          <a class="btn big dark" href="/jouer">Jouer en ligne</a>
+          <a class="btn big plain" href="/telechargement/allez-robert-setup.exe">Windows</a>
+          <a class="btn big plain" href="/telechargement/allez-robert.dmg">Mac <small>bêta</small></a>
+        </div>
+        <p class="note"><a href="/telechargement/allez-robert.msi">Version MSI</a> pour plusieurs postes,
+          <a href="/telechargement/">toutes les versions</a>.</p>
+      </div>
+      <img class="robert" src="/site/img/robert.png" alt="" width="259" height="468" loading="lazy" />
+    </div>
+  </section>
+
+  <footer class="foot">
+    <div class="foot-in">
+      <p>Allez Robert&nbsp;! Un projet entre amis, hébergé en France.</p>
+      <p>Relief et photos aériennes © IGN (RGE ALTI®, BD ORTHO®, Licence Ouverte Etalab 2.0).
+        Routes et bâtiments © les contributeurs OpenStreetMap (ODbL).</p>
+      <p><a href="/site/confidentialite.html">Confidentialité</a></p>
+    </div>
+  </footer>
+
+  <script>
+    // Comparaison des deux rendus
+    const cmp = document.getElementById('compare');
+    document.getElementById('compare-range').addEventListener('input', (e) => cmp.style.setProperty('--p', e.target.value + '%'));
+
+    // Liste des zones, lue dans le catalogue du jeu
+    const rows = document.getElementById('zone-rows');
+    const more = document.getElementById('zone-more');
+    const empty = document.getElementById('zone-empty');
+    const q = document.getElementById('zone-q');
+    const nf = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
+    const km = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    const SHORT = 8;
+    let zones = [], sort = 'name', all = false;
+    const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+    function draw() {
+      const needle = q.value.trim().toLowerCase();
+      let list = zones.filter((z) => (z.name + ' ' + z.region).toLowerCase().includes(needle));
+      list.sort(sort === 'name' ? (a, b) => a.name.localeCompare(b.name, 'fr') : (a, b) => b[sort] - a[sort]);
+      const cut = all || needle ? list : list.slice(0, SHORT);
+      rows.innerHTML = cut.map((z) => `<tr><td>${esc(z.name)}</td><td>${esc(z.region)}</td><td class="num">${z.n}</td>`
+        + `<td class="num">${km.format(z.len / 1000)} km</td><td class="num">${nf.format(z.gain)} m</td>`
+        + `<td class="num">${z.mb ? nf.format(z.mb) + ' Mo' : ''}</td></tr>`).join('');
+      empty.hidden = list.length > 0;
+      more.hidden = all || !!needle || list.length <= SHORT;
+      more.textContent = `Afficher les ${list.length} zones`;
+    }
+    fetch('/worlds/index.json').then((r) => r.json()).then((j) => {
+      zones = j.zones.filter((z) => z.routes && z.routes.length).map((z) => ({
+        name: z.name, region: z.region ?? '', n: z.routes.length,
+        len: Math.max(...z.routes.map((r) => r.lengthM || 0)),
+        gain: Math.max(...z.routes.map((r) => r.elevationGainM || 0)),
+        mb: z.pack ? (z.pack.gzBytes || z.pack.bytes) / 1e6 : 0,
+      }));
+      document.getElementById('zone-n').textContent = zones.length;
+      draw();
+    }).catch(() => {});
+    q.addEventListener('input', draw);
+    more.addEventListener('click', () => { all = true; draw(); });
+    document.querySelectorAll('[data-sort]').forEach((b) => b.addEventListener('click', () => {
+      sort = b.dataset.sort;
+      document.querySelectorAll('[data-sort]').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+      draw();
+    }));
+  </script>
+</body>
+</html>

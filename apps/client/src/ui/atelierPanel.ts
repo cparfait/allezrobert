@@ -294,6 +294,7 @@ export class AtelierPanel {
   yaw = 0;
   /** Distance de la caméra (molette), bornée par le menu. */
   zoom = 1;
+  cameraOffset: AtelierState['cameraOffset'];
   private msg = '';
   private readonly s: Settings;
   private readonly host: AtelierPanelHost;
@@ -357,7 +358,7 @@ export class AtelierPanel {
   /** Envoie l'état 3D (pièce essayée, cadrage, surbrillance). */
   emit(pulse?: readonly string[]): void {
     const look = this.lookWith(this.trial(this.hover ?? this.selected));
-    this.host.scene({ look, focus: this.focus(), rider: this.rider, yaw: this.yaw, zoom: this.zoom, ...(pulse ? { pulse } : {}) });
+    this.host.scene({ look, focus: this.focus(), rider: this.rider, yaw: this.yaw, zoom: this.zoom, cameraOffset: this.cameraOffset, ...(pulse ? { pulse } : {}) });
   }
 
   /** Sortie de l'atelier : la pièce sélectionnée le reste (de nouveau essayée au retour). */
@@ -500,7 +501,7 @@ export class AtelierPanel {
         <div class="at-prog"><i style="width:${((prog.have / Math.max(1, prog.total)) * 100).toFixed(0)}%"></i></div>
         <span class="at-count">${prog.have}/${fill(S('partsCount'), { n: prog.total })}${prog.complete ? ` · ${fill(S('titleName'), { name: title })}` : ''}</span>
         <ul class="at-pieces">${pieces.map((t) => `<li class="${owned.includes(t.id) ? 'have' : ''}">${esc(t.name[L ? 'fr' : 'en'])}</li>`).join('')}</ul>
-        <div class="at-kit-act"><button type="button" class="at-btn ab-btn ${prog.have ? '' : 'ghost'}" data-atkit="${k.id}" ${prog.have ? '' : 'disabled'}>${S('equipSet')}</button>${action}</div>
+      <div class="at-kit-act"><button type="button" class="at-btn ab-btn" data-atkit="${k.id}">${S('equipSet')}</button>${action}</div>
       </div></article>`;
   }
 
@@ -521,6 +522,7 @@ export class AtelierPanel {
           ? `<button type="button" class="at-btn ab-btn ab-go" data-atbuy="${t.id}">${S('buyEquip')} · ${COIN} ${credits(t.price)}</button>`
           : `<button type="button" class="at-btn ab-btn ghost" disabled>${S('missing')} ${COIN} ${credits(t.price - p.credits)}</button>`;
     else act = this.stateLabel(t, false, false, level, p.credits);
+    if (!on && !owned && t.slot) act = `<button type="button" class="at-btn ab-btn ab-go" data-atequip="${t.id}">${L ? 'Monter hors course en ligne' : 'Fit for non-competitive rides'}</button>${act}`;
     return `<div class="at-detail" style="--rar:${RARITY_LABEL[t.rarity].color}">
       <div><b>${esc(t.name[L ? 'fr' : 'en'])}</b>${t.brand ? ` <small>${esc(t.brand)}</small>` : ''}<p>${esc(t.desc[L ? 'fr' : 'en'])}</p><span class="at-eff">${esc(t.effect[L ? 'fr' : 'en'])}</span></div>
       <div class="at-detail-act">${act}<button type="button" class="at-btn ab-btn ghost" data-atclose>${S('stopTrying')}</button></div></div>`;
@@ -582,6 +584,7 @@ export class AtelierPanel {
         this.hover = null;
         this.msg = '';
         this.yaw = 0;
+        this.cameraOffset = undefined;
         this.emit(id === 'kit' || id === 'event' ? undefined : SLOT_PARTS[this.slot]);
         this.host.rerender();
       };
@@ -601,6 +604,7 @@ export class AtelierPanel {
         this.hover = null;
         this.msg = '';
         this.yaw = 0;
+        this.cameraOffset = undefined;
         this.emit(SLOT_PARTS[this.slot]);
         this.host.rerender();
       }),

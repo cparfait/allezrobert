@@ -195,22 +195,26 @@ export function drawMap(canvas: HTMLCanvasElement, geo: RouteGeo, v: MapView): v
   const me = v.pos ?? { ...geo.at(v.routeM), heading: 0 };
   let cx = (b.minX + b.maxX) / 2;
   let cz = (b.minZ + b.maxZ) / 2;
-  let spanX = b.maxX - b.minX;
-  let spanZ = b.maxZ - b.minZ;
-  if (v.follow) {
+  const spanX = b.maxX - b.minX;
+  const spanZ = b.maxZ - b.minZ;
+  const wholeScale = Math.min((w - 40) / Math.max(spanX, 1), (h - 40) / Math.max(spanZ, 1));
+  const localScale = Math.min(w, h) / (2 * LOCAL_HALF_M);
+  // Petit circuit (itinéraire fixe plus serré que la vue locale, ex. Circuit des Laves 1,5 × 0,5 km) : « Suivre » garde
+  // le cadrage de « Tout voir ». Centrée sur le coureur à 1,6 km, la vue montrait le circuit plus petit et décalé.
+  const local = v.follow && (!!geo.route.open || Math.max(spanX, spanZ) > 2 * LOCAL_HALF_M);
+  if (local) {
     cx = me.x;
     cz = me.z;
-    spanX = spanZ = 2 * LOCAL_HALF_M;
   }
   // Vue locale : 1,6 km sur le petit côté, sans marge (le fond remplit le cadre).
-  const scale = v.follow ? Math.min(w, h) / (2 * LOCAL_HALF_M) : Math.min((w - 40) / Math.max(spanX, 1), (h - 40) / Math.max(spanZ, 1));
+  const scale = local ? localScale : wholeScale;
   const px = (x: number) => w / 2 + (x - cx) * scale;
   const pz = (z: number) => h / 2 + (z - cz) * scale;
 
   const origin = v.follow ? geo.route.originL93 : undefined;
   let based = false;
   if (origin && Number.isFinite(origin.x) && Number.isFinite(origin.y)) {
-    ensureBase(origin, me, (w / (2 * scale)) * 1.1, (h / (2 * scale)) * 1.1);
+    ensureBase(origin, { x: cx, z: cz }, (w / (2 * scale)) * 1.1, (h / (2 * scale)) * 1.1);
     if (base?.ready) {
       ctx.drawImage(baseLayer(base), px(base.minX), pz(base.minZ), (base.maxX - base.minX) * scale, (base.maxZ - base.minZ) * scale);
       based = true;

@@ -13,10 +13,10 @@ import { GltfRiderAvatar, createAvatar } from './rider/gltfAvatar.ts';
 import { REAL_V3, V3_RIDERS, V3_STYLE } from './engine/style.ts';
 import { v3Resource } from './engine/v3Access.ts';
 import { V3Visual } from './v3/visuals.ts';
-import { readV3Equipment, v3BikeFor } from './v3/visuals.ts';
+import { getV3Catalog, getV3Gear, readV3Equipment, realWheelTune, v3BikeFor } from './v3/visuals.ts';
 import { hiddenV3Mount, settleV3 } from './game/v3Crowd.ts';
 import { syncV3Offline } from './v3/offline.ts';
-import { readV3BikeSetup } from './v3/physics.ts';
+import { readV3BikeSetup, v3BikeEffect } from './v3/physics.ts';
 import { CROWD_FAMILIES, onBikeFamilyLoaded } from './rider/bikes.ts';
 import { CameraRig } from './game/cameras.ts';
 import { loadCameraTune, saveCameraTune } from './game/cameraTune.ts';
@@ -66,6 +66,7 @@ import { musicSource, noteSpotifyPlaying } from './audio/musicSource.ts';
 import { t, setLang, getLang, strings } from './i18n/index.ts';
 import { loadSettings, saveSettings, type Settings } from './ui/settings.ts';
 import { MainMenu } from './ui/menu.ts';
+import { chooseRaceEquipment, invitedMode, onlineRace, type RaceEquipment } from './ui/raceEquipment.ts';
 import { autoEnhanceSelects } from './ui/dropdown.ts';
 import { TouchControls, isTouchDevice } from './ui/touchControls.ts';
 import { WorldMap } from './ui/worldMap.ts';
@@ -97,10 +98,10 @@ import { loadRideCollisionData } from './net/collision-version.ts';
 import { Onboarding, RideTutorial } from './onboarding/onboarding.ts';
 import { fetchRealWeather } from './game/realWeather.ts';
 import { activityTitle, weatherPoint } from './game/virtualRide.ts';
-import { addXp, awardRide, loadProgress, tunedBike } from './ui/garage.ts';
-import { AtelierHost, slotOfPicked, type AtelierState } from './ui/atelier.ts';
+import { addXp, awardRide, equippedTune, loadProgress, tunedBike } from './ui/garage.ts';
+import { AtelierHost, REAL_ATELIER_ENTRANCE, slotOfPicked, type AtelierState } from './ui/atelier.ts';
 import { rimGlow } from './rider/rimDecal.ts';
-import { COLLISION_PILOT_ROUTE, COLLISION_PILOT_WORLD, EQUALIZED_BIKE, createPilotBuildingCollision, facingWithin, paramsFromBike, roadHalfM, sharedRoadCorridor, stepTargetWatts, type FtpTestProtocol } from '@allezrobert/physics';
+import { COLLISION_PILOT_ROUTE, COLLISION_PILOT_WORLD, EQUALIZED_BIKE, createPilotBuildingCollision, facingWithin, paramsFromBike, roadHalfM, sharedRoadCorridor, stepTargetWatts, tunedBikeSetup, type FtpTestProtocol } from '@allezrobert/physics';
 import { awardTrophies } from './game/trophies.ts';
 import { roadSurfaceAt, windShelterAt } from './world/conditions.ts';
 import { OpenNavigator } from './game/open.ts';
@@ -117,7 +118,7 @@ import { frameStats } from './engine/frameStats.ts';
 import { KomChallenge, readKomRecord, setKomZone, type ChallengeResult } from './game/challenge.ts';
 import { HairpinWatcher, hairpinToast, reachedFinish, summitStats } from './game/climb.ts';
 import { showSummit } from './ui/summit.ts';
-import { fetchMe, showLogin, earlyLogin, applyProfile, logout, pushProfile, type Me } from './ui/account.ts';
+import { fetchMe, showLogin, startupLogin, applyProfile, logout, pushProfile, type Me } from './ui/account.ts';
 import { stravaReturnTab } from './ui/stravaLink.ts';
 import { sendRideInvites } from './ui/friends.ts';
 import { RideSequences, readZonedTime, writeZonedTime } from './game/sequences.ts';
@@ -343,6 +344,8 @@ function nextPaint(): Promise<void> {
 /** Version des médias du menu (vidéos, images) : à augmenter quand on les régénère (cache navigateur). */
 /** Drapeau posé en quittant une sortie : le menu s'ouvre sur l'onglet Rouler au rechargement. */
 const AFTER_RIDE_KEY = 'ar.afterRide';
+const RACE_START_KEY = 'ar.raceStart';
+type RideStartExtras = { workoutFile?: { name: string; content: string }; inviteCode?: string; inviteFriends?: string[]; tutorial?: boolean; customRoute?: RouteData; openStart?: { x: number; z: number }; publicRoom?: boolean; nearFriend?: string; raceEquipment?: RaceEquipment };
 
 /** Étapes de l'écran de chargement. */
 const BOOT = strings(
@@ -610,9 +613,9 @@ async function boot(): Promise<void> {
   settings.look = { ...settings.look, bikeType: bikeSetupFor(loadProgress().equipped).tyre ?? 'road' };
   // Application de bureau en V3 : copie sur le disque de quoi rouler sans connexion (en tâche de fond).
   syncV3Offline(settings.look);
-  // Connexion ou « sans compte » : demandée tout de suite, pendant que le jeu se charge (sauf lancement direct d'une sortie).
-  // Connexion pendant le démarrage (la carte couvre l'écran de chargement) : on ne perd pas ce temps d'attente.
-  const earlyAuth: Promise<Me | null> | null = new URLSearchParams(location.search).has('autostart') ? null : earlyLogin(settings);
+  const autostart = new URLSearchParams(location.search).has('autostart');
+  // La recherche de session s'effectue pendant le chargement, l'écran de connexion vient après.
+  const session = autostart ? Promise.resolve(null) : fetchMe();
   bootStep(20, BOOT('game'));
   // Fond du menu : boucle vidéo de la saison (aucun calcul 3D pendant ce temps). Elle se télécharge en premier : modèles,
   // moteur et shaders attendent qu'elle soit jouable, sinon ils lui prennent le réseau et le processeur et elle saccade.
@@ -664,7 +667,6 @@ async function boot(): Promise<void> {
     const nav = HARDWARE_MENU_NAV[a];
     if (nav) remoteNav(nav);
   });
-  const autostart = new URLSearchParams(location.search).has('autostart');
   /** Ciel et lumière de la sortie (réglages du coureur) ; l'environnement suit le monde courant. */
   const applyEnv = (s: Settings) => {
     const env = scene.world.env.state;
@@ -797,17 +799,33 @@ async function boot(): Promise<void> {
     if (inMenu) void menu.refreshNowPlaying();
   }, 8000);
 
+  let checkingEquipment = false;
   const menu = new MainMenu(ui, settings, scene.source.routes, devices.panel, {
-    onStart: function begin(s, extras, ttAsked = false) {
+    onStart: function begin(s, extras: RideStartExtras, ttAsked = false, equipmentChecked = false) {
+      if (!equipmentChecked && (extras.inviteCode || onlineRace(s, extras.publicRoom))) {
+        if (checkingEquipment) return;
+        checkingEquipment = true;
+        void (async () => {
+          if (extras.inviteCode) {
+            const mode = await invitedMode(extras.inviteCode);
+            s = { ...s, mode, ...(mode === 'race' ? { raceSolo: false, raceFormat: 'road' } : {}) };
+          }
+          const race = onlineRace(s, extras.publicRoom);
+          const raceEquipment = race ? await chooseRaceEquipment(s, menu.account?.level) : undefined;
+          if (!race || raceEquipment) begin(s, { ...extras, raceEquipment: raceEquipment ?? undefined }, false, true);
+        })().catch(error => alert(error instanceof Error ? error.message : String(error)))
+          .finally(() => { checkingEquipment = false; });
+        return;
+      }
       // Contre-la-montre sans matériel de chrono : proposé avant de charger la sortie (une fois par départ).
       if (!ttAsked) rememberTtChoice(false);
       const ttGear = V3_STYLE ? null : ttMissing(s.look);
-      if (!ttAsked && isTtRide(s, scene.engine.quality.aiRidersMax, !!extras.publicRoom, scene.source.id, routeKey(s)) && (V3_STYLE || ttGear)) {
+      if (!ttAsked && !onlineRace(s, extras.publicRoom) && isTtRide(s, scene.engine.quality.aiRidersMax, !!extras.publicRoom, scene.source.id, routeKey(s)) && (V3_STYLE || ttGear)) {
         void askTtGear(ttGear).then((choice) => {
           if (choice === 'cancel') return;
           if (choice === 'garage') return menu.show('garage');
           rememberTtChoice(choice === 'keep');
-          begin(s, extras, true);
+          begin(s, extras, true, equipmentChecked);
         });
         return;
       }
@@ -828,6 +846,7 @@ async function boot(): Promise<void> {
         url.searchParams.set('autostart', '1');
         // Rechargement voulu par le jeu (pas un outil de test) : l'écran des capteurs s'affichera quand même.
         markStartCheckNext();
+        if (extras.raceEquipment || extras.inviteCode) sessionStorage.setItem(RACE_START_KEY, JSON.stringify(extras));
         location.href = url.toString();
         return;
       }
@@ -1008,7 +1027,7 @@ async function boot(): Promise<void> {
   };
   if (import.meta.env.DEV) (window as unknown as { __arAtelier: unknown }).__arAtelier = atelier;
   // Garage : le coureur sur son vélo dans l'atelier, sans paysage ni groupe : s'ouvre sans attendre le monde.
-  let garage: { view: GarageView; yaw: number; far?: number; bikeOnly?: boolean } | null = null;
+  let garage: { view: GarageView; yaw: number; far?: number; bikeOnly?: boolean; offset?: AtelierState['cameraOffset'] } | null = null;
   // Première ouverture de l'atelier : les modèles se chargent puis la pièce se construit d'un coup, sans rien
   // montrer. Un écran d'attente reste jusqu'à ce que ce soit fait (une seule fois, pas à chaque changement de vue).
   let atelierBuilt = false;
@@ -1069,7 +1088,8 @@ async function boot(): Promise<void> {
   const showGarage = (look: AvatarLook, bareHead = menu.bareHeadPreview) => {
     if (!garage) return;
     garageLook = look;
-    const base = V3_STYLE && garage.view === '3q' ? { cam: [-2.75, 1.3, 0.45], look: [0, 0.78, 0.1], fov: 40 } as const : GARAGE_VIEWS[garage.view];
+    const base = garage.view === '3q' && REAL_V3 ? REAL_ATELIER_ENTRANCE
+      : garage.view === '3q' && V3_STYLE ? { cam: [-2.75, 1.3, 0.45], look: [0, 0.78, 0.1], fov: 40 } as const : GARAGE_VIEWS[garage.view];
     // Bêta : vues Vélo, Profil et Face un peu plus reculées (coureur et home trainer entiers).
     const back = V3_STYLE ? ({ bike: 1.65, side: 1.4, front: 1.4 } as Partial<Record<GarageView, number>>)[garage.view] ?? 1 : 1;
     const v = { ...base, cam: [base.cam[0] * back, base.cam[1], base.cam[2] * back] as const };
@@ -1079,7 +1099,7 @@ async function boot(): Promise<void> {
     const k = garage.far ?? 1;
     // Choix du vélo : le vélo seul sur le pied d'atelier (sans coureur), vue d'ensemble tournante.
     if (garage.bikeOnly) {
-      const only: AtelierState = { look: { ...look, heightCm: settings.heightCm }, focus: 'overview', rider: false, yaw: garage.yaw, bareHead: false, v3Picker: V3_RIDERS };
+      const only: AtelierState = { look: { ...look, heightCm: settings.heightCm }, focus: 'overview', rider: false, yaw: garage.yaw, zoom: k, cameraOffset: garage.offset, bareHead: false, v3Picker: V3_RIDERS };
       whenAtelierReady(() => !!garage && (atelier.set(only), true));
       return;
     }
@@ -1089,6 +1109,7 @@ async function boot(): Promise<void> {
       rider: true,
       trainer: menu.currentTrainer(),
       yaw: 0,
+      cameraOffset: garage.offset,
       bareHead,
       v3Picker: V3_RIDERS,
       view: { cam: [0, 0, 0], look: [v.look[0], v.look[1] - (k - 1) * 0.35, v.look[2]], fov: v.fov },
@@ -1121,11 +1142,11 @@ async function boot(): Promise<void> {
   menu.onV3Garage = (body, top) => atelier.setV3Container(body, top);
   menu.onV3Reveal = (id) => atelier.revealV3(id);
   menu.onV3Pick = (x, y) => atelier.pickV3(x, y);
-  menu.onScene = (view, yaw, bikeOnly, zoom) => {
+  menu.onScene = (view, yaw, bikeOnly, zoom, offset) => {
     if (!inMenu || exploring) return;
     if (view !== 'poster') {
       menuVideo.stop();
-      garage = { view, yaw, ...(zoom && zoom !== 1 ? { far: zoom } : {}), ...(bikeOnly ? { bikeOnly } : {}) };
+      garage = { view, yaw, far: zoom, bikeOnly, offset };
       return showGarage(garageLook ?? menu.currentLook());
     }
     // Sortie du garage : photo du coureur pour « Prêt à rouler ? » prise tout de suite, en cache (ui/startRider.ts).
@@ -1183,23 +1204,34 @@ async function boot(): Promise<void> {
     bootStep(60, BOOT('garage'));
     await prepareAtelier();
   }
-  bootDone();
   // Île de Robert : installée en tâche de fond une fois le menu affiché (application de bureau).
   void installBackgroundZones();
   // Historique local (SQLite dans l'appli de bureau) : ouverture et import des anciennes données.
   void rideHistory.ready(settings.ftpWatts).catch((e) => console.warn('Historique indisponible', e));
   if (autostart) {
+    bootDone();
     // Départ relancé par le jeu (nouvelle sortie, qualité changée) : écran des capteurs pendant la préparation.
     // Départ automatique d'un outil ou d'un banc (?autostart seul) : pas d'écran.
     const overlay = takeStartCheckNext() ? rideOverlay() : undefined;
-    if (overlay) beginStartCheck(overlay, settings, {}, scene.engine, true);
+    const savedRace = sessionStorage.getItem(RACE_START_KEY);
+    sessionStorage.removeItem(RACE_START_KEY);
+    const extras: RideStartExtras = savedRace ? JSON.parse(savedRace) : {};
+    if (onlineRace(settings) && !extras.raceEquipment) extras.raceEquipment = await chooseRaceEquipment(settings) ?? undefined;
+    if (onlineRace(settings) && !extras.raceEquipment) {
+      sessionStorage.setItem(AFTER_RIDE_KEY, '1');
+      const url = new URL(location.href);
+      url.searchParams.delete('autostart');
+      location.replace(url);
+      return;
+    }
+    if (overlay) beginStartCheck(overlay, settings, extras, scene.engine, true);
     await withWorld(getLang() === 'fr' ? 'Préparation de la sortie…' : 'Preparing the ride…');
-    void startRide(scene, settings, devices.source(), {}, overlay);
+    void startRide(scene, settings, devices.source(), extras, overlay);
   } else {
     // L'atelier est déjà préparé (écran de chargement) ; aucune zone : l'accueil est une vidéo,
     // le paysage se prépare au clic sur « Rouler ».
     // Compte : session existante, sinon écran de connexion (sauf choix « sans compte »).
-    let me: Me | null = earlyAuth ? await earlyAuth : await fetchMe();
+    let me: Me | null = await startupLogin(settings, session);
     if (me) applyProfile(me, settings);
     const afterLogin = () => {
       // Historique : synchronisé avec le compte connecté.
@@ -1251,10 +1283,8 @@ async function boot(): Promise<void> {
       clearTimeout(pushTimer);
       pushTimer = setTimeout(() => void pushProfile(st, me?.progression.level), 1500);
     };
-    // Toujours la page de connexion, sauf session déjà ouverte (et sauf si elle a déjà été proposée pendant
-    // le démarrage).
-    if (!earlyAuth && !me) menu.onLogin();
-    else afterLogin();
+    afterLogin();
+    bootDone();
   }
 }
 
@@ -1337,7 +1367,7 @@ function tourToRide(s: Settings, worldId: string, routeId: string): Tour | null 
   return tour && nextStage(tour)?.routeId === routeId ? tour : null;
 }
 
-async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras: { workoutFile?: { name: string; content: string }; inviteCode?: string; inviteFriends?: string[]; tutorial?: boolean; openStart?: { x: number; z: number }; publicRoom?: boolean; nearFriend?: string }, overlay?: HTMLElement): Promise<void> {
+async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras: RideStartExtras, overlay?: HTMLElement): Promise<void> {
   const { engine, world, source } = scene;
   rideActive = true;
   // Écran gardé allumé pendant la sortie (rendu à Windows au retour au menu, qui recharge la page).
@@ -1393,7 +1423,22 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
   ui.innerHTML = '';
   // Le vélo roulé dépend de l'équipement porté au garage et des pièces de l'atelier (masse, traînée, pneus, roues).
   // Style V3 : vélo roulé calculé au garage V3 d'après le vélo et les accessoires portés (poids, traînée, pneus).
-  const profile: RiderProfile = { id: 'local', displayName: s.name, massKg: s.massKg, heightCm: s.heightCm, ftpWatts: s.ftpWatts, bike: (V3_STYLE && readV3BikeSetup()) || tunedBike() };
+  const progress = loadProgress();
+  const selected = extras.raceEquipment;
+  const equipment = selected?.v3 ?? (V3_RIDERS ? readV3Equipment() : undefined);
+  const equipped = { ...(selected?.equipped ?? progress.equipped) };
+  const classic = tunedBike({ ...progress, equipped });
+  const v3Setup = equipment ? await Promise.all([getV3Catalog(), getV3Gear()])
+    .then(([catalog, gear]) => v3BikeEffect(equipment, catalog.bikes, gear, catalog.wheels).setup)
+    .catch(() => selected ? undefined : readV3BikeSetup()) : undefined;
+  const wheelTune = REAL_V3 ? realWheelTune(equipment?.wheels, v3Setup?.tyre) : undefined;
+  if (equipment) {
+    if (wheelTune) equipped.wheelset = wheelTune;
+    else delete equipped.wheelset;
+  }
+  const tune = equippedTune({ ...progress, equipped });
+  const bike = v3Setup ? tunedBikeSetup(v3Setup, tune.filter(id => id !== wheelTune)).bike : classic;
+  const profile: RiderProfile = { id: 'local', displayName: s.name, massKg: s.massKg, heightCm: s.heightCm, ftpWatts: s.ftpWatts, bike };
   const params = new URLSearchParams(location.search);
   let startD = nav ? 0 : challenge ? challenge.startD : Number(params.get('d') ?? 0);
   const ride = new RideSession({
@@ -1418,18 +1463,18 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
   // Couvre-chef et vélo selon la sortie (game/headgear.ts) : casque toujours ; en course, casque obligatoire ; en
   // contre-la-montre (format chrono ou étape chrono du tour, joué contre les IA comme `timeTrial`), casque et vélo de
   // chrono pour tous.
-  const ttStage = isTtRide(s, engine.quality.aiRidersMax, !!extras.publicRoom, source.id, track.route.id);
+  const ttStage = !onlineRace(s, extras.publicRoom) && isTtRide(s, engine.quality.aiRidersMax, !!extras.publicRoom, source.id, track.route.id);
   /** « Partir comme ça » : le joueur roule le chrono avec son matériel (casque obligatoire, comme en course). */
   const ttKeep = takeTtKeep() && ttStage;
   const gearKind: GearKind = s.mode === 'race' ? (ttStage ? 'tt' : 'race') : 'ride';
   const myGear: GearKind = ttKeep ? 'race' : gearKind;
-  const riderLook = withHeadgear({ ...s.look, ...(myLead ? { jersey: LEADER_COLORS[myLead][0], jerseyAccent: LEADER_COLORS[myLead][1] } : {}), heightCm: s.heightCm, bikeType: profile.bike.tyre ?? 'road' }, myGear, 1, { keepCap: true, bikeIndex: 0 });
+  const riderLook = withHeadgear({ ...(selected?.look ?? s.look), tune, ...(myLead ? { jersey: LEADER_COLORS[myLead][0], jerseyAccent: LEADER_COLORS[myLead][1] } : {}), heightCm: s.heightCm, bikeType: profile.bike.tyre ?? 'road' }, myGear, 1, { keepCap: true, bikeIndex: 0 });
   const avatar = createAvatar(riderLook);
   avatar.setFootDown?.(true);
   engine.scene.add(avatar.root);
   const v3 = V3_RIDERS && avatar instanceof GltfRiderAvatar ? new V3Visual(hiddenV3Mount(avatar, REAL_V3), () => {}, (error) => console.warn(error), REAL_V3) : undefined;
-  if (v3) {
-    const eq = REAL_V3 ? { ...readV3Equipment(), bike: v3BikeFor(ttStage ? 'tt' : (riderLook.bikeType ?? 'road')) } : readV3Equipment();
+  if (v3 && equipment) {
+    const eq = REAL_V3 && ttStage && !ttKeep ? { ...equipment, bike: v3BikeFor('tt'), wheels: undefined } : equipment;
     const dressed = myLead ? { ...eq, kit: { ...eq.kit, CYCLING_JERSEY: { id: LEADER_V3_JERSEY[myLead], color: 0 } } } : eq;
     v3.set(riderLook, v3WithHeadgear(dressed, myGear, 1, { keepCap: true, bikeIndex: 0 }));
   }
@@ -1522,7 +1567,11 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
   const afterStart: string[] = [];
   // Contre-la-montre et tour à étapes : joués en local contre les IA du jeu (classements, départs décalés et sauvegarde
   // du tour n'existent pas dans les salles du serveur).
-  const localRaceFormat = s.mode === 'race' && (s.raceFormat === 'tt' || s.raceFormat === 'tour') && !extras.publicRoom;
+  const localRaceFormat = s.mode === 'race' && !onlineRace(s, extras.publicRoom) && !extras.publicRoom;
+  const networkEquipment = {
+    equipped: Object.fromEntries(Object.entries(equipped).filter((entry): entry is [string, string] => entry[0] !== 'trainer' && typeof entry[1] === 'string')),
+    v3Equipment: equipment ? { ...equipment, style: REAL_V3 ? 'real' as const : 'beta' as const } : undefined,
+  };
   if ((s.mode === 'group' || s.mode === 'race' || extras.publicRoom) && !localRaceFormat) {
     // Profil (avatar) envoyé au compte juste avant l'entrée : les autres te voient comme tu te vois.
     try {
@@ -1532,18 +1581,13 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
       // Monde ouvert : salle publique de la zone (celle des amis d'abord), sans code ni hôte.
       if (extras.publicRoom) {
         // Premier arrivé : son heure et sa météo ouvrent la salle, figées (sans évolution) pour tous ceux qui suivent.
-        await mp.connectPublic(track.route.id, s.name, extras.nearFriend, { ...myWeather, evolving: false });
+        await mp.connectPublic(track.route.id, s.name, extras.nearFriend, { ...myWeather, evolving: false }, networkEquipment);
         if (mp.weather) rideWeather = mp.weather;
         const L = getLang() === 'fr';
         const here = mp.friendsHere.join(', ');
         setTimeout(() => hud.toast(here ? (L ? `Tes amis sont là : ${here}` : `Your friends are here: ${here}`) : L ? 'Monde ouvert : tu roules avec les coureurs connectés' : 'Open world: you are riding with the riders online'), 600);
       } else {
-      const code = await mp.connect({ worldId: source.id, ...(extras.inviteCode ? { inviteCode: extras.inviteCode } : {}), mode: s.mode, guest: s.guest, aiRiders: s.aiRiders, aiLevel: s.aiLevel, ...(s.groupTargetKmh ? { targetKmh: s.groupTargetKmh } : {}), laps: s.raceLaps, trainerDifficulty: s.trainerDifficulty, name: s.name, weather: myWeather, ...(s.equalEquipment !== undefined ? { equalEquipment: s.equalEquipment } : {}) });
-      // Équipement égalisé : la prédiction locale roule le même vélo que le serveur.
-      if (mp.equalized) {
-        Object.assign(ride.params, { ...paramsFromBike(s.massKg, EQUALIZED_BIKE), inertiaFactor: ride.params.inertiaFactor });
-        ride.setServerBike(paramsFromBike(s.massKg, EQUALIZED_BIKE));
-      }
+      const code = await mp.connect({ worldId: source.id, ...(extras.inviteCode ? { inviteCode: extras.inviteCode } : {}), mode: s.mode, guest: s.guest, aiRiders: s.aiRiders, aiLevel: s.aiLevel, ...(s.groupTargetKmh ? { targetKmh: s.groupTargetKmh } : {}), laps: s.raceLaps, trainerDifficulty: s.trainerDifficulty, name: s.name, weather: myWeather, ...networkEquipment, ...(s.equalEquipment !== undefined ? { equalEquipment: s.equalEquipment } : {}) });
       setTimeout(() => hud.toast(`${getLang() === 'fr' ? 'Code d’invitation' : 'Invite code'} : ${code}`), 500);
       if (mp.weather) rideWeather = mp.weather;
       // « Partir et inviter » depuis l'onglet Amis : invitations envoyées une fois la salle créée.
@@ -1553,6 +1597,13 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
       }
       // En salle le serveur fait foi : la prédiction locale prend ses conditions (voir RideSession.serverPhysics).
       ride.serverPhysics = true;
+      const roomBike = mp.net.welcome?.bike ?? (mp.equalized ? EQUALIZED_BIKE : undefined);
+      if (roomBike) {
+        profile.bike = roomBike;
+        const base = paramsFromBike(s.massKg, roomBike);
+        Object.assign(ride.params, { ...base, inertiaFactor: ride.params.inertiaFactor });
+        ride.setServerBike(base);
+      }
       if (mp.net.welcome?.collisionPilot) {
         collisionSpawn = await mp.initialCollisionPose();
         if (!collisionSpawn) throw new Error('Pose de départ du serveur indisponible');

@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu';
 /**
  * Pièce de l'atelier (repère : sol y = 0, vélo au centre, mur du fond en x = −3,2). Inspirée d'un
  * vrai atelier de vélo : parquet en lames, murs gris à lames verticales, mur de bois côté étagères,
- * plafond en bois avec spots encastrés, panneau perforé garni d'outils bleus et acier, établi,
+ * plafond blanc avec spots encastrés, panneau perforé garni d'outils bleus et acier, établi,
  * vélos suspendus au mur (route, gravel, VTT), roues haut de gamme, affiches, pneus en rouleau, fût, paillasson.
  * Les décors plats (parquet, murs, panneau d'outils) sont des textures canevas : peu de géométrie.
  */
@@ -119,7 +119,7 @@ export const WALL_WHEELS: ReadonlyArray<readonly [string, boolean, number, numbe
   ['tune-wh-roval-rapide', false, -0.31, 2.5, -2.9, Math.PI / 2],
 ];
 
-/** Bois blond en lames verticales (mur des étagères) et plafond. */
+/** Bois blond en lames verticales du mur des étagères. */
 function pineTexture(hue = 34, light = 62): THREE.CanvasTexture {
   return canvasTex(
     512,
@@ -248,70 +248,129 @@ function wallTexture(seed: number, ratio: number): THREE.CanvasTexture {
   });
 }
 
-type TireBrand = { name: string; model: string; accent: string };
-const TIRE_BRANDS: TireBrand[] = [
-  { name: 'CONTINENTAL', model: 'GRAND PRIX 5000 S TR', accent: '#e8c21a' },
-  { name: 'SCHWALBE', model: 'PRO ONE TUBELESS', accent: '#d8342c' },
-  { name: 'PIRELLI', model: 'P ZERO RACE TLR', accent: '#e8c21a' },
-  { name: 'VITTORIA', model: 'CORSA PRO', accent: '#3c8f4a' },
-];
-const tireTexCache = new Map<number, THREE.CanvasTexture>();
-
-/** Pneu route : caoutchouc noir, bande de roulement fine, flancs avec marque, modèle, taille, liseré. */
-function tireTexture(i: number): THREE.CanvasTexture {
-  const hit = tireTexCache.get(i);
-  if (hit) return hit;
-  const b = TIRE_BRANDS[i % TIRE_BRANDS.length] as TireBrand;
-  const t = canvasTex(2048, 256, (g) => {
-    const r = rng(100 + i);
-    g.fillStyle = '#17171a';
-    g.fillRect(0, 0, 2048, 256);
-    // Bande de roulement (centre du pneu : v = 0), fines nervures en chevrons.
-    g.strokeStyle = 'rgba(0,0,0,0.55)';
-    g.lineWidth = 2;
-    for (let x = 0; x < 2048; x += 9) {
-      for (const y0 of [0, 224]) {
+/** Profil ouvert d'un pneu démonté, des deux tringles jusqu'à la bande de roulement. */
+function spareTyres(): THREE.Group {
+  const tyres = new THREE.Group();
+  tyres.name = 'Pneus de rechange';
+  let position = -2.48;
+  for (const [width, height, count] of [[0.032, 0.026, 3], [0.044, 0.039, 3]] as const) {
+    const bead = 0.311;
+    const profile = ([
+      [0.00, -0.33], [0.02, -0.40], [0.10, -0.43], [0.36, -0.50], [0.64, -0.48],
+      [0.86, -0.36], [0.96, -0.20], [1.00, 0], [0.96, 0.20], [0.86, 0.36],
+      [0.64, 0.48], [0.36, 0.50], [0.10, 0.43], [0.02, 0.40], [0.00, 0.33],
+      [0.11, 0.32], [0.64, 0.37], [0.87, 0.20], [0.92, 0], [0.87, -0.20],
+      [0.64, -0.37], [0.11, -0.32], [0.00, -0.33],
+    ] as const).map(([radial, transverse]) => new THREE.Vector2(bead + radial * height, transverse * width));
+    const geometry = new THREE.LatheGeometry(profile, 96).rotateX(Math.PI / 2);
+    const gravel = width > 0.04;
+    const rubber = tex(canvasTex(1536, 256, g => {
+      const noise = rng(gravel ? 87 : 61);
+      g.fillStyle = '#30302f';
+      g.fillRect(0, 0, 1536, 256);
+      g.fillStyle = '#242424';
+      g.fillRect(0, 150, 1536, 52);
+      g.fillStyle = '#363534';
+      for (const y of [114, 226, 238]) g.fillRect(0, y, 1536, 2);
+      for (let i = 0; i < 9800; i++) {
+        g.fillStyle = noise() < 0.6 ? 'rgba(0,0,0,.13)' : 'rgba(211,199,177,.065)';
+        g.fillRect(noise() * 1536, noise() * 256, 1 + noise() * 2, 1);
+      }
+      g.strokeStyle = gravel ? '#1b1b1b' : '#202020';
+      g.lineWidth = gravel ? 3 : 1.4;
+      for (let x = 0; x < 1536; x += gravel ? 13 : 22) {
         g.beginPath();
-        g.moveTo(x, y0 + 4);
-        g.lineTo(x + 5, y0 + 16);
-        g.lineTo(x, y0 + 28);
+        g.moveTo(x, 151);
+        g.lineTo(x + 5, gravel ? 169 : 158);
+        g.moveTo(x + 7, 197);
+        g.lineTo(x + 2, gravel ? 180 : 189);
         g.stroke();
       }
-    }
-    for (let k = 0; k < 5000; k++) {
-      g.fillStyle = r() < 0.5 ? 'rgba(180,170,155,0.05)' : 'rgba(0,0,0,0.12)';
-      g.fillRect(r() * 2048, r() * 256, 1 + r() * 2, 1 + r() * 2);
-    }
-    // Flancs : liseré de couleur, marque en grandes lettres claires, modèle et taille.
-    for (const [yc, flip] of [[64, false], [192, true]] as const) {
-      g.save();
-      g.translate(flip ? 2048 : 0, 0);
-      g.scale(flip ? -1 : 1, 1);
-      g.fillStyle = b.accent;
-      g.fillRect(0, yc - 46, 2048, 3);
-      g.fillStyle = 'rgba(0,0,0,0.5)';
-      g.fillRect(0, yc - 43, 2048, 2);
-      for (const x0 of [40, 1064]) {
-        g.fillStyle = '#e4e3dd';
-        g.font = '700 34px "Arial Black", Arial, sans-serif';
-        g.textBaseline = 'middle';
-        g.fillText(b.name, x0, yc - 14);
-        g.fillStyle = 'rgba(228,227,221,0.85)';
-        g.font = '600 20px Arial, sans-serif';
-        g.fillText(`${b.model}  ·  28-622 (700×28C)  ·  MAX 6 BAR`, x0, yc + 20);
+      g.fillStyle = '#65625b';
+      g.font = '600 13px Arial, sans-serif';
+      for (const x of [190, 965]) {
+        g.fillText(gravel ? '700 × 44C  ·  TUBELESS' : '700 × 32C  ·  TUBELESS', x, 222);
+        g.fillText(gravel ? '44–622' : '32–622', x + 34, 128);
       }
-      g.restore();
+    }), 0.93);
+    for (let i = 0; i < count; i++) {
+      const tyre = new THREE.Mesh(geometry, rubber);
+      tyre.position.set(-1.98 + (i % 2) * 0.008, bead + height - 0.001, position);
+      tyre.rotation.set(0.06, -0.19, i * 0.79 + position);
+      tyre.castShadow = tyre.receiveShadow = true;
+      tyres.add(tyre);
+      position += width + 0.012;
     }
-    // Patine de poussière sur les flancs.
-    for (let k = 0; k < 260; k++) {
-      g.fillStyle = `rgba(190,180,165,${(0.02 + r() * 0.04).toFixed(3)})`;
-      g.beginPath();
-      g.ellipse(r() * 2048, 30 + r() * 200, 6 + r() * 26, 2 + r() * 5, 0, 0, Math.PI * 2);
-      g.fill();
+  }
+  return tyres;
+}
+
+/** Plateau lamellé, piètement tubulaire, rangements et étau de mécanicien vélo. */
+function workshopBench(): THREE.Group {
+  const bench = new THREE.Group();
+  bench.name = 'Établi de mécanique';
+  const graphite = mat('#323635', 0.56, 0.28);
+  const panels = mat('#484e4c', 0.64, 0.24);
+  const steel = mat('#8b928f', 0.36, 0.65);
+  const rubber = mat('#272827', 0.93);
+  const endGrain = mat('#886746', 0.73);
+  const wood = tex(canvasTex(384, 1024, g => {
+    const grain = rng(186);
+    for (let x = 0; x < 384; x += 24) {
+      g.fillStyle = `hsl(32 32% ${48 + grain() * 12}%)`;
+      g.fillRect(x, 0, 24, 1024);
+      g.fillStyle = 'rgba(63,40,22,0.35)';
+      g.fillRect(x, 0, 1, 1024);
     }
-  });
-  tireTexCache.set(i, t);
-  return t;
+    for (let i = 0; i < 1050; i++) {
+      g.fillStyle = grain() < 0.68 ? 'rgba(62,41,20,0.13)' : 'rgba(230,216,190,0.13)';
+      g.fillRect(grain() * 384, grain() * 1024, 0.7, 10 + grain() * 115);
+    }
+  }), 0.71);
+  const top = box(0.75, 0.052, 2.6, endGrain, -2.78, 0.924, -0.9);
+  top.material = [endGrain, endGrain, wood, endGrain, endGrain, endGrain];
+  bench.add(top, box(0.715, 0.018, 2.57, graphite, -2.78, 0.889, -0.9));
+  for (const z of [-2.145, 0.345]) {
+    for (const x of [-3.085, -2.475]) {
+      bench.add(box(0.044, 0.885, 0.047, graphite, x, 0.447, z));
+      bench.add(box(0.06, 0.015, 0.064, rubber, x, 0.0075, z));
+    }
+    bench.add(box(0.61, 0.042, 0.045, graphite, -2.78, 0.14, z));
+  }
+  bench.add(box(0.06, 0.045, 2.44, graphite, -3.085, 0.14, -0.9));
+  bench.add(box(0.57, 0.038, 0.82, graphite, -2.78, 0.188, -0.82));
+  for (const z of [-1.17, -0.47]) bench.add(box(0.57, 0.032, 0.036, graphite, -2.80, 0.153, z));
+  for (const [z, length, drawers] of [[-1.68, 0.8, 5], [-0.08, 0.70, 3]] as const) {
+    const height = drawers === 5 ? 0.66 : 0.48;
+    bench.add(box(0.56, height, length, graphite, -2.78, 0.884 - height / 2, z));
+    for (let i = 0; i < drawers; i++) {
+      const step = height / drawers;
+      const y = 0.884 - step * (i + 0.5);
+      bench.add(box(0.024, step - 0.005, length - 0.025, panels, -2.488, y, z));
+      bench.add(box(0.016, 0.013, length - 0.11, steel, -2.468, y + step * 0.28, z));
+    }
+  }
+  const vice = mat('#345b63', 0.58, 0.26);
+  bench.add(cyl(0.11, 0.025, graphite, -2.54, 0.9625, -2.05, 24));
+  bench.add(box(0.19, 0.07, 0.105, vice, -2.52, 1.002, -2.05));
+  for (const x of [-2.596, -2.45]) {
+    bench.add(box(0.047, 0.062, 0.142, vice, x, 1.051, -2.05));
+    bench.add(box(0.03, 0.014, 0.13, steel, x, 1.084, -2.05));
+  }
+  bench.add(rod(new THREE.Vector3(-2.405, 1.013, -2.17), new THREE.Vector3(-2.405, 0.987, -1.97), 0.006, steel));
+  bench.add(box(0.35, 0.006, 0.39, rubber, -2.65, 0.953, -0.77));
+  const tray = mat('#526474', 0.72);
+  for (let i = 0; i < 4; i++) {
+    const z = -1.76 + i * 0.146;
+    bench.add(box(0.142, 0.016, 0.13, tray, -3.01, 0.958, z));
+    bench.add(box(0.018, 0.054, 0.13, tray, -3.073, 0.977, z));
+    for (const side of [-1, 1]) bench.add(box(0.128, 0.04, 0.009, tray, -3.013, 0.97, z + side * 0.061));
+  }
+  for (const [i, color] of ['#d3d0be', '#788e71', '#b7b2a1'].entries()) {
+    bench.add(cyl(0.038, 0.14, mat(color, 0.65), -3.00, 1.02, 0.07 + i * 0.105, 18));
+    bench.add(cyl(0.024, 0.022, rubber, -3.00, 1.101, 0.07 + i * 0.105, 16));
+  }
+  return bench;
 }
 
 /** Panneau perforé gris avec ses outils bleus et acier (clés Allen, clés plates, tournevis, pinces, bacs). */
@@ -392,7 +451,7 @@ export function rackWheel(rim: string, deep: number): THREE.Group {
   return g;
 }
 
-export function buildRoom(): THREE.Group {
+export function buildRoom(workbenchOnWood = false, tools?: THREE.Group): THREE.Group {
   const room = new THREE.Group();
   room.name = 'atelier_room';
   const H = 3.2;
@@ -437,10 +496,9 @@ export function buildRoom(): THREE.Group {
     wall.receiveShadow = true;
     room.add(wall);
   }
-  // Plafond en lames de bois, spots encastrés (disques émissifs).
-  const ceilTex = pineTexture(30, 56);
-  ceilTex.repeat.set(7 / 0.96, 7 / 0.96);
-  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(7, 7), tex(ceilTex, 0.8));
+  // Plafond peint en blanc mat et spots encastrés.
+  const ceilingPaint = new THREE.MeshStandardNodeMaterial({ color: '#ffffff', roughness: 0.9, emissive: '#ffffff', emissiveIntensity: 0.65 });
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(7, 7), ceilingPaint);
   ceil.rotation.x = Math.PI / 2;
   ceil.position.y = H;
   room.add(ceil);
@@ -453,58 +511,52 @@ export function buildRoom(): THREE.Group {
   // Plinthe et corniche.
   room.add(box(0.025, 0.1, 6.6, mat('#7e8286', 0.7), -3.19, 0.05, 0.2));
 
-  // Établi le long du mur du fond : plateau acier sombre, pieds, étagère basse, étau bleu, caisse.
-  const top = mat('#4a4d52', 0.6, 0.3);
-  const legM = mat('#2f3236', 0.5, 0.7);
-  room.add(box(0.75, 0.06, 2.6, top, -2.78, 0.92, -0.9));
-  for (const [x, z] of [[-3.05, -2.1], [-3.05, 0.3], [-2.5, -2.1], [-2.5, 0.3]] as const) room.add(box(0.06, 0.9, 0.06, legM, x, 0.45, z));
-  room.add(box(0.7, 0.04, 2.5, mat('#3a3d41', 0.6, 0.3), -2.78, 0.25, -0.9));
-  room.add(box(0.16, 0.12, 0.22, mat('#2a63c0', 0.45, 0.6), -2.55, 1.01, -1.9));
-  room.add(box(0.34, 0.2, 0.55, mat('#2a63c0', 0.4, 0.3), -2.82, 1.05, -0.1));
-  room.add(box(0.3, 0.03, 0.5, mat('#1a1b1e', 0.4, 0.6), -2.82, 1.16, -0.1));
-  // Bacs de visserie bleus alignés sous le panneau.
-  for (let i = 0; i < 7; i++) room.add(box(0.1, 0.05, 0.1, mat('#2a63c0', 0.5), -3.05, 0.98, -2.0 + i * 0.12));
-  // Flacons et bidon d'entretien (blancs, verts, bleu).
-  [['#f4f4f2', 0.07, 0.2], ['#2f8f4f', 0.07, 0.22], ['#f4f4f2', 0.065, 0.2], ['#c6d83a', 0.07, 0.21]].forEach(([c, r, h], i) => room.add(cyl(r as number, h as number, mat(c as string, 0.4), -2.85, 0.95 + (h as number) / 2, -0.55 + i * 0.13, 14)));
-  room.add(box(0.14, 0.26, 0.17, mat('#eef0f2', 0.45), -2.8, 1.08, 0.32));
+  const workArea = new THREE.Group();
+  workArea.name = 'Coin mécanique';
+  workArea.add(workshopBench());
+  if (tools) workArea.add(tools);
 
   // Panneau perforé garni d'outils au-dessus de l'établi, deux réglettes lumineuses, roue de démonstration.
   const peg = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.33), tex(pegboardTexture(), 0.7, 0.1));
   peg.rotation.y = Math.PI / 2;
   peg.position.set(-3.17, 1.78, -0.9);
   peg.receiveShadow = true;
-  room.add(peg);
+  workArea.add(peg);
   const strip = new THREE.MeshStandardNodeMaterial({ color: '#000000', emissive: '#f4f7ff', emissiveIntensity: 2.2 });
-  for (const z of [-1.7, -0.1]) room.add(box(0.05, 0.035, 0.9, strip, -3.1, 2.62, z));
+  for (const z of [-1.7, -0.1]) workArea.add(box(0.05, 0.035, 0.9, strip, -3.1, 2.62, z));
 
 
   // Fût en acier dans l'angle, pompe à pied contre l'établi.
   const barrel = cyl(0.26, 0.85, mat('#9aa1a8', 0.35, 0.9), -2.6, 0.425, 2.4 - 5.0, 28);
   room.add(barrel);
   for (const y of [0.15, 0.7]) room.add(cyl(0.268, 0.025, mat('#6c7278', 0.4, 0.9), -2.6, y, -2.6, 28));
-  room.add(cyl(0.022, 0.62, mat('#2a63c0', 0.4, 0.3), -2.35, 0.31, 0.75, 12));
-  room.add(box(0.2, 0.025, 0.08, mat('#1a1b1e', 0.6), -2.35, 0.012, 0.75));
-
-  // Mur de bois : lisse d'acier pour le gravel (le VTT est appuyé au sol dessous ; placés par l'atelier), équerres.
-  room.add(box(2.2, 0.035, 0.14, mat('#6d7279', 0.4, 0.8), 1.85, 1.28, -2.9));
-  for (const x of [0.9, 1.85, 2.8]) {
-    room.add(box(0.05, 0.22, 0.012, mat('#6d7279', 0.4, 0.8), x, 1.18, -2.994));
-    room.add(box(0.03, 0.03, 0.12, mat('#6d7279', 0.4, 0.8), x, 1.26, -2.94));
+  const pumpZ = workbenchOnWood ? 0.55 : 0.75;
+  workArea.add(cyl(0.022, 0.62, mat('#2a63c0', 0.4, 0.3), -2.35, 0.31, pumpZ, 12));
+  workArea.add(box(0.2, 0.025, 0.08, mat('#1a1b1e', 0.6), -2.35, 0.012, pumpZ));
+  if (workbenchOnWood) {
+    workArea.rotation.y = -Math.PI / 2;
+    workArea.position.set(0.7, 0, 0.2);
   }
-  // Rouleaux de pneus (empilés) au sol, contre le mur de bois, près du fût.
-  for (const [x, k] of [[-1.98, 6]] as const) {
-    for (let i = 0; i < k; i++) {
-      const t = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.05, 20, 64), tex(tireTexture(i + (x > 2 ? 2 : 0)), 0.88));
-      t.rotation.z = (i * 1.7 + x) % (Math.PI * 2); // chaque pneu tourné : les inscriptions ne s'alignent pas
-      t.position.set(x, 0.38, -2.5 + i * 0.1);
-      t.castShadow = true;
-      t.receiveShadow = true;
-      room.add(t);
+  room.add(workArea);
+
+  // Support du gravel, avec le VTT au sol au-dessous.
+  const rail = mat('#6d7279', 0.4, 0.8);
+  if (workbenchOnWood) {
+    room.add(box(0.14, 0.035, 2.2, rail, -2.94, 1.28, -0.9));
+    for (const z of [-1.8, -0.9, 0]) {
+      room.add(box(0.012, 0.22, 0.05, rail, -3.194, 1.18, z));
+      room.add(box(0.24, 0.03, 0.03, rail, -3.08, 1.26, z));
+    }
+  } else {
+    room.add(box(2.2, 0.035, 0.14, rail, 1.85, 1.28, -2.9));
+    for (const x of [0.9, 1.85, 2.8]) {
+      room.add(box(0.05, 0.22, 0.012, rail, x, 1.18, -2.994));
+      room.add(box(0.03, 0.03, 0.12, rail, x, 1.26, -2.94));
     }
   }
+  if (!workbenchOnWood) room.add(spareTyres());
 
   // Rack mural des vélos du jeu (placés par l'atelier) : lisse d'acier sous les roues, équerres et plaques de fixation.
-  const rail = mat('#6d7279', 0.4, 0.8);
   room.add(box(5.4, 0.035, 0.14, rail, 0.3, 1.28, 3.3));
   for (const x of [-2.3, -0.9, 0.5, 1.9, 3.0]) {
     room.add(box(0.05, 0.22, 0.012, rail, x, 1.18, 3.394));

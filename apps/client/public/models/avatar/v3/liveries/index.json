@@ -1,0 +1,98 @@
+{
+  "bmcslr01": {
+    "material": "PAINT",
+    "colors": [
+      "282aa41f85048e33.webp",
+      "dd1f303a106012f7.webp",
+      "005c8e1cf529e4cb.webp",
+      "510ca61361a381ee.webp"
+    ]
+  },
+  "bmctimemachine01": {
+    "material": "PAINT",
+    "colors": [
+      "3b783453516f48b1.webp",
+      "be0ebcc1341367c7.webp"
+    ]
+  },
+  "cannondalecaad12": {
+    "material": "PAINT",
+    "colors": [
+      "8ccffd0ecc38a285.webp",
+      "c14ece4637d9ed63.webp",
+      "1c6b69395cb3b66c.webp",
+      "1fee850ccb4a5b20.webp",
+      "99a688af7e47364c.webp",
+      "e4c9b8ca806c3a57.webp",
+      "8acffceec7c5f6b1.webp",
+      "3947f065ba23b814.webp",
+      "ad835e65a028571a.webp",
+      "3f8de1b4fd922731.webp",
+      "274904dddbf6fd51.webp",
+      "9ea44094ce934e7d.webp",
+      "c70e2cc14bf4d698.webp",
+      "69e41f6b37ccba52.webp",
+      "e0ed1b7cf7565ff6.webp",
+      "965170f0f4727bba.webp",
+      "f07f7669bb16bfc0.webp",
+      "a72065580351d0c2.webp",
+      "f4ff15bd27bd5a96.webp",
+      "eff31278d2e66a9f.webp",
+      "2c01fcb0957f58e8.webp",
+      "7d135aff4b08cb05.webp",
+      "17a0b46e293e1f9b.webp",
+      "6d7dfa918b893b71.webp",
+      "16a2b975502b510f.webp",
+      "512e2d47d71ac577.webp",
+      "868dc66ed2db12ce.webp",
+      "10be078ab11bff2c.webp",
+      "63deac4587905aa0.webp",
+      "b7c30e0f32efa133.webp",
+      "59811a07e4f4a780.webp"
+    ]
+  },
+  "cannondaleevo": {
+    "material": "PAINT",
+    "colors": [
+      "ccc87fcd9937532e.webp"
+    ]
+  },
+  "canyonaeroad": {
+    "material": "PAINT",
+    "colors": [
+      "80d01b4ce82f4a49.webp"
+    ]
+  },
+  "canyonaeroad2021": {
+    "material": "PAINT",
+    "colors": [
+      "9ac8c3dacea07305.webp",
+      "c991b55041733745.webp"
+    ]
+  },
+  "canyonaeroad2024": {
+    "material": "PAINT",
+    "colors": [
+      "771645819bb5263b.webp",
+      "19143224d41cbeb4.webp"
+    ]
+  },
+  "canyonultimate": {
+    "material": "PAINT",
+    "colors": [
+      "efbe4bac48bd72d4.webp"
+    ]
+  },
+  "ridleynoahfast2019": {
+    "material": "PAINT",
+    "colors": [
+      "4c1f3c6d06ca56e0.webp"
+    ]
+  },
+  "specializedshivsworks": {
+    "material": "PAINT",
+    "colors": [
+      "c54d667be5bab7d4.webp"
+    ]
+  }
+}

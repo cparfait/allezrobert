@@ -17,6 +17,7 @@ import { inDesktop, saveExport } from '../platform/desktop.ts';
 import { exportSaved } from './desktopUi.ts';
 import { openExternal } from '../net/desktopAuth.ts';
 import './blocks.css';
+import { importRideFit } from './fitImport.ts';
 import './historyPanel.css';
 
 /** Textes du module (français, anglais). */
@@ -52,6 +53,12 @@ const S = strings(
     trainingType: 'Type d’entraînement',
     allTypes: 'Tous les types',
     deleteSelected: 'Supprimer la sélection ({n})',
+    importFit: 'Importer un .fit',
+    importing: 'Import…',
+    importedRide: 'Sortie importée',
+    importDone: 'Sortie remise dans l’historique',
+    importLocal: 'Sortie remise sur cet appareil (compte injoignable)',
+    importFailed: 'Fichier .fit illisible',
     selectAll: 'Tout sélectionner',
     distanceTimeAveragePower: 'Distance, durée, puissance moyenne',
     noRideForThese: 'Aucune sortie pour ces filtres.',
@@ -128,6 +135,12 @@ const S = strings(
     trainingType: 'Training type',
     allTypes: 'All types',
     deleteSelected: 'Delete selected ({n})',
+    importFit: 'Import a .fit',
+    importing: 'Importing…',
+    importedRide: 'Imported ride',
+    importDone: 'Ride added back to your history',
+    importLocal: 'Ride added back on this device (account unreachable)',
+    importFailed: 'Unreadable .fit file',
     selectAll: 'Select all',
     distanceTimeAveragePower: 'Distance, time, average power',
     noRideForThese: 'No ride for these filters.',
@@ -251,11 +264,15 @@ export class HistoryPanel {
   /** Sorties de la page affichée et compte du rendu (pour redessiner une seule ligne). */
   private pageRides: LocalRide[] = [];
   private accountId: string | null = null;
+  /** Import d'un .fit (sortie effacée) : connecté au compte, message du dernier import. */
+  private loggedIn = false;
+  private importMsg = '';
 
   /** Remplit `box` (rappelé à chaque rendu du menu). */
   mount(box: HTMLElement | null, opts: { massKg: number; loggedIn: boolean }): void {
     this.box = box;
     this.massKg = opts.massKg;
+    this.loggedIn = opts.loggedIn;
     this.unsubscribe?.();
     this.unsubscribe = null;
     if (!box) return;
@@ -284,6 +301,10 @@ export class HistoryPanel {
     if (this.box) void this.render();
   }
 
+  /** Bouton « Importer un .fit » (sortie effacée, fichier exporté plus tôt) ; message du dernier import à sa place. */
+  private importHtml(): string {
+    return `<label class="btn small hp-import" title="${S('importFit')}">${esc(this.importMsg || S('importFit'))}<input type="file" id="hp-import" accept=".fit" hidden /></label>`;
+  }
 
   /** Boutons d'une sortie : export .fit et Strava (ou pourquoi ils ne sont pas proposés). */
   private actsHtml(r: LocalRide): string {
@@ -556,7 +577,7 @@ export class HistoryPanel {
       rides: () => `<section class="hp-card hp-rides"><header class="hp-rides-head">
         <div class="hp-filters"><div class="hp-chips" role="group" aria-label="${S('rideKind')}">${kinds.map((k) => `<button class="hp-chip${k === this.kind ? ' on' : ''}" data-kind="${k}">${k ? KIND_LABEL[k][L ? 0 : 1] : S('all')}</button>`).join('')}</div>
         <div class="hp-chips" role="group" aria-label="${S('trainingType')}">${(['', ...WORKOUT_TYPES] as Array<WorkoutType | ''>).map((t) => `<button class="hp-chip${t === this.ttype ? ' on' : ''}" data-ttype="${t}">${t ? `<i class="hp-chip-dot" style="background:${TYPE_DOT[t]}"></i>${WORKOUT_TYPE_LABELS[t][getLang()]}` : S('allTypes')}</button>`).join('')}</div></div>
-        <div class="hp-rides-side"><span class="hp-count">${S(count > 1 ? 'ridesN' : 'rides1').replace('{n}', String(count))}</span>${this.selected.size ? `<button class="btn small hp-delsel" id="hp-delsel">${S('deleteSelected').replace('{n}', String(this.selected.size))}</button>` : ''}</div></header>
+        <div class="hp-rides-side">${this.importHtml()}<span class="hp-count">${S(count > 1 ? 'ridesN' : 'rides1').replace('{n}', String(count))}</span>${this.selected.size ? `<button class="btn small hp-delsel" id="hp-delsel">${S('deleteSelected').replace('{n}', String(this.selected.size))}</button>` : ''}</div></header>
         <div class="hp-listhead"><label><input type="checkbox" class="hp-check" data-selall ${page.length && page.every((r) => this.selected.has(r.clientId)) ? 'checked' : ''}/> ${S('selectAll')}</label><span>${S('distanceTimeAveragePower')}</span></div>
         <div class="hp-scroll"><div class="hp-list">${rows || `<p class="hp-muted">${S('noRideForThese')}</p>`}</div></div>
         ${pages > 1 ? `<div class="hp-pager"><button class="btn small" data-page="-1" ${this.page === 0 ? 'disabled' : ''}>‹</button><span>${this.page + 1} / ${pages}</span><button class="btn small" data-page="1" ${this.page + 1 >= pages ? 'disabled' : ''}>›</button></div>` : ''}
@@ -580,7 +601,7 @@ export class HistoryPanel {
     box.innerHTML =
       allTime === 0
         ? `<div class="hp-bar"><p class="hp-sync">${syncLine}</p>${account ? `<button class="btn small" id="hp-sync">${S('syncNow')}</button>` : ''}</div>
-      <div class="ab-tile ab-plain hp-empty"><b>${S('noRidesYet')}</b><p>${S('everyFinishedRideIs')}</p></div>`
+      <div class="ab-tile ab-plain hp-empty"><b>${S('noRidesYet')}</b><p>${S('everyFinishedRideIs')}</p><p>${this.importHtml()}</p></div>`
         : `<div class="ab-grid hp-bigs">
         <div class="ab-tile ab-plain hp-big is-on"><span class="hp-big-l">${S('odometer')}</span><div class="ab-val"><b>${Math.round(lifetime.distanceM / 1000).toLocaleString(S('locale'))}</b><small>km</small></div><span class="ab-detail">${S(lifetime.rides > 1 ? 'ridesN' : 'rides1').replace('{n}', String(lifetime.rides))} · ${hm(lifetime.movingS)} · ${nf(lifetime.elevationM)} m D+</span></div>
         ${tile(S('last7Days'), week)}${tile(S('last28Days'), month)}
@@ -651,6 +672,26 @@ export class HistoryPanel {
       }
     };
     this.bindActs(box);
+    // Sortie effacée : remise dans l'historique depuis son .fit (et sur le compte, sans Strava).
+    box.querySelector<HTMLInputElement>('#hp-import')?.addEventListener('change', async (e) => {
+      const input = e.target as HTMLInputElement;
+      const file = input.files?.[0];
+      input.value = '';
+      if (!file) return;
+      this.importMsg = S('importing');
+      void this.render();
+      try {
+        const r = await importRideFit(file, { name: S('importedRide'), ftpWatts: ftp.at(-1)?.ftpWatts ?? 200, loggedIn: this.loggedIn });
+        this.importMsg = S(r.onAccount || !this.loggedIn ? 'importDone' : 'importLocal');
+      } catch {
+        this.importMsg = S('importFailed');
+      }
+      void this.render();
+      setTimeout(() => {
+        this.importMsg = '';
+        void this.render();
+      }, 6000);
+    });
     box.querySelectorAll<HTMLElement>('[data-del]').forEach((b) => b.addEventListener('click', () => void remove([b.dataset.del as string])));
     box.querySelector('#hp-delsel')?.addEventListener('click', () => void remove([...this.selected]));
     box.querySelectorAll<HTMLInputElement>('[data-sel]').forEach((c) =>

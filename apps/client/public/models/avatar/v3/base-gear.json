@@ -187,6 +187,37 @@
   "colors": []
  },
  {
+  "id": 1919,
+  "type": "GLASSES",
+  "category": "KIT",
+  "name": "Sans lunettes",
+  "variant": "None",
+  "sex": "tous",
+  "model": false,
+  "pair": false,
+  "offset": [0, 0, 0],
+  "rotation": [0, 0, 0],
+  "colors": []
+ },
+ {
+  "id": 9003,
+  "type": "GLOVES",
+  "category": "KIT",
+  "name": "Mitaines",
+  "variant": "AllezRobertMitaines",
+  "sex": "tous",
+  "model": false,
+  "pair": false,
+  "offset": [0, 0, 0],
+  "rotation": [0, 0, 0],
+  "colors": [
+   { "name": "Noir", "swatch": "#202127" },
+   { "name": "Blanc", "swatch": "#F2F2F2" },
+   { "name": "Rouge", "swatch": "#B82F35" },
+   { "name": "Bleu", "swatch": "#245DA8" }
+  ]
+ },
+ {
   "id": 9001,
   "type": "CYCLING_JERSEY",
   "category": "KIT",

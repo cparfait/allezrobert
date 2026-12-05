@@ -15,6 +15,7 @@ import { TrainingRepo } from './db/training.ts';
 import { FriendHub } from './friends/hub.ts';
 import type { RouteStore } from './ride/routes.ts';
 import type { RideServices } from './ride/services.ts';
+import { v3RaceCatalog } from './progression/v3Equipment.ts';
 import { parseCookies, SESSION_COOKIE } from './http/cookies.ts';
 import { levelForXp, rankRouteId } from '@allezrobert/shared';
 import { rewardEvents } from './progression/atelier.ts';
@@ -110,6 +111,7 @@ export function createContext(config: Config, db: Db, routes: RouteStore, opts: 
 /** Services de la salle « ride » branchés sur le contexte. */
 export function rideServicesFrom(ctx: AppContext): RideServices {
   return {
+    v3Catalog: v3RaceCatalog(ctx.config.AR_V3_INTERNAL_URL, ctx.fetchFn),
     registry: ctx.registry,
     routes: ctx.routes,
     guestMaxWkg: ctx.config.GUEST_MAX_WKG,

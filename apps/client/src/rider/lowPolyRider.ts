@@ -1390,7 +1390,8 @@ export class LowPolyRider implements RiderAvatarLike {
     // Sprint : le vélo est jeté franchement d'un côté à l'autre (≈ ±16°), même à pleine vitesse.
     this.sprintBlend += ((this.sprintOn ? 1 : 0) - this.sprintBlend) * (1 - Math.exp(-dt * 4));
     const sprint = this.sprintBlend * stand;
-    const rock = -Math.sin(this.crankAngle) * (0.16 * stand + 0.12 * sprint + 0.009 * (1 - stand)) * pedaling * (1 - 0.6 * fast * (1 - sprint));
+    // Danseuse ramenée de ±9° à ±4,5° et sprint de ±16° à ±8,5° (29/11/2026 : « la danseuse bascule beaucoup trop »).
+    const rock = -Math.sin(this.crankAngle) * (0.08 * stand + 0.07 * sprint + 0.009 * (1 - stand)) * pedaling * (1 - 0.6 * fast * (1 - sprint));
     // Pied à terre : vélo incliné vers le pied posé.
     const footLean = FOOT_LEAN * fd;
     this.lean.rotation.z = tilt + rock - footLean;
