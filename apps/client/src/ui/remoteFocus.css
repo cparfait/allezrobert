@@ -1,0 +1,26 @@
+/*
+ * Halo de la télécommande des menus (voir remoteFocus.ts) : cadre blanc à lueur jaune qui glisse d'un élément à l'autre.
+ * Distinct de la sélection (bordure jaune pleine) : blanc à l'intérieur, lueur à l'extérieur, et il respire.
+ */
+.rf-halo {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 2147483000;
+  pointer-events: none;
+  opacity: 0;
+  border-radius: 12px;
+  box-shadow: 0 0 0 3px #fff, 0 0 0 7px rgba(255, 210, 63, 0.92), 0 0 26px 8px rgba(255, 210, 63, 0.45);
+  transition: transform 0.16s cubic-bezier(0.3, 0.7, 0.3, 1), width 0.16s, height 0.16s, opacity 0.12s;
+}
+.rf-halo.on {
+  opacity: 1;
+  animation: rf-breathe 1.6s ease-in-out infinite;
+}
+@keyframes rf-breathe {
+  50% { box-shadow: 0 0 0 3px #fff, 0 0 0 7px rgba(255, 210, 63, 0.75), 0 0 36px 12px rgba(255, 210, 63, 0.3); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rf-halo { transition: opacity 0.12s; }
+  .rf-halo.on { animation: none; }
+}

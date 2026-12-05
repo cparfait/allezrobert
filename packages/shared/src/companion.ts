@@ -113,7 +113,25 @@ export type PhoneCommand =
   | { kind: 'weather'; preset: PairWeather }
   /** Le téléphone redemande le fichier de la dernière sortie (renvoyé en morceaux, événements « rideFile »). */
   | { kind: 'rideFile' }
-  | { kind: 'sync' };
+  | { kind: 'sync' }
+  /** Télécommande des menus (hors sortie) : déplacer le cadre, valider, revenir, changer d'onglet, régler ou faire défiler. */
+  | { kind: 'nav'; action: PairNavAction };
+
+/** Gestes de la télécommande des menus. */
+export const PAIR_NAV_ACTIONS = ['up', 'down', 'left', 'right', 'ok', 'back', 'tabPrev', 'tabNext', 'plus', 'minus'] as const;
+export type PairNavAction = (typeof PAIR_NAV_ACTIONS)[number];
+
+/**
+ * Menus vus par la télécommande : écran ouvert, libellé de l'élément encadré (vide tant que rien ne l'est), ce que règlent
+ * + et − (`adjust`, par exemple « Intensité des cibles 100 % » ; null : ils font défiler), onglets voisins.
+ */
+export interface PairMenuNav {
+  screen: string;
+  focus: string;
+  adjust: string | null;
+  tabPrev: string | null;
+  tabNext: string | null;
+}
 
 /** Préréglages de ciel proposés au téléphone (mêmes valeurs que ceux du menu du jeu). */
 export const PAIR_WEATHERS = ['sun', 'cloudy', 'rain', 'fog'] as const;
@@ -278,6 +296,8 @@ export interface PairState {
   weather?: PairWeather | null;
   /** Chat vocal de la sortie : connecté (le téléphone peut prêter son micro), micro du téléphone ouvert. */
   voice?: { available: boolean; phoneMic: boolean };
+  /** Menus (phase `menu`) : de quoi afficher la télécommande. */
+  menu?: PairMenuNav;
 }
 
 /**

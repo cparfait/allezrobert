@@ -51,6 +51,11 @@ describe('salle pair', () => {
     phone.send(PAIR_MSG.cmd, { kind: 'bogus' });
     phone.send(PAIR_MSG.cmd, { kind: 'turn', delta: -1 });
     expect(await cmd).toEqual({ kind: 'turn', delta: -1 });
+    // Télécommande des menus : gestes connus seulement.
+    const nav = next<PhoneCommand>(game, PAIR_MSG.cmd);
+    phone.send(PAIR_MSG.cmd, { kind: 'nav', action: 'jump' });
+    phone.send(PAIR_MSG.cmd, { kind: 'nav', action: 'tabNext' });
+    expect(await nav).toEqual({ kind: 'nav', action: 'tabNext' });
     const fan = next<PhoneCommand>(game, PAIR_MSG.cmd);
     phone.send(PAIR_MSG.cmd, { kind: 'fan', percent: 180 });
     expect(await fan).toEqual({ kind: 'fan', percent: 100 });

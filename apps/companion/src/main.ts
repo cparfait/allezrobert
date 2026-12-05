@@ -23,6 +23,7 @@ import { RouteGeo } from './map.ts';
 import { musicSearch, openPanel, placeSearch, renderPanel, touchPanel, updatePanel } from './panels.ts';
 import { PhoneMic, type PhoneMicError } from './phoneMic.ts';
 import { refresh, render, updateMic, useMic } from './shell.ts';
+import { rememberState, watchRemote } from './pages/remote.ts';
 import { curTab, haptic, isStale, lang, link, S, send, t } from './state.ts';
 import { keepAwake, syncInstall, syncWake, watchInstall } from './wake.ts';
 
@@ -52,6 +53,7 @@ function onState(st: PairState): void {
   const startBefore = S.st?.awaitingStart;
   S.st = st;
   S.stAt = Date.now();
+  rememberState(st);
   mic.sync(st.phase === 'menu' ? undefined : st.voice);
   trackClimb();
   if ((before === 'menu') !== (st.phase === 'menu')) {
@@ -157,6 +159,7 @@ app.addEventListener('click', (e) => {
   touchPanel();
 });
 
+watchRemote(app);
 watchGestures(app, {
   swipe: (dir) => {
     if (!S.pair || S.panel) return;

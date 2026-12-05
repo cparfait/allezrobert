@@ -160,7 +160,7 @@ function settingsHtml(): string {
     <h2>${esc(t.setPhone)}</h2>
     <div class="opts"><button class="opt ${fs ? 'on' : ''}" data-act="fullscreen">${esc(t.fullscreen)}</button>${canRotate ? `<button class="opt" data-act="rotate">${esc(t.rotate)} : ${esc(t.orient[S.orient])}</button>` : ''}<button class="opt" data-act="lang">${lang === 'fr' ? 'English' : 'Français'}</button></div>
     <h2>${esc(t.setMore)}</h2>
-    <div class="opts"><button class="opt" data-panel="chat">${esc(st?.multiplayer ? t.chat : t.news)}</button><button class="opt danger" data-hold="unpair">${esc(t.unpair)}</button></div>`;
+    <div class="opts"><button class="opt" data-panel="chat">${esc(st?.multiplayer ? t.chat : t.news)}</button>${st?.phase === 'menu' ? `<button class="opt" data-act="remote-tuto">${esc(t.rmTutoAgain)}</button>` : ''}<button class="opt danger" data-hold="unpair">${esc(t.unpair)}</button></div>`;
 }
 
 /** Met à jour le panneau ouvert, sans remplacer les touches. */

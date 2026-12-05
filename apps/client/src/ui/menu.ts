@@ -59,6 +59,9 @@ import type { FaceSlider } from '@allezrobert/shared';
 import { joinSettings } from './friendsLogic.ts';
 import { RoutePlanner } from './routePlanner.ts';
 import { companionQr } from './companionQr.ts';
+import { companion } from '../game/companionLink.ts';
+/** Téléphone de la pastille « Compagnon connecté » du pied de page. */
+const PHONE_ICO = '<svg class="mm-chip-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></svg>';
 import { FranceMap, type MapZone } from './franceMap.ts';
 import { IslandAtlas } from './islandAtlas.ts';
 import { bindCityPicker, cityPickerHtml } from './cityPicker.ts';
@@ -427,6 +430,7 @@ const S = strings(
     waitingForGearPosition: 'En attente du rapport engagé',
     rpm: 'tr/min',
     simulatorNoHardware: 'Simulateur (sans matériel)',
+    companionLinked: 'Compagnon connecté',
     noSensor: 'Aucun capteur',
     est: 'env.',
     height: 'Hauteur',
@@ -790,6 +794,7 @@ const S = strings(
     waitingForGearPosition: 'Waiting for gear position',
     rpm: 'rpm',
     simulatorNoHardware: 'Simulator (no hardware)',
+    companionLinked: 'Companion connected',
     noSensor: 'No sensor',
     est: 'est.',
     height: 'Height',
@@ -2000,6 +2005,8 @@ export class MainMenu {
       if (this.tab === 'devices') this.renderDevices();
       this.renderStatus();
     });
+    // Téléphone compagnon appairé ou parti : la pastille du pied de page suit.
+    companion.listen(() => this.renderStatus());
     this.atelier = new AtelierPanel(settings, {
       account: () => this.account,
       scene: (st) => this.onAtelier?.(st),
@@ -2644,8 +2651,15 @@ export class MainMenu {
       : sim
         ? `<span class="mm-chip sim">${S('simulatorNoHardware')}</span>`
         : `<span class="mm-chip warn">${S('noSensor')}</span>`;
-    box.innerHTML = `<button class="mm-chips" title="${t('devices')}">${chips}</button>`;
+    const phones = companion.presence.phones;
+    box.innerHTML = `<button class="mm-chips" title="${t('devices')}">${chips}</button>${
+      phones ? `<button class="mm-chips mm-companion" title="${S('companionLinked')}"><span class="mm-chip ok">${PHONE_ICO}${S('companionLinked')}</span></button>` : ''
+    }`;
     box.querySelector('.mm-chips')?.addEventListener('click', () => this.go('devices'));
+    box.querySelector('.mm-companion')?.addEventListener('click', () => {
+      this.settingsCat = 'companion';
+      this.go('settings');
+    });
   }
 
   // ————————————————————————————————————————————— Rouler

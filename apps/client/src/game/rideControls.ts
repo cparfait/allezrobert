@@ -66,13 +66,17 @@ export type HardwareCommand = { kind: 'togglePause' } | { kind: 'focus'; dir: Na
  */
 export function hardwareCommand(action: string, st: { paused: boolean; pauseOpen: boolean }): HardwareCommand {
   if (action === 'menu') return !st.paused || st.pauseOpen ? { kind: 'togglePause' } : null;
+  // Croix haut / bas des manettes Zwift, onglet précédent : rien en roulant (ce ne sont pas des vitesses).
+  if (!st.paused && (action === 'navUp' || action === 'navDown' || action === 'tabPrev')) return null;
   if (!st.paused) return { kind: 'shift', action };
   switch (action) {
     case 'up':
     case 'frontUp':
+    case 'navUp':
       return { kind: 'focus', dir: 'up' };
     case 'down':
     case 'frontDown':
+    case 'navDown':
       return { kind: 'focus', dir: 'down' };
     case 'steerLeft':
       return { kind: 'focus', dir: 'left' };

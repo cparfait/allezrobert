@@ -256,7 +256,7 @@ export class ZwiftButtonEdgeDetector {
 }
 
 /** Correspondance par défaut bouton → action de jeu (modifiable dans les réglages). */
-export const DEFAULT_ZWIFT_BUTTON_ACTIONS: Partial<Record<ZwiftButton, 'up' | 'down' | 'frontUp' | 'frontDown' | 'steerLeft' | 'steerRight' | 'confirm' | 'back' | 'menu'>> = {
+export const DEFAULT_ZWIFT_BUTTON_ACTIONS: Partial<Record<ZwiftButton, 'up' | 'down' | 'frontUp' | 'frontDown' | 'steerLeft' | 'steerRight' | 'confirm' | 'back' | 'menu' | 'navUp' | 'navDown' | 'tabPrev'>> = {
   plus: 'up',
   minus: 'down',
   shiftUpRight: 'up',
@@ -269,9 +269,13 @@ export const DEFAULT_ZWIFT_BUTTON_ACTIONS: Partial<Record<ZwiftButton, 'up' | 'd
   sideLeft: 'down',
   navLeft: 'steerLeft',
   navRight: 'steerRight',
+  // Croix haut / bas et Z : menus seulement (télécommande des menus), sans effet en roulant.
+  navUp: 'navUp',
+  navDown: 'navDown',
   a: 'confirm',
   b: 'back',
   y: 'menu',
+  z: 'tabPrev',
 };
 
 // --- Click v2 : deux palets ---------------------------------------------------------------

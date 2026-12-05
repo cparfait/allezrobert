@@ -58,6 +58,7 @@ const S = strings(
     doFtp: 'Faire le test FTP',
     // Avatar
     avatarSub: 'Teint, coiffure et couleurs ; le reste se débloque en roulant.',
+    avatarGarage: 'Ton avatar : choisis ton coureur, ses couleurs et ton vélo dans le garage, puis « Suivant ».',
     skin: 'Peau',
     hair: 'Cheveux',
     bald: 'Chauve',
@@ -159,6 +160,7 @@ const S = strings(
     ftpPlanned: 'FTP test planned at the end ✓',
     doFtp: 'Do the FTP test',
     avatarSub: 'Skin, hair and colours; the rest unlocks as you ride.',
+    avatarGarage: 'Your avatar: pick your rider, colours and bike in the garage, then “Next”.',
     skin: 'Skin',
     hair: 'Hair',
     bald: 'Bald',
@@ -255,6 +257,15 @@ const ico = (path: string): string => `<svg viewBox="0 0 24 24" fill="none" stro
 const ICON_SENSOR = ico('<circle cx="12" cy="12" r="3"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/>');
 
 /** Aperçu 3D du coureur derrière le tutoriel (étape avatar). */
+/**
+ * Étape avatar dans le vrai garage du jeu (mêmes choix qu'au menu) : le tutoriel lui laisse l'écran et pose par-dessus
+ * un bandeau « ← Retour / Suivant → ».
+ */
+export interface TutorialGarage {
+  open(): void;
+  close(): void;
+}
+
 export interface AvatarPreview {
   /** `bareHead` : tête nue (teint et cheveux visibles) ; faux pour voir le casque choisi. */
   show(look: AvatarLook, bareHead?: boolean): void;
@@ -282,8 +293,13 @@ export class Onboarding {
   /** Style choisi à l'étape style (appliqué en quittant l'étape : la page se recharge s'il change). */
   private style: GraphicStyle = GRAPHIC_STYLE;
 
-  constructor(root: HTMLElement, settings: Settings, devices: DevicePanel, done: (s: Settings, skipped: boolean) => void, preview?: AvatarPreview) {
+  private readonly garage: TutorialGarage | undefined;
+  /** Bandeau du tutoriel posé sur le garage (étape avatar), null ailleurs. */
+  private garageBar: HTMLElement | null = null;
+
+  constructor(root: HTMLElement, settings: Settings, devices: DevicePanel, done: (s: Settings, skipped: boolean) => void, preview?: AvatarPreview, garage?: TutorialGarage) {
     this.root = root;
+    this.garage = garage;
     this.s = settings;
     this.devices = devices;
     this.done = done;
@@ -307,6 +323,11 @@ export class Onboarding {
     return !localStorage.getItem('ar.onboarded');
   }
 
+  /** Tutoriel interrompu par le rechargement d'un changement de style : il doit reprendre tout de suite. */
+  static resuming(): boolean {
+    return Onboarding.needed() && !!sessionStorage.getItem(RESUME_KEY);
+  }
+
   start(): void {
     const resume = sessionStorage.getItem(RESUME_KEY) as Step | null;
     sessionStorage.removeItem(RESUME_KEY);
@@ -314,10 +335,48 @@ export class Onboarding {
   }
 
   private go(step: Step): void {
+    this.leaveGarage();
     this.step = step;
     this.voice.stop();
-    this.render();
+    if (step === 'avatar' && this.garage) this.openGarage();
+    else this.render();
     void this.voice.say(step === 'final' ? (this.wantFtp ? 'ftp' : 'finish') : step);
+  }
+
+  /** Étape avatar : le vrai garage du jeu, avec le bandeau du tutoriel par-dessus. */
+  private openGarage(): void {
+    if (this.previewOn) this.preview?.hide();
+    this.previewOn = false;
+    this.garage!.open();
+    const i = STEPS.indexOf('avatar');
+    const bar = document.createElement('div');
+    bar.className = 'ob-garage-bar';
+    bar.setAttribute('role', 'region');
+    bar.setAttribute('aria-label', 'Avatar');
+    bar.innerHTML = `<div class="ob-garage-txt"><small>${fill(S('step'), { i: i + 1, n: STEPS.length })}</small><span>${S('avatarGarage')}</span></div>
+      <button type="button" class="ab-btn" data-ob-garage="back">← ${S('back')}</button>
+      <button type="button" class="ab-btn ab-go" data-ob-garage="next">${S('next')} →</button>`;
+    bar.querySelector('[data-ob-garage="back"]')!.addEventListener('click', () => this.garageBack());
+    bar.querySelector('[data-ob-garage="next"]')!.addEventListener('click', () => this.next());
+    document.body.append(bar);
+    this.garageBar = bar;
+  }
+
+  /** « Retour » depuis le garage du tutoriel : étape précédente. */
+  garageBack(): void {
+    this.go(STEPS[STEPS.indexOf('avatar') - 1] as Step);
+  }
+
+  /** Le garage du tutoriel est-il ouvert ? (le Retour de la télécommande y revient à l'étape précédente.) */
+  inGarage(): boolean {
+    return !!this.garageBar;
+  }
+
+  private leaveGarage(): void {
+    if (!this.garageBar) return;
+    this.garageBar.remove();
+    this.garageBar = null;
+    this.garage?.close();
   }
 
   private previewFrame = 0;
@@ -342,6 +401,7 @@ export class Onboarding {
   }
 
   private finish(ftp: boolean): void {
+    this.leaveGarage();
     this.voice.stop();
     if (this.previewOn) this.preview?.hide();
     this.previewOn = false;

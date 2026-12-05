@@ -5,13 +5,15 @@ import { junctionArmed } from './junction.ts';
 import { unpair } from './link.ts';
 import { roadStep, stepValue, type Density, type Tab } from './logic.ts';
 import { humans } from './pages/group.ts';
+import { navPress, startTuto, tutoAction } from './pages/remote.ts';
+import type { PairNavAction } from '@allezrobert/shared';
 import { closePanel, musicSearch, openPanel, renderPanel } from './panels.ts';
 import type { PhoneMic } from './phoneMic.ts';
 import { DEFAULT_FIELDS, haptic, lang, S, send, setLang, setLocal, setTabPref, t, withLocal, type FieldId, type PanelId } from './state.ts';
 import { refresh, render } from './shell.ts';
 import { syncWake } from './wake.ts';
 
-export const TOUCHABLE = '[data-act],[data-tab],[data-panel],[data-cmd],[data-cam],[data-tune],[data-turn],[data-music],[data-vol],[data-mplay],[data-pgo],[data-quick],[data-rideon],[data-fan],[data-fanmode],[data-weather],[data-sound],[data-dens],[data-slot],[data-pick],[data-road]';
+export const TOUCHABLE = '[data-nav],[data-rmtuto],[data-act],[data-tab],[data-panel],[data-cmd],[data-cam],[data-tune],[data-turn],[data-music],[data-vol],[data-mplay],[data-pgo],[data-quick],[data-rideon],[data-fan],[data-fanmode],[data-weather],[data-sound],[data-dens],[data-slot],[data-pick],[data-road]';
 
 /** Change de page et referme ce qui est ouvert par-dessus. */
 export function goTab(tab: Tab): void {
@@ -119,6 +121,13 @@ async function saveRideFile(name: string, blob: Blob): Promise<void> {
 
 function act(name: string, mic: PhoneMic): void {
   switch (name) {
+    case 'remote-tuto':
+      // Revoir le tuto de la télécommande : retour sur l'accueil, réglages refermés.
+      closePanel();
+      setTabPref('dash');
+      startTuto();
+      refresh();
+      break;
     case 'ride-file':
       haptic();
       if (S.file?.blob) void saveRideFile(S.file.name, S.file.blob);
@@ -189,6 +198,8 @@ function act(name: string, mic: PhoneMic): void {
 /** Appui sur une touche. */
 export function press(el: HTMLElement, mic: PhoneMic): void {
   const d = el.dataset;
+  if (d.nav) return navPress(d.nav as PairNavAction);
+  if (d.rmtuto) return tutoAction(d.rmtuto);
   if (d.tab) return goTab(d.tab as Tab);
   if (d.panel) {
     haptic(8);

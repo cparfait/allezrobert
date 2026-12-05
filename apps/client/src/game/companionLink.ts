@@ -111,6 +111,11 @@ export class CompanionLink {
     for (const cb of [...this.listeners]) cb();
   }
 
+  /** Renvoie l'état tout de suite (télécommande des menus : l'élément encadré a changé). */
+  refresh(): void {
+    this.pushState();
+  }
+
   sendRoute(r: PairRoute): void {
     this.lastRoute = r;
     this.room?.send(PAIR_MSG.route, r);

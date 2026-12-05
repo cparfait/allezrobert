@@ -27,7 +27,7 @@ export function watchGestures(root: HTMLElement, cb: { swipe(dir: -1 | 1): void;
       endHold();
       return;
     }
-    start = { x: e.clientX, y: e.clientY, at: e.timeStamp, id: e.pointerId, swipe: !!target.closest('#page, #band, #dock') };
+    start = { x: e.clientX, y: e.clientY, at: e.timeStamp, id: e.pointerId, swipe: !!target.closest('#page, #band, #dock') && !target.closest('[data-noswipe]') };
     const h = target.closest<HTMLElement>('[data-hold]');
     if (h) {
       held = false;

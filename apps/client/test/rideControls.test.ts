@@ -31,6 +31,12 @@ describe('boutons du cintre', () => {
     expect(hardwareCommand('back', pause)).toEqual({ kind: 'togglePause' });
     expect(hardwareCommand('menu', pause)).toEqual({ kind: 'togglePause' });
   });
+  it('haut / bas et onglet précédent du Zwift Play : navigation en pause, rien en roulant', () => {
+    expect(hardwareCommand('navUp', pause)).toEqual({ kind: 'focus', dir: 'up' });
+    expect(hardwareCommand('navDown', pause)).toEqual({ kind: 'focus', dir: 'down' });
+    expect(hardwareCommand('navUp', riding)).toBeNull();
+    expect(hardwareCommand('tabPrev', riding)).toBeNull();
+  });
   it('sur le bilan : ni « menu » ni « retour » ne relancent la sortie', () => {
     expect(hardwareCommand('menu', summary)).toBeNull();
     expect(hardwareCommand('back', summary)).toBeNull();

@@ -82,6 +82,8 @@ import { offerRideRecovery } from './ui/rideRecovery.ts';
 import { rideEndOf, rideEndView, type AccountState, type SaveState } from './ui/rideOutcome.ts';
 import { uploadRideFit } from './ui/rideExports.ts';
 import { activateFocus, moveFocus } from './ui/focusNav.ts';
+import { HARDWARE_MENU_NAV, MenuGamepad, menuNav, menuNavState } from './ui/remoteFocus.ts';
+import type { PairNavAction } from '@allezrobert/shared';
 import { BackgroundClock, GroupTalk, SensorLossWatch, hardwareCommand, rideKeyAction } from './game/rideControls.ts';
 import { showRideSummary } from './ui/summary.ts';
 import { recordPlanWorkout } from './game/trainingPlan.ts';
@@ -636,22 +638,31 @@ async function boot(): Promise<void> {
   companion.connect();
   companionQr();
   // « Prêt à rouler ? » : le téléphone montre « C'est parti » dès que la sortie peut partir (pas besoin de descendre du vélo).
-  companion.provider = () => ({ phase: 'menu', music: companionMusic(), ...(checkAwaitingStart() ? { awaitingStart: 'ride' as const } : {}) });
+  // Télécommande des menus (téléphone, manette, commandes Zwift) : un geste → le cadre jaune bouge, valide, revient…
+  // `menuBack` est remplacé par le retour du menu principal dès qu'il existe ; ailleurs (« Prêt à rouler ? »,
+  // tutoriel), Échap.
+  let menuBack = (): boolean => (document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true })), true);
+  const remoteNav = (a: PairNavAction) => {
+    if (rideActive) return;
+    menuNav(a, { back: () => menuBack() });
+    // Le téléphone affiche l'élément encadré : état renvoyé dès que l'écran a bougé.
+    setTimeout(() => companion.refresh(), 60);
+  };
+  companion.provider = () => ({ phase: 'menu', music: companionMusic(), ...(checkAwaitingStart() ? { awaitingStart: 'ride' as const } : {}), menu: menuNavState() });
   companion.onCommand = (c) => {
     if (c.kind === 'startRace') confirmCheck();
+    else if (c.kind === 'nav') remoteNav(c.action);
     else void companionMusicCommand(c);
   };
   const devices = createDeviceLayer();
   devicePanel = devices.panel;
-  // Menus (hors sortie) : manette, boutons du cintre et télécommande naviguent dans l'écran ouvert.
-  devices.manager.on('shift', ({ action: a }) => {
-    if (rideActive) return;
-    if (a === 'up' || a === 'frontUp') moveFocus('up');
-    else if (a === 'down' || a === 'frontDown') moveFocus('down');
-    else if (a === 'steerLeft') moveFocus('left');
-    else if (a === 'steerRight') moveFocus('right');
-    else if (a === 'confirm') activateFocus();
-    else if (a === 'back') document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }));
+  // Menus (hors sortie) : la manette est lue à part (stick, LB/RB, LT/RT, répétition) ; boutons du cintre et commandes Zwift
+  // passent par le gestionnaire d'appareils. Le clavier garde sa navigation native (flèches, Entrée, Échap).
+  new MenuGamepad(() => !rideActive, remoteNav).start();
+  devices.manager.on('shift', ({ action: a, sourceId }) => {
+    if (rideActive || sourceId === 'gamepad' || sourceId === 'keyboard') return;
+    const nav = HARDWARE_MENU_NAV[a];
+    if (nav) remoteNav(nav);
   });
   const autostart = new URLSearchParams(location.search).has('autostart');
   /** Ciel et lumière de la sortie (réglages du coureur) ; l'environnement suit le monde courant. */
@@ -848,6 +859,18 @@ async function boot(): Promise<void> {
         });
     },
   });
+  // Retour de la télécommande : ferme la fenêtre du menu ou revient en arrière ; hors du menu principal, Échap.
+  /** Tutoriel en cours (son étape avatar ouvre le garage du menu). */
+  let tutorial: Onboarding | null = null;
+  const escBack = menuBack;
+  menuBack = () => {
+    // Garage du tutoriel (étape avatar) : Retour ferme d'abord une fenêtre ouverte, sinon revient à l'étape précédente.
+    if (tutorial?.inGarage() && !document.querySelector('[aria-modal="true"]')) {
+      tutorial.garageBack();
+      return true;
+    }
+    return menu.navigate('back') || escBack();
+  };
   menu.worldId = scene.source.id;
   // Records KOM rangés par zone (identifiants d'itinéraire communs à plusieurs zones).
   setKomZone(scene.source.id);
@@ -1138,8 +1161,17 @@ async function boot(): Promise<void> {
         atelier.set(null);
       },
     };
+    // Étape avatar : le vrai garage du menu (mêmes choix), le tutoriel pose son bandeau « Retour / Suivant » dessus.
+    const tutoGarage = {
+      open: () => menu.show('garage'),
+      close: () => {
+        menu.hide();
+        preview.hide();
+      },
+    };
     // Fin du tutoriel : directement le menu (onglet Rouler), sans repasser par la page d'accueil et son bouton.
-    new Onboarding(ui, settings, devices.panel, () => menu.show('ride'), preview).start();
+    tutorial = new Onboarding(ui, settings, devices.panel, () => ((tutorial = null), menu.show('ride')), preview, tutoGarage);
+    tutorial.start();
   };
   // Tout ce qui se télécharge ou se compile pour l'accueil et le garage se fait ici, sous l'écran de chargement :
   // une fois le menu (et sa vidéo) affiché, « Rouler » est utilisable tout de suite.

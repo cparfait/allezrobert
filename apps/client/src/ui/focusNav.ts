@@ -60,23 +60,37 @@ export function pickNext(from: DOMRect, dir: NavDir, rects: ReadonlyArray<{ rect
   return best;
 }
 
-/** Déplace le focus ; sans focus dans l'écran, le pose sur l'action principale (`.ab-go`) ou le premier élément. */
+/** Marques d'un élément déjà choisi (mode, séance, onglet de fenêtre…). */
+export const SELECTED = '.on, .is-on, .is-cur, .is-selected, [aria-pressed="true"], [aria-selected="true"], [aria-current]:not([aria-current="false"])';
+
+/**
+ * Premier élément encadré d'un écran : celui qui est déjà choisi (hors barre d'onglets), sinon le premier élément qui n'est
+ * pas l'action principale jaune : un premier appui ne doit jamais lancer la sortie par erreur.
+ */
+export function initialFocus(list: readonly HTMLElement[]): HTMLElement | undefined {
+  return list.find((el) => el.matches(SELECTED) && !el.closest('nav')) ?? list.find((el) => !el.classList.contains('ab-go') && !el.closest('nav')) ?? list[0];
+}
+
+/** Déplace le focus ; sans focus dans l'écran, le pose sur l'élément déjà choisi (voir `initialFocus`). */
 export function moveFocus(dir: NavDir): boolean {
   const list = focusables();
   if (!list.length) return false;
   const cur = document.activeElement as HTMLElement | null;
   if (!cur || cur === document.body || !list.includes(cur)) {
-    const first = list.find((el) => el.classList.contains('ab-go')) ?? list[0]!;
-    first.focus();
+    const first = initialFocus(list)!;
+    first.focus({ preventScroll: true });
+    first.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
     return true;
   }
+  // Ni ce qu'il contient (l'étoile d'une carte de séance) ni ce qui le contient : on passe à l'élément voisin.
+  const others = list.filter((el) => !cur.contains(el) && !el.contains(cur));
   const i = pickNext(
     cur.getBoundingClientRect(),
     dir,
-    list.map((el) => ({ rect: el.getBoundingClientRect() })),
+    others.map((el) => ({ rect: el.getBoundingClientRect() })),
   );
   if (i < 0) return false;
-  const next = list[i]!;
+  const next = others[i]!;
   next.focus();
   next.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   return true;

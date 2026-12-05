@@ -14,6 +14,7 @@ import { dashHtml, dashKey, updateDash } from './pages/dash.ts';
 import { groupHtml, groupKey, updateGroup } from './pages/group.ts';
 import { mapHtml, mapKey, updateMap } from './pages/mapPage.ts';
 import { musicHtml, updateMusic } from './pages/music.ts';
+import { remoteHtml, remoteKey, updateRemote } from './pages/remote.ts';
 import { renderPanel, updatePanel } from './panels.ts';
 import { curTab, inRide, isStale, lang, S, t, type Metrics } from './state.ts';
 import type { PhoneMic } from './phoneMic.ts';
@@ -131,7 +132,9 @@ function updateDock(tab: Tab): void {
   const nav = $('dock');
   const tabs = tabsFor(S.st);
   const ride = !!S.st && S.st.phase !== 'menu';
-  setHtml(nav, tabs.map((k) => `<button data-tab="${k}">${icon(k === 'dash' && !ride ? 'home' : TAB_ICONS[k])}<span>${esc(k === 'dash' && !ride ? t.home : t.tabs[k])}</span><i class="badge"></i></button>`).join(''));
+  // Hors sortie, jeu présent : l'accueil est la télécommande des menus.
+  const home = remoteUp() ? t.remote : t.home;
+  setHtml(nav, tabs.map((k) => `<button data-tab="${k}">${icon(k === 'dash' && !ride ? (remoteUp() ? 'grid' : 'home') : TAB_ICONS[k])}<span>${esc(k === 'dash' && !ride ? home : t.tabs[k])}</span><i class="badge"></i></button>`).join(''));
   nav?.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => {
     const on = b.dataset.tab === tab;
     b.classList.toggle('on', on);
@@ -148,13 +151,13 @@ function updatePage(tab: Tab, ride: boolean): void {
   if (!c) return;
   const st = S.st;
   const m = st?.metrics;
-  const kind = tab === 'music' ? 'music' : ride && st && m ? tab : 'wait';
-  const own = kind === 'dash' ? dashKey() : kind === 'map' ? mapKey(st!) : kind === 'act' ? actionsKey(st!) : kind === 'grp' ? groupKey(st!) : kind === 'wait' ? waitKey() : '';
+  const kind = tab === 'music' ? 'music' : ride && st && m ? tab : tab === 'dash' && remoteUp() ? 'remote' : 'wait';
+  const own = kind === 'dash' ? dashKey() : kind === 'map' ? mapKey(st!) : kind === 'act' ? actionsKey(st!) : kind === 'grp' ? groupKey(st!) : kind === 'wait' ? waitKey() : kind === 'remote' ? remoteKey() : '';
   const key = `${kind}|${lang}|${own}`;
   if (key !== pageKey || !c.firstElementChild) {
     pageKey = key;
     c.dataset.page = kind;
-    c.innerHTML = kind === 'music' ? musicHtml() : kind === 'dash' ? dashHtml() : kind === 'map' ? mapHtml(st!) : kind === 'act' ? actionsHtml(st!) : kind === 'grp' ? groupHtml(st!) : waitHtml();
+    c.innerHTML = kind === 'music' ? musicHtml() : kind === 'remote' ? remoteHtml() : kind === 'dash' ? dashHtml() : kind === 'map' ? mapHtml(st!) : kind === 'act' ? actionsHtml(st!) : kind === 'grp' ? groupHtml(st!) : waitHtml();
     c.scrollTop = 0;
   }
   updateKind(kind, st, m);
@@ -162,6 +165,7 @@ function updatePage(tab: Tab, ride: boolean): void {
 
 function updateKind(kind: string, st: PairState | null, m: Metrics | undefined): void {
   if (kind === 'music') return updateMusic();
+  if (kind === 'remote') return updateRemote(st);
   if (!st || !m) return;
   if (kind === 'dash') updateDash(st, m);
   else if (kind === 'map') updateMap(st, m);
@@ -203,6 +207,8 @@ function robertWait(): string {
 }
 
 const gameUp = (): boolean => S.conn === 'connected' && S.presence.game && !!S.st;
+/** Télécommande des menus : jeu sur ses menus, pas de départ en attente (l'écran « Prêt à rouler ? » garde son gros bouton). */
+const remoteUp = (): boolean => gameUp() && S.st?.phase === 'menu' && !S.st.awaitingStart && !!S.st.menu;
 const waitKey = (): string => `${S.conn}${gameUp()}${S.st?.awaitingStart ?? ''}`;
 
 function waitHtml(): string {

@@ -60,7 +60,11 @@ export interface SpeedSample {
   wheelRevs?: number;
 }
 
-export type ShiftAction = 'up' | 'down' | 'frontUp' | 'frontDown' | 'steerLeft' | 'steerRight' | 'confirm' | 'back' | 'menu';
+/**
+ * Actions des boutons du cintre, de la manette, des télécommandes. `navUp` / `navDown` (croix haut / bas des manettes Zwift)
+ * et `tabPrev` ne servent que dans les menus et à la pause : en roulant, elles ne changent pas de vitesse.
+ */
+export type ShiftAction = 'up' | 'down' | 'frontUp' | 'frontDown' | 'steerLeft' | 'steerRight' | 'confirm' | 'back' | 'menu' | 'navUp' | 'navDown' | 'tabPrev';
 
 export interface ShiftEvent {
   t: number;

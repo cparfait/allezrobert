@@ -43,6 +43,26 @@ export function startDemo(kind: string, h: LinkHandlers): void {
     music: { source: 'spotify', playing: true, title: 'La Montagne — Jean Ferrat', volume: 0.6 },
     destination: kind === 'solo' ? { name: 'Chevreuse', remainingM: 8400, x: 900, z: -1500 } : null,
     ...(multi ? { voice: { available: true, phoneMic: false } } : {}),
+    ...(kind === 'menu' ? { menu: { screen: 'Rouler', focus: '', adjust: null, tabPrev: null, tabNext: 'Atelier' } } : {}),
+  };
+  // Menus simulés : la télécommande parcourt quelques boutons et onglets.
+  const DEMO_TABS = ['Rouler', 'Atelier', 'Progression', 'Profil', 'Amis', 'Capteurs', 'Réglages'];
+  const DEMO_ITEMS = ['Sortie solo', 'Sortie de groupe', 'Course', 'Entraînement', 'Test FTP', 'Défi KOM', 'Sweet spot 4 × 10 · 1 h 11', 'Changer de séance', "L'anneau de Longchamp", 'Changer de sortie', 'ROULER'];
+  let demoTab = 0;
+  let demoItem = -1;
+  let demoInt = 100;
+  const demoMenu = (c: { action: string }) => {
+    const m = st.menu!;
+    if (c.action === 'tabNext' || c.action === 'tabPrev') demoTab = Math.max(0, Math.min(DEMO_TABS.length - 1, demoTab + (c.action === 'tabNext' ? 1 : -1)));
+    else if (['down', 'right'].includes(c.action)) demoItem = Math.min(DEMO_ITEMS.length - 1, demoItem + 1);
+    else if (['up', 'left'].includes(c.action)) demoItem = Math.max(0, demoItem - 1);
+    else if (c.action === 'plus' || c.action === 'minus') demoInt += c.action === 'plus' ? 5 : -5;
+    if (demoItem < 0) demoItem = 3;
+    m.screen = DEMO_TABS[demoTab]!;
+    m.focus = demoTab ? `Onglet ${DEMO_TABS[demoTab]}` : DEMO_ITEMS[demoItem]!;
+    m.adjust = demoItem === 6 && !demoTab ? `Intensité des cibles ${demoInt} %` : null;
+    m.tabPrev = DEMO_TABS[demoTab - 1] ?? null;
+    m.tabNext = DEMO_TABS[demoTab + 1] ?? null;
   };
   const names = multi ? ['Luc', 'Marie-Hélène', 'Ahmed'] : ['Bernard', 'Raymond', 'Jacques', 'Lucien', 'Federico'];
   link.demo = (c: PhoneCommand) => {
@@ -63,6 +83,7 @@ export function startDemo(kind: string, h: LinkHandlers): void {
     else if (c.kind === 'lookBack') st.lookBack = c.on;
     else if (c.kind === 'pace') st.groupPacePct = (st.groupPacePct ?? 75) + 5 * c.delta;
     else if (c.kind === 'startRace') delete st.awaitingStart;
+    else if (c.kind === 'nav' && st.menu) demoMenu(c);
     else if (c.kind === 'clearDestination') st.destination = null;
     else if (c.kind === 'goTo') st.destination = { name: c.name, remainingM: 5200, x: c.x, z: c.z };
     else if (c.kind === 'music' && c.action === 'toggle') st.music!.playing = !st.music!.playing;
