@@ -4,7 +4,7 @@
 //! Bluetooth LE (btleplug), Wahoo Direct Connect (mDNS + TCP) et ANT+ USB (nusb), ainsi que ce qu'un
 //! navigateur ne fait pas : zones et ressources du jeu dans un dossier de données (storage.rs, packs.rs,
 //! worlds.rs, assets.rs), historique des sorties en SQLite (localdb.rs), mises à jour signées,
-//! écran gardé allumé, plein écran (system.rs).
+//! écran gardé allumé, plein écran (system.rs), overlay par-dessus une vidéo (overlay.rs).
 //! Contrat : `packages/shared/src/native-bridge.ts`.
 
 pub mod ant;
@@ -16,6 +16,7 @@ mod ble_windows;
 pub mod dircon;
 pub mod error;
 pub mod localdb;
+mod overlay;
 pub mod packs;
 pub mod storage;
 pub mod system;
@@ -118,6 +119,7 @@ pub fn run() {
         .manage(ble::BleState::default())
         .manage(dircon::DirconState::default())
         .manage(ant::AntState::default())
+        .manage(overlay::OverlayState::default())
         .invoke_handler(tauri::generate_handler![
             open_external,
             quit_app,
@@ -145,6 +147,13 @@ pub fn run() {
             system::set_fullscreen,
             system::update_check,
             system::update_install,
+            overlay::overlay_open,
+            overlay::overlay_close,
+            overlay::overlay_is_open,
+            overlay::overlay_push,
+            overlay::overlay_resize,
+            overlay::overlay_focus_game,
+            overlay::overlay_lock,
             ble::ble_list_adapters,
             ble::ble_select_adapter,
             ble::ble_start_scan,
@@ -170,6 +179,12 @@ pub fn run() {
         .expect("échec du démarrage de l'application Tauri");
 
     app.run(|handle, event| {
+        // Fenêtre du jeu fermée : l'overlay ne doit pas garder l'application ouverte.
+        if let RunEvent::WindowEvent { label, event: tauri::WindowEvent::Destroyed, .. } = &event {
+            if label == "main" {
+                overlay::overlay_close(handle.clone());
+            }
+        }
         if let RunEvent::Exit = event {
             // Libère proprement capteurs, sockets et clé USB avant de quitter.
             let ble = handle.state::<ble::BleState>().inner().clone();

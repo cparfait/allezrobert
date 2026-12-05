@@ -38,6 +38,11 @@ function simple(cmd: string): PhoneCommand | null {
     case 'hud':
       setLocal('hud', !withLocal('hud', st?.hudVisible !== false));
       return { kind: 'hud' };
+    case 'overlay': {
+      const open = !withLocal('overlay', !!st?.overlay);
+      setLocal('overlay', open);
+      return { kind: 'overlay', open };
+    }
     case 'ghost': {
       const on = !withLocal('ghost', !!st?.ghost);
       setLocal('ghost', on);

@@ -1,0 +1,107 @@
+/*
+ * Overlay par-dessus une vidéo (fenêtre transparente de l'app de bureau, ou Picture-in-Picture du web).
+ * Style des « gros blocs » (ui/blocks.css) et des cartes de séances (ui/workoutStudio.css) : verre sombre à coins
+ * ronds, chiffres en gras à chasse fixe, barres arrondies colorées par zone, ligne FTP en pointillés.
+ * Tout est en `em` : la taille du texte suit celle de la fenêtre (`--s`, posé par overlayView.ts).
+ */
+.ovl { --a: 0.62; --s: 1; --ar-accent: #ffd23f; --ar-fg: #f5f7fa; --mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  position: fixed; inset: 0; overflow: hidden; border-radius: calc(18px * var(--s)); font: 400 calc(16px * var(--s)) / 1.25 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  color: var(--ar-fg); user-select: none; -webkit-user-select: none; cursor: default; }
+.ovl * { box-sizing: border-box; }
+.ovl .glass { position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(180deg, rgba(22, 29, 43, var(--a)), rgba(10, 14, 22, calc(var(--a) + 0.06))); border: 2px solid rgba(255, 255, 255, calc(0.04 + var(--a) * 0.12)); }
+.ovl.pip .glass { border: 0; border-radius: 0; }
+.ovl.pip { border-radius: 0; }
+.ovl .body { position: relative; height: 100%; display: flex; flex-direction: column; padding: 0.65em 0.85em 0.7em; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9), 0 0 8px rgba(0, 0, 0, 0.55); }
+.ovl b, .ovl .num { font-family: var(--mono); font-variant-numeric: tabular-nums; font-weight: 800; }
+.ovl .lbl, .ovl .k, .ovl .meta, .ovl .what, .ovl small { color: #dbe3ee; }
+
+/* Barre du haut : au survol seulement, par-dessus le contenu ; on déplace la fenêtre en la tirant (ou n'importe où ailleurs). */
+.ovl .head { position: absolute; z-index: 3; left: 0.3em; right: 0.3em; top: 0.3em; height: 2em; display: flex; align-items: center; gap: 0.25em; padding: 0 0.2em 0 0.65em; border-radius: 0.7em; background: rgba(10, 14, 22, 0.94); border: 1px solid rgba(255, 255, 255, 0.12); font-size: 0.8em; opacity: 0; transition: opacity 0.18s; }
+.ovl:hover .head { opacity: 1; }
+.ovl.locked .head { display: none; }
+.ovl .head .ttl { flex: 1; min-width: 0; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ovl .head .ttl i { display: inline-block; width: 0.62em; height: 0.62em; margin-right: 0.45em; border-radius: 50%; background: var(--ar-accent); }
+.ovl .head button { appearance: none; border: 0; flex: none; width: 2em; height: 1.7em; border-radius: 0.5em; display: grid; place-items: center; color: #c3cddb; background: transparent; cursor: pointer; font: inherit; }
+.ovl .head button:hover { background: rgba(255, 255, 255, 0.14); color: #fff; }
+.ovl .head svg { width: 1.15em; height: 1.15em; }
+.ovl .grip { position: absolute; z-index: 3; right: 0; bottom: 0; width: 22px; height: 22px; cursor: nwse-resize; opacity: 0; transition: opacity 0.18s; }
+.ovl .grip::after { content: ''; position: absolute; right: 6px; bottom: 6px; width: 9px; height: 9px; border-right: 2px solid rgba(255, 255, 255, 0.6); border-bottom: 2px solid rgba(255, 255, 255, 0.6); border-bottom-right-radius: 3px; }
+.ovl:hover .grip { opacity: 1; }
+.ovl.locked .grip, .ovl.pip .grip { display: none; }
+/* Verrouillé : seul le petit cadenas du coin reste visible ; il s'allume quand la souris passe dessus. */
+.ovl .unlock { display: none; position: absolute; z-index: 4; top: 0.3em; right: 0.3em; width: 1.9em; height: 1.9em; border-radius: 50%; border: 0; background: rgba(10, 14, 22, 0.85); color: var(--ar-accent); cursor: pointer; place-items: center; opacity: 0.3; transition: opacity 0.18s; }
+.ovl.locked .unlock { display: grid; }
+.ovl.locked.hot .unlock { opacity: 1; }
+.ovl .unlock svg { width: 1em; height: 1em; }
+
+/* Puissance : couleur de la zone de la cible pendant une séance, de la puissance elle-même en sortie libre. */
+.ovl .pw { display: flex; align-items: flex-end; gap: 0.6em; }
+.ovl .pw .big { display: flex; align-items: baseline; gap: 0.2em; line-height: 0.9; }
+.ovl .pw .big b { font-size: 3.3em; letter-spacing: -0.03em; color: var(--zc, #fff); transition: color 0.4s; }
+.ovl .pw .big small { font-size: 1em; font-weight: 700; }
+.ovl .tgt { margin-left: auto; text-align: right; line-height: 1.1; }
+.ovl .tgt .lbl { font-size: 0.75em; font-weight: 700; }
+.ovl .tgt b { font-size: 1.35em; }
+.ovl .tgt small { font-size: 0.7em; font-weight: 700; }
+.ovl .dev { display: inline-flex; align-items: center; gap: 0.25em; margin-top: 0.2em; padding: 0.12em 0.5em; border-radius: 0.6em; font-size: 0.78em; font-weight: 800; background: rgba(255, 255, 255, 0.1); color: #c3cddb; }
+.ovl .dev.ok { background: rgba(34, 197, 94, 0.2); color: #86efac; }
+.ovl .dev.lo, .ovl .dev.hi { background: rgba(255, 210, 63, 0.2); color: #ffe37a; }
+.ovl .gauge { position: relative; height: 0.42em; margin: 0.55em 0 0.1em; border-radius: 0.21em; background: rgba(255, 255, 255, 0.12); }
+.ovl .gauge .band { position: absolute; top: -0.12em; bottom: -0.12em; left: 40%; width: 20%; border-radius: 0.3em; background: rgba(34, 197, 94, 0.35); }
+.ovl .gauge .mark { position: absolute; top: -0.3em; width: 0.28em; height: 1.02em; margin-left: -0.14em; border-radius: 0.14em; background: #fff; box-shadow: 0 0 6px rgba(0, 0, 0, 0.6); transition: left 0.4s; }
+
+.ovl .step { display: flex; align-items: center; gap: 0.6em; margin-top: 0.55em; }
+.ovl .step .rem { font-size: 1.6em; line-height: 1; }
+.ovl .step .what { min-width: 0; flex: 1; font-size: 0.8em; line-height: 1.25; }
+.ovl .step .what strong { display: block; color: var(--ar-fg); font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ovl .step .what span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ovl .sbar { height: 0.32em; margin-top: 0.4em; border-radius: 0.16em; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+.ovl .sbar i { display: block; height: 100%; border-radius: inherit; background: var(--sc, var(--ar-accent)); transition: width 0.3s linear; }
+.ovl .step.soon .rem { color: var(--ar-accent); animation: ovl-blink 1s steps(2) infinite; }
+@keyframes ovl-blink { 50% { opacity: 0.45; } }
+
+.ovl .cells { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.35em; margin-top: 0.6em; }
+.ovl .cell { padding: 0.35em 0.45em 0.3em; border-radius: 0.7em; background: rgba(0, 0, 0, 0.22); min-width: 0; }
+.ovl .cell .k { display: flex; align-items: center; gap: 0.28em; font-size: 0.68em; font-weight: 700; white-space: nowrap; }
+.ovl .cell .k svg { width: 1.1em; height: 1.1em; flex: none; }
+.ovl .cell b { display: block; font-size: 1.28em; line-height: 1.1; white-space: nowrap; }
+.ovl .hr b { color: #fca5a5; }
+
+/* Graphique du bas : séance (barres par zone) ou trajet (profil coloré par la pente). */
+.ovl .plot { position: relative; flex: 1; min-height: 2.6em; margin-top: 0.65em; }
+.ovl .plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.ovl .plot svg.sil polygon { fill: rgba(190, 205, 230, 0.13); }
+.ovl .plot .bars { position: absolute; inset: 0; display: flex; align-items: flex-end; gap: 1.5px; }
+.ovl .plot .bar { min-width: 1px; border-radius: 0.28em 0.28em 0 0; background: linear-gradient(180deg, color-mix(in srgb, var(--c) 78%, #fff) 0%, var(--c) 38%, color-mix(in srgb, var(--c) 72%, #000) 100%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45); }
+.ovl .plot .bar.rest { background: linear-gradient(180deg, rgba(200, 210, 225, 0.42), rgba(140, 150, 170, 0.22)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22); }
+.ovl .plot .past { opacity: 0.42; }
+.ovl .plot .ftp { position: absolute; left: 0; right: 0; border-top: 1px dashed rgba(255, 255, 255, 0.42); }
+.ovl .plot .ftp span { position: absolute; right: 0; bottom: 1px; font-size: 0.55em; font-weight: 800; letter-spacing: 0.06em; color: rgba(255, 255, 255, 0.65); }
+.ovl .plot polyline { fill: none; stroke: rgba(255, 255, 255, 0.85); stroke-width: 1.4; vector-effect: non-scaling-stroke; }
+.ovl .plot .cur { position: absolute; top: -0.25em; bottom: 0; width: 2px; margin-left: -1px; background: #fff; box-shadow: 0 0 6px rgba(0, 0, 0, 0.7); }
+.ovl .plot .cur::before { content: ''; position: absolute; top: -0.2em; left: -0.28em; width: 0.62em; height: 0.62em; border-radius: 50%; background: #fff; }
+.ovl .plot .grade { position: absolute; left: 0; top: 0; font-size: 0.62em; font-weight: 800; padding: 0.1em 0.45em; border-radius: 0.5em; background: rgba(0, 0, 0, 0.35); }
+.ovl .meta { display: flex; justify-content: space-between; gap: 0.6em; margin-top: 0.25em; font-size: 0.66em; font-weight: 700; white-space: nowrap; }
+
+/* Attente : pas de sortie en cours, ou plus de nouvelles du jeu. */
+.ovl .wait { display: none; position: absolute; inset: 0; z-index: 2; place-items: center; text-align: center; padding: 0 1em; font-size: 0.95em; font-weight: 700; color: #dbe3ee; }
+.ovl.idle .wait, .ovl.stale .wait { display: grid; }
+.ovl.idle .body, .ovl.stale .body { visibility: hidden; }
+.ovl .badge { position: absolute; z-index: 2; left: 50%; top: 0.4em; transform: translateX(-50%); display: none; padding: 0.1em 0.6em; border-radius: 0.6em; font-size: 0.72em; font-weight: 800; background: rgba(255, 210, 63, 0.92); color: #0a0e16; text-shadow: none; }
+.ovl.paused .badge { display: block; }
+.ovl.stale .badge { display: none; }
+
+/* Version compacte : une bande. */
+.ovl.compact .body { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 0.9em; row-gap: 0; padding: 0.4em 0.8em 0.35em; }
+.ovl.compact .pw .big b { font-size: 2.4em; }
+.ovl.compact .tgt { margin-left: 0; text-align: left; }
+.ovl.compact .tgt b { font-size: 1.1em; }
+.ovl.compact .dev, .ovl.compact .gauge, .ovl.compact .meta, .ovl.compact .step .what, .ovl.compact .plot .grade, .ovl.compact .plot .ftp span, .ovl.compact .plot .cur::before { display: none; }
+.ovl.compact .stepwrap { min-width: 4.4em; }
+.ovl.compact .step { margin-top: 0; }
+.ovl.compact .step .rem { font-size: 1.45em; }
+.ovl.compact .sbar { margin-top: 0.25em; }
+.ovl.compact .cells { flex: 1; margin-top: 0; grid-template-columns: repeat(4, minmax(3.6em, 1fr)); }
+.ovl.compact .cell { background: transparent; padding: 0 0.2em; }
+.ovl.compact .plot { flex: 0 0 100%; min-height: 0; height: 1.25em; margin-top: 0.3em; }
+.ovl.free .tgt, .ovl.free .gauge, .ovl.free .stepwrap { display: none; }

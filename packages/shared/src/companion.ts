@@ -82,6 +82,8 @@ export type PhoneCommand =
   /** Lance un résultat de recherche (URI Spotify : morceau, album, playlist ou artiste). */
   | { kind: 'musicPlay'; uri: string }
   | { kind: 'hud' }
+  /** Overlay par-dessus une vidéo (app de bureau) : ouvrir, fermer, ou basculer sans `open`. */
+  | { kind: 'overlay'; open?: boolean }
   /** Fantôme affiché ou masqué (sans `on` : bascule). */
   | { kind: 'ghost'; on?: boolean }
   /** Regarder derrière (touche X) : activé ou relâché. */
@@ -272,6 +274,8 @@ export interface PairState {
   /** Ressenti route : intensité réglée (%), trainer capable (Tacx NEO), revêtement simulé en ce moment. */
   roadFeel?: { percent: number; supported: boolean; surface: string };
   hudVisible?: boolean;
+  /** Overlay par-dessus une vidéo ouvert (absent : pas d'overlay possible, hors app de bureau). */
+  overlay?: boolean;
   /** Fantôme affiché ; null quand la sortie n'en a pas. */
   ghost?: boolean | null;
   /** Carte complète ouverte à l'écran du jeu (absent : pas de carte pour cette sortie). */

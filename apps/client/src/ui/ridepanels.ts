@@ -79,6 +79,8 @@ export interface PauseCallbacks {
   };
   /** Panneaux affichés en sortie : blocs masqués (HUD_BLOCKS) et bascule, appliquée tout de suite. */
   display?: { hidden: readonly string[]; onToggle(ids: string[], shown: boolean): void; ghost?: { shown: boolean; onToggle(shown: boolean): void } };
+  /** Overlay par-dessus une vidéo (src/overlay) : ouvert ou non, et la bascule. */
+  overlay?: { open: boolean; onToggle(): void };
 }
 
 function renderPauseWeather(box: HTMLElement, weather: NonNullable<PauseCallbacks['weather']>, fr: boolean): void {
@@ -191,6 +193,7 @@ function shortcutsHtml(): string {
     [['B'], 'Musique', 'Music'],
     [['N'], 'Morceau suivant', 'Next track'],
     [['M'], 'Couper le son', 'Mute sound'],
+    [['O'], 'Overlay par-dessus une vidéo', 'Overlay on top of a video'],
     [['Q'], 'Code de l’appli compagnon', 'Companion app code'],
     [['R'], 'Équipiers : « Ralentissez ! »', 'Teammates: “Ease up!”'],
     [['K'], 'Équipiers : « Attendez-moi »', 'Teammates: “Wait for me”'],
@@ -219,7 +222,7 @@ export function showPause(root: HTMLElement, cb: PauseCallbacks): void {
       <div class="pz-col">
         ${cb.weather ? '<section class="pz-sec" id="p-weather"></section>' : ''}
         ${cb.graphics ? '<section class="pz-sec" id="p-graphics"></section>' : ''}
-        ${cb.display ? `<section class="pz-sec" id="p-display"><h3 class="ab-section">${fr ? 'Affichage' : 'Display'}</h3><p class="pz-help">${fr ? 'Panneaux montrés pendant la sortie (H masque tout).' : 'Panels shown while riding (H hides everything).'}</p><div class="pz-toggles">${PAUSE_PANELS.map(([ids, f, e], i) => `<label class="pz-toggle"><input type="checkbox" data-panel="${i}" ${ids.some((id) => !cb.display!.hidden.includes(id)) ? 'checked' : ''}/> <span>${fr ? f : e}</span></label>`).join('')}${cb.display.ghost ? `<label class="pz-toggle"><input type="checkbox" id="p-ghost" ${cb.display.ghost.shown ? 'checked' : ''}/> <span>${fr ? 'Fantôme (G)' : 'Ghost (G)'}</span></label>` : ''}</div></section>` : ''}
+        ${cb.display ? `<section class="pz-sec" id="p-display"><h3 class="ab-section">${fr ? 'Affichage' : 'Display'}</h3><p class="pz-help">${fr ? 'Panneaux montrés pendant la sortie (H masque tout).' : 'Panels shown while riding (H hides everything).'}</p><div class="pz-toggles">${PAUSE_PANELS.map(([ids, f, e], i) => `<label class="pz-toggle"><input type="checkbox" data-panel="${i}" ${ids.some((id) => !cb.display!.hidden.includes(id)) ? 'checked' : ''}/> <span>${fr ? f : e}</span></label>`).join('')}${cb.display.ghost ? `<label class="pz-toggle"><input type="checkbox" id="p-ghost" ${cb.display.ghost.shown ? 'checked' : ''}/> <span>${fr ? 'Fantôme (G)' : 'Ghost (G)'}</span></label>` : ''}</div>${cb.overlay ? `<p class="pz-help">${fr ? 'Petite fenêtre toujours devant, pour rouler en regardant une vidéo ou une série.' : 'Small always-on-top window, to ride while watching a video.'}</p><button type="button" class="ab-btn" id="p-overlay">${cb.overlay.open ? (fr ? 'Fermer l’overlay (O)' : 'Close the overlay (O)') : fr ? 'Afficher par-dessus une vidéo (O)' : 'Show on top of a video (O)'}</button>` : ''}</section>` : ''}
         <section class="pz-sec"><h3 class="ab-section">${fr ? 'Roue libre et sortie audio' : 'Freewheel and audio output'}</h3><div id="p-sound-more"></div></section>
       </div>
       <section class="pz-sec pz-sound"><h3 class="ab-section">${fr ? 'Son' : 'Sound'}</h3><div id="p-music"></div><div id="p-sound"></div></section>
@@ -239,6 +242,8 @@ export function showPause(root: HTMLElement, cb: PauseCallbacks): void {
     const devices = sound.querySelector('.snd-devices');
     if (devices) more.appendChild(devices);
   }
+  const overlayBtn = root.querySelector<HTMLElement>('#p-overlay');
+  if (overlayBtn) overlayBtn.onclick = () => cb.overlay?.onToggle();
   const ghostBox = root.querySelector<HTMLInputElement>('#p-ghost');
   if (ghostBox) ghostBox.onchange = () => cb.display?.ghost?.onToggle(ghostBox.checked);
   root.querySelectorAll<HTMLInputElement>('#p-display [data-panel]').forEach((box) => {

@@ -99,7 +99,7 @@ function bodyOf(id: PanelId): string {
     case 'sound':
       return `<div class="tiles fill">${tile('data-cmd="mute"', 'mute', '', { id: 'p-mute', cls: 'wide2' })}${st?.sounds ? PAIR_SOUND_BUSES.map((b) => tile(`data-sound="${b}"`, SOUND_ICONS[b], esc(t.soundNames[b]), { sub: '' })).join('') : ''}</div>`;
     case 'screen':
-      return `<div class="tiles fill one">${tile('data-cmd="hud"', 'hud', esc(t.hudName), { id: 'p-hud', sub: '' })}${st?.ghost === undefined || st.ghost === null ? '' : tile('data-cmd="ghost"', 'ghost', esc(t.ghostName), { id: 'p-ghost', sub: '' })}${st?.mapOpen === undefined ? '' : tile('data-act="map-screen"', 'map', esc(t.mapName), { id: 'p-map', sub: '' })}${st?.weather ? tile('data-panel="weather"', 'sun', esc(t.weather), { sub: esc(t.weathers[st.weather]) }) : ''}</div>`;
+      return `<div class="tiles fill one">${tile('data-cmd="hud"', 'hud', esc(t.hudName), { id: 'p-hud', sub: '' })}${st?.ghost === undefined || st.ghost === null ? '' : tile('data-cmd="ghost"', 'ghost', esc(t.ghostName), { id: 'p-ghost', sub: '' })}${st?.mapOpen === undefined ? '' : tile('data-act="map-screen"', 'map', esc(t.mapName), { id: 'p-map', sub: '' })}${st?.overlay === undefined ? '' : tile('data-cmd="overlay"', 'overlay', esc(t.overlayName), { id: 'p-overlay', sub: '' })}${st?.weather ? tile('data-panel="weather"', 'sun', esc(t.weather), { sub: esc(t.weathers[st.weather]) }) : ''}</div>`;
     case 'quick':
       return `<div class="tiles fill">${t.quick.map((q) => tile(`data-quick="${esc(q)}"`, 'chat', esc(q))).join('')}</div>`;
     case 'rideon':
@@ -223,6 +223,8 @@ export function updatePanel(): void {
       word('p-hud', hud ? t.shown : t.hidden, hud);
       word('p-ghost', ghost ? t.shown : t.hidden, ghost);
       word('p-map', map ? t.opened : t.closed, map);
+      const overlay = withLocal('overlay', !!st?.overlay);
+      word('p-overlay', overlay ? t.opened : t.closed, overlay);
       break;
     }
     case 'rideon': {

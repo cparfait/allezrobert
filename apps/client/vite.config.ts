@@ -163,9 +163,10 @@ export default defineConfig(({ command, mode }) => {
     define: { __AR_V3_PROTECTED__: JSON.stringify(!!code || productionV3) },
     plugins: [screenshots(), excludeWorldTiles(), installerDiet(), lanAddress(), v3Access(code), v3Assets()],
     server: { port: 5173, strictPort: true, host: true, hmr },
-    // Deux pages : le jeu et l'administration ; les applications de bureau n'embarquent pas l'administration.
+    // Pages : le jeu, l'overlay par-dessus une vidéo (src/overlay) et l'administration ; les applications de bureau
+    // n'embarquent pas l'administration.
     // Cartes de source : servies publiquement sinon (≈ 8 Mo) et lues par personne ; AR_SOURCEMAP=1 pour analyser le poids des lots.
-    build: { target: 'es2022', sourcemap: process.env.AR_SOURCEMAP === '1', chunkSizeWarningLimit: 2500, rollupOptions: { input: { main: resolve(import.meta.dirname, 'index.html'), ...(process.env.AR_DESKTOP === '1' ? {} : { admin: resolve(import.meta.dirname, 'admin.html') }) } } },
+    build: { target: 'es2022', sourcemap: process.env.AR_SOURCEMAP === '1', chunkSizeWarningLimit: 2500, rollupOptions: { input: { main: resolve(import.meta.dirname, 'index.html'), overlay: resolve(import.meta.dirname, 'overlay.html'), ...(process.env.AR_DESKTOP === '1' ? {} : { admin: resolve(import.meta.dirname, 'admin.html') }) } } },
     clearScreen: false,
   };
 });

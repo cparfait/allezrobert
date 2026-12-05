@@ -1,0 +1,76 @@
+/**
+ * Page de la fenêtre overlay de l'app de bureau (overlay.html, fenêtre « overlay » ouverte par overlay.rs) :
+ * transparente, sans bordure, toujours au premier plan. Reçoit l'état de la sortie (`overlay:state`) de la
+ * fenêtre du jeu, se déplace en la tirant, se redimensionne par le coin ou les bords.
+ */
+import './overlay.css';
+import { inDesktop, invoke, listen } from '../platform/desktop.ts';
+import type { OverlayState } from './overlayModel.ts';
+import { OVERLAY_SIZE, OverlayView, type OverlayAction } from './overlayView.ts';
+
+const COMPACT_KEY = 'ar.overlay.compact';
+/** Sans nouvelles du jeu depuis ce délai (ms), l'overlay le dit. */
+const STALE_MS = 3000;
+
+const view = new OverlayView(document.body, {
+  pip: false,
+  lang: navigator.language.toLowerCase().startsWith('fr') ? 'fr' : 'en',
+  compact: localStorage.getItem(COMPACT_KEY) === '1',
+  onAction,
+});
+const fit = () => view.resize(window.innerWidth, window.innerHeight);
+fit();
+window.addEventListener('resize', fit);
+
+function onAction(a: OverlayAction): void {
+  switch (a) {
+    case 'mode': {
+      const on = !view.compact;
+      localStorage.setItem(COMPACT_KEY, on ? '1' : '0');
+      view.setCompact(on);
+      const size = on ? OVERLAY_SIZE.compact : OVERLAY_SIZE.extended;
+      void invoke('overlay_resize', { width: size.w, height: size.h }).then(fit, () => undefined);
+      return;
+    }
+    case 'lock':
+      void invoke('overlay_lock', { on: true }).catch(() => undefined);
+      return;
+    case 'unlock':
+      void invoke('overlay_lock', { on: false }).catch(() => undefined);
+      return;
+    case 'game':
+      void invoke('overlay_focus_game').catch(() => undefined);
+      return;
+    case 'close':
+      void invoke('overlay_close').catch(() => undefined);
+      return;
+  }
+}
+
+// Déplacement : on tire la fenêtre n'importe où sauf sur un bouton ; redimensionnement par le coin bas droit.
+view.el.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0 || view.el.classList.contains('locked')) return;
+  const t = e.target as Element;
+  if (t.closest('[data-grip]')) {
+    e.preventDefault();
+    void invoke('plugin:window|start_resize_dragging', { label: 'overlay', value: 'SouthEast' }).catch(() => undefined);
+    return;
+  }
+  if (t.closest('button')) return;
+  void invoke('plugin:window|start_dragging', { label: 'overlay' }).catch(() => undefined);
+});
+// Pas de menu contextuel du navigateur ni de sélection.
+window.addEventListener('contextmenu', (e) => e.preventDefault());
+
+let lastState = 0;
+// Ouverte dans un simple navigateur (développement) : la vue est exposée pour l'essayer à la main.
+if (!inDesktop && import.meta.env.DEV) (window as unknown as { arOverlay: OverlayView }).arOverlay = view;
+if (inDesktop) void listen<OverlayState>('overlay:state', (s) => {
+  lastState = performance.now();
+  view.setStale(false);
+  view.update(s);
+});
+if (inDesktop) void listen<{ locked: boolean; hot: boolean }>('overlay:lock', (l) => view.setLocked(l.locked, l.hot));
+setInterval(() => {
+  if (lastState && performance.now() - lastState > STALE_MS) view.setStale(true);
+}, 1000);

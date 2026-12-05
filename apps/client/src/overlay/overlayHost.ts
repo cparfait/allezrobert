@@ -1,0 +1,164 @@
+/**
+ * Côté jeu : ouvre l'overlay par-dessus une vidéo et le nourrit ~4 fois par seconde.
+ * - App de bureau : fenêtre native transparente et toujours au premier plan (overlay.rs, overlay.html).
+ * - Navigateur (Chrome, Edge) : fenêtre Document Picture-in-Picture, toujours au premier plan mais opaque, sans
+ *   verrou ; elle s'ouvre seulement sur un geste (touche, clic). Sans ces deux moyens, l'overlay n'est pas proposé.
+ * La sortie continue de tourner fenêtre du jeu cachée ou réduite (BackgroundClock), donc la séance ERG aussi.
+ */
+import overlayCss from './overlay.css?inline';
+import { inDesktop, invoke } from '../platform/desktop.ts';
+import type { OverlayLang, OverlayProfile, OverlayState } from './overlayModel.ts';
+import { OVERLAY_SIZE, OverlayView } from './overlayView.ts';
+
+const PUSH_MS = 250;
+/** Profils (graphique de séance, trajet, puissance réelle) renvoyés toutes les PROFILE_EVERY mises à jour (~5 s). */
+const PROFILE_EVERY = 20;
+const COMPACT_KEY = 'ar.overlay.compact';
+
+interface PipWindow extends Window {
+  close(): void;
+}
+interface DocumentPip {
+  requestWindow(opts: { width: number; height: number }): Promise<PipWindow>;
+  window: PipWindow | null;
+}
+
+const docPip = (): DocumentPip | undefined => (window as unknown as { documentPictureInPicture?: DocumentPip }).documentPictureInPicture;
+
+/** Overlay possible ici (app de bureau, ou navigateur avec Document Picture-in-Picture). */
+export function overlayAvailable(): boolean {
+  return inDesktop || !!docPip();
+}
+
+export class OverlayHost {
+  /** État de la sortie en cours ; null hors sortie (l'overlay attend). */
+  provider: (() => OverlayState) | null = null;
+  /** Profils lourds de la sortie en cours. */
+  profileProvider: (() => OverlayProfile | null) | null = null;
+  /** Ouvert ou fermé (pour l'appli compagnon et le menu pause). */
+  onChange?: (open: boolean) => void;
+  lang: OverlayLang = 'fr';
+  private opened = false;
+  private pip: PipWindow | null = null;
+  private view: OverlayView | null = null;
+  private n = 0;
+  private lastKey = '';
+
+  constructor() {
+    setInterval(() => this.push(), PUSH_MS);
+  }
+
+  get isOpen(): boolean {
+    return this.opened;
+  }
+
+  /** Ouvre (`true`), ferme (`false`) ou bascule (sans valeur) — commande de l'appli compagnon. */
+  async request(open?: boolean): Promise<void> {
+    const want = open ?? !this.opened;
+    if (want === this.opened) return;
+    await this.toggle().catch(() => undefined);
+  }
+
+  /** Ouvre ou ferme ; renvoie l'état obtenu. */
+  async toggle(): Promise<boolean> {
+    if (this.opened) await this.close();
+    else await this.open();
+    return this.opened;
+  }
+
+  async open(): Promise<void> {
+    if (this.opened) return;
+    const compact = localStorage.getItem(COMPACT_KEY) === '1';
+    const size = compact ? OVERLAY_SIZE.compact : OVERLAY_SIZE.extended;
+    if (inDesktop) {
+      await invoke('overlay_open', { width: size.w, height: size.h });
+    } else {
+      const dp = docPip();
+      if (!dp) return;
+      const w = await dp.requestWindow({ width: size.w, height: size.h });
+      const style = w.document.createElement('style');
+      style.textContent = `${overlayCss}\nhtml, body { margin: 0; height: 100%; overflow: hidden; background: #0a0e16; }`;
+      w.document.head.appendChild(style);
+      w.document.title = 'Allez Robert !';
+      const view = new OverlayView(w.document.body, {
+        pip: true,
+        lang: this.lang,
+        compact,
+        onAction: (a) => {
+          if (a === 'close') w.close();
+          else if (a === 'game') window.focus();
+          else if (a === 'mode') {
+            const on = !view.compact;
+            localStorage.setItem(COMPACT_KEY, on ? '1' : '0');
+            view.setCompact(on);
+            const s = on ? OVERLAY_SIZE.compact : OVERLAY_SIZE.extended;
+            try {
+              w.resizeTo(s.w, s.h);
+            } catch {
+              /* le navigateur peut refuser hors geste : la taille reste, l'affichage s'adapte. */
+            }
+            view.resize(w.innerWidth, w.innerHeight);
+          }
+        },
+      });
+      const fit = () => view.resize(w.innerWidth, w.innerHeight);
+      fit();
+      w.addEventListener('resize', fit);
+      w.addEventListener('pagehide', () => {
+        if (this.pip !== w) return;
+        this.pip = null;
+        this.view = null;
+        this.setOpen(false);
+      });
+      this.pip = w;
+      this.view = view;
+    }
+    this.n = 0;
+    this.setOpen(true);
+    this.push();
+  }
+
+  async close(): Promise<void> {
+    if (inDesktop) await invoke('overlay_close').catch(() => undefined);
+    else this.pip?.close();
+    this.pip = null;
+    this.view = null;
+    this.setOpen(false);
+  }
+
+  private setOpen(on: boolean): void {
+    if (on === this.opened) return;
+    this.opened = on;
+    this.onChange?.(on);
+  }
+
+  /** État envoyé quand aucune sortie n'est en cours. */
+  private idle(): OverlayState {
+    return { phase: 'idle', lang: this.lang, title: '', watts: 0, cadence: 0, speedKmh: 0, elapsedS: 0, distM: 0, ftp: 1, workout: null, route: null };
+  }
+
+  private push(): void {
+    if (!this.opened) return;
+    let s: OverlayState;
+    try {
+      s = this.provider?.() ?? this.idle();
+    } catch {
+      s = this.idle();
+    }
+    // Profils seulement toutes les ~5 s, ou dès qu'une sortie commence (titre changé).
+    if (s.phase !== 'idle' && (this.n % PROFILE_EVERY === 0 || s.title !== this.lastKey)) {
+      const profile = this.profileProvider?.() ?? null;
+      if (profile) s = { ...s, profile };
+      this.lastKey = s.title;
+    }
+    this.n++;
+    if (inDesktop) {
+      void invoke('overlay_push', { state: s }).catch(() => undefined);
+      // Fermé depuis son propre bouton : on le sait toutes les ~2 s.
+      if (this.n % 8 === 0) void invoke<boolean>('overlay_is_open').then((o) => !o && this.setOpen(false), () => undefined);
+    } else this.view?.update(s);
+  }
+}
+
+/** Overlay unique du jeu. */
+export const overlay = new OverlayHost();

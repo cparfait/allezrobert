@@ -38,6 +38,7 @@ const P = {
   mountain: '<path d="m2.5 19 7-12 4 6.5 2-3 6 8.5h-19Z"/>',
   bolt: '<path d="M13 3 5 13.5h6L10 21l8.5-10.5h-6L13 3Z"/>',
   ghost: '<path d="M5 20.5V11a7 7 0 0 1 14 0v9.5l-2.5-2-2.2 2-2.3-2-2.3 2-2.2-2-2.5 2Z"/><path d="M9.5 10.5h.01M14.5 10.5h.01"/>',
+  overlay: '<rect x="2.5" y="4.5" width="19" height="15" rx="2"/><rect x="12" y="11" width="7" height="6" rx="1.2"/>',
   hud: '<rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M6.5 8h4M6.5 11h3M14 15.5h3.5"/>',
   wait: '<rect x="4.5" y="4.5" width="15" height="15" rx="4"/><path d="M9.5 9v6M14.5 9v6"/>',
   attack: '<path d="m13.5 5 7 7-7 7M4 5l7 7-7 7"/>',

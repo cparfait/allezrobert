@@ -60,6 +60,8 @@ import { Announcer } from './audio/announcer.ts';
 import { crowdLevel } from './audio/soundscape.ts';
 import { music } from './audio/music.ts';
 import { companion } from './game/companionLink.ts';
+import { overlay as videoOverlay, overlayAvailable } from './overlay/overlayHost.ts';
+import { overlayWorkout, powerTrace, routeProfile, workoutRows, type OverlayState } from './overlay/overlayModel.ts';
 import { companionQr } from './ui/companionQr.ts';
 import { spotify } from './audio/spotify.ts';
 import { musicSource, noteSpotifyPlaying } from './audio/musicSource.ts';
@@ -651,9 +653,12 @@ async function boot(): Promise<void> {
     // Le téléphone affiche l'élément encadré : état renvoyé dès que l'écran a bougé.
     setTimeout(() => companion.refresh(), 60);
   };
-  companion.provider = () => ({ phase: 'menu', music: companionMusic(), ...(checkAwaitingStart() ? { awaitingStart: 'ride' as const } : {}), menu: menuNavState() });
+  companion.provider = () => ({ phase: 'menu', music: companionMusic(), ...(checkAwaitingStart() ? { awaitingStart: 'ride' as const } : {}), menu: menuNavState(), ...(inDesktop ? { overlay: videoOverlay.isOpen } : {}) });
+  // Overlay par-dessus une vidéo (src/overlay) : le téléphone voit tout de suite s'il est ouvert.
+  videoOverlay.onChange = () => companion.refresh();
   companion.onCommand = (c) => {
     if (c.kind === 'startRace') confirmCheck();
+    else if (c.kind === 'overlay') void videoOverlay.request(c.open);
     else if (c.kind === 'nav') remoteNav(c.action);
     else void companionMusicCommand(c);
   };
@@ -2415,6 +2420,8 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     // Second clic pendant l'attente de l'enregistrement.
     if (disposed) return;
     disposed = true;
+    videoOverlay.provider = null;
+    videoOverlay.profileProvider = null;
     sensorsCheck?.close();
     rig.dispose();
     v3?.dispose();
@@ -2858,6 +2865,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
         },
         ...(ghost.hasBest || friendGhost ? { ghost: { shown: s.showGhost !== false, onToggle: (on: boolean) => setGhostShown(on) } } : {}),
       },
+      ...(overlayAvailable() ? { overlay: { open: videoOverlay.isOpen, onToggle: () => void videoOverlay.toggle().then(() => pauseOpen && showPauseScreen(), () => undefined) } } : {}),
       ...(mp?.net.roomId ? { roomId: mp.net.roomId } : {}),
       ...(room?.racing ? { finishLabel: getLang() === 'fr' ? 'Abandonner la course' : 'Abandon the race' } : {}),
     });
@@ -3153,6 +3161,11 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
         return photo();
       case 'ghost':
         if (ghost.hasBest || friendGhost) setGhostShown(s.showGhost === false, true);
+        return;
+      // O : overlay par-dessus une vidéo (app de bureau, ou Picture-in-Picture du navigateur).
+      case 'overlay':
+        if (!overlayAvailable()) return hud.toast(L ? 'Overlay : app de bureau, Chrome ou Edge seulement' : 'Overlay: desktop app, Chrome or Edge only');
+        void videoOverlay.toggle().then((open) => hud.toast(open ? (L ? 'Overlay ouvert (O pour le fermer)' : 'Overlay open (O to close)') : L ? 'Overlay fermé' : 'Overlay closed'), () => hud.toast(L ? 'Overlay impossible à ouvrir' : 'Could not open the overlay'));
         return;
       case 'pause':
         e.preventDefault();
@@ -4004,6 +4017,44 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
   });
   hud.onToast = (text) => companion.sendEvent({ kind: 'toast', text });
   hud.onChat = (who, text) => companion.sendEvent({ kind: 'chat', who, text });
+  // Overlay par-dessus une vidéo : l'essentiel de la sortie ~4 fois par seconde, profils toutes les ~5 s (overlayHost.ts).
+  videoOverlay.provider = (): OverlayState => {
+    const i = ride.inputs;
+    const d = ride.state.distM;
+    const lang = getLang() === 'fr' ? 'fr' : 'en';
+    const wp = workout?.position;
+    const posM = nav ? d : track.wrap(d);
+    return {
+      phase: pauseOpen ? 'paused' : 'ride',
+      lang,
+      title: workout ? workout.workout.name : track.route.name,
+      watts: ride.watts3s(),
+      ...(i.hr !== undefined ? { hr: i.hr } : {}),
+      cadence: i.cadence,
+      speedKmh: ride.state.speedMs * 3.6,
+      elapsedS: ride.elapsedS,
+      distM: d - startD,
+      ftp: s.ftpWatts,
+      workout: workout && wp ? overlayWorkout({ name: workout.workout.name, steps: workout.workout.steps, position: wp, durationS: workout.durationS, ftp: s.ftpWatts, intensity: workout.runner.intensity }, lang) : null,
+      route: {
+        name: track.route.name,
+        posM,
+        gradePercent: ride.gradePercent,
+        remainingM: nav ? (nav.destination ? Math.max(0, nav.destination.d - d) : null) : Math.max(0, track.length - posM),
+        ...(track.route.loop ? { lap: ride.lap } : {}),
+      },
+    };
+  };
+  videoOverlay.profileProvider = () => {
+    const pts = track.route.points;
+    const d = ride.state.distM;
+    return {
+      key: `${track.route.name}|${workout?.workout.name ?? ''}`,
+      ...(workout ? { workout: workoutRows(workout.profile(s.ftpWatts), workout.workout.steps), trace: powerTrace(workout.powerSamples, 5), traceStepS: 5 } : {}),
+      // Monde ouvert : le chemin s'allonge, on n'envoie que les abords (comme au téléphone).
+      route: routeProfile(nav ? pts.filter((p) => p.d > d - 1500 && p.d < d + 3000) : pts),
+    };
+  };
   companion.provider = (): PairState => {
     const i = ride.inputs;
     const d = ride.state.distM;
@@ -4059,6 +4110,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
       ...(input.fanMode ? { fanMode: input.fanMode() } : {}),
       roadFeel: { percent: clampRoadFeel(s.roadFeelPercent), supported: input.roadFeelSupported?.() ?? false, surface: roadFeelNow },
       hudVisible: hud.visible,
+      ...(inDesktop ? { overlay: videoOverlay.isOpen } : {}),
       // Fantôme : null quand cette sortie n'en a pas (le téléphone masque alors le bouton).
       ghost: ghost.hasBest || friendGhost ? s.showGhost !== false : null,
       weather: mp || (s.realWeather && !weatherOverridden) ? null : nearestPairWeather(rideWeather),
@@ -4163,6 +4215,9 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
         break;
       case 'hud':
         hud.toggle();
+        break;
+      case 'overlay':
+        void videoOverlay.request(c.open);
         break;
       case 'ghost':
         setGhostShown(c.on ?? s.showGhost === false, true);
