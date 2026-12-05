@@ -49,6 +49,9 @@ export const PAIR_SOUND_BUSES = ['ambience', 'wind', 'bike', 'breath', 'crowd', 
 export type PairSoundBus = (typeof PAIR_SOUND_BUSES)[number];
 
 /** Commandes du téléphone vers le jeu. */
+/** Pilotage de l'overlay ouvert : compacte/étendue, transparence suivante, verrou basculé. */
+export type OverlayAct = 'mode' | 'alpha' | 'lock';
+
 export type PhoneCommand =
   | { kind: 'shift'; action: 'up' | 'down' }
   | { kind: 'pause' }
@@ -82,8 +85,11 @@ export type PhoneCommand =
   /** Lance un résultat de recherche (URI Spotify : morceau, album, playlist ou artiste). */
   | { kind: 'musicPlay'; uri: string }
   | { kind: 'hud' }
-  /** Overlay par-dessus une vidéo (app de bureau) : ouvrir, fermer, ou basculer sans `open`. */
-  | { kind: 'overlay'; open?: boolean }
+  /**
+   * Overlay par-dessus une vidéo (app de bureau) : ouvrir, fermer, ou basculer sans `open` ; avec `act`, piloter
+   * l'overlay ouvert (compacte/étendue, transparence, verrou).
+   */
+  | { kind: 'overlay'; open?: boolean; act?: OverlayAct }
   /** Fantôme affiché ou masqué (sans `on` : bascule). */
   | { kind: 'ghost'; on?: boolean }
   /** Regarder derrière (touche X) : activé ou relâché. */
@@ -276,6 +282,10 @@ export interface PairState {
   hudVisible?: boolean;
   /** Overlay par-dessus une vidéo ouvert (absent : pas d'overlay possible, hors app de bureau). */
   overlay?: boolean;
+  /** Overlay ouvert en version compacte. */
+  overlayCompact?: boolean;
+  /** Overlay verrouillé (les clics passent à la vidéo). */
+  overlayLocked?: boolean;
   /** Fantôme affiché ; null quand la sortie n'en a pas. */
   ghost?: boolean | null;
   /** Carte complète ouverte à l'écran du jeu (absent : pas de carte pour cette sortie). */

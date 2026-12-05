@@ -71,6 +71,11 @@ if (inDesktop) void listen<OverlayState>('overlay:state', (s) => {
   view.update(s);
 });
 if (inDesktop) void listen<{ locked: boolean; hot: boolean }>('overlay:lock', (l) => view.setLocked(l.locked, l.hot));
+// Pilotage depuis l'appli compagnon (overlay_command) : taille et transparence ; le verrou est géré côté Rust.
+if (inDesktop) void listen<string>('overlay:cmd', (act) => {
+  if (act === 'mode') onAction('mode');
+  else if (act === 'alpha') view.nextAlpha();
+});
 setInterval(() => {
   if (lastState && performance.now() - lastState > STALE_MS) view.setStale(true);
 }, 1000);

@@ -7,6 +7,7 @@
  */
 import overlayCss from './overlay.css?inline';
 import { inDesktop, invoke } from '../platform/desktop.ts';
+import type { OverlayAct } from '@allezrobert/shared';
 import type { OverlayLang, OverlayProfile, OverlayState } from './overlayModel.ts';
 import { OVERLAY_SIZE, OverlayView } from './overlayView.ts';
 
@@ -43,6 +44,8 @@ export class OverlayHost {
   private view: OverlayView | null = null;
   private n = 0;
   private lastKey = '';
+  /** Verrou de la fenêtre de bureau (su par overlay_status toutes les ~2 s, et tout de suite après une commande). */
+  private locked = false;
 
   constructor() {
     setInterval(() => this.push(), PUSH_MS);
@@ -50,6 +53,36 @@ export class OverlayHost {
 
   get isOpen(): boolean {
     return this.opened;
+  }
+
+  /** Ce que voit l'appli compagnon : ouvert, et s'il l'est, compacte et verrouillé. */
+  pairState(): { overlay: boolean; overlayCompact?: boolean; overlayLocked?: boolean } {
+    if (!this.opened) return { overlay: false };
+    return { overlay: true, overlayCompact: localStorage.getItem(COMPACT_KEY) === '1', overlayLocked: this.locked };
+  }
+
+  /** Pilotage de l'overlay ouvert depuis l'appli compagnon (ouvert d'abord s'il ne l'est pas). */
+  async command(act: OverlayAct): Promise<void> {
+    if (!this.opened) await this.open().catch(() => undefined);
+    if (!this.opened) return;
+    if (inDesktop) {
+      await invoke('overlay_command', { act }).catch(() => undefined);
+      if (act === 'lock') this.locked = !this.locked;
+      if (act === 'mode') localStorage.setItem(COMPACT_KEY, localStorage.getItem(COMPACT_KEY) === '1' ? '0' : '1');
+      this.onChange?.(true);
+      return;
+    }
+    const view = this.view;
+    const w = this.pip;
+    if (!view || !w) return;
+    if (act === 'alpha') view.nextAlpha();
+    else if (act === 'mode') {
+      const on = !view.compact;
+      localStorage.setItem(COMPACT_KEY, on ? '1' : '0');
+      view.setCompact(on);
+      view.resize(w.innerWidth, w.innerHeight);
+    }
+    // Pas de verrou dans la fenêtre du navigateur.
   }
 
   /** Ouvre (`true`), ferme (`false`) ou bascule (sans valeur) — commande de l'appli compagnon. */
@@ -154,8 +187,15 @@ export class OverlayHost {
     this.n++;
     if (inDesktop) {
       void invoke('overlay_push', { state: s }).catch(() => undefined);
-      // Fermé depuis son propre bouton : on le sait toutes les ~2 s.
-      if (this.n % 8 === 0) void invoke<boolean>('overlay_is_open').then((o) => !o && this.setOpen(false), () => undefined);
+      // Fermé, verrouillé ou agrandi depuis ses propres boutons : on le sait toutes les ~2 s.
+      if (this.n % 8 === 0)
+        void invoke<{ open: boolean; locked: boolean }>('overlay_status').then((st) => {
+          if (!st.open) return this.setOpen(false);
+          if (st.locked !== this.locked) {
+            this.locked = st.locked;
+            this.onChange?.(true);
+          }
+        }, () => undefined);
     } else this.view?.update(s);
   }
 }

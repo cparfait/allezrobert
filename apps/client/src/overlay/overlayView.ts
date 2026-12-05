@@ -158,13 +158,17 @@ export class OverlayView {
       const b = (e.target as Element).closest<HTMLElement>('[data-act]');
       if (!b) return;
       const act = b.dataset.act;
-      if (act === 'alpha') {
-        this.alphaIdx = (this.alphaIdx + 1) % ALPHAS.length;
-        this.el.style.setProperty('--a', String(ALPHAS[this.alphaIdx]));
-        localStorage.setItem(ALPHA_KEY, String(ALPHAS[this.alphaIdx]));
-      } else if (act) opts.onAction(act as OverlayAction);
+      if (act === 'alpha') this.nextAlpha();
+      else if (act) opts.onAction(act as OverlayAction);
     });
     this.q('.v-title').textContent = this.lang === 'fr' ? 'Allez Robert !' : 'Allez Robert!';
+  }
+
+  /** Fond suivant (plus ou moins transparent), gardé pour la prochaine ouverture. */
+  nextAlpha(): void {
+    this.alphaIdx = (this.alphaIdx + 1) % ALPHAS.length;
+    this.el.style.setProperty('--a', String(ALPHAS[this.alphaIdx]));
+    localStorage.setItem(ALPHA_KEY, String(ALPHAS[this.alphaIdx]));
   }
 
   private q<T extends Element = HTMLElement>(sel: string): T {

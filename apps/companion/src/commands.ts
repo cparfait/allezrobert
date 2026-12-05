@@ -43,6 +43,15 @@ function simple(cmd: string): PhoneCommand | null {
       setLocal('overlay', open);
       return { kind: 'overlay', open };
     }
+    // Overlay ouvert, piloté depuis le téléphone.
+    case 'overlay-mode':
+      setLocal('overlayCompact', !withLocal('overlayCompact', !!st?.overlayCompact));
+      return { kind: 'overlay', act: 'mode' };
+    case 'overlay-alpha':
+      return { kind: 'overlay', act: 'alpha' };
+    case 'overlay-lock':
+      setLocal('overlayLocked', !withLocal('overlayLocked', !!st?.overlayLocked));
+      return { kind: 'overlay', act: 'lock' };
     case 'ghost': {
       const on = !withLocal('ghost', !!st?.ghost);
       setLocal('ghost', on);

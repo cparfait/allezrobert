@@ -134,6 +134,34 @@ pub fn overlay_is_open(app: AppHandle) -> bool {
     app.get_webview_window(LABEL).is_some()
 }
 
+/// État vu du jeu (et de l'appli compagnon) : ouvert, verrouillé.
+#[derive(Serialize)]
+pub struct OverlayStatus {
+    open: bool,
+    locked: bool,
+}
+
+#[tauri::command]
+pub fn overlay_status(app: AppHandle) -> OverlayStatus {
+    let open = app.get_webview_window(LABEL).is_some();
+    OverlayStatus { open, locked: open && app.state::<OverlayState>().locked.load(Ordering::SeqCst) }
+}
+
+/// Pilotage depuis l'appli compagnon : `lock` bascule le verrou ici ; `mode` (compacte/étendue) et `alpha`
+/// (transparence) sont relayés à la page de l'overlay (`overlay:cmd`), qui garde ces réglages.
+#[tauri::command]
+pub fn overlay_command(app: AppHandle, act: String) -> AppResult<()> {
+    if app.get_webview_window(LABEL).is_none() {
+        return Ok(());
+    }
+    if act == "lock" {
+        let on = !app.state::<OverlayState>().locked.load(Ordering::SeqCst);
+        return overlay_lock(app, on);
+    }
+    let _ = app.emit_to(LABEL, "overlay:cmd", act);
+    Ok(())
+}
+
 /// Données de la sortie, relayées telles quelles à l'overlay (forme : `OverlayState` de apps/client/src/overlay).
 #[tauri::command]
 pub fn overlay_push(app: AppHandle, state: serde_json::Value) {

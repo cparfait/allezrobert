@@ -653,12 +653,12 @@ async function boot(): Promise<void> {
     // Le téléphone affiche l'élément encadré : état renvoyé dès que l'écran a bougé.
     setTimeout(() => companion.refresh(), 60);
   };
-  companion.provider = () => ({ phase: 'menu', music: companionMusic(), ...(checkAwaitingStart() ? { awaitingStart: 'ride' as const } : {}), menu: menuNavState(), ...(inDesktop ? { overlay: videoOverlay.isOpen } : {}) });
+  companion.provider = () => ({ phase: 'menu', music: companionMusic(), ...(checkAwaitingStart() ? { awaitingStart: 'ride' as const } : {}), menu: menuNavState(), ...(inDesktop ? videoOverlay.pairState() : {}) });
   // Overlay par-dessus une vidéo (src/overlay) : le téléphone voit tout de suite s'il est ouvert.
   videoOverlay.onChange = () => companion.refresh();
   companion.onCommand = (c) => {
     if (c.kind === 'startRace') confirmCheck();
-    else if (c.kind === 'overlay') void videoOverlay.request(c.open);
+    else if (c.kind === 'overlay') void (c.act ? videoOverlay.command(c.act) : videoOverlay.request(c.open));
     else if (c.kind === 'nav') remoteNav(c.action);
     else void companionMusicCommand(c);
   };
@@ -4110,7 +4110,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
       ...(input.fanMode ? { fanMode: input.fanMode() } : {}),
       roadFeel: { percent: clampRoadFeel(s.roadFeelPercent), supported: input.roadFeelSupported?.() ?? false, surface: roadFeelNow },
       hudVisible: hud.visible,
-      ...(inDesktop ? { overlay: videoOverlay.isOpen } : {}),
+      ...(inDesktop ? videoOverlay.pairState() : {}),
       // Fantôme : null quand cette sortie n'en a pas (le téléphone masque alors le bouton).
       ghost: ghost.hasBest || friendGhost ? s.showGhost !== false : null,
       weather: mp || (s.realWeather && !weatherOverridden) ? null : nearestPairWeather(rideWeather),
@@ -4217,7 +4217,8 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
         hud.toggle();
         break;
       case 'overlay':
-        void videoOverlay.request(c.open);
+        // Ouvrir ou fermer, ou piloter l'overlay ouvert (taille, transparence, verrou) depuis le téléphone.
+        void (c.act ? videoOverlay.command(c.act) : videoOverlay.request(c.open));
         break;
       case 'ghost':
         setGhostShown(c.on ?? s.showGhost === false, true);

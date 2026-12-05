@@ -150,6 +150,8 @@ pub fn run() {
             overlay::overlay_open,
             overlay::overlay_close,
             overlay::overlay_is_open,
+            overlay::overlay_status,
+            overlay::overlay_command,
             overlay::overlay_push,
             overlay::overlay_resize,
             overlay::overlay_focus_game,
