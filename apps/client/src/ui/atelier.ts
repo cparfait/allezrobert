@@ -341,7 +341,11 @@ export class AtelierHost {
           }
           if (!this.state) return;
           this.v3?.set(this.state.look, equipment);
-          this.mountTrainer(this.state.rider ? this.v3TrainerId() : undefined);
+          // Home trainer de l'équipement reçu : il n'est enregistré qu'après cet appel (garage.ts, apply), relire
+          // la sauvegarde remontait l'ancien. Image redessinée aussitôt (dé, choix dans la liste), sans attendre
+          // un mouvement de caméra.
+          this.mountTrainer(this.state.rider ? this.v3TrainerId(equipment) : undefined);
+          this.frames = Math.max(this.frames, 3);
         },
         pose: pose => { this.v3Pose = pose; this.frames = Math.max(this.frames, 2); },
         playing: on => { this.v3Playing = on; this.frames = Math.max(this.frames, 2); },
@@ -976,8 +980,8 @@ export class AtelierHost {
   }
 
   /** Home trainer du garage V3 : celui choisi dans la rubrique Vélo (aucun si « Aucun »). */
-  private v3TrainerId(): string | undefined {
-    const chosen = readV3Equipment().trainer;
+  private v3TrainerId(equipment = readV3Equipment()): string | undefined {
+    const chosen = equipment.trainer;
     return chosen === null ? undefined : chosen ?? DEFAULT_TRAINER;
   }
 
