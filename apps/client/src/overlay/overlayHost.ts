@@ -5,16 +5,22 @@
  *   verrou ; elle s'ouvre seulement sur un geste (touche, clic). Sans ces deux moyens, l'overlay n'est pas proposé.
  * La sortie continue de tourner fenêtre du jeu cachée ou réduite (BackgroundClock), donc la séance ERG aussi.
  */
+import hudCss from '../hud/hud.css?inline';
 import overlayCss from './overlay.css?inline';
-import { inDesktop, invoke } from '../platform/desktop.ts';
+import { inDesktop, invoke, listen } from '../platform/desktop.ts';
+import { hudMirror } from './hudMirror.ts';
 import type { OverlayAct } from '@allezrobert/shared';
+import { overlayDemo, type OverlayDemo } from './overlayDemo.ts';
 import type { OverlayLang, OverlayProfile, OverlayState } from './overlayModel.ts';
 import { OVERLAY_SIZE, OverlayView } from './overlayView.ts';
 
-const PUSH_MS = 250;
+/** ~8 mises à jour par seconde : le HUD de la version étendue reste fluide. */
+const PUSH_MS = 125;
 /** Profils (graphique de séance, trajet, puissance réelle) renvoyés toutes les PROFILE_EVERY mises à jour (~5 s). */
-const PROFILE_EVERY = 20;
+const PROFILE_EVERY = 40;
 const COMPACT_KEY = 'ar.overlay.compact';
+/** Durée de l'essai sans sortie (bouton « Tester »). */
+const DEMO_MS = 90_000;
 
 interface PipWindow extends Window {
   close(): void;
@@ -46,13 +52,40 @@ export class OverlayHost {
   private lastKey = '';
   /** Verrou de la fenêtre de bureau (su par overlay_status toutes les ~2 s, et tout de suite après une commande). */
   private locked = false;
+  /** Essai en cours (séance simulée), tant qu'aucune sortie ne nourrit l'overlay. */
+  private demo: { sim: OverlayDemo; until: number } | null = null;
+  /** Parcours du HUD déjà envoyé (-1 : à renvoyer avec la prochaine image). */
+  private hudSeq = -1;
 
   constructor() {
     setInterval(() => this.push(), PUSH_MS);
+    // La fenêtre overlay (re)chargée redemande le parcours du HUD.
+    if (inDesktop) void listen('overlay:need-hud', () => (this.hudSeq = -1)).catch(() => undefined);
   }
 
   get isOpen(): boolean {
     return this.opened;
+  }
+
+  /** Essai en cours ? */
+  get testing(): boolean {
+    return !!this.demo && performance.now() < this.demo.until;
+  }
+
+  /**
+   * Bouton « Tester » : ouvre l'overlay et y joue une séance simulée en accéléré (~1 min 30), pour voir l'affichage
+   * sans rouler. Une sortie qui démarre reprend la main.
+   */
+  async test(ftp?: number, hidden: string[] = []): Promise<void> {
+    this.demo = { sim: overlayDemo(this.lang, ftp, hidden), until: performance.now() + DEMO_MS };
+    this.n = 0;
+    if (!this.opened) await this.open();
+    else this.push();
+  }
+
+  /** Arrête l'essai (l'overlay revient à « Aucune sortie en cours »). */
+  stopTest(): void {
+    this.demo = null;
   }
 
   /** Ce que voit l'appli compagnon : ouvert, et s'il l'est, compacte et verrouillé. */
@@ -110,13 +143,14 @@ export class OverlayHost {
       if (!dp) return;
       const w = await dp.requestWindow({ width: size.w, height: size.h });
       const style = w.document.createElement('style');
-      style.textContent = `${overlayCss}\nhtml, body { margin: 0; height: 100%; overflow: hidden; background: #0a0e16; }`;
+      style.textContent = `${hudCss}\n${overlayCss}\nhtml, body { margin: 0; height: 100%; overflow: hidden; background: #0a0e16; }`;
       w.document.head.appendChild(style);
       w.document.title = 'Allez Robert !';
       const view = new OverlayView(w.document.body, {
         pip: true,
         lang: this.lang,
         compact,
+        onNeedHud: () => (this.hudSeq = -1),
         onAction: (a) => {
           if (a === 'close') w.close();
           else if (a === 'game') window.focus();
@@ -147,11 +181,13 @@ export class OverlayHost {
       this.view = view;
     }
     this.n = 0;
+    this.hudSeq = -1;
     this.setOpen(true);
     this.push();
   }
 
   async close(): Promise<void> {
+    this.demo = null;
     if (inDesktop) await invoke('overlay_close').catch(() => undefined);
     else this.pip?.close();
     this.pip = null;
@@ -174,15 +210,28 @@ export class OverlayHost {
     if (!this.opened) return;
     let s: OverlayState;
     try {
-      s = this.provider?.() ?? this.idle();
+      if (this.demo && (this.provider || performance.now() > this.demo.until)) this.demo = null;
+      s = this.provider?.() ?? this.demo?.sim.state() ?? this.idle();
     } catch {
       s = this.idle();
     }
     // Profils seulement toutes les ~5 s, ou dès qu'une sortie commence (titre changé).
     if (s.phase !== 'idle' && (this.n % PROFILE_EVERY === 0 || s.title !== this.lastKey)) {
-      const profile = this.profileProvider?.() ?? null;
+      const profile = (this.provider ? this.profileProvider?.() : this.demo?.sim.profile()) ?? null;
       if (profile) s = { ...s, profile };
       this.lastKey = s.title;
+    }
+    // Version étendue : le vrai HUD de la sortie (parcours d'abord, puis une image à chaque fois).
+    if (s.phase !== 'idle' && !this.demo && hudMirror.active && localStorage.getItem(COMPACT_KEY) !== '1') {
+      const frame = hudMirror.framePacket();
+      if (frame) {
+        s = { ...s, hud: frame };
+        if (frame.seq !== this.hudSeq) {
+          const init = hudMirror.initPacket();
+          if (init) s.hudInit = init;
+          this.hudSeq = frame.seq;
+        }
+      }
     }
     this.n++;
     if (inDesktop) {

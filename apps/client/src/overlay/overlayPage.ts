@@ -3,6 +3,7 @@
  * transparente, sans bordure, toujours au premier plan. Reçoit l'état de la sortie (`overlay:state`) de la
  * fenêtre du jeu, se déplace en la tirant, se redimensionne par le coin ou les bords.
  */
+import '../hud/hud.css';
 import './overlay.css';
 import { inDesktop, invoke, listen } from '../platform/desktop.ts';
 import type { OverlayState } from './overlayModel.ts';
@@ -17,9 +18,21 @@ const view = new OverlayView(document.body, {
   lang: navigator.language.toLowerCase().startsWith('fr') ? 'fr' : 'en',
   compact: localStorage.getItem(COMPACT_KEY) === '1',
   onAction,
+  onNeedHud,
 });
+
+/** Image du HUD reçue sans son parcours : le jeu le renvoie (au plus toutes les 2 s). */
+let askedHud = 0;
+function onNeedHud(): void {
+  if (performance.now() - askedHud < 2000) return;
+  askedHud = performance.now();
+  void invoke('overlay_need_hud').catch(() => undefined);
+}
 const fit = () => view.resize(window.innerWidth, window.innerHeight);
 fit();
+// Version étendue (le HUD du jeu) dans une fenêtre restée petite (taille d'avant) : agrandie une fois.
+if (inDesktop && !view.compact && (window.innerWidth < 700 || window.innerHeight < 400))
+  void invoke('overlay_resize', { width: OVERLAY_SIZE.extended.w, height: OVERLAY_SIZE.extended.h }).then(fit, () => undefined);
 window.addEventListener('resize', fit);
 
 function onAction(a: OverlayAction): void {

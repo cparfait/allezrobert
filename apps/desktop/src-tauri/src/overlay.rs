@@ -162,6 +162,12 @@ pub fn overlay_command(app: AppHandle, act: String) -> AppResult<()> {
     Ok(())
 }
 
+/// La fenêtre overlay n'a pas le parcours du HUD (ouverte ou rechargée en cours de sortie) : le jeu le renvoie.
+#[tauri::command]
+pub fn overlay_need_hud(app: AppHandle) {
+    let _ = app.emit_to("main", "overlay:need-hud", ());
+}
+
 /// Données de la sortie, relayées telles quelles à l'overlay (forme : `OverlayState` de apps/client/src/overlay).
 #[tauri::command]
 pub fn overlay_push(app: AppHandle, state: serde_json::Value) {

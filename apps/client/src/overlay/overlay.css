@@ -10,6 +10,12 @@
 .ovl * { box-sizing: border-box; }
 .ovl .glass { position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(180deg, rgba(22, 29, 43, var(--a)), rgba(10, 14, 22, calc(var(--a) + 0.06))); border: 2px solid rgba(255, 255, 255, calc(0.04 + var(--a) * 0.12)); }
 .ovl.pip .glass { border: 0; border-radius: 0; }
+/* Version étendue : le vrai HUD du jeu dessous (hudReplica.ts) ; l'overlay ne garde que sa barre du haut et sa poignée. */
+.ovl.hudmode { --s: 1 !important; border-radius: 0; pointer-events: auto; }
+.ovl.hudmode .glass, .ovl.hudmode .body, .ovl.hudmode .wait { display: none; }
+.ovl.hudmode:hover::after { content: ''; position: absolute; inset: 0; border: 2px dashed rgba(255, 210, 63, 0.55); pointer-events: none; }
+.ovl.hudmode.locked:hover::after { display: none; }
+.ovl-hud { position: fixed; }
 .ovl.pip { border-radius: 0; }
 .ovl .body { position: relative; height: 100%; display: flex; flex-direction: column; padding: 0.65em 0.85em 0.7em; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9), 0 0 8px rgba(0, 0, 0, 0.55); }
 .ovl b, .ovl .num { font-family: var(--mono); font-variant-numeric: tabular-nums; font-weight: 800; }
@@ -60,7 +66,7 @@
 .ovl .step.soon .rem { color: var(--ar-accent); animation: ovl-blink 1s steps(2) infinite; }
 @keyframes ovl-blink { 50% { opacity: 0.45; } }
 
-.ovl .cells { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.35em; margin-top: 0.6em; }
+.ovl .cells { display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); gap: 0.35em; margin-top: 0.6em; }
 .ovl .cell { padding: 0.35em 0.45em 0.3em; border-radius: 0.7em; background: rgba(0, 0, 0, 0.22); min-width: 0; }
 .ovl .cell .k { display: flex; align-items: center; gap: 0.28em; font-size: 0.68em; font-weight: 700; white-space: nowrap; }
 .ovl .cell .k svg { width: 1.1em; height: 1.1em; flex: none; }
@@ -101,7 +107,8 @@
 .ovl.compact .step { margin-top: 0; }
 .ovl.compact .step .rem { font-size: 1.45em; }
 .ovl.compact .sbar { margin-top: 0.25em; }
-.ovl.compact .cells { flex: 1; margin-top: 0; grid-template-columns: repeat(4, minmax(3.6em, 1fr)); }
+.ovl.compact .cells { flex: 1; margin-top: 0; grid-template-columns: repeat(var(--n, 4), minmax(3.6em, 1fr)); }
+.ovl .cell[hidden], .ovl .cells[hidden] { display: none; }
 .ovl.compact .cell { background: transparent; padding: 0 0.2em; }
 .ovl.compact .plot { flex: 0 0 100%; min-height: 0; height: 1.25em; margin-top: 0.3em; }
 .ovl.free .tgt, .ovl.free .gauge, .ovl.free .stepwrap { display: none; }

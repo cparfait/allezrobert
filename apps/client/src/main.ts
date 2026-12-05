@@ -61,6 +61,7 @@ import { crowdLevel } from './audio/soundscape.ts';
 import { music } from './audio/music.ts';
 import { companion } from './game/companionLink.ts';
 import { overlay as videoOverlay, overlayAvailable } from './overlay/overlayHost.ts';
+import { hudMirror } from './overlay/hudMirror.ts';
 import { overlayWorkout, powerTrace, routeProfile, workoutRows, type OverlayState } from './overlay/overlayModel.ts';
 import { companionQr } from './ui/companionQr.ts';
 import { spotify } from './audio/spotify.ts';
@@ -1795,7 +1796,8 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
   // Cyclistes, voitures et tracteurs d'en face à moins de 200 m (ils arrivent vite : un dépassement prend plus
   // de 80 m) : sinon ils roulent à travers le doubleur, ou s'arrêtent devant le groupe et bloquent ceux qui le suivent.
   if (cyclists || traffic) peloton.oncoming = (d, range) => (cyclists?.oncomingAhead(d, Math.max(range, 200)) ?? false) || (traffic?.oncomingAhead(d, Math.max(range, 200)) ?? false);
-  const hud = new Hud(hudRoot, track, source.attribution);
+  // HUD recopié dans l'overlay étendu (hudMirror.ts) : tout ce qu'il affiche se retrouve par-dessus la vidéo.
+  const hud = hudMirror.wrap(new Hud(hudRoot, track, source.attribution), track.route, source.attribution);
   // Mini-carte : fond Plan IGN quand le monde est calé en Lambert-93 ; bandeau « lieu » (commune, route).
   if (source.originL93) hud.setBasemap(source.originL93);
   hud.setPlaces(source.open?.places);
@@ -2422,6 +2424,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     disposed = true;
     videoOverlay.provider = null;
     videoOverlay.profileProvider = null;
+    hudMirror.clear();
     sensorsCheck?.close();
     rig.dispose();
     v3?.dispose();
@@ -4035,6 +4038,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
       elapsedS: ride.elapsedS,
       distM: d - startD,
       ftp: s.ftpWatts,
+      hidden: s.hudHidden ?? [],
       workout: workout && wp ? overlayWorkout({ name: workout.workout.name, steps: workout.workout.steps, position: wp, durationS: workout.durationS, ftp: s.ftpWatts, intensity: workout.runner.intensity }, lang) : null,
       route: {
         name: track.route.name,

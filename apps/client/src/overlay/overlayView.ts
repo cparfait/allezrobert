@@ -3,12 +3,15 @@
  * Sert à la fenêtre de l'app de bureau (overlayPage.ts) comme à la fenêtre Picture-in-Picture du web
  * (overlayHost.ts), qui n'a ni transparence ni verrou.
  */
+import { HudReplica } from './hudReplica.ts';
 import { OVERLAY_ZONE_COLORS, climbAhead, fmt1, fmtClock, gradeColor, zoneColor, type OverlayLang, type OverlayProfile, type OverlayState, type OverlayWorkoutRow } from './overlayModel.ts';
 
 export type OverlayAction = 'mode' | 'lock' | 'unlock' | 'game' | 'close';
 
 /** Tailles de référence (px logiques) : le texte vaut 16 px à cette taille et grandit avec la fenêtre. */
-export const OVERLAY_SIZE = { extended: { w: 380, h: 330 }, compact: { w: 620, h: 86 } } as const;
+export const OVERLAY_SIZE = { extended: { w: 1280, h: 720 }, compact: { w: 620, h: 86 } } as const;
+/** Taille de référence du texte de la version étendue sans HUD (attente, essai, Picture-in-Picture d'avant). */
+const TEXT_REF = { w: 380, h: 330 };
 
 const ALPHAS = [0.35, 0.62, 0.85];
 const ALPHA_KEY = 'ar.overlay.alpha';
@@ -138,11 +141,22 @@ export class OverlayView {
   private pmax = 1;
   private last: OverlayState | null = null;
   private alphaIdx: number;
+  /** Version étendue : le vrai HUD du jeu (hudReplica.ts), créé au premier parcours reçu. */
+  private replica: HudReplica | null = null;
+  private readonly host: HTMLElement;
 
   constructor(
     root: HTMLElement,
-    private readonly opts: { pip: boolean; lang: OverlayLang; compact: boolean; onAction: (a: OverlayAction) => void },
+    private readonly opts: {
+      pip: boolean;
+      lang: OverlayLang;
+      compact: boolean;
+      onAction: (a: OverlayAction) => void;
+      /** Image du HUD reçue sans son parcours (overlay ouvert en cours de route) : le redemander au jeu. */
+      onNeedHud?: () => void;
+    },
   ) {
+    this.host = root;
     this.lang = opts.lang;
     this.compact = opts.compact;
     const doc = root.ownerDocument;
@@ -169,6 +183,32 @@ export class OverlayView {
     this.alphaIdx = (this.alphaIdx + 1) % ALPHAS.length;
     this.el.style.setProperty('--a', String(ALPHAS[this.alphaIdx]));
     localStorage.setItem(ALPHA_KEY, String(ALPHAS[this.alphaIdx]));
+    this.hudOpacity();
+  }
+
+  /** HUD de la version étendue : le bouton de fond le rend plus ou moins opaque. */
+  private hudOpacity(): void {
+    if (this.replica) this.replica.root.style.opacity = Math.min(1, 0.45 + (ALPHAS[this.alphaIdx] ?? 0.62) * 0.65).toFixed(2);
+  }
+
+  /** Version étendue : HUD du jeu (parcours `hudInit`, puis une image `hud` à chaque mise à jour). */
+  private updateHud(s: OverlayState): boolean {
+    if (s.phase === 'idle') {
+      this.replica?.clear();
+      return false;
+    }
+    if (s.hudInit) {
+      if (!this.replica) {
+        this.replica = new HudReplica(this.host, this.host.ownerDocument.defaultView ?? window);
+        this.host.insertBefore(this.replica.root, this.el);
+        this.hudOpacity();
+      }
+      this.replica.init(s.hudInit);
+    }
+    if (this.compact || !s.hud) return false;
+    if (this.replica?.frame(s.hud)) return true;
+    this.opts.onNeedHud?.();
+    return false;
   }
 
   private q<T extends Element = HTMLElement>(sel: string): T {
@@ -177,7 +217,7 @@ export class OverlayView {
 
   /** Taille du texte d'après celle de la fenêtre. */
   resize(width: number, height: number): void {
-    const ref = this.compact ? OVERLAY_SIZE.compact : OVERLAY_SIZE.extended;
+    const ref = this.compact ? OVERLAY_SIZE.compact : TEXT_REF;
     const s = Math.min(width / ref.w, height / ref.h);
     this.el.style.setProperty('--s', Math.max(0.55, Math.min(2.6, s)).toFixed(3));
   }
@@ -198,6 +238,7 @@ export class OverlayView {
   setStale(on: boolean): void {
     // Rien d'ancien à l'écran : la fenêtre se vide et dit pourquoi.
     this.el.classList.toggle('stale', on);
+    if (this.replica) this.replica.root.hidden = on || !this.el.classList.contains('hudmode');
     this.q('.wait').textContent = on ? T[this.lang].stale : T[this.lang].wait;
   }
 
@@ -213,6 +254,9 @@ export class OverlayView {
     const el = this.el;
     el.classList.toggle('idle', s.phase === 'idle');
     el.classList.toggle('paused', s.phase === 'paused');
+    const hud = this.updateHud(s);
+    el.classList.toggle('hudmode', hud);
+    if (this.replica) this.replica.root.hidden = !hud || el.classList.contains('stale');
     if (s.phase === 'paused' && !el.classList.contains('stale')) this.q('.badge').textContent = L.paused;
     if (s.phase === 'idle') return;
     const w = s.workout;
@@ -227,6 +271,16 @@ export class OverlayView {
     this.q('.v-cad').textContent = String(Math.round(s.cadence));
     this.q('.v-kmh').textContent = fmt1(s.speedKmh, s.lang);
     this.q('.v-time').textContent = fmtClock(s.elapsedS);
+    // Mêmes cases que le HUD (Réglages > Interface) : une valeur décochée disparaît aussi de l'overlay.
+    const off = new Set(s.hidden ?? []);
+    let shown = 0;
+    for (const [k, id] of [['hr', 'hr'], ['cad', 'cadence'], ['kmh', 'speed'], ['time', 'time']] as const) {
+      const c = this.q(`.v-${k}`).closest<HTMLElement>('.cell');
+      if (c) c.hidden = off.has(id);
+      if (!off.has(id)) shown++;
+    }
+    this.q('.cells').style.setProperty('--n', String(Math.max(1, shown)));
+    this.q('.cells').hidden = shown === 0;
 
     if (w) {
       this.q('.v-t').textContent = target === null ? '–' : String(target);

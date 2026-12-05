@@ -844,10 +844,12 @@ const SET = strings(
     hudOthers: 'Autres coureurs',
     hudMap: 'Carte et profil',
     overlay: 'Overlay par-dessus une vidéo',
-    overlayHelp: 'Une petite fenêtre toujours au premier plan, posée sur YouTube, une série ou n’importe quelle appli : puissance, cible ERG et temps de l’étape, FC, cadence, vitesse et graphique de la séance (ou profil du parcours). Tu t’entraînes sans regarder le jeu, la séance ERG continue de piloter le home trainer. Touche O en sortie, ou depuis l’appli compagnon (écran). Compacte ou étendue, transparence réglable ; verrouillée, elle laisse passer les clics à la vidéo.',
+    overlayHelp: 'Une fenêtre toujours au premier plan, posée sur YouTube, une série ou n’importe quelle appli. Étendue, elle montre le HUD du jeu en entier (compteurs, carte, profil, coureurs, séance) ; réduite, une bande compacte (puissance, cible ERG, FC, cadence, vitesse, graphique de la séance). Tu t’entraînes sans regarder le jeu, la séance ERG continue de piloter le home trainer. Touche O en sortie, ou depuis l’appli compagnon (écran). Transparence réglable ; verrouillée, elle laisse passer les clics à la vidéo.',
     overlayOpen: 'Ouvrir l’overlay',
     overlayClose: 'Fermer l’overlay',
-    overlayNone: 'Dans l’app de bureau, ou dans Chrome et Edge.',
+    overlayNone: 'Pas disponible ici : il faut l’app de bureau, ou Chrome ou Edge sur ordinateur.',
+    overlayTest: 'Tester',
+    overlayTestHelp: 'Joue une séance simulée dans l’overlay pendant 1 min 30.',
     nextRide: 'Prend effet à la prochaine sortie.',
     shown: 'Éléments affichés en sortie',
     shownHelp: 'Décoche ce que ton matériel ne mesure pas ou ce que tu ne veux pas voir.',
@@ -941,10 +943,12 @@ const SET = strings(
     hudOthers: 'Other riders',
     hudMap: 'Map and profile',
     overlay: 'Overlay on top of a video',
-    overlayHelp: 'A small always-on-top window over YouTube, a series or any app: power, ERG target and step time, HR, cadence, speed and the workout chart (or the route profile). Train without watching the game; the ERG workout keeps driving the trainer. Press O while riding, or use the companion app (screen). Compact or extended, adjustable transparency; when locked, clicks go through to the video.',
+    overlayHelp: 'An always-on-top window over YouTube, a series or any app. Extended, it shows the full game HUD (gauges, map, profile, riders, workout); reduced, a compact strip (power, ERG target, HR, cadence, speed, workout chart). Train without watching the game; the ERG workout keeps driving the trainer. Press O while riding, or use the companion app (screen). Adjustable transparency; when locked, clicks go through to the video.',
     overlayOpen: 'Open the overlay',
     overlayClose: 'Close the overlay',
-    overlayNone: 'In the desktop app, or in Chrome and Edge.',
+    overlayNone: 'Not available here: use the desktop app, or Chrome or Edge on a computer.',
+    overlayTest: 'Test',
+    overlayTestHelp: 'Plays a simulated workout in the overlay for 1 min 30.',
     nextRide: 'Applies from the next ride.',
     shown: 'Shown during the ride',
     shownHelp: 'Untick what your hardware does not measure or what you do not want to see.',
@@ -4157,7 +4161,7 @@ export class MainMenu {
       return b ? `<label class="mm-check"><input type="checkbox" data-hudblock="${b.id}" ${hidden.has(b.id) ? '' : 'checked'}/> ${L ? b.fr : b.en}</label>` : '';
     };
     const interfaceCat = `
-      ${opt(SET('overlay'), SET('overlayHelp'), overlayAvailable() ? `<button type="button" class="ab-btn" id="m-overlay">${videoOverlay.isOpen ? SET('overlayClose') : SET('overlayOpen')}</button>` : `<small>${SET('overlayNone')}</small>`, true)}
+      ${opt(SET('overlay'), SET('overlayHelp'), overlayAvailable() ? `<div class="mm-ovl-btns"><button type="button" class="ab-btn" id="m-overlay">${videoOverlay.isOpen ? SET('overlayClose') : SET('overlayOpen')}</button><button type="button" class="ab-btn" id="m-overlay-test" title="${SET('overlayTestHelp')}">${SET('overlayTest')}</button></div>` : `<small>${SET('overlayNone')}</small>`, true)}
       <div class="mm-opt mm-opt-col"><div class="mm-opt-l"><b>${SET('shown')}</b><small>${SET('shownHelp')}</small></div>
         <div class="set-groups">${groups.map(([title, ids]) => `<div class="set-group"><h4>${title}</h4>${ids.map(check).join('')}</div>`).join('')}</div></div>
       ${this.setAdvanced('interface', opt(SET('uiArea'), SET('uiAreaHelp'), this.seg('m-uiaspect', getUiAspectCap(), [['full', SET('uiFull')], ['16:9', '16:9'], ['21:9', '21:9']]), true))}`;
@@ -5639,6 +5643,7 @@ export class MainMenu {
     on<HTMLSelectElement>('m-style', 'change', (el) => setGraphicStyle(el.value as GraphicStyle));
     // Overlay par-dessus une vidéo (src/overlay) : ouvert depuis les Réglages (geste requis en navigateur).
     on('m-overlay', 'click', () => void videoOverlay.toggle().then(() => this.render(), () => undefined));
+    on('m-overlay-test', 'click', () => void videoOverlay.test(s.ftpWatts, s.hudHidden).then(() => this.render(), () => undefined));
     // Format et résolution : pris en compte tout de suite (le moteur écoute « resize »), sans recharger.
     on<HTMLSelectElement>('m-aspect', 'change', (el) => {
       setAspectCap(el.value as AspectCap);

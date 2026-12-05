@@ -92,3 +92,21 @@ describe('overlay : touche', () => {
     expect(rideKeyAction({ key: 'o', code: 'KeyO' })).toEqual({ kind: 'overlay' });
   });
 });
+
+describe('overlay : essai sans sortie', () => {
+  it('joue une séance simulée qui avance, avec graphique et cases masquées', async () => {
+    const { overlayDemo } = await import('../src/overlay/overlayDemo.ts');
+    let t = 0;
+    const demo = overlayDemo('fr', 250, ['hr'], () => t);
+    const a = demo.state();
+    t = 10_000;
+    const b = demo.state();
+    expect(a.title).toMatch(/^Essai · /);
+    expect(b.elapsedS).toBeGreaterThan(a.elapsedS);
+    expect(b.workout?.stepLabel).toBeTruthy();
+    expect(b.hidden).toEqual(['hr']);
+    const p = demo.profile();
+    expect(p.workout!.length).toBeGreaterThan(3);
+    expect(p.trace!.length).toBeGreaterThan(0);
+  });
+});

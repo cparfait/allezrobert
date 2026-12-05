@@ -4,6 +4,7 @@
  * reçoivent le même `OverlayState`.
  */
 import type { WorkoutPosition, WorkoutStep } from '@allezrobert/physics';
+import type { HudFrame, HudInit } from './hudMirror.ts';
 
 export type OverlayLang = 'fr' | 'en';
 
@@ -61,7 +62,13 @@ export interface OverlayState {
   ftp: number;
   workout: OverlayWorkout | null;
   route: OverlayRoute | null;
+  /** Blocs décochés dans « Éléments affichés en sortie » (ids de HUD_BLOCKS : hr, cadence, speed, time…). */
+  hidden?: string[];
   profile?: OverlayProfile;
+  /** Version étendue : image du vrai HUD de la sortie (hudMirror.ts), ~8 fois par seconde. */
+  hud?: HudFrame;
+  /** Parcours et carte du HUD : à l'ouverture, au changement de sortie ou sur demande de l'overlay. */
+  hudInit?: HudInit;
 }
 
 /** Zones de puissance (fractions de FTP) et couleurs, les mêmes que les cartes de séances (ui/workoutStudio.ts). */
