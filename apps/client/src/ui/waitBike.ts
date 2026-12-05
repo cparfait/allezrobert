@@ -26,7 +26,7 @@ export function waitBike(): HTMLElement {
 }
 
 /** Robert qui pédale : vélo (avec bassin et mains), jambe, buste et poing levé, chacun sur son calque. */
-function riding(): HTMLElement {
+export function riding(): HTMLElement {
   const dir = LOW_POLY ? 'robert-velo-poly' : 'robert-velo';
   const el = document.createElement('div');
   el.className = 'world-wait-bike rb';

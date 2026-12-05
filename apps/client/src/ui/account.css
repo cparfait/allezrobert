@@ -12,7 +12,7 @@ body #early-login .lg-page {
   --login-line: rgba(195, 205, 219, 0.18);
   --login-muted: #aeb9ca;
   box-sizing: border-box;
-  width: min(680px, 100%);
+  width: min(860px, 100%);
   max-height: none;
   padding: clamp(22px, 4.5vw, 44px);
   border: 1px solid var(--login-line);
@@ -23,12 +23,9 @@ body #early-login .lg-page {
   display: grid;
   gap: 20px;
 }
-.lg-head { display: flex; align-items: center; gap: 20px; }
-.lg-page .lg-title { margin: 0; font-size: 3.5rem; line-height: 1; letter-spacing: -.05em; font-weight: 780; text-wrap: balance; }
-.lg-title em { color: var(--ar-accent, #ffd23f); font-style: normal; }
-.lg-head p, .lg-solo p { margin: 9px 0 0; color: var(--login-muted); line-height: 1.45; }
-.lg-robert { flex: 0 0 64px; width: 64px; aspect-ratio: 237 / 474; background: url('/robert-tuto.png') 100% 0 / 200% 100% no-repeat; }
-:root[data-style="lowpoly"] .lg-robert { background-image: url('/robert-tuto-poly.webp'); }
+/* En-tête : celui de l'écran de chargement (`.ar-entry-brand` dans index.html), grand Robert sur son vélo et grand titre. */
+.lg-head { margin-bottom: 8px; }
+.lg-solo p { margin: 9px 0 0; color: var(--login-muted); line-height: 1.45; }
 .lg-offline {
   margin: 0;
   display: flex;
@@ -59,11 +56,7 @@ body #early-login .lg-page {
 .lg-solo h2 { margin: 0; font-size: 1.075rem; font-weight: 710; }
 .lg-solo p { margin-top: 4px; font-size: .9rem; }
 .lg-secondary { background: transparent; border: 1px solid var(--login-line); }
-.lg-card .lg-load { margin: 0; font-size: .8rem; color: var(--login-muted); }
 @media (max-width: 520px) {
-  .lg-head { gap: 9px; }
-  .lg-page .lg-title { font-size: clamp(1.9rem, 8vw, 2.6rem); }
-  .lg-robert { flex-basis: 44px; width: 44px; }
   .lg-form, .lg-solo { grid-template-columns: 1fr; }
   .lg-provs > * { flex-basis: 100%; }
 }

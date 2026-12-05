@@ -8,6 +8,7 @@ import { saveSettings, type Settings } from './settings.ts';
 import { inDesktopApp, setDesktopSession, startDesktopLogin } from '../net/desktopAuth.ts';
 import { applyServerAtelier, equippedForServer } from './garage.ts';
 import { bootDone } from './splash.ts';
+import { riding } from './waitBike.ts';
 
 /** Base de l'API du serveur (même hôte que les salles Colyseus). */
 export function apiBase(): string {
@@ -125,7 +126,6 @@ const S = strings(
     invalidEmail: 'Adresse e-mail invalide : vérifie-la avant de recevoir le lien.',
     linkSent: 'Lien envoyé : ouvre ton e-mail sur cet ordinateur.',
     linkFailed: 'Envoi impossible pour le moment.',
-    ready: 'Le jeu est prêt.',
   },
   {
     tagline: 'Ride with friends and find your rides across devices.',
@@ -146,7 +146,6 @@ const S = strings(
     invalidEmail: 'Invalid email address: check it before getting the link.',
     linkSent: 'Link sent: open your email on this computer.',
     linkFailed: 'Could not send the link right now.',
-    ready: 'The game is ready.',
   },
 );
 
@@ -172,8 +171,8 @@ export async function showLogin(root: HTMLElement, s: Settings, done: (me: Me | 
     + btn('l-discord', S('discord'), 'lg-discord', DISCORD_LOGO, !!prov?.discord) + stravaBtn;
   const canSignIn = prov && (providers || prov.email || prov.dev);
   root.innerHTML = `<div class="menu lg-page"><main class="card lg-card">
-    <header class="lg-head"><span class="lg-robert" aria-hidden="true"></span>
-    <div><h1 class="lg-title">Allez <em>Robert</em> !</h1>${canSignIn ? `<p>${S('tagline')}</p>` : ''}</div></header>
+    <header class="ar-entry-brand lg-head">${riding().outerHTML}
+    <h1 class="ar-entry-title">Allez <em>Robert</em> !</h1>${canSignIn ? `<p class="ar-entry-tagline">${S('tagline')}</p>` : ''}</header>
     ${
       canSignIn && prov
         ? `<section class="lg-signin" aria-label="${S('signIn')}">
@@ -261,10 +260,7 @@ export async function startupLogin(s: Settings, session: Promise<Me | null>): Pr
       host.remove();
       resolve(m);
     }).then(() => {
-      const line = document.createElement('p');
-      line.className = 'lg-load meta';
-      line.textContent = S('ready');
-      host.querySelector('.card')?.append(line);
+      // Pas de ligne « Le jeu est prêt » : le bouton « Continuer sans compte » suffit.
       bootDone(false);
     }).catch(error => {
       host.remove();
