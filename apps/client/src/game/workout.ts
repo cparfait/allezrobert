@@ -102,10 +102,82 @@ export class WorkoutController {
     return this.effortStartS;
   }
 
+  /**
+   * Horloge propre de la séance (idée Tour du Pain) : elle attend le premier coup de pédale, et « Passer le bloc »
+   * l'avance d'un coup. Temps de séance = temps de sortie − attente au départ + temps sauté.
+   */
+  private waitS = 0;
+  private skippedS = 0;
+  /** Le coureur a donné ses premiers coups de pédale : la séance a démarré. */
+  started = false;
+  /** Départ en douceur de l'ERG : instant (temps de sortie) où les jambes ont (re)commencé à tourner. */
+  private softFromS: number | null = null;
+  /** Instant (temps de sortie) depuis lequel le coureur ne pédale plus ; null s'il pédale. */
+  private idleSinceS: number | null = null;
+  private lastElapsedS = 0;
+  /** Changement d'étape : instant de fin de l'étape précédente, en temps de sortie (un tour du FIT par étape). */
+  onStepChange?: (stepIndex: number, rideElapsedS: number) => void;
+  private lastStepIndex = 0;
+
+  /** Temps de séance (s) pour un temps de sortie donné. */
+  workoutTime(rideElapsedS: number): number {
+    return Math.max(0, rideElapsedS - this.waitS + this.skippedS);
+  }
+
+  /** Étape suivante disponible (la séance n'est ni finie ni à sa dernière étape terminée) ? */
+  get canSkip(): boolean {
+    return !this.endedEarly && !this.position.finished && this.started && !isFtpTestKind(this.kind);
+  }
+
+  /** Secondes restantes dans l'étape en cours. */
+  get stepRemainingS(): number {
+    return this.position.finished ? 0 : this.position.stepRemainingS;
+  }
+
+  /** Passe au début de l'étape suivante. Rend false si rien à passer. */
+  skipStep(): boolean {
+    if (!this.canSkip) return false;
+    const next = this.runner.stepStartS(this.position.stepIndex + 1);
+    this.skippedS += Math.max(0, next - this.workoutTime(this.lastElapsedS)) + 0.001;
+    return true;
+  }
+
   /** Avance la séance ; renvoie la consigne ERG (W) ou null (pédalage libre en simulation). */
   update(elapsedS: number, measuredWatts: number): number | null {
     if (this.endedEarly) return null;
-    this.position = this.runner.at(elapsedS);
+    const dt = Math.max(0, elapsedS - this.lastElapsedS);
+    this.lastElapsedS = elapsedS;
+    const pedalling = measuredWatts >= PEDAL_START_W;
+    // Séance pas encore lancée : on attend le premier coup de pédale, le home trainer reste léger.
+    if (!this.started) {
+      if (!pedalling) {
+        this.waitS += dt;
+        this.position = this.runner.at(0);
+        return null;
+      }
+      this.started = true;
+      this.softFromS = elapsedS;
+    }
+    // Arrêt de pédalage de plus de quelques secondes : à la reprise, l'ERG remonte en douceur (pas de mur sous les jambes).
+    if (!pedalling) this.idleSinceS ??= elapsedS;
+    else {
+      if (this.idleSinceS !== null && elapsedS - this.idleSinceS >= ERG_IDLE_RESET_S) this.softFromS = elapsedS;
+      this.idleSinceS = null;
+    }
+    const t = this.workoutTime(elapsedS);
+    this.position = this.runner.at(t);
+    if (this.position.stepIndex !== this.lastStepIndex) {
+      this.lastStepIndex = this.position.stepIndex;
+      this.onStepChange?.(this.position.stepIndex, elapsedS);
+    }
+    const target = this.track(t, measuredWatts);
+    if (target === null) return null;
+    if (this.idleSinceS !== null && elapsedS - this.idleSinceS >= ERG_IDLE_RESET_S) return null;
+    return softErgTarget(target, this.softFromS === null ? Infinity : elapsedS - this.softFromS);
+  }
+
+  /** Suivi de la séance au temps de séance `elapsedS` (messages, fin de rampe, fin) ; rend la consigne brute. */
+  private track(elapsedS: number, measuredWatts: number): number | null {
     if (Math.floor(elapsedS) > this.watts.length - 1) this.watts.push(measuredWatts);
     const msg = this.position.messages.join(' · ');
     if (msg && msg !== this.lastMessages) this.onMessage?.(msg);
@@ -198,6 +270,22 @@ export class WorkoutController {
       return row;
     });
   }
+}
+
+/** Puissance (W) au-delà de laquelle le coureur pédale : départ de la séance. */
+export const PEDAL_START_W = 25;
+/** Durée du départ en douceur de l'ERG (s) : la consigne monte de ERG_SOFT_FLOOR à la cible. */
+export const ERG_SOFT_S = 6;
+/** Plancher de la consigne au tout début du départ en douceur (fraction de la cible). */
+const ERG_SOFT_FLOOR = 0.35;
+/** Arrêt de pédalage (s) au-delà duquel la reprise repart en douceur ; la consigne est relâchée pendant l'arrêt. */
+export const ERG_IDLE_RESET_S = 3;
+
+/** Consigne ERG pendant le départ en douceur (`sinceS` secondes après que les jambes ont recommencé à tourner). */
+export function softErgTarget(target: number, sinceS: number): number {
+  if (!(sinceS < ERG_SOFT_S)) return target;
+  const f = ERG_SOFT_FLOOR + (1 - ERG_SOFT_FLOOR) * Math.max(0, sinceS) / ERG_SOFT_S;
+  return Math.round(target * f);
 }
 
 /** Bornes de l'intensité réglable des séances (80–120 %, pas de 5 %). */

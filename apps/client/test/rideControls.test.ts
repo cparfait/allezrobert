@@ -89,3 +89,24 @@ describe('horloge d’arrière-plan', () => {
     expect(catchUpSteps(-1)).toEqual([]);
   });
 });
+
+describe('idées Tour du Pain : 0 W et retour de veille', () => {
+  it('0 W avec les jambes qui tournent : bandeau après 15 s', async () => {
+    const { ZeroPowerWatch } = await import('../src/game/rideControls.ts');
+    const z = new ZeroPowerWatch(15);
+    for (let i = 0; i < 14; i++) expect(z.tick({ watts: 0, cadence: 85 })).toBeNull();
+    expect(z.tick({ watts: 0, cadence: 85 })?.fr).toContain('0 W');
+    expect(z.tick({ watts: 180, cadence: 85 })).toBeNull();
+    for (let i = 0; i < 30; i++) expect(z.tick({ watts: 0, cadence: 0 })).toBeNull();
+    for (let i = 0; i < 30; i++) expect(z.tick({ watts: 0, cadence: 90, cadenceSimulated: true })).toBeNull();
+  });
+
+  it('saut de l’horloge murale = retour de veille', async () => {
+    const { SleepDetector } = await import('../src/game/rideControls.ts');
+    const d = new SleepDetector(15000);
+    expect(d.tick(0)).toBe(false);
+    expect(d.tick(1000)).toBe(false);
+    expect(d.tick(60000)).toBe(true);
+    expect(d.tick(61000)).toBe(false);
+  });
+});

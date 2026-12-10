@@ -194,6 +194,7 @@ function shortcutsHtml(): string {
     [['N'], 'Morceau suivant', 'Next track'],
     [['M'], 'Couper le son', 'Mute sound'],
     [['O'], 'Overlay par-dessus une vidéo', 'Overlay on top of a video'],
+    [['J'], 'Séance : passer le bloc', 'Workout: skip block'],
     [['Q'], 'Code de l’appli compagnon', 'Companion app code'],
     [['R'], 'Équipiers : « Ralentissez ! »', 'Teammates: “Ease up!”'],
     [['K'], 'Équipiers : « Attendez-moi »', 'Teammates: “Wait for me”'],

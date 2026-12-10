@@ -12,7 +12,7 @@ export type CameraMode = 'chase' | 'cockpit' | 'action' | 'gopro' | 'drone' | 't
 const CAMERA_KEYS: readonly CameraMode[] = ['chase', 'cockpit', 'action', 'gopro', 'drone', 'tv', 'photo', 'free'];
 
 export type RideKeyAction =
-  | { kind: 'uturn' | 'lookBack' | 'cycleCamera' | 'toggleHud' | 'mute' | 'music' | 'nextTrack' | 'chat' | 'mic' | 'slowDown' | 'waitMe' | 'teamAttack' | 'teamPull' | 'formation' | 'photo' | 'pause' | 'ghost' | 'overlay' }
+  | { kind: 'uturn' | 'lookBack' | 'cycleCamera' | 'toggleHud' | 'mute' | 'music' | 'nextTrack' | 'chat' | 'mic' | 'slowDown' | 'waitMe' | 'teamAttack' | 'teamPull' | 'formation' | 'photo' | 'pause' | 'ghost' | 'overlay' | 'skipBlock' }
   | { kind: 'camera'; mode: CameraMode }
   | { kind: 'pace'; delta: 1 | -1 };
 
@@ -171,6 +171,44 @@ export class SensorLossWatch {
       return { alert, pause: true };
     }
     return { alert, pause: false };
+  }
+}
+
+/**
+ * Home trainer qui répond mais envoie 0 W alors que les jambes tournent (idée Tour du Pain) : après `afterS`
+ * secondes d'affilée, un bandeau dit quoi vérifier. Une seule seconde avec de la puissance l'efface.
+ */
+export class ZeroPowerWatch {
+  private zeroS = 0;
+  constructor(private readonly afterS = 15) {}
+
+  tick(i: { watts: number; cadence: number; cadenceSimulated?: boolean }): TalkLine | null {
+    const pedalling = !i.cadenceSimulated && i.cadence >= 40;
+    if (!pedalling || i.watts > 0) {
+      this.zeroS = 0;
+      return null;
+    }
+    this.zeroS++;
+    if (this.zeroS < this.afterS) return null;
+    return {
+      fr: 'Tes jambes tournent mais le home trainer envoie 0 W : fais-lui un étalonnage (spindown), ferme les autres applis qui s’y connectent, ou vérifie le capteur de puissance.',
+      en: 'Your legs are turning but the trainer sends 0 W: run a spindown calibration, close other apps connected to it, or check the power meter.',
+    };
+  }
+}
+
+/**
+ * Mise en veille de l'ordinateur : l'horloge murale saute alors que les minuteries étaient figées. Rend vrai quand
+ * l'écart entre deux appels dépasse `gapMs` (le jeu relance alors les capteurs muets, voir `Device.wake`).
+ */
+export class SleepDetector {
+  private last: number | null = null;
+  constructor(private readonly gapMs = 15000) {}
+
+  tick(now = Date.now()): boolean {
+    const woke = this.last !== null && now - this.last > this.gapMs;
+    this.last = now;
+    return woke;
   }
 }
 

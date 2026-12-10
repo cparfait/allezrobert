@@ -50,6 +50,8 @@ export interface InputSource {
   status(): Array<{ label: string; state: 'ok' | 'warn' | 'off' }>;
   /** Home trainer ou capteur de puissance vu connecté pendant la sortie, puis perdu (muet, reconnexion, coupé) : noms. */
   lostSensors?(): string[];
+  /** Retour de veille de l'ordinateur : reconnecter tout de suite les capteurs muets ou perdus. */
+  wake?(): void;
   dispose(): void;
 }
 

@@ -98,6 +98,9 @@ const S = strings(
     noTimedSegmentOn: 'Pas de segment chronométré sur cet itinéraire.',
     unavailable: 'Indisponible',
     nobodyHasATime: 'Personne n’a encore de temps ici.',
+    thisWeek: 'Cette semaine',
+    allTime: 'Depuis toujours',
+    nobodyThisWeek: 'Personne cette semaine.',
     noRecordOn: 'Aucun record sur {n}.',
     hadAlreadyAskedYou: '{n} t’avait déjà demandé : vous êtes amis !',
     requestSentTo: 'Demande envoyée à {n}.',
@@ -175,6 +178,9 @@ const S = strings(
     noTimedSegmentOn: 'No timed segment on this route.',
     unavailable: 'Unavailable',
     nobodyHasATime: 'Nobody has a time here yet.',
+    thisWeek: 'This week',
+    allTime: 'All time',
+    nobodyThisWeek: 'Nobody this week.',
     noRecordOn: 'No record on {n}.',
     hadAlreadyAskedYou: '{n} had already asked: you are now friends!',
     requestSentTo: 'Request sent to {n}.',
@@ -279,7 +285,9 @@ export class FriendsPanel {
   private painted = '';
   private readonly selected = new Set<string>();
   private msg: { text: string; ok: boolean } | null = null;
-  private boards: { routeId: string; at: number; html: string } | null = null;
+  private boards: { routeId: string; period: 'week' | 'all'; at: number; html: string } | null = null;
+  /** Période des classements entre amis : semaine en cours (depuis lundi 0 h, heure de Paris) ou depuis toujours. */
+  private boardPeriod: 'week' | 'all' = 'all';
   private bests: { id: string; html: string } | null = null;
 
   constructor(private readonly hooks: FriendsHooks) {}
@@ -587,22 +595,25 @@ export class FriendsPanel {
     const routeId = this.hooks.currentRouteId();
     const route = findRoute(this.hooks.routes, routeId);
     if (!route) return;
-    if (!force && this.boards && this.boards.routeId === routeId && Date.now() - this.boards.at < 60_000) {
+    if (!force && this.boards && this.boards.routeId === routeId && this.boards.period === this.boardPeriod && Date.now() - this.boards.at < 60_000) {
       const b = box();
       if (b) b.innerHTML = this.boards.html;
       return;
     }
+    const period = this.boardPeriod;
+    const pb = (p: 'week' | 'all', label: string) => `<button type="button" class="${period === p ? 'on' : ''}" data-fr="period" data-id="${p}" aria-pressed="${period === p}">${label}</button>`;
     const title = `<h3 class="ab-section">${S('friendsLeaderboards')} <span class="fr-route">${esc(this.routeName(routeId) ?? route.name)}</span></h3>`;
+    const sw = `<div class="mm-seg fr-period">${pb('week', S('thisWeek'))}${pb('all', S('allTime'))}</div>`;
     if (!route.segments.length) {
       const html = `${title}<div class="fr-empty fr-small">${S('noTimedSegmentOn')}</div>`;
-      this.boards = { routeId, at: Date.now(), html };
+      this.boards = { routeId, period, at: Date.now(), html };
       const b = box();
       if (b) b.innerHTML = html;
       return;
     }
     const results = await Promise.all(
       route.segments.map((s) =>
-        call<Array<{ rank: number; name: string; bestMs: number; me?: boolean }>>('GET', `/segments/${encodeURIComponent(routeId)}/${encodeURIComponent(s.id)}/leaderboard?scope=friends&limit=5`).then((r) => ({ seg: s, rows: r.ok ? r.data : null })),
+        call<Array<{ rank: number; name: string; bestMs: number; me?: boolean }>>('GET', `/segments/${encodeURIComponent(routeId)}/${encodeURIComponent(s.id)}/leaderboard?scope=friends&limit=5${period === 'week' ? '&period=week' : ''}`).then((r) => ({ seg: s, rows: r.ok ? r.data : null })),
       ),
     );
     const cards = results
@@ -612,12 +623,14 @@ export class FriendsPanel {
           ? `<div class="fr-small">${S('unavailable')}</div>`
           : rows.length
             ? `<ol>${rows.map((x) => `<li class="${x.me ? 'me' : ''}"><span>${x.rank}</span><b>${esc(x.name)}</b><em>${segmentTime(x.bestMs)}</em></li>`).join('')}</ol>`
-            : `<div class="fr-small">${S('nobodyHasATime')}</div>`;
+            : `<div class="fr-small">${period === 'week' ? S('nobodyThisWeek') : S('nobodyHasATime')}</div>`;
         return `<div class="fr-board"><div class="fr-board-h"><i class="fr-kind fr-${seg.kind}">${kind}</i><b>${esc(seg.name)}</b></div>${body}</div>`;
       })
       .join('');
-    const html = `${title}<div class="fr-boardgrid">${cards}</div>`;
-    this.boards = { routeId, at: Date.now(), html };
+    const html = `${title}${sw}<div class="fr-boardgrid">${cards}</div>`;
+    // Période changée pendant le chargement : ce résultat n'est plus celui demandé.
+    if (period !== this.boardPeriod) return;
+    this.boards = { routeId, period, at: Date.now(), html };
     const b = box();
     if (b) b.innerHTML = html;
   }
@@ -729,6 +742,11 @@ export class FriendsPanel {
         return;
       case 'bests':
         void this.toggleBests(id);
+        return;
+      case 'period':
+        if ((id !== 'week' && id !== 'all') || id === this.boardPeriod) return;
+        this.boardPeriod = id;
+        void this.loadBoards();
         return;
       case 'ignore-invite':
         void this.act('DELETE', `/friends/invites/${path}`);

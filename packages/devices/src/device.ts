@@ -166,6 +166,22 @@ export class Device extends Emitter<DeviceEventMap> {
     void this.tryReconnect();
   }
 
+  /**
+   * Retour de veille de l'ordinateur (ou onglet revenu au premier plan) : un lien resté ouvert mais muet est refermé
+   * puis rouvert tout de suite, et une reconnexion en attente (temporisation longue) repart sans attendre.
+   */
+  wake(): void {
+    if (this.userDisconnect) return;
+    const link = this.link;
+    if (this._state === 'silent' && link) {
+      void link.disconnect().catch(() => undefined);
+      this.onLinkLost(link);
+      this.reconnectNow();
+      return;
+    }
+    if (this._state === 'reconnecting' || this._state === 'error') this.reconnectNow();
+  }
+
   private async openLink(): Promise<void> {
     // Le pont natif peut devoir retrouver le capteur avant la connexion et la découverte GATT.
     const timeout = this.options.connectTimeoutMs ?? (this.transport.kind === 'native-ble' ? 45000 : 20000);

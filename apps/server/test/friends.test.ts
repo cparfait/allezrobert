@@ -14,6 +14,7 @@ import { createDb, migrate, type Db } from '../src/db/db.ts';
 import { createContext, type AppContext } from '../src/context.ts';
 import { RouteStore } from '../src/ride/routes.ts';
 import { mountApi } from '../src/http/api.ts';
+import { parisWeekStart } from '../src/db/repos.ts';
 
 let db: Db;
 let ctx: AppContext;
@@ -303,6 +304,42 @@ describe('amis — classements', () => {
     expect((await a.json('GET', `/api/friends/${id}/bests`)).status).toBe(400);
   });
 
+  it('classement de la semaine (lundi 00:00 heure de Paris), égalité au premier arrivé', async () => {
+    const a = await login('Pois-A');
+    const b = await login('Pois-B');
+    const c = await login('Pois-C');
+    await befriend(a, b);
+    const week = parisWeekStart().getTime();
+    const at = (t: number) => new Date(t).toISOString();
+    // B réalise le même temps que A, mais après lui ; C a le record de toujours, la semaine passée.
+    for (const [u, ms, t] of [[b.id, 250_000, week + 7_200_000], [a.id, 250_000, week + 3_600_000], [a.id, 260_000, week + 60_000], [c.id, 100_000, week - 86_400_000]] as const) {
+      await ctx.repos.recordSegmentEffort({ userId: u, routeId: 'rp', segmentId: 'pois', elapsedMs: ms, rideId: `p-${u}-${ms}` });
+      await db.query('UPDATE segment_efforts SET ridden_at = $1 WHERE ride_id = $2', [at(t), `p-${u}-${ms}`]);
+    }
+    expect((await a.json('GET', '/api/segments/rp/pois/leaderboard')).body.map((x: any) => x.name)).toEqual(['Pois-C', 'Pois-A', 'Pois-B']);
+    const wk = await a.json('GET', '/api/segments/rp/pois/leaderboard?period=week');
+    expect(wk.body).toEqual([
+      { rank: 1, name: 'Pois-A', bestMs: 250_000, efforts: 2, me: true },
+      { rank: 2, name: 'Pois-B', bestMs: 250_000, efforts: 1, me: false },
+    ]);
+    // Sans compte : pas de marque « me ».
+    expect((await new Session().json('GET', '/api/segments/rp/pois/leaderboard?period=week&limit=1')).body).toEqual([{ rank: 1, name: 'Pois-A', bestMs: 250_000, efforts: 2 }]);
+    expect((await c.json('GET', '/api/segments/rp/pois/leaderboard?period=week&scope=friends')).body).toEqual([]);
+    expect((await b.json('GET', '/api/segments/rp/pois/leaderboard?period=week&scope=friends')).body.map((x: any) => [x.name, x.me])).toEqual([['Pois-A', false], ['Pois-B', true]]);
+    expect((await a.json('GET', '/api/segments/rp/pois/leaderboard?period=mois')).status).toBe(400);
+  });
+
+  it('début de semaine : lundi 00:00 à Paris, heure d’hiver et d’été', () => {
+    const w = (iso: string) => parisWeekStart(new Date(iso)).toISOString();
+    expect(w('2026-12-09T12:00:00Z')).toBe('2026-12-06T23:00:00.000Z');
+    expect(w('2026-12-13T22:30:00Z')).toBe('2026-12-06T23:00:00.000Z'); // dimanche 23:30 à Paris
+    expect(w('2026-12-13T23:30:00Z')).toBe('2026-12-13T23:00:00.000Z'); // lundi 00:30 à Paris
+    expect(w('2026-07-15T10:00:00Z')).toBe('2026-07-12T22:00:00.000Z');
+    expect(w('2026-03-29T12:00:00Z')).toBe('2026-03-22T23:00:00.000Z'); // dimanche du passage à l'heure d'été
+    expect(w('2026-03-30T08:00:00Z')).toBe('2026-03-29T22:00:00.000Z');
+    expect(w('2026-10-26T05:00:00Z')).toBe('2026-10-25T23:00:00.000Z'); // lendemain du retour à l'heure d'hiver
+  });
+
   it('filtre « amis » sur le temps du parcours entier', async () => {
     const a = await login('Tour-A');
     const b = await login('Tour-B');
@@ -391,6 +428,60 @@ describe('amis — fantôme', () => {
     expect((await a.json('GET', '/api/me/export')).body.ghostLaps).toHaveLength(1);
     await a.json('DELETE', '/api/me', { confirm: 'SUPPRIMER' });
     const r = await db.query('SELECT COUNT(*) AS n FROM ghost_laps WHERE user_id = $1', [a.id]);
+    expect(Number(r.rows[0].n)).toBe(0);
+  });
+});
+
+describe('amis — montée contre un ami (temps de passage)', () => {
+  // dev-kom : 1 200 m, donc 5 passages (200 à 1 000 m).
+  const splits = (totalMs: number) => [1, 2, 3, 4, 5].map((k) => Math.round((totalMs * k * 200) / 1200));
+  const post = (s: Session, rideId: string, elapsedMs: number, splitsMs?: number[]) =>
+    s.json('POST', '/api/efforts', { routeId: 'dev-boucle', rideId, segments: [{ segmentId: 'dev-kom', elapsedMs, ...(splitsMs ? { splitsMs } : {}) }] });
+
+  it('le meilleur effort d’un ami avec ses passages, pas celui d’un étranger', async () => {
+    const a = await login('Climb-A');
+    const b = await login('Climb-B');
+    const c = await login('Climb-C');
+    const e = await login('Climb-Etranger');
+    await befriend(a, b);
+    await befriend(a, c);
+    expect((await a.json('GET', '/api/friends/climbs?routeId=dev-boucle')).body).toEqual([]);
+    expect((await post(b, 'b1', 300_000, splits(300_000))).status).toBe(201);
+    expect((await post(c, 'c1', 240_000, splits(240_000))).status).toBe(201);
+    expect((await post(e, 'e1', 150_000, splits(150_000))).status).toBe(201);
+    // Plus lent ensuite : le meilleur reste gardé.
+    await post(c, 'c2', 260_000, splits(260_000));
+    const r = await a.json('GET', '/api/friends/climbs?routeId=dev-boucle');
+    expect(r.status).toBe(200);
+    expect(r.body).toHaveLength(1);
+    expect(r.body[0]).toMatchObject({ segmentId: 'dev-kom', name: 'Climb-C', elapsedMs: 240_000, splitsMs: splits(240_000) });
+    expect(r.body[0].look).toBeTruthy();
+    // L'étranger n'a pas d'amis : rien.
+    expect((await e.json('GET', '/api/friends/climbs?routeId=dev-boucle')).body).toEqual([]);
+    // Boucle partie d'ailleurs : rangée avec la boucle.
+    expect((await a.json('GET', '/api/friends/climbs?routeId=dev-boucle-depart-1500')).body).toHaveLength(1);
+    expect((await new Session().json('GET', '/api/friends/climbs?routeId=dev-boucle')).status).toBe(401);
+  });
+
+  it('passages invraisemblables ignorés, effort compté quand même', async () => {
+    const a = await login('Climb-V');
+    const b = await login('Climb-W');
+    await befriend(a, b);
+    expect((await post(b, 'w1', 240_000, [1000, 2000, 3000, 4000, 5000])).body.segments).toBe(1); // 200 m en 1 s
+    expect((await post(b, 'w2', 241_000, splits(241_000).slice(0, 3))).body.segments).toBe(1); // nombre faux
+    expect((await post(b, 'w3', 242_000, [...splits(242_000)].reverse())).body.segments).toBe(1); // décroissants
+    expect((await post(b, 'w4', 243_000)).body.segments).toBe(1); // sans passages
+    expect((await a.json('GET', '/api/friends/climbs?routeId=dev-boucle')).body).toEqual([]);
+    const board = await a.json('GET', '/api/segments/dev-boucle/dev-kom/leaderboard?scope=friends');
+    expect(board.body[0]).toMatchObject({ name: 'Climb-W', bestMs: 240_000 });
+  });
+
+  it('export et suppression du compte', async () => {
+    const a = await login('Climb-R');
+    await post(a, 'r1', 240_000, splits(240_000));
+    expect((await a.json('GET', '/api/me/export')).body.segmentSplits).toHaveLength(1);
+    await a.json('DELETE', '/api/me', { confirm: 'SUPPRIMER' });
+    const r = await db.query('SELECT COUNT(*) AS n FROM segment_splits WHERE user_id = $1', [a.id]);
     expect(Number(r.rows[0].n)).toBe(0);
   });
 });

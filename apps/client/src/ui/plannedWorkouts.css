@@ -1,0 +1,16 @@
+/* « Planifiées (intervals.icu) » dans le choix des séances (ui/plannedWorkouts.ts), au style des blocs (blocks.css). */
+.pw { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 10px 16px 12px; border-radius: 16px; background: rgba(0, 0, 0, 0.28); border: 1px solid rgba(255, 255, 255, 0.07); }
+.pw-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.pw-head h3 { margin: 0; font-size: 17px; font-weight: 800; color: #f5f7fa; }
+.pw-head h3 small { font-size: 13px; font-weight: 600; color: #8492a4; }
+.pw-sync { height: 34px; padding: 0 14px; font-size: 14px; }
+.pw-sync[disabled] { opacity: 0.6; cursor: progress; }
+.pw-err { margin: 0; font-size: 13.5px; color: #ff8a7a; }
+.pw-empty { margin: 0; font-size: 13.5px; color: #8492a4; }
+.pw-days { display: flex; gap: 8px 16px; overflow-x: auto; }
+.pw-day { flex: none; display: flex; flex-direction: column; gap: 6px; min-width: 170px; }
+.pw-day h4 { margin: 0; font-size: 12.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #8492a4; }
+.pw-item { appearance: none; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 12px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(255, 255, 255, 0.05); color: #f5f7fa; font: inherit; text-align: left; cursor: pointer; }
+.pw-item b { font-size: 14.5px; }
+.pw-item small { font-size: 12.5px; color: #aab6c5; font-variant-numeric: tabular-nums; }
+.pw-item:hover, .pw-item:focus-visible { border-color: var(--ar-accent, #ffd23f); background: rgba(255, 210, 63, 0.08); }

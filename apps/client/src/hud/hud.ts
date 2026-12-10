@@ -34,6 +34,10 @@ const S = strings(
     climbStartsIn: 'Pied de la côte dans',
     challenge: 'Défi',
     workoutFree: 'Libre',
+    workoutSkip: 'Passer le bloc (J)',
+    rideWith: 'Rouler avec ce coureur',
+    rideWithStop: 'Ne plus rouler avec lui',
+    workoutPedalToStart: 'Pédale pour lancer la séance',
     step: 'Étape {i}/{n}',
     then: 'ensuite',
     voiceUnavailable: 'voix indisponible',
@@ -127,6 +131,10 @@ const S = strings(
     climbStartsIn: 'Climb starts in',
     challenge: 'Challenge',
     workoutFree: 'Free',
+    workoutSkip: 'Skip block (J)',
+    rideWith: 'Ride with this rider',
+    rideWithStop: 'Stop riding along',
+    workoutPedalToStart: 'Start pedalling to begin',
     step: 'Step {i}/{n}',
     then: 'then',
     voiceUnavailable: 'voice unavailable',
@@ -644,7 +652,7 @@ function compactLayout(track: RouteTrack, attribution: string[]): string {
         <div class="panel riders" data-k="riders" data-hud="riders" data-pnl="riders"></div>
         <div class="chat" data-k="chat"><div class="chat-log" data-k="chatLog"></div><input class="chat-input hidden" data-k="chatInput" maxlength="200" /></div>
       </div>
-      <div class="panel workout hidden" data-k="workout"><div class="row" style="justify-content:space-between"><b data-k="wName"></b><span class="num" data-k="wRemain"></span></div><div class="num" data-k="wTarget" style="font-size:30px;font-weight:800"></div><div class="num" data-k="wStep" style="color:var(--ar-muted);font-size:13px"></div><canvas width="900" height="90" data-k="wChart"></canvas></div>
+      <div class="panel workout hidden" data-k="workout"><div class="row" style="justify-content:space-between"><b data-k="wName"></b><span class="row" style="gap:8px"><button type="button" class="w-skip hidden" data-k="wSkip" style="pointer-events:auto;background:rgba(255,255,255,.12);border:0;border-radius:8px;color:inherit;font:inherit;font-size:14px;padding:2px 8px;cursor:pointer">⏭</button><span class="num" data-k="wRemain"></span></span></div><div class="num" data-k="wTarget" style="font-size:30px;font-weight:800"></div><div class="num" data-k="wStep" style="color:var(--ar-muted);font-size:13px"></div><canvas width="900" height="90" data-k="wChart"></canvas></div>
       <div class="panel profile" data-hud="profile"><canvas width="1800" height="60"></canvas><span class="cx-togo num" data-k="togo"></span></div>
       <div class="panel climbpro hidden" data-k="climbpro"></div>
       <div class="attribution">${attribution.join(' · ')}</div>
@@ -839,7 +847,7 @@ export class Hud {
         <!-- Temps par zone : en bas à droite, sous le chat ; se réduit ou se masque comme les autres panneaux de droite. -->
         <div class="panel cx-zones" data-hud="zones" data-pnl="zones"><div class="cx-zhead"><span class="cx-l">${S('zoneTime')}</span><b class="num" data-k="zoneTime"></b></div><div class="cx-zbars" data-k="zoneBars">${ZONE_HEX.map((c) => `<i style="background:${c}"></i>`).join('')}</div><div class="cx-zlab">${ZONE_HEX.map((_, i) => `<span>Z${i + 1}</span>`).join('')}</div></div>
       </div>
-      <div class="panel workout hidden" data-k="workout"><div class="row" style="justify-content:space-between"><b data-k="wName"></b><span class="num" data-k="wRemain"></span></div><div class="num" data-k="wTarget" style="font-size:30px;font-weight:800"></div><div class="num" data-k="wStep" style="color:var(--ar-muted);font-size:13px"></div><canvas width="900" height="90" data-k="wChart"></canvas></div>
+      <div class="panel workout hidden" data-k="workout"><div class="row" style="justify-content:space-between"><b data-k="wName"></b><span class="row" style="gap:8px"><button type="button" class="w-skip hidden" data-k="wSkip" style="pointer-events:auto;background:rgba(255,255,255,.12);border:0;border-radius:8px;color:inherit;font:inherit;font-size:14px;padding:2px 8px;cursor:pointer">⏭</button><span class="num" data-k="wRemain"></span></span></div><div class="num" data-k="wTarget" style="font-size:30px;font-weight:800"></div><div class="num" data-k="wStep" style="color:var(--ar-muted);font-size:13px"></div><canvas width="900" height="90" data-k="wChart"></canvas></div>
       <div class="panel profile" data-hud="profile"><canvas width="1800" height="160"></canvas></div>
       <div class="panel climbpro hidden" data-k="climbpro"></div>
       <!-- Segment lancé (KOM, sprint) : en bas, au-dessus du profil, pour laisser le haut de l'écran à la route -->
@@ -859,6 +867,12 @@ export class Hud {
       const id = (ev.target as HTMLElement).closest<HTMLElement>('[data-rideon]')?.dataset.rideon;
       if (id) {
         this.onRideOn?.(id);
+        return;
+      }
+      // « Rouler avec » (idée Tour du Pain) : un appui accroche, un second appui sur le même coureur lâche.
+      const along = (ev.target as HTMLElement).closest<HTMLElement>('[data-along]')?.dataset.along;
+      if (along) {
+        this.onRideWith?.(along === this.rideWithId ? null : along);
         return;
       }
       if (this.compact && (ev.target as HTMLElement).closest('[data-rfold]')) {
@@ -942,6 +956,10 @@ export class Hud {
       next?: string;
       /** Ligne de plus (test FTP : estimation en direct, cadence conseillée). */
       extra?: string;
+      /** Bouton « Passer le bloc » affiché (séance lancée, hors test FTP). */
+      canSkip?: boolean;
+      /** Séance en attente du premier coup de pédale. */
+      waiting?: boolean;
       profile: Array<[number, number, number, number]>;
       elapsedS: number;
       totalS: number;
@@ -959,6 +977,13 @@ export class Hud {
     const tgt = this.el.wTarget as HTMLElement;
     tgt.textContent = w.targetWatts ? `${Math.round(w.targetWatts)} W` : S('workoutFree');
     tgt.style.color = !w.targetWatts ? '#f5f7fa' : Math.abs(delta) < w.targetWatts * 0.05 ? '#22c55e' : delta > 0 ? '#f97316' : '#60a5fa';
+    const skip = this.el.wSkip as HTMLButtonElement | undefined;
+    if (skip) {
+      skip.classList.toggle('hidden', !w.canSkip);
+      skip.title = S('workoutSkip');
+      skip.onclick = () => this.onWorkoutSkip?.();
+    }
+    if (w.waiting) tgt.textContent = S('workoutPedalToStart');
     (this.el.wStep as HTMLElement).textContent = `${S('step').replace('{i}', String(Math.min(w.stepIndex + 1, w.stepCount))).replace('{n}', String(w.stepCount))} · ${fmtTime(w.stepRemainingS)}${w.next ? ` · ${S('then')} ${w.next}` : ''}${w.extra ? ` · ${w.extra}` : ''}`;
     const c = this.el.wChart as HTMLCanvasElement;
     const ctx = c.getContext('2d') as CanvasRenderingContext2D;
@@ -1051,6 +1076,12 @@ export class Hud {
   /** Annonces et messages de chat, relayés vers l'appli compagnon. */
   onToast?: (text: string) => void;
   onChat?: (name: string, text: string) => void;
+  /** Bouton « Passer le bloc » de la barre de séance. */
+  onWorkoutSkip?: () => void;
+  /** « Rouler avec » : coureur suivi (null = personne) ; `rideWithAvailable` montre les boutons dans « À proximité ». */
+  onRideWith?: (id: string | null) => void;
+  rideWithId: string | null = null;
+  rideWithAvailable = false;
 
   /** FTP courante (couleurs des zones). */
   ftp = 250;
@@ -1737,6 +1768,8 @@ export class Hud {
               : `<em class="nb-verdict easy">${S('slower')}</em>`
           : '';
         const rideOn = r.online && !r.me ? `<button class="rideon" data-rideon="${r.id}" title="Ride On">👍</button>` : '';
+        const withOn = this.rideWithId === r.id;
+        const along = this.rideWithAvailable && !r.me ? `<button class="rideon${withOn ? ' on' : ''}" data-along="${r.id}" title="${S(withOn ? 'rideWithStop' : 'rideWith')}"${withOn ? ' style="background:#ffd23f;color:#1d1f22"' : ''}>${withOn ? '🔗' : '🚲'}</button>` : '';
         const num = (v: number, d: number) => v.toFixed(d).replace('.', dec());
         const sub = [
           r.wkg !== undefined ? `${num(r.wkg, 1)} W/kg` : r.watts !== undefined ? `${Math.round(r.watts)} W` : '',
@@ -1749,7 +1782,7 @@ export class Hud {
         const energy = energyHtml(r);
         const name = shortName(r.name).replace(/[<>&]/g, '');
         const title = [r.me ? t('you') : r.isAI ? t('ai') : r.isGuest ? t('guest') : '', lvlName].filter(Boolean).join(' · ');
-        return `<div class="row nb ${r.me ? 'me' : ''}${r.group ? ' grp' : ''}" title="${title}"><span class="nb-l"><i class="nb-lvl l${lvl}" title="${lvlName}"><b></b><b></b><b></b><b></b></i><b class="nb-gap num">${time}</b></span><span class="nb-r"><b class="nb-n">${r.friend ? `<em class="rd-friend" title="${S('friend')}">★</em>` : ''}${rideOn}${r.group ? `<i class="nb-grp" title="${S('myGroup')}"></i>` : ''}${verdict}<span class="nb-name">${name}${r.speaking ? ' 🔊' : ''}</span>${flag ? `<span class="rd-flag" title="${countryName(r.nationality, getLang())}">${flag}</span>` : ''}</b><small class="nb-sub num">${energy}${sub}</small></span></div>`;
+        return `<div class="row nb ${r.me ? 'me' : ''}${r.group ? ' grp' : ''}" title="${title}"><span class="nb-l"><i class="nb-lvl l${lvl}" title="${lvlName}"><b></b><b></b><b></b><b></b></i><b class="nb-gap num">${time}</b></span><span class="nb-r"><b class="nb-n">${r.friend ? `<em class="rd-friend" title="${S('friend')}">★</em>` : ''}${rideOn}${along}${r.group ? `<i class="nb-grp" title="${S('myGroup')}"></i>` : ''}${verdict}<span class="nb-name">${name}${r.speaking ? ' 🔊' : ''}</span>${flag ? `<span class="rd-flag" title="${countryName(r.nationality, getLang())}">${flag}</span>` : ''}</b><small class="nb-sub num">${energy}${sub}</small></span></div>`;
       })
       .join('');
     return head + rows;

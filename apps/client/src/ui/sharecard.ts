@@ -1,11 +1,12 @@
 import type { RideSession } from '../game/ride.ts';
 import { getLang } from '../i18n/index.ts';
+import { CARD_STAT_LABEL, loadCardStats, type CardStat } from './cardStats.ts';
 
 /**
  * Image de fin de sortie à partager (1200 × 630, format des aperçus de liens) : tracé,
  * distance, durée, puissance moyenne et normalisée, TSS, kcal, segments réalisés.
  */
-export async function shareCard(ride: RideSession, opts: { routeName: string; riderName: string; ftp: number; photo?: string }): Promise<Blob> {
+export async function shareCard(ride: RideSession, opts: { routeName: string; riderName: string; ftp: number; photo?: string; stats?: readonly CardStat[] }): Promise<Blob> {
   const W = 1200;
   const H = 630;
   const c = new OffscreenCanvas(W, H);
@@ -70,24 +71,29 @@ export async function shareCard(ride: RideSession, opts: { routeName: string; ri
   ctx.font = '600 28px Inter, "Segoe UI", sans-serif';
   const title = `${opts.riderName} · ${opts.routeName}`;
   ctx.fillText(title.length > 46 ? `${title.slice(0, 45).trimEnd()}…` : title, 60, 148);
-  const stats: Array<[string, string]> = [
-    [fr ? 'Distance' : 'Distance', `${km.toFixed(1).replace('.', fr ? ',' : '.')} km`],
-    [fr ? 'Durée' : 'Time', h ? `${h} h ${String(m).padStart(2, '0')}` : `${m} min`],
-    [fr ? 'Puissance moy.' : 'Avg power', `${Math.round(ride.avgWatts())} W`],
-    ['NP', `${Math.round(np)} W`],
-    ['TSS', `${Math.round(tss)}`],
-    ['kcal', `${Math.round(kcal)}`],
-    ['D+', `${Math.round(ride.elevationGainM)} m`],
-  ];
-  stats.forEach(([k, v], i) => {
+  const dec = (v: number, n: number) => v.toFixed(n).replace('.', fr ? ',' : '.');
+  const value: Record<CardStat, string> = {
+    distance: `${dec(km, 1)} km`,
+    time: h ? `${h} h ${String(m).padStart(2, '0')}` : `${m} min`,
+    avg: `${Math.round(ride.avgWatts())} W`,
+    np: `${Math.round(np)} W`,
+    tss: `${Math.round(tss)}`,
+    kcal: `${Math.round(kcal)}`,
+    elev: `${Math.round(ride.elevationGainM)} m`,
+    speed: `${dec(ride.elapsedS > 0 ? (km / ride.elapsedS) * 3600 : 0, 1)} km/h`,
+  };
+  // Chiffres choisis par le coureur (bilan) ; quatre ou moins : en grand.
+  const picked = opts.stats?.length ? opts.stats : loadCardStats();
+  const big = picked.length <= 4;
+  picked.forEach((k, i) => {
     const x = 60 + (i % 2) * 300;
-    const y = 220 + Math.floor(i / 2) * 92;
+    const y = (big ? 240 : 220) + Math.floor(i / 2) * (big ? 150 : 92);
     ctx.fillStyle = '#9aa5b1';
-    ctx.font = '600 20px Inter, "Segoe UI", sans-serif';
-    ctx.fillText(k.toUpperCase(), x, y);
+    ctx.font = `600 ${big ? 24 : 20}px Inter, "Segoe UI", sans-serif`;
+    ctx.fillText(CARD_STAT_LABEL[k][fr ? 'fr' : 'en'].toUpperCase(), x, y);
     ctx.fillStyle = '#f5f7fa';
-    ctx.font = '800 44px "JetBrains Mono", Consolas, monospace';
-    ctx.fillText(v, x, y + 46);
+    ctx.font = `800 ${big ? 64 : 44}px "JetBrains Mono", Consolas, monospace`;
+    ctx.fillText(value[k], x, y + (big ? 66 : 46));
   });
   // Trophées : segments réalisés.
   ctx.font = '600 22px Inter, "Segoe UI", sans-serif';

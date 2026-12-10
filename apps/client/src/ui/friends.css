@@ -77,6 +77,7 @@
 /* Classements entre amis */
 .fr-boards { margin-top: 4px; }
 .fr-route { text-transform: none; letter-spacing: 0; color: #d8dee6; }
+.fr-period { max-width: 320px; margin: 0 0 10px; }
 .fr-boardgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
 .fr-board { padding: 10px 12px; border-radius: 12px; background: var(--mm-soft); }
 .fr-board-h { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; min-width: 0; }

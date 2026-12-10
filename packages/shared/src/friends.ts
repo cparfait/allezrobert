@@ -106,6 +106,44 @@ export interface FriendGhostLap {
 /** Longueur maximale d'un tour de fantôme (s) : 4 h. */
 export const GHOST_MAX_S = 14_400;
 
+/** Pas des temps intermédiaires d'une montée (m) : un temps tous les 200 m depuis le pied. */
+export const SEGMENT_SPLIT_STEP_M = 200;
+
+/** Nombre de temps de passage d'un segment de `lenM` m : un par multiple de 200 m strictement avant le bout. */
+export function segmentSplitCount(lenM: number): number {
+  return lenM > 0 ? Math.max(0, Math.ceil(lenM / SEGMENT_SPLIT_STEP_M) - 1) : 0;
+}
+
+/**
+ * Temps de passage vraisemblables : croissants, avant le temps final, et pas plus vite que 90 km/h
+ * entre deux passages (200 m en 8 s au moins). `lenM` connu : le nombre de passages doit être le bon.
+ */
+export function plausibleSplits(splitsMs: readonly number[], elapsedMs: number, lenM?: number): boolean {
+  if (lenM !== undefined && splitsMs.length !== segmentSplitCount(lenM)) return false;
+  const minStepMs = (SEGMENT_SPLIT_STEP_M / 25) * 1000;
+  let prev = 0;
+  for (const v of splitsMs) {
+    if (!Number.isFinite(v) || v - prev < minStepMs) return false;
+    prev = v;
+  }
+  return prev < elapsedMs;
+}
+
+/**
+ * Meilleur temps d'un ami sur une montée, avec ses temps de passage (GET /api/friends/climbs) : de quoi
+ * rejouer son allure (fantôme) et calculer l'écart en direct. Ni GPS, ni puissance, ni FC.
+ */
+export interface FriendClimbEffort {
+  segmentId: string;
+  name: string;
+  elapsedMs: number;
+  /** Temps (ms depuis le pied) au passage de chaque multiple de SEGMENT_SPLIT_STEP_M strictement avant le sommet. */
+  splitsMs: number[];
+  /** Date de l'effort (ISO 8601). */
+  date: string;
+  look: import('./net.ts').AvatarLook;
+}
+
 /** Réponse des routes « rejoindre » : de quoi se connecter à la salle. */
 export interface FriendJoinInfo {
   roomId: string;

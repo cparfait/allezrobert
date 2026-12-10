@@ -15,6 +15,8 @@ import {
   FRIENDS_POLL_S,
   isFriendCode,
   normalizeFriendCode,
+  rankRouteId,
+  type FriendClimbEffort,
   type FriendGhostLap,
   type FriendJoinInfo,
   type FriendRequestResult,
@@ -197,6 +199,20 @@ export function friendRoutes(ctx: AppContext): express.Router {
     const g = await ctx.repos.bestGhostLap(ids, q.routeId);
     if (!g) throw notFound();
     const body: FriendGhostLap = { name: g.name, lapTimeS: g.lapTimeMs / 1000, dist: g.dist, date: g.recordedAt.toISOString(), look: g.avatar };
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(body);
+  });
+
+  /**
+   * Montées d'un itinéraire : pour chaque segment, le meilleur effort des amis qui ont des temps de passage
+   * (défi contre un ami). Seulement les amis acceptés ; rien sur les autres coureurs.
+   */
+  r.get('/climbs', async (req: AuthedRequest, res) => {
+    const u = requireUser(req);
+    const q = BestsQuery.parse(req.query);
+    const ids = await repo.friendIdsOf(u.userId);
+    const rows = await ctx.repos.bestSegmentSplits(ids, rankRouteId(q.routeId));
+    const body: FriendClimbEffort[] = rows.map((b) => ({ segmentId: b.segmentId, name: b.name, elapsedMs: b.elapsedMs, splitsMs: b.splitsMs, date: b.recordedAt.toISOString(), look: b.avatar }));
     res.setHeader('Cache-Control', 'no-store');
     res.json(body);
   });

@@ -9,6 +9,7 @@ import { saveSettings, type Settings } from '../ui/settings.ts';
 import { VoiceOver } from './voice.ts';
 import { renderCompanionSettings } from '../ui/companionQr.ts';
 import { GRAPHIC_STYLE, STYLE_KEY, setGraphicStyle, type GraphicStyle } from '../engine/style.ts';
+import { noBluetoothHint } from '../platform/bluetoothHint.ts';
 
 // Premier lancement : accueil, style graphique, équipement (capteurs, vitesses), profil, avatar, puis la page
 // finale (test FTP si demandé, sinon le mot de la fin).
@@ -506,7 +507,7 @@ export class Onboarding {
         ];
         title = t('devices');
         sub = S('devicesSub');
-        body = `${transports.length ? '' : `<div class="warning">${t('noWebBluetooth')}</div>`}
+        body = `${transports.length ? '' : `<div class="warning">${noBluetoothHint()}</div>`}
           <div class="ob-devices">${roles
             .map(([role, label], k) => {
               const d = list.find((x) => (x.roleIds ?? []).includes(role));

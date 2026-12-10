@@ -69,7 +69,7 @@ export function createContext(config: Config, db: Db, routes: RouteStore, opts: 
     config.STRAVA_CLIENT_ID && config.STRAVA_CLIENT_SECRET
       ? { clientId: config.STRAVA_CLIENT_ID, clientSecret: config.STRAVA_CLIENT_SECRET, redirectUri: `${config.apiPublicUrl}/api/integrations/strava/callback` }
       : null;
-  const uploads = new UploadService(repos, strava, fetchFn);
+  const uploads = new UploadService(repos, strava, fetchFn, config.PUBLIC_URL);
   const cache = new Map<string, number>();
   const registry = new RideRegistry();
 

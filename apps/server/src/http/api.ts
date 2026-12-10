@@ -25,13 +25,14 @@ import { authorizeUrl, exchangeCode, newPkce, safeRedirect } from '../auth/oauth
 import { OAUTH_COOKIE, parseCookies, serializeCookie } from './cookies.ts';
 import { createLiveKitToken, voiceRoomName } from '../integrations/livekit.ts';
 import { STRAVA_ACTIVITY_REF } from '../integrations/uploads.ts';
+import { IntervalsPlannedService } from '../integrations/intervalsPlanned.ts';
 import { normalizeCode } from '../ride/registry.ts';
 import { activeRooms } from '../ride/RideRoom.ts';
 import { readHeartbeat } from '../render/worker.ts';
 import { normalizedPower, WORKOUT_LIBRARY } from '@allezrobert/physics';
-import { RIDE_KINDS, type RideKind, COUNTRY_CODE_RE, GHOST_MAX_S, FACE_CODE_RE, SHOE_MARKS, HELMET_SHAPES, type HelmetShape, completedKits, equippedTuneIds, rankRouteId, tuneItem, type ShoeMarkId } from '@allezrobert/shared';
+import { RIDE_KINDS, type RideKind, COUNTRY_CODE_RE, GHOST_MAX_S, FACE_CODE_RE, SHOE_MARKS, HELMET_SHAPES, type HelmetShape, completedKits, equippedTuneIds, plausibleSplits, rankRouteId, tuneItem, type ShoeMarkId } from '@allezrobert/shared';
 import { buy, migrateLegacyWheels, rewardRide } from '../progression/atelier.ts';
-import { effortKey, type ActivitySummaryRow } from '../db/repos.ts';
+import { effortKey, parisWeekStart, type ActivitySummaryRow } from '../db/repos.ts';
 
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 const AvatarSchema = z.object({
@@ -413,20 +414,29 @@ export function mountApi(app: express.Application, ctx: AppContext): void {
   });
 
   /* ───────────── Segments ───────────── */
+  /**
+   * Classement d'un segment (meilleur temps par coureur). `scope=friends` : soi et ses amis ;
+   * `period=week` : efforts depuis lundi 00:00 (heure de Paris), le premier du classement d'une
+   * montée porte le maillot à pois de la semaine ; connecté, sa propre ligne y est marquée `me`.
+   */
   api.get('/segments/:routeId/:segmentId/leaderboard', async (req: AuthedRequest, res) => {
-    const q = z.object({ limit: z.coerce.number().int().min(1).max(100).default(20), scope: z.enum(['all', 'friends']).default('all') }).parse(req.query);
+    const q = z
+      .object({ limit: z.coerce.number().int().min(1).max(100).default(20), scope: z.enum(['all', 'friends']).default('all'), period: z.enum(['all', 'week']).default('all') })
+      .parse(req.query);
     const routeId = String(req.params.routeId);
     const segmentId = String(req.params.segmentId);
+    const since = q.period === 'week' ? parisWeekStart() : undefined;
     if (q.scope === 'friends') {
       // Classement entre amis : soi et ses amis seulement (compte requis), sa ligne marquée.
       const u = requireUser(req);
-      const board = await ctx.repos.segmentLeaderboard(routeId, segmentId, q.limit, u.userId);
+      const board = await ctx.repos.segmentLeaderboard(routeId, segmentId, q.limit, u.userId, since);
       res.json(board.map((b, i) => ({ rank: i + 1, name: b.name, bestMs: b.bestMs, efforts: b.efforts, me: b.userId === u.userId })));
       return;
     }
-    const board = await ctx.repos.segmentLeaderboard(routeId, segmentId, q.limit);
+    const board = await ctx.repos.segmentLeaderboard(routeId, segmentId, q.limit, undefined, since);
     // Pas d'identifiant interne exposé : rang, nom affiché, temps.
-    res.json(board.map((b, i) => ({ rank: i + 1, name: b.name, bestMs: b.bestMs, efforts: b.efforts })));
+    const me = since ? req.user?.userId : undefined;
+    res.json(board.map((b, i) => ({ rank: i + 1, name: b.name, bestMs: b.bestMs, efforts: b.efforts, ...(me ? { me: b.userId === me } : {}) })));
   });
 
   api.get('/me/segments', async (req: AuthedRequest, res) => {
@@ -448,7 +458,8 @@ export function mountApi(app: express.Application, ctx: AppContext): void {
       .object({
         routeId: id,
         rideId: z.string().min(1).max(80).optional(),
-        segments: z.array(z.object({ segmentId: id, elapsedMs: ms })).max(60).default([]),
+        // Temps de passage tous les 200 m (défi contre un ami), facultatifs.
+        segments: z.array(z.object({ segmentId: id, elapsedMs: ms, splitsMs: z.array(z.number().int().min(0).max(86_400_000)).max(500).optional() })).max(60).default([]),
         routeTimeMs: ms.optional(),
       })
       .parse(req.body);
@@ -462,9 +473,11 @@ export function mountApi(app: express.Application, ctx: AppContext): void {
     // Envoi répété après une reprise : efforts déjà rangés pour cette sortie, lus en une requête.
     const seen = body.rideId && body.segments.length ? await ctx.repos.segmentEffortKeys(u.userId, body.rideId) : null;
     for (const e of body.segments) {
+      let lenM: number | undefined;
       if (known) {
         const seg = known.segments.find((g) => g.id === e.segmentId);
         if (!seg || !plausible(seg.endM - seg.startM, e.elapsedMs, 25)) continue;
+        lenM = seg.endM - seg.startM;
       }
       if (seen) {
         const key = effortKey(e.segmentId, e.elapsedMs);
@@ -472,6 +485,8 @@ export function mountApi(app: express.Application, ctx: AppContext): void {
         seen.add(key);
       }
       await ctx.repos.recordSegmentEffort({ userId: u.userId, routeId: body.routeId, segmentId: e.segmentId, elapsedMs: e.elapsedMs, ...(body.rideId ? { rideId: body.rideId } : {}) });
+      // Temps de passage invraisemblables : l'effort compte, ses passages sont ignorés.
+      if (e.splitsMs && plausibleSplits(e.splitsMs, e.elapsedMs, lenM)) await ctx.repos.putSegmentSplits(u.userId, body.routeId, e.segmentId, e.elapsedMs, e.splitsMs);
       segments++;
     }
     let route = false;
@@ -588,6 +603,21 @@ export function mountApi(app: express.Application, ctx: AppContext): void {
     const u = requireUser(req);
     await ctx.repos.deleteIntegration(u.userId, 'intervals');
     res.status(204).end();
+  });
+
+  /**
+   * Séances planifiées intervals.icu du jour et des 6 suivants, avec leur fichier .zwo (choix des séances du jeu).
+   * `from` : jour local du joueur (aaaa-mm-jj). 404 `not_linked` sans clé reliée, 502 si intervals.icu refuse.
+   */
+  const planned = new IntervalsPlannedService(ctx.repos, ctx.fetchFn);
+  api.get('/integrations/intervals/planned', async (req: AuthedRequest, res) => {
+    const u = requireUser(req);
+    const q = z.object({ from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() }).parse(req.query);
+    const r = await planned.list(u.userId, q.from);
+    if (r.status === 'not_linked') throw new HttpError(404, 'intervals.icu non relié', 'not_linked');
+    if (r.status === 'failed') throw new HttpError(502, r.error, 'intervals_failed');
+    res.set('Cache-Control', 'no-store');
+    res.json({ workouts: r.workouts });
   });
 
   /* ───────────── Sorties en cours ───────────── */

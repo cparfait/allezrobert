@@ -26,6 +26,7 @@ import { loadSettings } from '../ui/settings.ts';
 import type { InputSource, RideInputs } from './inputs.ts';
 import { loadHardwarePrefs, onHardwarePrefs, updateHardwarePrefs, type HardwarePrefs } from './hardware.ts';
 import { getLang, strings, t } from '../i18n/index.ts';
+import { noBluetoothHint } from '../platform/bluetoothHint.ts';
 
 export interface DeviceLayer {
   panel: DevicePanel;
@@ -596,6 +597,10 @@ class ManagerInputSource implements InputSource {
     this.shiftCbs.push(cb);
   }
 
+  wake(): void {
+    this.manager.wake();
+  }
+
   /** Appareils vus connectés pendant la sortie. */
   private readonly seenConnected = new Set<string>();
   lostSensors(): string[] {
@@ -631,7 +636,7 @@ class ManagerInputSource implements InputSource {
         state: (d.state === 'connected' ? 'ok' : d.state === 'connecting' || d.state === 'reconnecting' || d.state === 'silent' ? 'warn' : 'off') as 'ok' | 'warn' | 'off',
       };
     });
-    return list.length ? list : [{ label: t('noWebBluetooth'), state: 'off' }];
+    return list.length ? list : [{ label: noBluetoothHint(), state: 'off' }];
   }
 
   dispose(): void {

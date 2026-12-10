@@ -145,6 +145,23 @@ describe('capteur muet', () => {
   });
 });
 
+describe('retour de veille (wake)', () => {
+  it('un capteur muet est refermé puis rouvert tout de suite', async () => {
+    const { clock, sim, manager } = await setup({ devices: ['heartRate'] });
+    const hr = await settle(clock, manager.connect('simulator:heartRate'));
+    sim.silence('heartRate', 7000);
+    await clock.advance(7000);
+    expect(hr.state).toBe('silent');
+    const states: string[] = [];
+    hr.on('state', (st) => states.push(st));
+    manager.wake();
+    expect(states[0]).toBe('reconnecting');
+    await clock.advance(3000);
+    expect(hr.state).toBe('connected');
+    await manager.dispose();
+  });
+});
+
 describe('power match (pédales + trainer en ERG)', () => {
   it('converge vers la cible lue par les pédales malgré un trainer mal étalonné (+8 %)', async () => {
     const { clock, sim, manager } = await setup({ devices: ['trainer', 'pedals'], trainer: { powerBias: 0.08 } });

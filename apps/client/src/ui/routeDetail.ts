@@ -56,6 +56,10 @@ const S = strings(
     noFriendHasRidden: 'aucun ami n’a encore roulé ce parcours',
     noTimesYet: 'pas encore de temps',
     altitudeRange: 'Altitude <b>{a} à {b} m</b>',
+    thisWeek: 'Cette semaine',
+    allTime: 'Depuis toujours',
+    nobodyThisWeek: 'personne cette semaine',
+    weekStartsMonday: 'Classement remis à zéro chaque lundi à 0 h (heure de Paris) ; le premier d’une montée porte le maillot à pois.',
   },
   {
     dec: '.',
@@ -96,6 +100,10 @@ const S = strings(
     noFriendHasRidden: 'no friend has ridden this route yet',
     noTimesYet: 'no times yet',
     altitudeRange: 'Altitude <b>{a} to {b} m</b>',
+    thisWeek: 'This week',
+    allTime: 'All time',
+    nobodyThisWeek: 'nobody this week',
+    weekStartsMonday: 'Board reset every Monday at midnight (Paris time); the leader of a climb wears the polka-dot jersey.',
   },
 );
 
@@ -335,6 +343,7 @@ export function routeDetailHtml(r: RouteData, name: string, opts: { loggedIn: bo
     ${
       segs.length
         ? `<h3 class="ab-section">${S('timedClimbsAndSprints')}</h3>
+      ${periodSwitchHtml()}
       <table class="rd-table"><thead><tr><th></th><th>${S('segment')}</th><th>${S('yourBest')}</th><th>${S('yourFriends')}</th><th>${S('fastest')}</th><th></th></tr></thead><tbody>${rows}</tbody></table>
       <p class="mm-hint">${S('timesCountWhenYou')}</p>`
         : `<p class="mm-hint">${S('noTimedClimbOr')}</p>`
@@ -385,31 +394,67 @@ export async function loadRouteBoards(root: ParentNode, route: RouteData, logged
           : `<span class="rd-none">${S('noFriendHasRidden')}</span>`;
   });
   const mineSrv = loggedIn ? await getJson<Array<{ segmentId: string; bestMs: number }>>(`/me/segments?routeId=${enc(r.id)}`) : null;
+  // Ton record : le meilleur entre cet appareil et le serveur (toujours « depuis toujours »).
+  for (const s of r.segments) {
+    const me = root.querySelector<HTMLElement>(`tr[data-seg="${CSS.escape(s.id)}"] .rd-me`);
+    const srv = mineSrv?.find((m) => m.segmentId === s.id)?.bestMs;
+    const local = Number(me?.dataset.mine || NaN);
+    if (me && srv !== undefined && !(local <= srv / 1000)) me.innerHTML = `<b>${formatTime(srv / 1000)}</b>`;
+  }
+  // Bascule « Cette semaine / Depuis toujours » : recharge les colonnes amis et meilleur temps.
+  const sw = root.querySelector<HTMLElement>('.rd-period');
+  if (sw)
+    sw.onclick = (e) => {
+      const p = (e.target as HTMLElement).closest<HTMLElement>('[data-rd-period]')?.dataset.rdPeriod;
+      if ((p !== 'week' && p !== 'all') || p === segPeriod) return;
+      segPeriod = p;
+      sw.querySelectorAll<HTMLElement>('[data-rd-period]').forEach((b) => {
+        b.classList.toggle('on', b.dataset.rdPeriod === p);
+        b.setAttribute('aria-pressed', String(b.dataset.rdPeriod === p));
+      });
+      void loadSegmentBoards(root, r, loggedIn);
+    };
+  await loadSegmentBoards(root, r, loggedIn);
+}
+
+/** Période des classements de segments de la fiche (gardée d'une fiche à l'autre). */
+let segPeriod: 'week' | 'all' = 'all';
+
+/** Bascule « Cette semaine / Depuis toujours » au-dessus du tableau des segments. */
+function periodSwitchHtml(): string {
+  const b = (p: 'week' | 'all', label: string) => `<button type="button" class="${segPeriod === p ? 'on' : ''}" data-rd-period="${p}" aria-pressed="${segPeriod === p}">${label}</button>`;
+  return `<div class="mm-seg rd-period" title="${S('weekStartsMonday')}">${b('week', S('thisWeek'))}${b('all', S('allTime'))}</div>`;
+}
+
+/** Colonnes « Tes amis » et « Meilleur temps » de chaque segment, pour la période choisie. */
+async function loadSegmentBoards(root: ParentNode, r: { id: string; segments: RouteSegment[] }, loggedIn: boolean): Promise<void> {
+  const enc = encodeURIComponent;
+  const period = segPeriod;
+  const q = period === 'week' ? '&period=week' : '';
   await Promise.all(
     r.segments.map(async (s) => {
       const row = root.querySelector<HTMLElement>(`tr[data-seg="${CSS.escape(s.id)}"]`);
       if (!row) return;
-      const [all, friends] = await Promise.all([
-        getJson<Board[]>(`/segments/${enc(r.id)}/${enc(s.id)}/leaderboard?limit=1`),
-        loggedIn ? getJson<Board[]>(`/segments/${enc(r.id)}/${enc(s.id)}/leaderboard?scope=friends&limit=6`) : Promise.resolve(null),
-      ]);
-      // Ton record : le meilleur entre cet appareil et le serveur.
-      const me = row.querySelector<HTMLElement>('.rd-me');
-      const srv = mineSrv?.find((m) => m.segmentId === s.id)?.bestMs;
-      const local = Number(me?.dataset.mine || NaN);
-      if (me && srv !== undefined && !(local <= srv / 1000)) me.innerHTML = `<b>${formatTime(srv / 1000)}</b>`;
       const top = row.querySelector<HTMLElement>('.rd-top');
+      const fc = loggedIn ? row.querySelector<HTMLElement>('.rd-friends') : null;
+      for (const c of [top, fc]) if (c) c.innerHTML = '<span class="rd-load">…</span>';
+      const [all, friends] = await Promise.all([
+        getJson<Board[]>(`/segments/${enc(r.id)}/${enc(s.id)}/leaderboard?limit=1${q}`),
+        loggedIn ? getJson<Board[]>(`/segments/${enc(r.id)}/${enc(s.id)}/leaderboard?scope=friends&limit=6${q}`) : Promise.resolve(null),
+      ]);
+      // Réponse d'une période abandonnée entre-temps : ignorée.
+      if (period !== segPeriod) return;
       const t0 = all?.[0];
-      if (top) top.innerHTML = all === null ? `<span class="rd-none">${S('offline')}</span>` : t0 ? `<b>${formatTime(t0.bestMs / 1000)}</b><small>${esc(t0.name)}</small>` : `<span class="rd-none">${S('nobodyYet')}</span>`;
-      const fc = row.querySelector<HTMLElement>('.rd-friends');
-      if (!fc || !loggedIn) return;
+      const nobody = period === 'week' ? S('nobodyThisWeek') : S('nobodyYet');
+      if (top) top.innerHTML = all === null ? `<span class="rd-none">${S('offline')}</span>` : t0 ? `<b>${formatTime(t0.bestMs / 1000)}</b><small>${esc(t0.name)}</small>` : `<span class="rd-none">${nobody}</span>`;
+      if (!fc) return;
       const others = (friends ?? []).filter((f) => !f.me).slice(0, 3);
       fc.innerHTML =
         friends === null
           ? `<span class="rd-none">${S('offline')}</span>`
           : others.length
             ? `<ol>${others.map((f) => `<li><b>${formatTime(f.bestMs / 1000)}</b> ${esc(f.name)}</li>`).join('')}</ol>`
-            : `<span class="rd-none">${S('noTimesYet')}</span>`;
+            : `<span class="rd-none">${period === 'week' ? nobody : S('noTimesYet')}</span>`;
     }),
   );
 }

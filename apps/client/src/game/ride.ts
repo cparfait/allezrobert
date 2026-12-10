@@ -190,6 +190,8 @@ export class RideSession {
   readonly summitPhotos: string[] = [];
   /** Fins de tour (epoch ms), pour les tours du FIT. */
   readonly lapTimes: number[] = [];
+  /** Séance en cours : les tours du FIT suivent les étapes de la séance, pas les tours de boucle. */
+  workoutLaps = false;
   onSegmentDone?: (r: SegmentResult) => void;
   /** Départ d'un segment (KOM, sprint) franchi. */
   onSegmentStart?: (seg: RouteSegment) => void;
@@ -456,7 +458,7 @@ export class RideSession {
     // Tour de boucle.
     if (this.dir > 0 && track.route.loop && Math.floor(this.state.distM / track.length) > Math.floor(prevDist / track.length)) {
       this.lap++;
-      this.lapTimes.push(this.startT + this.elapsedS * 1000);
+      if (!this.workoutLaps) this.lapTimes.push(this.startT + this.elapsedS * 1000);
       this.onLap?.(this.lap);
     }
     if (!this.collision) {

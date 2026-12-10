@@ -52,7 +52,9 @@ import { showFtpResult, type FtpResultInput } from './ui/ftpResult.ts';
 import { buildFtpReport, type FtpDecision } from './ui/ftpTestReport.ts';
 import { FtpCoach, COACH_PRELOAD } from './game/ftpCoach.ts';
 import { CoachVoice } from './audio/coachVoice.ts';
-import { FriendGhost, Ghost, fetchFriendGhost, uploadGhost } from './game/ghost.ts';
+import { FriendGhost, Ghost, fetchFriendGhost, ghostAvatar, uploadGhost } from './game/ghost.ts';
+import { FriendClimb, SplitRecorder, fetchFriendClimbs, friendClimbText } from './game/friendClimb.ts';
+import { clearKomWeekCache, komWeekToast, weeklyKomLeader } from './game/komWeek.ts';
 import { createDeviceLayer } from './game/devices.ts';
 import { Hud, JUNCTION_SHOW_M } from './hud/hud.ts';
 import { RideSound } from './audio/rideSound.ts';
@@ -87,8 +89,11 @@ import { rideEndOf, rideEndView, type AccountState, type SaveState } from './ui/
 import { uploadRideFit } from './ui/rideExports.ts';
 import { activateFocus, moveFocus } from './ui/focusNav.ts';
 import { HARDWARE_MENU_NAV, MenuGamepad, menuNav, menuNavState } from './ui/remoteFocus.ts';
-import type { PairNavAction } from '@allezrobert/shared';
-import { BackgroundClock, GroupTalk, SensorLossWatch, hardwareCommand, rideKeyAction } from './game/rideControls.ts';
+import type { PairNavAction, RouteSegment } from '@allezrobert/shared';
+import { initVersionBadge } from './ui/versionBadge.ts';
+import { RideAlong } from './game/rideAlong.ts';
+import { captureRideLink, rideShareUrl } from './ui/rideLink.ts';
+import { BackgroundClock, GroupTalk, SensorLossWatch, SleepDetector, ZeroPowerWatch, hardwareCommand, rideKeyAction } from './game/rideControls.ts';
 import { showRideSummary } from './ui/summary.ts';
 import { recordPlanWorkout } from './game/trainingPlan.ts';
 import { createWarmup, setWarmupPref, warmupEligible, warmupPref } from './game/warmup.ts';
@@ -150,7 +155,7 @@ import { buildPlaceIndex, searchPlaces, type PlaceIndex } from './game/placeSear
 import { TILES_BASE, installedPacks, keepStorage, openGraphReady } from './world/packs.ts';
 import { proposePackUpdates } from './ui/packUpdateBadge.ts';
 import { loadRouteForKey } from './world/routeStore.ts';
-import { inDesktop, installFullscreenKey, keepAwake, mirrorProfile } from './platform/desktop.ts';
+import { DOWNLOADS_HOST, inDesktop, installFullscreenKey, keepAwake, mirrorProfile } from './platform/desktop.ts';
 import { hasLocalMedia, prepareDesktop } from './platform/desktopBoot.ts';
 import { installBackgroundZones, installBootZones, pauseBackgroundZones } from './platform/offlineZones.ts';
 import { LOW_POLY } from './engine/style.ts';
@@ -602,6 +607,10 @@ async function boot(): Promise<void> {
   await installBootZones();
   mirrorProfile();
   installFullscreenKey();
+  // Lien /?sortie=CODE : rejoindre une sortie en groupe (le menu reprend le code).
+  captureRideLink();
+  // Numéro de version dans les menus, avis « nouvelle version » (jamais pendant une sortie) : idée Tour du Pain.
+  initVersionBadge(() => rideActive);
   keepAwake(false);
   // Zones déjà téléchargées : demande (sans effet si refusée) que le navigateur ne les purge pas.
   if (installedPacks().length) keepStorage();
@@ -1594,7 +1603,10 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
         setTimeout(() => hud.toast(here ? (L ? `Tes amis sont là : ${here}` : `Your friends are here: ${here}`) : L ? 'Monde ouvert : tu roules avec les coureurs connectés' : 'Open world: you are riding with the riders online'), 600);
       } else {
       const code = await mp.connect({ worldId: source.id, ...(extras.inviteCode ? { inviteCode: extras.inviteCode } : {}), mode: s.mode, guest: s.guest, aiRiders: s.aiRiders, aiLevel: s.aiLevel, ...(s.groupTargetKmh ? { targetKmh: s.groupTargetKmh } : {}), laps: s.raceLaps, trainerDifficulty: s.trainerDifficulty, name: s.name, weather: myWeather, ...networkEquipment, ...(s.equalEquipment !== undefined ? { equalEquipment: s.equalEquipment } : {}) });
-      setTimeout(() => hud.toast(`${getLang() === 'fr' ? 'Code d’invitation' : 'Invite code'} : ${code}`), 500);
+      // Lien direct à envoyer (idée Tour du Pain) : copié dans le presse-papiers quand le navigateur le permet.
+      const rideUrl = inDesktop ? rideShareUrl(code, `${DOWNLOADS_HOST}/`) : rideShareUrl(code);
+      const copied = await navigator.clipboard?.writeText(rideUrl).then(() => true, () => false) ?? false;
+      setTimeout(() => hud.toast(getLang() === 'fr' ? `Code d’invitation : ${code} · lien${copied ? ' copié' : ''} : ${rideUrl}` : `Invite code: ${code} · link${copied ? ' copied' : ''}: ${rideUrl}`), 500);
       if (mp.weather) rideWeather = mp.weather;
       // « Partir et inviter » depuis l'onglet Amis : invitations envoyées une fois la salle créée.
       if (extras.inviteFriends?.length) {
@@ -1715,6 +1727,28 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
       hud.toast(`${L ? 'Fantôme de' : 'Ghost of'} ${g.name} · ${Math.floor(g.lapTimeS / 60)}:${String(Math.round(g.lapTimeS % 60)).padStart(2, '0')}`);
     });
   }
+  // Montées contre un ami (idée Tour du Pain) : ses temps de passage tous les 200 m, fantôme et écart en direct.
+  // Et ses propres passages, envoyés avec les temps de la sortie pour ses amis.
+  const splitRec = new SplitRecorder();
+  let friendClimb: FriendClimb | null = null;
+  const climbable = !s.guest && !mp && !nav && !workout && !challenge && !track.route.id.startsWith(ITINERARY_PREFIX);
+  if (climbable && track.route.segments.some((g) => g.kind === 'kom')) {
+    void fetchFriendClimbs(rankRouteId(track.route.id)).then((efforts) => {
+      if (disposed || !efforts.length) return;
+      friendClimb = new FriendClimb({
+        track,
+        efforts,
+        lang: getLang(),
+        makeGhost: (look) => ghostAvatar(engine.scene, withHeadgear({ ...DEFAULT_LOOK, ...look }, gearKind, 1, { keepCap: true, bikeIndex: 1 })),
+      });
+      friendClimb.setShown(s.showGhost !== false);
+    });
+  }
+  /** Meilleur temps à soi sur une montée (même lecture que l'annonce du sommet). */
+  const ownSegBest = (seg: RouteSegment): number | null => {
+    const prev = readZonedTime('ar.segbest', rankRouteId(track.route.id), seg.id) ?? NaN;
+    return Number.isFinite(prev) && prev > 0 ? prev : (readKomRecord(rankRouteId(track.route.id), seg.id, { lenM: seg.endM - seg.startM })?.timeS ?? null);
+  };
   peloton.shadowRiders = engine.quality.shadowRiders;
   // Matrices des coureurs mises à jour une fois par image, pas à chaque passe de rendu (hiddenMatrices.ts).
   setMatrixFrameClock(() => engine.renderer.info.frame);
@@ -1977,8 +2011,52 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     void rideHistory.addFtp(ftp, workout.kind === 'ftp20' ? '20min' : 'ramp', ride.startT);
     hud.toast(getLang() === 'fr' ? `Nouvelle FTP : ${ftp} W` : `New FTP: ${ftp} W`);
   };
+  // « Rouler avec » (idée Tour du Pain) : seul sur la route, on reste à hauteur d'un coureur IA ou d'un cycliste
+  // d'ambiance choisi dans « À proximité », quelle que soit sa puissance (en groupe, c'est le groupe soudé du serveur).
+  const along = new RideAlong();
+  const alongTarget = (id: string): { distM: number; speedMs: number; name: string } | null => {
+    const ai = peloton.riders.find((r) => r.id === id);
+    if (ai) return { distM: ai.state.distM, speedMs: ai.state.speedMs, name: ai.name };
+    const c = cyclists?.roster(ride.state.distM, 2000).find((x) => x.id === id);
+    return c ? { distM: c.distM, speedMs: c.speedMs, name: c.name } : null;
+  };
+  hud.rideWithAvailable = !mp;
+  hud.onRideWith = (id) => {
+    const L = getLang() === 'fr';
+    const tg = id ? alongTarget(id) : null;
+    if (!id || !tg) {
+      if (along.state !== 'off') hud.toast(L ? 'Tu roules de nouveau seul' : 'Riding on your own again', true);
+      along.stop();
+      hud.rideWithId = null;
+      return;
+    }
+    along.start(id, tg.name);
+    hud.rideWithId = id;
+    hud.toast(L ? `🔗 Tu roules avec ${tg.name}. Sous 30 W pendant 5 s, tu lâches.` : `🔗 Riding with ${tg.name}. Under 30 W for 5 s and you drop.`, true);
+  };
+  // Passer le bloc (idée Tour du Pain) : avec plus de 2 min restantes dans le bloc, un second appui dans les 4 s confirme.
+  let skipAskedAt = 0;
+  const skipWorkoutBlock = () => {
+    if (!workout?.canSkip) return;
+    const L = getLang() === 'fr';
+    const left = workout.stepRemainingS;
+    if (left > 120 && performance.now() - skipAskedAt > 4000) {
+      skipAskedAt = performance.now();
+      hud.toast(L ? `Encore ${Math.ceil(left / 60)} min dans ce bloc : appuie encore pour le passer` : `${Math.ceil(left / 60)} min left in this block: press again to skip it`, true);
+      return;
+    }
+    skipAskedAt = 0;
+    if (workout.skipStep()) hud.toast(L ? '⏭ Bloc passé' : '⏭ Block skipped', true);
+  };
+  hud.onWorkoutSkip = skipWorkoutBlock;
   if (workout) {
     workout.onMessage = (m) => hud.toast(m);
+    // Un tour du FIT par étape de séance (Strava, Garmin, intervals.icu affichent les intervalles), comme un compteur.
+    ride.workoutLaps = true;
+    workout.onStepChange = (_i, rideElapsedS) => {
+      const tEnd = ride.startT + rideElapsedS * 1000;
+      if (!ride.lapTimes.length || tEnd > ride.lapTimes.at(-1)!) ride.lapTimes.push(tEnd);
+    };
     workout.onFinished = (ftp, end) => {
       const w = workout;
       if (!w || !isFtpTestKind(w.kind)) {
@@ -2005,6 +2083,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     saveSettings(s);
     ghost.setShown(on);
     friendGhost?.setShown(on);
+    friendClimb?.setShown(on);
     if (say) hud.toast(getLang() === 'fr' ? (on ? 'Fantôme affiché' : 'Fantôme masqué') : on ? 'Ghost shown' : 'Ghost hidden', true);
   };
   ghost.setShown(s.showGhost !== false);
@@ -2082,9 +2161,18 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
       : null;
   // Meilleur temps de chaque segment (voix : record battu ou écart) : ar.segbest, rangé par zone (sequences.ts).
   const voiceFlags = { start: false, half: false, lastKm: false };
+  clearKomWeekCache();
   ride.onSegmentStart = (seg) => {
-    if (seg.kind === 'kom') void announcer.say([Math.random() < 0.5 ? 'komStart' : 'komStart2']);
-    else if (seg.kind === 'sprint') void announcer.say([Math.random() < 0.5 ? 'sprintStart' : 'sprintStart2']);
+    splitRec.start(seg, ride.elapsedS);
+    const rival = along.used ? null : friendClimb?.start(seg, ride.elapsedS, ownSegBest(seg));
+    if (rival) hud.toast(`👥 ${getLang() === 'fr' ? 'Défi contre' : 'Racing'} ${rival.name} · ${Math.floor(rival.elapsedMs / 60000)}:${String(Math.round((rival.elapsedMs / 1000) % 60)).padStart(2, '0')}`);
+    if (seg.kind === 'kom') {
+      void announcer.say([Math.random() < 0.5 ? 'komStart' : 'komStart2']);
+      // Maillot à pois de la semaine (classement hebdo du serveur, idée Tour du Pain) ; hors ligne : rien.
+      void weeklyKomLeader(track.route.id, seg.id).then((l) => {
+        if (l && !disposed) hud.toast(komWeekToast(l));
+      });
+    } else if (seg.kind === 'sprint') void announcer.say([Math.random() < 0.5 ? 'sprintStart' : 'sprintStart2']);
   };
   // Speaker de départ et d'arrivée et cris du public : seulement en course (au départ et à l'arrivée). Les annonces
   // de segments, de mi-parcours, du dernier kilomètre et de tour restent dans tous les modes.
@@ -2127,11 +2215,14 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
   input.onWarning?.((m) => hud.toast(m));
   const sequences = new RideSequences(document.getElementById('app') as HTMLElement, track);
   ride.onSegmentDone = (r) => {
+    splitRec.finish(r);
+    const vs = friendClimb?.finish(r, ride.elapsedS);
+    if (vs) setTimeout(() => hud.toast(friendClimbText(vs, getLang() === 'fr'), true), 2500);
     if (r.seg.kind === 'kom' || r.seg.kind === 'sprint') {
       const prev = readZonedTime('ar.segbest', rankRouteId(track.route.id), r.seg.id) ?? NaN;
       const record = Number.isFinite(prev) && prev > 0 ? prev : readKomRecord(rankRouteId(track.route.id), r.seg.id, { lenM: r.seg.endM - r.seg.startM })?.timeS ?? null;
       // Au simulateur : temps dit et affiché, jamais gardé ni annoncé comme record.
-      const counted = !s.guest && !ride.simulated;
+      const counted = !s.guest && !ride.simulated && !along.used;
       if (counted || (record !== null && r.timeS >= record)) announcer.segmentResult(r.seg.kind, r.timeS, record);
       if (counted && (record === null || r.timeS < record)) writeZonedTime('ar.segbest', rankRouteId(track.route.id), r.seg.id, r.timeS);
     }
@@ -2375,7 +2466,8 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
   // montées et sprints faits depuis l'envoi précédent.
   const sendEfforts = () => {
     // Sortie au simulateur (touches +/−) : aucun temps envoyé aux classements.
-    if (!ranked || ride.simulated) return;
+    // Porté par « Rouler avec » : rien pour les classements (seul ton propre effort compte).
+    if (!ranked || ride.simulated || along.used) return;
     do {
       const segs = ride.segmentResults.slice(sentSegments);
       const routeS = routeTimer.times[sentRouteTimes];
@@ -2386,7 +2478,10 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
         // départ déplacé sur une boucle : mêmes montées et même tour, classés avec la boucle
         routeId: rankRouteId(track.route.id),
         rideId: String(ride.startT),
-        segments: segs.map((r) => ({ segmentId: r.seg.id, elapsedMs: Math.round(r.timeS * 1000) })),
+        segments: segs.map((r) => {
+          const splitsMs = splitRec.splitsFor(r);
+          return { segmentId: r.seg.id, elapsedMs: Math.round(r.timeS * 1000), ...(splitsMs ? { splitsMs } : {}) };
+        }),
         ...(routeS !== undefined ? { routeTimeMs: Math.round(routeS * 1000) } : {}),
       });
     } while (sentRouteTimes < routeTimer.times.length);
@@ -2422,6 +2517,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     // Second clic pendant l'attente de l'enregistrement.
     if (disposed) return;
     disposed = true;
+    friendClimb?.dispose(engine.scene);
     videoOverlay.provider = null;
     videoOverlay.profileProvider = null;
     hudMirror.clear();
@@ -2434,6 +2530,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     campers?.dispose();
     clearInterval(sourcesTimer);
     clearInterval(sensorTimer);
+    document.removeEventListener('visibilitychange', onVisibilityWake);
     background.stop();
     void mp?.dispose();
     void voice?.disconnect();
@@ -2891,12 +2988,27 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
   // Home trainer ou capteur de puissance perdu : bandeau tant qu'il ne répond pas ; seul sur la route, la sortie se met
   // en pause au bout de 5 s (une seule fois par coupure) pour ne pas rouler en roue libre avec le chrono qui tourne.
   const sensorWatch = new SensorLossWatch(5);
+  // Idées Tour du Pain : 0 W alors que les jambes tournent ; retour de veille du portable (capteurs relancés).
+  const zeroWatch = new ZeroPowerWatch(15);
+  const sleepWatch = new SleepDetector(15000);
   const sensorTimer = setInterval(() => {
     if (disposed) return;
+    if (sleepWatch.tick()) {
+      input.wake?.();
+      hud.toast(getLang() === 'fr' ? 'Retour de veille : reconnexion des capteurs…' : 'Back from sleep: reconnecting sensors…', true);
+    }
     const { alert, pause } = sensorWatch.tick(input.lostSensors?.() ?? [], !mp && !ride.paused);
-    hud.setAlert('sensor', alert ? alert[getLang()] : null);
+    const zero = ride.paused ? null : zeroWatch.tick(ride.inputs);
+    hud.setAlert('sensor', alert ? alert[getLang()] : zero ? zero[getLang()] : null);
     if (pause) togglePause();
   }, 1000);
+  // Onglet revenu au premier plan après un long moment caché : mêmes relances (le navigateur a pu couper le Bluetooth).
+  let hiddenAt = 0;
+  const onVisibilityWake = () => {
+    if (document.visibilityState === 'hidden') hiddenAt = Date.now();
+    else if (hiddenAt && Date.now() - hiddenAt > 30000) input.wake?.();
+  };
+  document.addEventListener('visibilitychange', onVisibilityWake);
   /**
    * Demi-tour : on repart dans l'autre sens, à droite de la chaussée. Monde ouvert : nouveau
    * chemin ; itinéraire : on le remonte (pas en multijoueur, le serveur fait la course).
@@ -3170,6 +3282,8 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
         if (!overlayAvailable()) return hud.toast(L ? 'Overlay : app de bureau, Chrome ou Edge seulement' : 'Overlay: desktop app, Chrome or Edge only');
         void videoOverlay.toggle().then((open) => hud.toast(open ? (L ? 'Overlay ouvert (O pour le fermer)' : 'Overlay open (O to close)') : L ? 'Overlay fermé' : 'Overlay closed'), () => hud.toast(L ? 'Overlay impossible à ouvrir' : 'Could not open the overlay'));
         return;
+      case 'skipBlock':
+        return skipWorkoutBlock();
       case 'pause':
         e.preventDefault();
         return togglePause();
@@ -3351,7 +3465,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     }
     if (coach && workout && !ride.paused) {
       const w = workout;
-      coach.voice.say(coach.logic.update({ elapsedS: ride.elapsedS, position: w.position, watts: ride.inputs.watts, cadence: ride.inputs.cadence, live: () => w.liveEstimate(), ended: w.ended }));
+      coach.voice.say(coach.logic.update({ elapsedS: w.workoutTime(ride.elapsedS), position: w.position, watts: ride.inputs.watts, cadence: ride.inputs.cadence, live: () => w.liveEstimate(), ended: w.ended }));
     }
     // Course au salon / compte à rebours : immobile sur la grille, à la place donnée par le serveur.
     if (room?.holding) {
@@ -3368,6 +3482,20 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     const prevD = ride.state.distM;
     // Ligne franchie en course : plus de pédalage, le coureur roule sur sa lancée.
     ride.update(dt, room?.finished ? coastInput : input, steer);
+    if (along.state !== 'off' && !ride.paused && !ride.inPlace) {
+      const ev = along.step(ride.state, along.targetId ? alongTarget(along.targetId) : null, ride.inputs.watts, dt);
+      if (ev) {
+        const L = getLang() === 'fr';
+        const n = along.targetName;
+        hud.toast(
+          ev === 'dropped' ? (L ? `Lâché : pédale pour revenir avec ${n}` : `Dropped: pedal to get back with ${n}`)
+          : ev === 'rejoined' ? (L ? `🔗 De nouveau avec ${n}` : `🔗 Back with ${n}`)
+          : L ? 'Tu roules de nouveau seul' : 'Riding on your own again',
+          true,
+        );
+        hud.rideWithId = along.targetId;
+      }
+    }
     if (pilotCollision && mp) ride.lateral = mp.reconcileCollisionPose(ride.state, ride.lateral, dt);
     // Ressenti route du home trainer (Tacx NEO) : motif du revêtement sous les roues, coupé en pause, à l'arrêt et après l'arrivée.
     const feel = roadFeelFor({ osmSurface: ride.surface, percent: s.roadFeelPercent, riding: !ride.paused && !room?.finished, speedMs: ride.state.speedMs });
@@ -3395,6 +3523,9 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     if (!ride.paused) {
       ghost.update(dt, ride.elapsedS, ride.state.distM);
       friendGhost?.update(dt, ride.elapsedS);
+      const segRel = ride.segment ? ride.segment.progress * (ride.segment.seg.endM - ride.segment.seg.startM) : null;
+      splitRec.update(ride.elapsedS, segRel);
+      friendClimb?.update(dt, ride.elapsedS, segRel);
       const call = lapTarget?.update(ride.elapsedS, track.wrap(ride.state.distM));
       if (call && lapTarget) {
         const fr = getLang() === 'fr';
@@ -3836,7 +3967,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
         },
         s.massKg,
       );
-      hud.setChallenge(challenge ? challenge.info(ride.state.distM - startD) : null);
+      hud.setChallenge(challenge ? challenge.info(ride.state.distM - startD) : (friendClimb?.info(ride.elapsedS) ?? null));
       if (workout) {
         const w = workout.position;
         const next = workout.workout.steps[w.stepIndex + 1];
@@ -3857,8 +3988,10 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
           remainingS: w.remainingS,
           ...(next && !workout.ended ? { next: `${Math.round(((next.powerStart + next.powerEnd) / 2) * (next.powerUnit === 'ftp' ? s.ftpWatts * workout.runner.intensity : 1))} W` } : {}),
           ...(extra ? { extra } : {}),
+          canSkip: workout.canSkip,
+          waiting: !workout.started,
           profile: workout.profile(s.ftpWatts),
-          elapsedS: ride.elapsedS,
+          elapsedS: workout.workoutTime(ride.elapsedS),
           totalS: workout.durationS,
         });
       } else if (warmup) {

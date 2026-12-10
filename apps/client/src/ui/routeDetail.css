@@ -37,6 +37,7 @@
 .rd-seg-n { font: 800 11px system-ui, sans-serif; fill: #fca5a5; text-anchor: middle; }
 .rd-ticks line { stroke: rgba(255, 255, 255, 0.35); vector-effect: non-scaling-stroke; }
 .rd-ticks text { font: 600 10px system-ui, sans-serif; fill: #8d98a6; text-anchor: middle; }
+.rd-period { max-width: 340px; margin: 0 0 6px; }
 .rd-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .rd-table th { text-align: left; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #8d98a6; padding: 0 10px 6px; }
 .rd-table td { padding: 9px 10px; border-top: 1px solid var(--mm-line); vertical-align: middle; }

@@ -210,7 +210,7 @@ export class Repos {
       for (const table of ['activity_power_curve', 'activity_zone_time']) {
         await q.query(`DELETE FROM ${table} WHERE activity_id IN (SELECT id FROM activities WHERE user_id = $1)`, [userId]);
       }
-      for (const table of ['render_jobs', 'integrations', 'segment_efforts', 'route_times', 'ghost_laps', 'ftp_history', 'power_records', 'workouts', 'deleted_rides', 'activities', 'progression', 'profiles', 'sessions', 'auth_identities', 'friend_codes', 'user_platforms']) {
+      for (const table of ['render_jobs', 'integrations', 'segment_efforts', 'segment_splits', 'route_times', 'ghost_laps', 'ftp_history', 'power_records', 'workouts', 'deleted_rides', 'activities', 'progression', 'profiles', 'sessions', 'auth_identities', 'friend_codes', 'user_platforms']) {
         await q.query(`DELETE FROM ${table} WHERE user_id = $1`, [userId]);
       }
       // Amitiés et demandes, dans les deux sens.
@@ -458,22 +458,29 @@ export class Repos {
 
   /**
    * Meilleur temps de chaque coureur sur un segment ; avec `friendsOf`, seulement ce compte et
-   * ses amis (demandes acceptées).
+   * ses amis (demandes acceptées) ; avec `since`, seulement les efforts roulés depuis (classement
+   * de la semaine, voir {@link parisWeekStart}). À temps égal, le premier à l'avoir réalisé passe devant.
    */
-  async segmentLeaderboard(routeId: string, segmentId: string, limit = 20, friendsOf?: string): Promise<Array<{ userId: string; name: string; bestMs: number; efforts: number }>> {
+  async segmentLeaderboard(routeId: string, segmentId: string, limit = 20, friendsOf?: string, since?: Date): Promise<Array<{ userId: string; name: string; bestMs: number; efforts: number }>> {
+    const params: unknown[] = [routeId, segmentId, limit];
     const friends = friendsOf
-      ? `AND (e.user_id = $4
-              OR e.user_id IN (SELECT user_b FROM friendships WHERE user_a = $4 AND status = 'accepted')
-              OR e.user_id IN (SELECT user_a FROM friendships WHERE user_b = $4 AND status = 'accepted'))`
+      ? `AND (e.user_id = $${params.push(friendsOf)}
+              OR e.user_id IN (SELECT user_b FROM friendships WHERE user_a = $${params.length} AND status = 'accepted')
+              OR e.user_id IN (SELECT user_a FROM friendships WHERE user_b = $${params.length} AND status = 'accepted'))`
       : '';
+    const sinceP = since ? `$${params.push(since)}` : '';
+    // Meilleur temps par coureur, puis date de ce meilleur effort (départage des égalités).
     const r = await this.db.query(
-      `SELECT e.user_id, u.display_name, MIN(e.elapsed_ms) AS best_ms, COUNT(*) AS efforts
-         FROM segment_efforts e JOIN users u ON u.id = e.user_id
-        WHERE e.route_id = $1 AND e.segment_id = $2 ${friends}
-        GROUP BY e.user_id, u.display_name
-        ORDER BY best_ms ASC
+      `SELECT b.user_id, b.display_name, b.best_ms, b.efforts, MIN(x.ridden_at) AS best_at
+         FROM (SELECT e.user_id, u.display_name, MIN(e.elapsed_ms) AS best_ms, COUNT(*) AS efforts
+                 FROM segment_efforts e JOIN users u ON u.id = e.user_id
+                WHERE e.route_id = $1 AND e.segment_id = $2 ${since ? `AND e.ridden_at >= ${sinceP}` : ''} ${friends}
+                GROUP BY e.user_id, u.display_name) b
+         JOIN segment_efforts x ON x.user_id = b.user_id AND x.route_id = $1 AND x.segment_id = $2 AND x.elapsed_ms = b.best_ms ${since ? `AND x.ridden_at >= ${sinceP}` : ''}
+        GROUP BY b.user_id, b.display_name, b.best_ms, b.efforts
+        ORDER BY b.best_ms ASC, best_at ASC
         LIMIT $3`,
-      friendsOf ? [routeId, segmentId, limit, friendsOf] : [routeId, segmentId, limit],
+      params,
     );
     return r.rows.map((row) => ({ userId: row.user_id, name: row.display_name, bestMs: toNum(row.best_ms), efforts: toNum(row.efforts) }));
   }
@@ -770,6 +777,7 @@ export class Repos {
     const efforts = (await this.db.query('SELECT route_id, segment_id, elapsed_ms, ride_id, ridden_at FROM segment_efforts WHERE user_id = $1', [userId])).rows;
     const routeTimes = (await this.db.query('SELECT route_id, elapsed_ms, ride_id, ridden_at FROM route_times WHERE user_id = $1', [userId])).rows;
     const ghostLaps = (await this.db.query('SELECT route_id, lap_time_ms, dist, recorded_at FROM ghost_laps WHERE user_id = $1', [userId])).rows;
+    const segmentSplits = (await this.db.query('SELECT route_id, segment_id, elapsed_ms, splits_ms, recorded_at FROM segment_splits WHERE user_id = $1', [userId])).rows;
     const integrations = await this.listIntegrations(userId);
     const renders = await this.listRenders(userId);
     const code = (await this.db.query('SELECT code FROM friend_codes WHERE user_id = $1', [userId])).rows[0]?.code ?? null;
@@ -796,11 +804,68 @@ export class Repos {
       segmentEfforts: efforts,
       routeTimes,
       ghostLaps,
+      segmentSplits,
       integrations: integrations.map((i) => ({ provider: i.provider, meta: i.meta, updatedAt: i.updatedAt })),
       renders,
       friends: { code, relations: friendships },
       note: "L'adresse e-mail (champ « email ») est stockée chiffrée, avec une empreinte HMAC pour la connexion ; elle vaut null si le compte n'en a pas enregistré. Les jetons des services tiers ne sont pas exportés.",
     };
+  }
+
+  /* ───────────── Temps de passage d'un segment (défi contre un ami) ───────────── */
+
+  /**
+   * Garde le meilleur effort d'un coureur sur un segment avec ses temps de passage (tous les 200 m) ;
+   * renvoie faux s'il n'est pas meilleur que celui déjà gardé.
+   */
+  async putSegmentSplits(userId: string, routeId: string, segmentId: string, elapsedMs: number, splitsMs: number[]): Promise<boolean> {
+    const cur = (await this.db.query('SELECT elapsed_ms FROM segment_splits WHERE user_id = $1 AND route_id = $2 AND segment_id = $3', [userId, routeId, segmentId])).rows[0];
+    if (cur && toNum(cur.elapsed_ms) <= elapsedMs) return false;
+    const splits = JSON.stringify(splitsMs.map((v) => Math.round(v)));
+    if (cur) await this.db.query('UPDATE segment_splits SET elapsed_ms = $4, splits_ms = $5, recorded_at = now() WHERE user_id = $1 AND route_id = $2 AND segment_id = $3', [userId, routeId, segmentId, Math.round(elapsedMs), splits]);
+    else await this.db.query('INSERT INTO segment_splits (user_id, route_id, segment_id, elapsed_ms, splits_ms) VALUES ($1,$2,$3,$4,$5)', [userId, routeId, segmentId, Math.round(elapsedMs), splits]);
+    return true;
+  }
+
+  /**
+   * Meilleur effort avec temps de passage, segment par segment, parmi une liste de coureurs (les amis) sur
+   * un itinéraire : nom et apparence compris. Une seule lecture ; égalité : le premier de la liste.
+   */
+  async bestSegmentSplits(
+    userIds: readonly string[],
+    routeId: string,
+  ): Promise<Array<{ userId: string; segmentId: string; name: string; avatar: AvatarLook; elapsedMs: number; splitsMs: number[]; recordedAt: Date }>> {
+    if (!userIds.length) return [];
+    const rows = (
+      await this.db.query(
+        `SELECT s.user_id, s.segment_id, s.elapsed_ms, s.splits_ms, s.recorded_at, u.display_name, p.avatar
+           FROM segment_splits s JOIN users u ON u.id = s.user_id LEFT JOIN profiles p ON p.user_id = s.user_id
+          WHERE s.route_id = $1 AND s.user_id IN (${userIds.map((_, i) => `$${i + 2}`).join(',')})`,
+        [routeId, ...userIds],
+      )
+    ).rows;
+    const order = new Map(userIds.map((id, i) => [id, i]));
+    const best = new Map<string, { userId: string; segmentId: string; name: string; avatar: AvatarLook; elapsedMs: number; splitsMs: number[]; recordedAt: Date; rank: number }>();
+    for (const r of rows) {
+      const userId = String(r.user_id);
+      const segmentId = String(r.segment_id);
+      const elapsedMs = toNum(r.elapsed_ms);
+      const rank = order.get(userId) ?? Infinity;
+      const cur = best.get(segmentId);
+      if (cur && (cur.elapsedMs < elapsedMs || (cur.elapsedMs === elapsedMs && cur.rank <= rank))) continue;
+      const avatar = (typeof r.avatar === 'string' ? JSON.parse(r.avatar) : r.avatar) as AvatarLook | null;
+      best.set(segmentId, {
+        userId,
+        segmentId,
+        name: r.display_name as string,
+        avatar: avatar ?? DEFAULT_LOOK,
+        elapsedMs,
+        splitsMs: (typeof r.splits_ms === 'string' ? JSON.parse(r.splits_ms) : r.splits_ms) as number[],
+        recordedAt: new Date(r.recorded_at),
+        rank,
+      });
+    }
+    return [...best.values()].map(({ rank: _rank, ...b }) => b);
   }
 }
 
@@ -811,6 +876,26 @@ export function sanitizeName(name: string): string {
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 40);
+}
+
+/**
+ * Début de la semaine en cours pour les classements hebdomadaires : lundi 00:00, heure de Paris
+ * (heure d'été comprise). Les changements d'heure tombant un dimanche à 2 ou 3 h, minuit le lundi
+ * a toujours un seul décalage.
+ */
+export function parisWeekStart(now: Date = new Date()): Date {
+  const fmt = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric', hourCycle: 'h23' });
+  /** Date et heure murales de Paris à l'instant `t`, lues comme si c'était de l'UTC. */
+  const wall = (t: number): number => {
+    const p = Object.fromEntries(fmt.formatToParts(new Date(t)).map((x) => [x.type, Number(x.value)]));
+    return Date.UTC(p.year!, p.month! - 1, p.day!, p.hour!, p.minute!, p.second!);
+  };
+  const local = new Date(wall(now.getTime()));
+  const back = (local.getUTCDay() + 6) % 7; // lundi = 0
+  const monday = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() - back);
+  // Minuit lundi (heure de Paris) en UTC : décalage de Paris lu vers cet instant.
+  const guess = monday - (wall(monday) - monday);
+  return new Date(monday - (wall(guess) - guess));
 }
 
 /** Clé d'un effort au sein d'une sortie (même arrondi que l'enregistrement). */

@@ -538,6 +538,11 @@ export class DeviceManager extends Emitter<ManagerEvents> {
     await this.roadFeelControl?.setRoadFeel(setting);
   }
 
+  /** Retour de veille : chaque appareil muet ou en reconnexion repart tout de suite (voir `Device.wake`). */
+  wake(): void {
+    for (const dev of this.devicesById.values()) dev.wake();
+  }
+
   /** Relance tout de suite la reconnexion d'un appareil (bouton « reconnecter »). */
   reconnect(deviceId: string): void {
     const dev = this.devicesById.get(deviceId);

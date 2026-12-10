@@ -7,7 +7,8 @@ export interface RideEfforts {
   routeId: string;
   /** Identifie la sortie : un envoi répété (sortie reprise) n'est compté qu'une fois. */
   rideId: string;
-  segments: Array<{ segmentId: string; elapsedMs: number }>;
+  /** `splitsMs` : temps de passage tous les 200 m (montées), pour le défi contre un ami. */
+  segments: Array<{ segmentId: string; elapsedMs: number; splitsMs?: number[] }>;
   /** Un temps du parcours entier : l'aller simple, ou un tour de boucle. */
   routeTimeMs?: number;
 }

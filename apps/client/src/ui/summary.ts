@@ -8,6 +8,7 @@ import { bindFtpReport, ftpHistoryHtml, ftpProfileHtml, ftpReportView, ftpResult
 import { accountView, saveView, type AccountState, type RideEndView, type SaveState, type StateView } from './rideOutcome.ts';
 import { renderRideExports } from './rideExports.ts';
 import { apiBase } from './account.ts';
+import { CARD_STATS, CARD_STAT_LABEL, loadCardStats, saveCardStats, toggleCardStat, type CardStat } from './cardStats.ts';
 import './blocks.css';
 import './summary.css';
 
@@ -311,6 +312,7 @@ function esc(s: string): string {
 /** Écran de fin de sortie : chiffres clés, courbe de puissance et records, profil, zones, segments. */
 export function showRideSummary(root: HTMLElement, d: SummaryData, a: SummaryActions): void {
   const L = fr();
+  let cardStats = loadCardStats();
   const s = d.stats;
   const prev = d.previous;
   const vs = prev ? s.avgSpeedKmh - prev.avgSpeedKmh : null;
@@ -445,6 +447,7 @@ export function showRideSummary(root: HTMLElement, d: SummaryData, a: SummaryAct
         <section class="sum-card sum-share">
           ${blockHead(IC.share, S('rideCard'))}
           <p class="sum-muted">${S('anImageToPost')}</p>
+          <div class="sum-share-btns" id="s-card-stats" role="group" aria-label="${L ? 'Chiffres sur la carte' : 'Numbers on the card'}">${CARD_STATS.map((k) => `<button type="button" class="sum-btn${cardStats.includes(k) ? ' on' : ''}" aria-pressed="${cardStats.includes(k)}" data-cstat="${k}" style="padding:4px 10px;font-size:13px;${cardStats.includes(k) ? 'background:#ffd23f;color:#1d1f22' : 'opacity:.7'}">${CARD_STAT_LABEL[k][L ? 'fr' : 'en']}</button>`).join('')}</div>
           <div class="sum-share-btns"><button class="sum-btn" id="s-card">${S('save')}</button>${a.cardBlob ? `<button class="sum-btn" id="s-card-copy">${S('copy')}</button><button class="sum-btn" id="s-card-share" hidden>${S('share')}</button>` : ''}</div>
           <div class="sum-online" id="s-online"></div>
           <p class="sum-share-msg" id="s-share-msg" role="status"></p>
@@ -504,6 +507,21 @@ export function showRideSummary(root: HTMLElement, d: SummaryData, a: SummaryAct
     if (el && f) el.onclick = f;
   };
   on('s-card', a.onShareCard);
+  // Chiffres de la carte : un appui ajoute ou retire (au moins un, au plus sept), choix gardé sur cet appareil.
+  root.querySelectorAll<HTMLButtonElement>('[data-cstat]').forEach((b) =>
+    b.addEventListener('click', () => {
+      cardStats = toggleCardStat(cardStats, b.dataset.cstat as CardStat);
+      saveCardStats(cardStats);
+      root.querySelectorAll<HTMLButtonElement>('[data-cstat]').forEach((x) => {
+        const sel = cardStats.includes(x.dataset.cstat as CardStat);
+        x.classList.toggle('on', sel);
+        x.setAttribute('aria-pressed', String(sel));
+        x.style.background = sel ? '#ffd23f' : '';
+        x.style.color = sel ? '#1d1f22' : '';
+        x.style.opacity = sel ? '' : '.7';
+      });
+    }),
+  );
   // Sans compte : on retire le choix mémorisé et on recharge, l'écran de connexion revient au démarrage.
   on('s-login', () => {
     localStorage.removeItem('ar.skipLogin');

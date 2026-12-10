@@ -1,5 +1,5 @@
 import { defineConfig, loadEnv, type Plugin } from 'vite';
-import { mkdirSync, writeFileSync, existsSync, readdirSync, statSync, copyFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync, existsSync, readdirSync, statSync, copyFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { networkInterfaces } from 'node:os';
 import { extractMedia, pruneDist } from './scripts/installerDiet.ts';
@@ -156,12 +156,33 @@ function lanAddress(): Plugin {
   };
 }
 
+/** Version publiée (celle des applications de bureau) et heure de construction : affichées dans les menus. */
+const AR_VERSION: string = (() => {
+  try {
+    return (JSON.parse(readFileSync(resolve(import.meta.dirname, '../desktop/package.json'), 'utf8')) as { version: string }).version;
+  } catch {
+    return '0.0.0';
+  }
+})();
+const AR_BUILD = new Date().toISOString();
+
+/** Construction : `version.json` à la racine du site, relu par le jeu pour proposer de recharger (ui/versionBadge.ts). */
+function versionFile(): Plugin {
+  return {
+    name: 'ar-version-file',
+    apply: 'build',
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ version: AR_VERSION, build: AR_BUILD }) });
+    },
+  };
+}
+
 export default defineConfig(({ command, mode }) => {
   const code = command === 'serve' ? loadEnv(mode, import.meta.dirname, 'AR_V3_ACCESS_CODE').AR_V3_ACCESS_CODE : undefined;
   const productionV3 = command === 'build' && process.env.AR_ENABLE_V3 === '1';
   return {
-    define: { __AR_V3_PROTECTED__: JSON.stringify(!!code || productionV3) },
-    plugins: [screenshots(), excludeWorldTiles(), installerDiet(), lanAddress(), v3Access(code), v3Assets()],
+    define: { __AR_V3_PROTECTED__: JSON.stringify(!!code || productionV3), __AR_VERSION__: JSON.stringify(AR_VERSION), __AR_BUILD__: JSON.stringify(command === 'build' ? AR_BUILD : 'dev') },
+    plugins: [versionFile(), screenshots(), excludeWorldTiles(), installerDiet(), lanAddress(), v3Access(code), v3Assets()],
     server: { port: 5173, strictPort: true, host: true, hmr },
     // Pages : le jeu, l'overlay par-dessus une vidéo (src/overlay) et l'administration ; les applications de bureau
     // n'embarquent pas l'administration.

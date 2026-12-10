@@ -55,7 +55,15 @@ export class UploadService {
     private readonly repos: Repos,
     private readonly strava: OAuthClient | null,
     private readonly fetchFn: typeof fetch = fetch,
+    /** Adresse publique du jeu, en première ligne de la description Strava (visible dans le fil). */
+    private readonly siteUrl?: string,
   ) {}
+
+  /** Description Strava : le lien du jeu en première ligne (idée Tour du Pain), puis la phrase habituelle. */
+  stravaDescription(): string {
+    const url = this.siteUrl && !/localhost|127\.0\.0\.1/.test(this.siteUrl) ? this.siteUrl : null;
+    return url ? `Allez Robert ! ${url}\nSortie virtuelle sur home trainer.` : 'Sortie virtuelle, Allez Robert !';
+  }
 
   get stravaEnabled(): boolean {
     return this.strava !== null;
@@ -132,7 +140,7 @@ export class UploadService {
     form.set('name', name);
     form.set('trainer', '1');
     form.set('external_id', `allezrobert-${activityId}`);
-    form.set('description', 'Sortie virtuelle, Allez Robert !');
+    form.set('description', this.stravaDescription());
     const res = await this.fetchFn('https://www.strava.com/api/v3/uploads', { method: 'POST', headers: { authorization: `Bearer ${token}` }, body: form, signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS) });
     if (!res.ok) return { status: 'failed', error: `Strava ${res.status}` };
     const j = (await res.json()) as Record<string, any>;

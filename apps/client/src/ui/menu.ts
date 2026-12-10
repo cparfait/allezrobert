@@ -1,6 +1,7 @@
 import { deviceModesHtml, deviceOptionsHtml, deviceTilesHtml } from './hardware-panel.ts';
 import { ICONS as START_ICONS } from './startCheck.ts';
 import { workoutStudioHtml, type WorkoutDurFilter, type WorkoutSort } from './workoutStudio.ts';
+import { PlannedWorkouts } from './plannedWorkouts.ts';
 import { planReminderHtml, planStripHtml } from './planStrip.ts';
 import { activePlan, beginPlan, currentRiderType, stopPlan, togglePlanDay } from '../game/trainingPlan.ts';
 import { clampWorkoutIntensity, ftpTestProtocolOf } from '../game/workout.ts';
@@ -1079,6 +1080,7 @@ const count = (n: number, one: Parameters<typeof MX>[0], many: Parameters<typeof
 const dec = (v: number, d = 1): string => v.toFixed(d).replace('.', MX('dec'));
 import './blocks.css';
 import './menu.css';
+import { clearRideCode, pendingRideCode } from './rideLink.ts';
 
 /** Ce que l'écran d'appairage sait faire, quel que soit le transport (implémenté avec @allezrobert/devices). */
 export interface DevicePanel {
@@ -1673,6 +1675,8 @@ export class MainMenu {
   private wkQueryCaret: number | null = null;
   /** Séances importées, gardées dans l'historique (rechargées à l'ouverture de la fenêtre). */
   private myWorkouts: LocalWorkout[] = [];
+  /** Séances planifiées sur intervals.icu (rubrique du choix des séances, compte relié seulement). */
+  private planned = new PlannedWorkouts(() => this.picker === 'workouts' && this.render());
   /** Séances favorites (identifiants de la bibliothèque ou `mine:…`), listées dans « Mes séances ». */
   private favWorkouts = new Set<string>(
     (() => {
@@ -2140,6 +2144,9 @@ export class MainMenu {
     this.selMap = false;
     this.friends.start();
     this.openWorldPanel.start();
+    // Lien /?sortie=CODE (idée Tour du Pain) : sortie en groupe, code d'invitation déjà rempli.
+    if (pendingRideCode() && this.s.mode !== 'group' && this.s.mode !== 'race') this.s.mode = 'group';
+    if (pendingRideCode() && tab === 'home') tab = 'ride';
     // Lien /?ami=CODE : l'onglet Amis propose la demande.
     this.go((tab === 'home' || tab === 'ride') && this.friends.hasPendingCode() ? 'friends' : tab);
   }
@@ -2730,7 +2737,7 @@ export class MainMenu {
           ? `<div class="mm-card">
               <h3 class="mm-card-t">${S('joinARide')}</h3>
               <p class="mm-card-d">${S('gotACodeFrom')}</p>
-              <input id="m-invite" class="mm-input" placeholder="${S('inviteCode')}" />
+              <input id="m-invite" class="mm-input" placeholder="${S('inviteCode')}" value="${pendingRideCode() ?? ''}" />
             </div>
             <div class="mm-card mm-groupopts">
               <h3 class="mm-card-t">${s.mode === 'race' ? (S('orCreateYourRace')) : S('orCreateYourRide')}</h3>
@@ -2815,6 +2822,7 @@ export class MainMenu {
           open: this.planOpen,
           selected: this.wkSel ?? undefined,
         })}
+        ${this.planned.html(L)}
         ${workoutStudioHtml({
           fr: L,
           filter: this.wkFilter,
@@ -4565,6 +4573,7 @@ export class MainMenu {
 
   private start(more: { customRoute?: RouteData; openStart?: { x: number; z: number } } = {}): void {
     const invite = (this.root.querySelector('#m-invite') as HTMLInputElement | null)?.value.trim();
+    if (invite) clearRideCode();
     if (this.s.realTime) this.s.hour = nowHour();
     const laps = Number((this.root.querySelector('#m-laps') as HTMLInputElement | null)?.value);
     if (Number.isFinite(laps) && laps >= 1) this.s.raceLaps = Math.min(20, Math.round(laps));
@@ -5074,6 +5083,12 @@ export class MainMenu {
       this.root.querySelectorAll<HTMLElement>('[data-rd-start]').forEach((el) => el.addEventListener('click', () => setStart(0)));
     }
     this.animatePicker();
+    // Séance planifiée sur intervals.icu : jouée comme un fichier importé (.zwo).
+    this.planned.bind(this.root, fr(), (file) => {
+      this.workoutFile = file;
+      if (this.picker === 'workouts') this.picker = null;
+      this.render();
+    });
     on<HTMLInputElement>('m-workout', 'change', async (el) => {
       const f = el.files?.[0];
       if (!f) return;
