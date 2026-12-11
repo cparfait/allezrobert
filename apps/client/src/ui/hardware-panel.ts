@@ -609,8 +609,8 @@ const ROLE_NAME: Record<'fr' | 'en', Record<CheckRole, string>> = {
   en: { trainer: 'Trainer', power: 'Power', cadence: 'Cadence', heartRate: 'Heart rate', shifter: 'Shifting', fan: 'Fan' },
 };
 const ROLE_HINT: Record<'fr' | 'en', Record<CheckRole, string>> = {
-  fr: { trainer: 'Résistance pilotée (FTMS, FE-C)', power: 'Pédales ou manivelle', cadence: 'Capteur de cadence', heartRate: 'Ceinture ou montre', shifter: 'Manettes (Click, AXS, D-Fly)', fan: 'Ventilateur connecté' },
-  en: { trainer: 'Controlled resistance (FTMS, FE-C)', power: 'Pedals or crank', cadence: 'Cadence sensor', heartRate: 'Strap or watch', shifter: 'Controllers (Click, AXS, D-Fly)', fan: 'Smart fan' },
+  fr: { trainer: 'Résistance pilotée (FTMS, FE-C)', power: 'Pédales ou manivelle', cadence: 'Capteur de cadence', heartRate: 'Ceinture ou montre', shifter: 'Manettes, OpenBikeControl', fan: 'Ventilateur connecté' },
+  en: { trainer: 'Controlled resistance (FTMS, FE-C)', power: 'Pedals or crank', cadence: 'Cadence sensor', heartRate: 'Strap or watch', shifter: 'Controllers, OpenBikeControl', fan: 'Smart fan' },
 };
 /** Mesure en direct d'un rôle (clé de `DeviceLive`), s'il en a une. */
 const LIVE_KIND: Partial<Record<CheckRole, 'watts' | 'cadence' | 'hr' | 'gear'>> = { power: 'watts', cadence: 'cadence', heartRate: 'hr', shifter: 'gear' };
