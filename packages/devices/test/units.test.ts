@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CHAR, SERVICE, TACX_FEC, ZWIFT_CONTROLLER, encodeIndoorBikeData, parseCyclingPowerMeasurement, fromHex } from '@allezrobert/protocols';
+import { CHAR, OPENBIKECONTROL, SERVICE, TACX_FEC, ZWIFT_CONTROLLER, encodeIndoorBikeData, parseCyclingPowerMeasurement, fromHex } from '@allezrobert/protocols';
 import {
   AssiomaModeDetector,
   GamepadShiftMapper,
@@ -186,7 +186,8 @@ describe('reconnaissance des appareils', () => {
   });
   it('services de recherche selon les rôles', () => {
     expect(servicesForKinds(['heartRate'])).toEqual([SERVICE.heartRate]);
-    expect(servicesForKinds(['shifter'])).toEqual([]);
+    // OpenBikeControl (protocole ouvert) est cherché même sans adaptateur expérimental.
+    expect(servicesForKinds(['shifter'])).toEqual([OPENBIKECONTROL.service]);
     expect(servicesForKinds(['shifter'], { zwiftControllers: true })).toContain(ZWIFT_CONTROLLER.service);
   });
 });

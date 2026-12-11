@@ -31,6 +31,22 @@ describe('boutons du cintre', () => {
     expect(hardwareCommand('back', pause)).toEqual({ kind: 'togglePause' });
     expect(hardwareCommand('menu', pause)).toEqual({ kind: 'togglePause' });
   });
+  it('pause et reprise séparées (OpenBikeControl) : chacune dans son sens, jamais sur le bilan', () => {
+    expect(hardwareCommand('pause', riding)).toEqual({ kind: 'togglePause' });
+    expect(hardwareCommand('pause', pause)).toBeNull();
+    expect(hardwareCommand('resume', riding)).toBeNull();
+    expect(hardwareCommand('resume', pause)).toEqual({ kind: 'togglePause' });
+    expect(hardwareCommand('resume', summary)).toBeNull();
+    expect(hardwareCommand('skipBlock', riding)).toEqual({ kind: 'shift', action: 'skipBlock' });
+  });
+  it('direction et frein tenus (OpenBikeControl) : transmis même en pause, pour ne jamais rester enfoncés', () => {
+    for (const st of [riding, pause, summary]) {
+      expect(hardwareCommand('steer:0', st)).toEqual({ kind: 'shift', action: 'steer:0' });
+      expect(hardwareCommand('brake:0.5', st)).toEqual({ kind: 'shift', action: 'brake:0.5' });
+    }
+    expect(hardwareCommand('difficultyUp', riding)).toEqual({ kind: 'shift', action: 'difficultyUp' });
+    expect(hardwareCommand('emote', pause)).toBeNull();
+  });
   it('haut / bas et onglet précédent du Zwift Play : navigation en pause, rien en roulant', () => {
     expect(hardwareCommand('navUp', pause)).toEqual({ kind: 'focus', dir: 'up' });
     expect(hardwareCommand('navDown', pause)).toEqual({ kind: 'focus', dir: 'down' });

@@ -64,7 +64,16 @@ export interface SpeedSample {
  * Actions des boutons du cintre, de la manette, des télécommandes. `navUp` / `navDown` (croix haut / bas des manettes Zwift)
  * et `tabPrev` ne servent que dans les menus et à la pause : en roulant, elles ne changent pas de vitesse.
  */
-export type ShiftAction = 'up' | 'down' | 'frontUp' | 'frontDown' | 'steerLeft' | 'steerRight' | 'confirm' | 'back' | 'menu' | 'navUp' | 'navDown' | 'tabPrev';
+/**
+ * Commandes d'un bouton du cintre, d'une manette ou d'une télécommande. Les dernières viennent d'OpenBikeControl :
+ * passer le bloc, pause / reprise, demi-tour, caméra, HUD, photo, et `gear:N` (N-ième braquet, compté depuis 0).
+ */
+export type ShiftAction =
+  | 'up' | 'down' | 'frontUp' | 'frontDown' | 'steerLeft' | 'steerRight' | 'confirm' | 'back' | 'menu' | 'navUp' | 'navDown' | 'tabPrev'
+  | 'skipBlock' | 'pause' | 'resume' | 'uturn' | 'cycleCamera' | 'toggleHud' | 'photo' | 'difficultyUp' | 'difficultyDown' | 'emote'
+  | `gear:${number}`
+  /** Direction tenue (−1 à gauche … 1 à droite, 0 = lâchée) et force de freinage (0 à 1) : à chaque changement. */
+  | `steer:${number}` | `brake:${number}`;
 
 export interface ShiftEvent {
   t: number;

@@ -17,6 +17,7 @@ import {
   dirconResponseName,
   dirconWrite,
   normalizeUuid,
+  OPENBIKECONTROL,
   parseCharacteristicPayload,
   parseDiscoverCharacteristicsResponse,
   parseDiscoverServicesResponse,
@@ -26,6 +27,7 @@ import {
 import { systemClock, type Clock, type TimerHandle } from '../clock.ts';
 import { kindsFromServices } from '../gatt-util.ts';
 import { isTauri, resolveBridge, toNumberArray, type TauriBridge } from '../tauri.ts';
+import { OBC_TCP_PROTOCOL, ObcTcpConnection } from './obc-tcp.ts';
 import type { DeviceLink, DiscoveredDevice, GattConnection, GattServiceInfo, NotificationHandler, ScanHandle, ScanOptions, Transport } from '../types.ts';
 
 export interface DirconTransportOptions {
@@ -102,6 +104,26 @@ export class DirconTransport implements Transport {
         }
       })
       .catch(() => undefined);
+    // Manettes OpenBikeControl annoncées sur le réseau local (BikeControl, manettes Wi-Fi) : même recherche mDNS,
+    // autre type de service. Une appli de bureau trop ancienne refuse le type : rien n'est trouvé, sans erreur.
+    void b
+      .invoke<NativeDirconDevice[]>('dircon_discover', { timeoutMs: options.timeoutMs ?? this.options.discoverTimeoutMs ?? 3000, serviceType: OPENBIKECONTROL.mdnsType })
+      .then((list) => {
+        if (stopped) return;
+        for (const d of list) {
+          // Ancienne appli de bureau qui ignore le type demandé : elle renverrait des home trainers.
+          if (d.services.length && !d.services.some((x) => x.toLowerCase() === OPENBIKECONTROL.service)) continue;
+          onFound({
+            id: `dircon:obc-${d.serialNumber ?? `${d.host}:${d.port}`}`,
+            name: d.name,
+            transport: 'dircon',
+            kinds: ['shifter'],
+            services: [OPENBIKECONTROL.service],
+            address: { host: d.host, port: d.port, protocol: OBC_TCP_PROTOCOL },
+          });
+        }
+      })
+      .catch(() => undefined);
     return {
       stop: async () => {
         stopped = true;
@@ -114,6 +136,11 @@ export class DirconTransport implements Transport {
     const host = String(device.address?.['host'] ?? '');
     const port = Number(device.address?.['port'] ?? DIRCON_DEFAULT_PORT);
     if (!host) throw new Error('Direct Connect : adresse inconnue');
+    if (device.address?.['protocol'] === OBC_TCP_PROTOCOL) {
+      const obc = new ObcTcpConnection(b, device.id);
+      await obc.open(host, port);
+      return obc;
+    }
     const conn = new DirconGattConnection(b, device.id, this.options.clock ?? systemClock, this.options.requestTimeoutMs ?? 3000);
     await conn.open(host, port);
     return conn;

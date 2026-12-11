@@ -66,7 +66,12 @@ export type HardwareCommand = { kind: 'togglePause' } | { kind: 'focus'; dir: Na
  * (haut/bas/gauche/droite, valider, retour). `pauseOpen` : le menu pause est ouvert (pas le bilan).
  */
 export function hardwareCommand(action: string, st: { paused: boolean; pauseOpen: boolean }): HardwareCommand {
+  // Direction et frein tenus : toujours transmis, même en pause, sinon un relâchement perdu les laisserait enfoncés.
+  if (action.startsWith('steer:') || action.startsWith('brake:')) return { kind: 'shift', action };
   if (action === 'menu') return !st.paused || st.pauseOpen ? { kind: 'togglePause' } : null;
+  // Boutons « pause » et « reprise » séparés (OpenBikeControl) : chacun ne fait que son sens.
+  if (action === 'pause') return st.paused ? null : { kind: 'togglePause' };
+  if (action === 'resume') return st.paused && st.pauseOpen ? { kind: 'togglePause' } : null;
   // Croix haut / bas des manettes Zwift, onglet précédent : rien en roulant (ce ne sont pas des vitesses).
   if (!st.paused && (action === 'navUp' || action === 'navDown' || action === 'tabPrev')) return null;
   if (!st.paused) return { kind: 'shift', action };

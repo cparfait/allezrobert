@@ -35,7 +35,7 @@ import {
   type RoleAssignments,
 } from './pairing.ts';
 import { PowerMatchController, type PowerMatchOptions } from './power-match.ts';
-import { FecTrainer, type FecTrainerOptions } from './profiles/index.ts';
+import { FecTrainer, type FecTrainerOptions, type HapticControl, type HapticCue } from './profiles/index.ts';
 import type { ShifterSource } from './shifters.ts';
 import { PowerSmoother } from './smoothing.ts';
 import type { CalibrationEvent, DeviceEventMap, DeviceWarning, DiscoveredDevice, Profile, RoadFeelControl, RoadFeelSetting, ScanHandle, Transport } from './types.ts';
@@ -107,7 +107,7 @@ export const BATTERY_LOW_PERCENT = 15;
 /** L'alerte batterie se réarme au-dessus de ce niveau (%). */
 export const BATTERY_REARM_PERCENT = 25;
 
-const SHIFTER_PROFILES = new Set(['zwift-controller', 'shimano-dfly', 'sram-axs', 'ant-controls', 'ant-shimano-di2']);
+const SHIFTER_PROFILES = new Set(['openbikecontrol', 'zwift-controller', 'shimano-dfly', 'sram-axs', 'ant-controls', 'ant-shimano-di2']);
 
 const SINGLE_ROLES = ['trainer', 'power', 'heartRate', 'cadence', 'fan'] as const;
 type SingleRole = (typeof SINGLE_ROLES)[number];
@@ -555,6 +555,16 @@ export class DeviceManager extends Emitter<ManagerEvents> {
     const dev = id ? this.devicesById.get(id) : undefined;
     if (!dev) throw new Error('Aucun ventilateur assigné');
     await dev.sendFan(command);
+  }
+
+  /** Fait vibrer les commandes de vitesses qui le savent (manettes OpenBikeControl) ; sans elles, ne fait rien. */
+  haptic(cue: HapticCue): void {
+    for (const id of this.config.roles.shifters) {
+      const dev = this.devicesById.get(id);
+      for (const p of dev?.activeProfiles ?? []) {
+        if ('haptic' in p) void (p as Profile & HapticControl).haptic(cue).catch(() => undefined);
+      }
+    }
   }
 
   /** Ajoute une source locale de vitesses (clavier, manette, appli compagnon). */

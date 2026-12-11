@@ -21,5 +21,6 @@ export * from './profiles/index.ts';
 export * from './transports/web-bluetooth.ts';
 export * from './transports/native-ble.ts';
 export * from './transports/dircon.ts';
+export * from './transports/obc-tcp.ts';
 export * from './transports/ant.ts';
 export * from './transports/simulator.ts';

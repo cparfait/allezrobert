@@ -18,4 +18,5 @@ export * from './ant/fec.ts';
 export * from './ant/power.ts';
 export * from './ant/heart-rate.ts';
 export * from './dircon.ts';
+export * from './openbikecontrol.ts';
 export * from './optional/index.ts';

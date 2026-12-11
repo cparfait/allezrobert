@@ -70,7 +70,8 @@ const S = strings(
   {
     'web-bluetooth': 'Bluetooth (navigateur)',
     'native-ble': 'Bluetooth (app Windows)',
-    dircon: 'Wahoo Direct Connect',
+    // Home trainers Wahoo et manettes OpenBikeControl sur le Wi-Fi.
+    dircon: 'Direct Connect (Wi-Fi)',
     'ant-usb': 'ANT+ (clé USB)',
     simulator: 'Simulateur',
     keyboard: 'Clavier',
@@ -81,7 +82,7 @@ const S = strings(
   {
     'web-bluetooth': 'Bluetooth (browser)',
     'native-ble': 'Bluetooth (Windows app)',
-    dircon: 'Wahoo Direct Connect',
+    dircon: 'Direct Connect (Wi-Fi)',
     'ant-usb': 'ANT+ (USB stick)',
     simulator: 'Simulator',
     keyboard: 'Keyboard',
@@ -591,6 +592,10 @@ class ManagerInputSource implements InputSource {
     if (pct === undefined) return;
     const cmd = this.fan.settings.mode === 'off' ? ({ kind: 'mode', mode: 'off' } as const) : ({ kind: 'speed', percent: pct } as const);
     void this.manager.sendFan(cmd).catch(() => this.fan.reset());
+  }
+
+  haptic(cue: 'shift' | 'limit' | 'confirm' | 'success'): void {
+    this.manager.haptic(cue);
   }
 
   onShift(cb: (a: ShiftAction) => void): void {

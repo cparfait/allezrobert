@@ -44,6 +44,8 @@ export interface InputSource {
   /** Ventilateur asservi : appelé à chaque image, la source décide selon le mode et limite les envois. */
   updateFan?(ctx: { speedKmh: number; gradePercent: number; heartRateBpm?: number }): void;
   onShift(cb: (a: ShiftAction) => void): void;
+  /** Vibration des manettes qui la proposent (OpenBikeControl) : changement de vitesse, butée, validation. */
+  haptic?(cue: 'shift' | 'limit' | 'confirm' | 'success'): void;
   /** Alertes matériel à afficher pendant la sortie (Garmin qui pilote le trainer, Assioma…). */
   onWarning?(cb: (message: string) => void): void;
   /** État lisible des appareils pour le HUD. */
@@ -78,6 +80,8 @@ export function onFocusLost(release: () => void): () => void {
 
 export class KeyboardControls {
   steer = 0;
+  /** Direction tenue sur une manette (OpenBikeControl : boutons gauche / droite ou angle du cintre), de −1 à 1. */
+  heldSteer = 0;
   /** Flèches réservées à autre chose (caméra libre) : ni changement de vitesse ni direction. */
   arrowsBlocked: () => boolean = () => false;
   /** ← / → réservées au choix d'un carrefour (monde ouvert) : pas de déplacement latéral. */
@@ -109,7 +113,8 @@ export class KeyboardControls {
   }
 
   update(dt: number): number {
-    const target = this.arrowsBlocked() || this.steerBlocked() ? 0 : (this.keys.has('ArrowRight') ? 1 : 0) - (this.keys.has('ArrowLeft') ? 1 : 0);
+    const keys = (this.keys.has('ArrowRight') ? 1 : 0) - (this.keys.has('ArrowLeft') ? 1 : 0);
+    const target = this.arrowsBlocked() || this.steerBlocked() ? 0 : keys || this.heldSteer;
     this.steer += (target - this.steer) * Math.min(1, dt * 6);
     // Manette : stick gauche horizontal.
     const pad = navigator.getGamepads?.().find((g) => g);

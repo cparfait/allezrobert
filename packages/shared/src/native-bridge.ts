@@ -13,7 +13,8 @@
  *   ble_write({ deviceId, service, characteristic, data, withResponse }) -> void
  *   ble_subscribe({ deviceId, service, characteristic })         -> void
  *   ble_unsubscribe({ deviceId, service, characteristic })       -> void
- *   dircon_discover({ timeoutMs })              -> NativeDirconDevice[]   (mDNS _wahoo-fitness-tnp._tcp)
+ *   dircon_discover({ timeoutMs, serviceType? }) -> NativeDirconDevice[]  (mDNS _wahoo-fitness-tnp._tcp par défaut,
+ *                                               ou _openbikecontrol._tcp.local. : manettes OpenBikeControl)
  *   dircon_connect({ host, port })              -> string (connectionId)
  *   dircon_send({ connectionId, data })         -> void   (trame DirCon complète)
  *   dircon_close({ connectionId })              -> void

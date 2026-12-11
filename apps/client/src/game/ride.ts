@@ -39,6 +39,10 @@ import type { InputSource, RideInputs } from './inputs.ts';
 
 /** Vitesse de déplacement latéral à la direction (m/s), hors pilote. */
 const CLASSIC_LATERAL_SPEED_MS = 1.8;
+/** Freinage à fond (levier de frein d'une manette OpenBikeControl), m/s² : environ 0,5 g, roues qui ne bloquent pas. */
+const BRAKE_DECEL_MS2 = 5;
+/** Difficulté du home trainer réglable en roulant : pas et bornes (0 = plat, 1 = pente réelle). */
+const TRAINER_DIFFICULTY_STEP = 0.1;
 
 export interface RideOptions {
   profile: RiderProfile;
@@ -108,6 +112,8 @@ export class RideSession {
   pose: 'seated' | 'standing' | 'coasting' = 'seated';
   inputs: RideInputs = { watts: 0, cadence: 0, steer: 0 };
   paused = false;
+  /** Force de freinage demandée (0 à 1), tenue tant que le levier l'est. */
+  brake = 0;
   /**
    * Échauffement sur place (zone d'échauffement, game/warmup.ts) : le temps passe, les jambes tournent et la roue
    * aussi (vitesse virtuelle sur le plat, comme sur des rouleaux), mais le coureur n'avance pas et ne braque pas.
@@ -301,10 +307,31 @@ export class RideSession {
     return g ? `${g.front}·${g.rear}${this.opts.cassetteSpeeds ? `/${this.opts.cassetteSpeeds}` : ''}` : 'cassette';
   }
 
-  shift(delta: number): void {
+  /** Change de vitesse ; renvoie faux si rien n'a changé (butée, cassette réelle). */
+  shift(delta: number): boolean {
     // Cassette réelle : le dérailleur change la vitesse du volant d'inertie, rien à simuler.
-    if (!this.virtualShifting) return;
+    if (!this.virtualShifting) return false;
+    const before = this.gearIndex;
     this.gearIndex = shiftGear(this.gearIndex, delta, this.gears);
+    return this.gearIndex !== before;
+  }
+
+  /** Difficulté du home trainer : part de la pente ressentie (0 à 1). */
+  get trainerDifficulty(): number {
+    return this.opts.trainerDifficulty;
+  }
+
+  /** Difficulté du home trainer (part de la pente ressentie) changée d'un pas en roulant ; renvoie la nouvelle valeur. */
+  adjustTrainerDifficulty(dir: 1 | -1): number {
+    const v = Math.round((this.opts.trainerDifficulty + dir * TRAINER_DIFFICULTY_STEP) * 20) / 20;
+    this.opts.trainerDifficulty = Math.max(0, Math.min(1, v));
+    return this.opts.trainerDifficulty;
+  }
+
+  /** Braquet choisi directement (manette OpenBikeControl), compté depuis 0, borné à la table des braquets. */
+  selectGear(index: number): void {
+    if (!this.virtualShifting || !Number.isFinite(index)) return;
+    this.gearIndex = Math.max(0, Math.min(this.gears.length - 1, Math.round(index)));
   }
 
   /** Puissance moyenne sur 3 s (affichage). */
@@ -428,6 +455,7 @@ export class RideSession {
       dt,
     );
     this.brakeForCorners(prevDist, dt);
+    if (this.brake > 0) this.state.speedMs = Math.max(0, this.state.speedMs - this.brake * BRAKE_DECEL_MS2 * dt);
     // Sens inverse : stepRider avance toujours ; on recule d'autant sur l'itinéraire.
     if (this.dir < 0) {
       this.state.distM = prevDist - (this.state.distM - prevDist);

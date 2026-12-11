@@ -1,4 +1,6 @@
 //! Wahoo Direct Connect (DirCon) : découverte mDNS `_wahoo-fitness-tnp._tcp` et transport TCP brut.
+//! Sert aussi aux manettes OpenBikeControl sur le réseau local (`_openbikecontrol._tcp`) : même
+//! transport d'octets, seul le type de service cherché change.
 //!
 //! Le protocole DirCon lui-même (en-têtes, découverte GATT, notifications) est géré côté
 //! TypeScript : ici on se contente de transporter des octets.
@@ -23,6 +25,18 @@ use tokio::task::JoinHandle;
 use crate::error::{io_error, AppError, AppResult};
 
 pub const SERVICE_TYPE: &str = "_wahoo-fitness-tnp._tcp.local.";
+/// Manettes OpenBikeControl (protocole ouvert, « Direct Connect » des boutons).
+pub const OBC_SERVICE_TYPE: &str = "_openbikecontrol._tcp.local.";
+
+/// Types de service que le jeu a le droit de chercher (rien d'autre n'est accepté depuis la page).
+fn allowed_service_type(requested: Option<&str>) -> AppResult<&'static str> {
+    match requested.map(str::trim) {
+        None | Some("") => Ok(SERVICE_TYPE),
+        Some(t) if t == SERVICE_TYPE => Ok(SERVICE_TYPE),
+        Some(t) if t == OBC_SERVICE_TYPE => Ok(OBC_SERVICE_TYPE),
+        Some(t) => Err(AppError(format!("Type de service mDNS non pris en charge : {t}"))),
+    }
+}
 pub const EVENT_DATA: &str = "dircon://data";
 pub const EVENT_CLOSED: &str = "dircon://closed";
 
@@ -94,7 +108,8 @@ fn normalize_service_uuid(raw: &str) -> Option<String> {
 }
 
 /// Analyse les paires clé/valeur TXT (clés insensibles à la casse) :
-/// `serial-number`, `mac-address`, `ble-service-uuids` (liste séparée par des virgules).
+/// `serial-number`, `mac-address`, `ble-service-uuids` (liste séparée par des virgules) ;
+/// pour OpenBikeControl : `id` (identifiant de l'appareil) et `service-uuids`.
 pub fn parse_txt<'a>(pairs: impl IntoIterator<Item = (&'a str, &'a str)>) -> TxtInfo {
     let mut info = TxtInfo::default();
     for (key, value) in pairs {
@@ -104,7 +119,10 @@ pub fn parse_txt<'a>(pairs: impl IntoIterator<Item = (&'a str, &'a str)>) -> Txt
             "mac-address" if !value.is_empty() => {
                 info.mac_address = Some(value.to_ascii_uppercase().replace('-', ":"))
             }
-            "ble-service-uuids" => {
+            "id" if !value.is_empty() && info.serial_number.is_none() => {
+                info.serial_number = Some(value.to_owned())
+            }
+            "ble-service-uuids" | "service-uuids" => {
                 for uuid in value.split([',', ' ', ';']).filter_map(normalize_service_uuid) {
                     if !info.services.contains(&uuid) {
                         info.services.push(uuid);
@@ -119,8 +137,12 @@ pub fn parse_txt<'a>(pairs: impl IntoIterator<Item = (&'a str, &'a str)>) -> Txt
 
 /// Nom d'instance lisible à partir du nom complet mDNS (« KICKR BIKE 1234._wahoo-fitness-tnp._tcp.local. »).
 pub fn instance_name(fullname: &str) -> String {
+    instance_name_for(fullname, SERVICE_TYPE)
+}
+
+fn instance_name_for(fullname: &str, service_type: &str) -> String {
     let name = fullname
-        .strip_suffix(SERVICE_TYPE)
+        .strip_suffix(service_type)
         .map(|n| n.trim_end_matches('.'))
         .unwrap_or(fullname);
     // Les caractères spéciaux peuvent être échappés (`\032` pour l'espace, `\.`).
@@ -159,10 +181,10 @@ fn pick_host(addresses: impl IntoIterator<Item = IpAddr>) -> Option<String> {
     v6
 }
 
-fn discover_blocking(timeout: Duration) -> AppResult<Vec<NativeDirconDevice>> {
+fn discover_blocking(timeout: Duration, service_type: &str) -> AppResult<Vec<NativeDirconDevice>> {
     let daemon = ServiceDaemon::new().map_err(|e| io_error("Démarrage de la recherche mDNS", e))?;
     let receiver = daemon
-        .browse(SERVICE_TYPE)
+        .browse(service_type)
         .map_err(|e| io_error("Recherche mDNS Direct Connect", e))?;
     let deadline = Instant::now() + timeout;
     let mut found: HashMap<String, NativeDirconDevice> = HashMap::new();
@@ -184,7 +206,7 @@ fn discover_blocking(timeout: Duration) -> AppResult<Vec<NativeDirconDevice>> {
                         .map(|p| (p.key(), p.val_str())),
                 );
                 let device = NativeDirconDevice {
-                    name: instance_name(service.get_fullname()),
+                    name: instance_name_for(service.get_fullname(), service_type),
                     host,
                     port: service.get_port(),
                     serial_number: txt.serial_number,
@@ -206,7 +228,7 @@ fn discover_blocking(timeout: Duration) -> AppResult<Vec<NativeDirconDevice>> {
             Err(_) => break, // délai écoulé ou canal fermé
         }
     }
-    let _ = daemon.stop_browse(SERVICE_TYPE);
+    let _ = daemon.stop_browse(service_type);
     let _ = daemon.shutdown();
     let mut devices: Vec<_> = found.into_values().collect();
     devices.sort_by(|a, b| a.name.cmp(&b.name));
@@ -254,9 +276,13 @@ impl DirconState {
 }
 
 #[tauri::command]
-pub async fn dircon_discover(timeout_ms: Option<u64>) -> AppResult<Vec<NativeDirconDevice>> {
+pub async fn dircon_discover(
+    timeout_ms: Option<u64>,
+    service_type: Option<String>,
+) -> AppResult<Vec<NativeDirconDevice>> {
     let ms = timeout_ms.unwrap_or(DEFAULT_DISCOVERY_MS).clamp(250, 60_000);
-    tokio::task::spawn_blocking(move || discover_blocking(Duration::from_millis(ms)))
+    let service_type = allowed_service_type(service_type.as_deref())?;
+    tokio::task::spawn_blocking(move || discover_blocking(Duration::from_millis(ms), service_type))
         .await
         .map_err(|e| io_error("Recherche Direct Connect interrompue", e))?
 }
@@ -408,6 +434,29 @@ mod tests {
             instance_name("KICKR\\032CORE._wahoo-fitness-tnp._tcp.local."),
             "KICKR CORE"
         );
+    }
+
+    #[test]
+    fn txt_openbikecontrol() {
+        let info = parse_txt([
+            ("version", "1"),
+            ("id", "aabbccddeeff"),
+            ("name", "OpenBikeControl Remote"),
+            ("service-uuids", "d273f680-d548-419d-b9d1-fa0472345229"),
+        ]);
+        assert_eq!(info.serial_number.as_deref(), Some("aabbccddeeff"));
+        assert_eq!(info.services, vec!["d273f680-d548-419d-b9d1-fa0472345229"]);
+        assert_eq!(
+            instance_name_for("BikeControl._openbikecontrol._tcp.local.", OBC_SERVICE_TYPE),
+            "BikeControl"
+        );
+    }
+
+    #[test]
+    fn types_de_service_autorises() {
+        assert_eq!(allowed_service_type(None).unwrap(), SERVICE_TYPE);
+        assert_eq!(allowed_service_type(Some(OBC_SERVICE_TYPE)).unwrap(), OBC_SERVICE_TYPE);
+        assert!(allowed_service_type(Some("_http._tcp.local.")).is_err());
     }
 
     #[test]

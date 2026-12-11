@@ -1,10 +1,11 @@
 /** Choix des profils à brancher selon les services de la liaison. */
-import { SERVICE, TACX_FEC, ZWIFT_CONTROLLER, HEADWIND, SHIMANO_DFLY, zwiftDeviceTypeFromManufacturerData, type ExperimentalAdapters } from '@allezrobert/protocols';
+import { SERVICE, TACX_FEC, ZWIFT_CONTROLLER, HEADWIND, SHIMANO_DFLY, OPENBIKECONTROL, zwiftDeviceTypeFromManufacturerData, type ExperimentalAdapters } from '@allezrobert/protocols';
 import { hasService, isSramAxs } from '../gatt-util.ts';
 import type { DeviceLink, Profile } from '../types.ts';
 import { AntControlsShifter, AntHeartRateMonitor, AntPowerMeter, AntShimanoDi2, FecTrainer, type FecTrainerOptions } from './ant-profiles.ts';
 import { DflyShifter, HeadwindFan, SramAxsShifter, ZwiftControllerShifter, type SramAxsShifterOptions, type ZwiftControllerOptions } from './experimental.ts';
 import { FtmsTrainer, type FtmsTrainerOptions } from './ftms-trainer.ts';
+import { OpenBikeControlShifter, type OpenBikeControlOptions } from './openbikecontrol.ts';
 import { PowerMeter } from './power-meter.ts';
 import { BatteryProfile, CscSensor, HeartRateMonitor } from './sensors.ts';
 import { TacxRoadFeel } from './tacx-road-feel.ts';
@@ -15,6 +16,7 @@ export * from './sensors.ts';
 export * from './ant-profiles.ts';
 export * from './experimental.ts';
 export * from './tacx-road-feel.ts';
+export * from './openbikecontrol.ts';
 
 export interface ProfileFactoryOptions {
   experimental?: Partial<ExperimentalAdapters>;
@@ -27,6 +29,8 @@ export interface ProfileFactoryOptions {
   zwift?: Omit<ZwiftControllerOptions, 'deviceType' | 'deviceName'>;
   /** SRAM AXS : stockage des clés, actions des clics. */
   sramAxs?: SramAxsShifterOptions;
+  /** Manettes OpenBikeControl (protocole ouvert, actif par défaut). */
+  openBikeControl?: OpenBikeControlOptions;
 }
 
 /** Données fabricant d'un identifiant SIG (clé décimale côté natif, hexadécimale tolérée). */
@@ -76,6 +80,8 @@ export function createProfiles(link: DeviceLink, options: ProfileFactoryOptions 
   if (exp.zwiftControllers && (zwiftService || zwiftAdvertised)) {
     out.push(new ZwiftControllerShifter({ ...options.zwift, ...(deviceType ? { deviceType } : {}), ...(adv?.name ? { deviceName: adv.name } : {}) }));
   }
+  // OpenBikeControl : protocole ouvert et documenté, pas d'adaptateur expérimental à activer.
+  if (hasService(s, OPENBIKECONTROL.service)) out.push(new OpenBikeControlShifter(options.openBikeControl));
   if (exp.headwind && hasService(s, HEADWIND.service)) out.push(new HeadwindFan());
   if (exp.shimanoDfly && hasService(s, SHIMANO_DFLY.service)) out.push(new DflyShifter());
   if (exp.sramAxs && isSramAxs(s)) out.push(new SramAxsShifter(options.sramAxs));

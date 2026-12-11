@@ -1,6 +1,7 @@
 /** Aides autour de la liaison GATT et de la reconnaissance des appareils. */
 import type { DeviceKind } from '@allezrobert/shared';
 import {
+  OPENBIKECONTROL,
   HEADWIND,
   SERVICE,
   SHIMANO_DFLY,
@@ -59,6 +60,7 @@ export function kindsFromServices(services: readonly string[], name = '', experi
   if (experimental.zwiftControllers && (hasService(services, ZWIFT_CONTROLLER.service) || hasService(services, ZWIFT_CONTROLLER.rideService) || /^zwift (click|play|ride)/i.test(name))) {
     kinds.add('shifter');
   }
+  if (hasService(services, OPENBIKECONTROL.service)) kinds.add('shifter');
   if (experimental.shimanoDfly && hasService(services, SHIMANO_DFLY.service)) kinds.add('shifter');
   if (experimental.sramAxs && (isSramAxs(services) || sramAxsSerialFromName(name) !== undefined)) kinds.add('shifter');
   if (experimental.headwind && (hasService(services, HEADWIND.service) || /headwind/i.test(name))) kinds.add('fan');
@@ -81,6 +83,7 @@ export function servicesForKinds(kinds: readonly DeviceKind[] | undefined, exper
       if (k === 'cadence') out.add(SERVICE.cyclingPower);
     }
     if (k === 'shifter') {
+      out.add(OPENBIKECONTROL.service);
       if (experimental.zwiftControllers) {
         out.add(ZWIFT_CONTROLLER.service);
         out.add(ZWIFT_CONTROLLER.rideService);
@@ -106,6 +109,7 @@ export const ALL_KNOWN_SERVICES: string[] = [
   ZWIFT_CONTROLLER.rideService,
   HEADWIND.service,
   SHIMANO_DFLY.service,
+  OPENBIKECONTROL.service,
   // SRAM AXS : seuls ces services sont connus par leur UUID ; Web Bluetooth ne verra pas les autres
   // services de la famille d905xxxx (l'app desktop, elle, découvre tout).
   SRAM_AXS.memberService,

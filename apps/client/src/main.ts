@@ -47,7 +47,7 @@ import { showTourPanel } from './ui/tourPanel.ts';
 /** Le joueur traverse en fondu les coureurs qu'il rattrape (?traverser=0 : ils s'écartent comme avant). */
 const PASS_THROUGH = new URLSearchParams(location.search).get('traverser') !== '0';
 import { separateRiders, type Body } from './game/collision.ts';
-import { WorkoutController, ftpTestProtocolOf, isFtpTestKind } from './game/workout.ts';
+import { WorkoutController, clampWorkoutIntensity, ftpTestProtocolOf, isFtpTestKind } from './game/workout.ts';
 import { showFtpResult, type FtpResultInput } from './ui/ftpResult.ts';
 import { buildFtpReport, type FtpDecision } from './ui/ftpTestReport.ts';
 import { FtpCoach, COACH_PRELOAD } from './game/ftpCoach.ts';
@@ -2194,19 +2194,82 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
 
   const tutorial = extras.tutorial ? new RideTutorial() : null;
   let shifted = false;
+  /** Vitesse changée : petite vibration de la manette qui sait le faire ; butée : vibration d'alerte. */
+  const shiftFeel = (changed: boolean) => input.haptic?.(changed ? 'shift' : 'limit');
   const onShift = (a: string) => {
+    // Manette OpenBikeControl : direction tenue (boutons ou angle du cintre) et levier de frein, à chaque changement.
+    if (a.startsWith('steer:')) {
+      keyboard.heldSteer = Math.max(-1, Math.min(1, Number(a.slice(6)) || 0));
+      return;
+    }
+    if (a.startsWith('brake:')) {
+      ride.brake = Math.max(0, Math.min(1, Number(a.slice(6)) || 0));
+      return;
+    }
     shifted = true;
-    if (a === 'up') ride.shift(1);
-    else if (a === 'down') ride.shift(-1);
-    else if (a === 'frontUp') ride.shift(12);
-    else if (a === 'frontDown') ride.shift(-12);
+    if (a === 'up') shiftFeel(ride.shift(1));
+    else if (a === 'down') shiftFeel(ride.shift(-1));
+    else if (a === 'frontUp') shiftFeel(ride.shift(12));
+    else if (a === 'frontDown') shiftFeel(ride.shift(-12));
+    // Boutons OpenBikeControl : braquet direct et commandes de la sortie (mêmes effets que les touches).
+    else if (a.startsWith('gear:')) ride.selectGear(Number(a.slice(5)));
+    else if (a === 'difficultyUp' || a === 'difficultyDown') {
+      const up = a === 'difficultyUp';
+      const fr = getLang() === 'fr';
+      // Séance : l'intensité des cibles (80 à 120 %, comme au menu) ; sinon la difficulté du home trainer.
+      if (workout && !workout.ended && !isFtpTestKind(workout.kind)) {
+        const before = workout.runner.intensity;
+        workout.runner.intensity = clampWorkoutIntensity(before + (up ? 0.05 : -0.05));
+        input.haptic?.(workout.runner.intensity === before ? 'limit' : 'shift');
+        hud.toast(`${fr ? 'Intensité de la séance' : 'Workout intensity'} ${Math.round(workout.runner.intensity * 100)} %`);
+      } else if (!workout) {
+        const before = ride.trainerDifficulty;
+        const v = ride.adjustTrainerDifficulty(up ? 1 : -1);
+        input.haptic?.(v === before ? 'limit' : 'shift');
+        hud.toast(`${fr ? 'Difficulté du home trainer' : 'Trainer difficulty'} ${Math.round(v * 100)} %`);
+      }
+    } else if (a === 'emote') {
+      // Ride On au coureur le plus proche (30 m), en sortie à plusieurs.
+      const net = mp?.net;
+      let best: string | null = null;
+      let bestM = 30;
+      if (mp && net) {
+        for (const id of net.roster.keys()) {
+          const d = id === net.selfId ? null : mp.distanceTo(id);
+          if (d !== null && Math.abs(d) < bestM) {
+            bestM = Math.abs(d);
+            best = id;
+          }
+        }
+      }
+      if (net && best) {
+        net.rideOn(best);
+        input.haptic?.('success');
+        hud.toast(`👍 → ${net.roster.get(best)?.name ?? ''}`);
+      } else hud.toast(getLang() === 'fr' ? 'Personne à saluer à moins de 30 m' : 'Nobody within 30 m to give a Ride On');
+    }
+    else if ((a === 'steerLeft' || a === 'steerRight') && nav && choosing()) nav.select(a === 'steerLeft' ? -1 : 1, ride.state.distM);
+    else if (a === 'skipBlock') {
+      skipWorkoutBlock();
+      input.haptic?.('confirm');
+    }
+    else if (a === 'uturn') uturn();
+    else if (a === 'toggleHud') hud.toggle();
+    else if (a === 'photo') photo();
+    else if (a === 'cycleCamera') {
+      const m = rig.cycle();
+      hud.toast(t(m === 'free' ? 'freeCam' : m));
+    }
   };
   keyboard.onShift(onShift);
   // Boutons du cintre, manette, télécommande : en roulant, les vitesses ; « menu » met en pause ; en pause et sur le
   // bilan, ils naviguent (haut/bas/gauche/droite, valider, retour) : plus besoin du clavier pour s'arrêter.
   const onHardwareAction = (a: string) => {
     const cmd = hardwareCommand(a, { paused: ride.paused, pauseOpen });
-    if (cmd?.kind === 'togglePause') togglePause();
+    if (cmd?.kind === 'togglePause') {
+      togglePause();
+      input.haptic?.('confirm');
+    }
     else if (cmd?.kind === 'focus') moveFocus(cmd.dir);
     else if (cmd?.kind === 'activate') activateFocus();
     else if (cmd?.kind === 'shift') onShift(cmd.action);
