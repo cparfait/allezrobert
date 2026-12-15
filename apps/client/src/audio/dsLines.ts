@@ -1,5 +1,5 @@
 /**
- * Banque de phrases du directeur sportif (game/directeur.ts), enregistrées une fois pour toutes (Cartesia, même voix
+ * Banque de phrases du directeur sportif (game/directeur.ts), enregistrées une fois pour toutes (même voix
  * que le coach et le speaker) dans public/voice/ds/<langue>/<clé>-<empreinte>.mp3, table ds.json (langue → clé →
  * fichier) :
  *   pnpm --filter @allezrobert/client exec tsx scripts/bake-ds-voice.ts

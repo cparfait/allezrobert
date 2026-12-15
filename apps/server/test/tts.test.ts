@@ -20,17 +20,20 @@ let db: Db;
 let server: Server;
 let base: string;
 let dir: string;
-const calls: Array<{ signal: boolean }> = [];
+const calls: Array<{ signal: boolean; headers: unknown }> = [];
 
 beforeAll(async () => {
   dir = await mkdtemp(path.join(tmpdir(), 'ar-tts-'));
   db = await createDb('memory');
   await migrate(db);
   const fetchFn: typeof fetch = async (_input, init) => {
-    calls.push({ signal: init?.signal instanceof AbortSignal });
+    calls.push({ signal: init?.signal instanceof AbortSignal, headers: init?.headers });
     return new Response(new Uint8Array([1, 2, 3, 4]), { status: 200 });
   };
-  const config = testConfig({ CARTESIA_API_KEY: 'cle-de-test', TTS_CACHE_DIR: dir, TTS_DAILY_LIMIT: '2' });
+  const config = testConfig({
+    TTS_API_KEY: 'cle-de-test', TTS_API_URL: 'http://tts.test/', TTS_API_HEADERS: '{"X-Version":"1"}', TTS_MODEL: 'm', TTS_VOICE_FR: 'fr', TTS_VOICE_EN: 'en',
+    TTS_CACHE_DIR: dir, TTS_DAILY_LIMIT: '2',
+  });
   const ctx = createContext(config, db, await RouteStore.load(config.ROUTES_DIR), { fetchFn, log: () => undefined });
   const app = express();
   mountApi(app, ctx);
@@ -53,6 +56,7 @@ describe('synthèse vocale', () => {
     expect(new Uint8Array(await a.arrayBuffer())).toEqual(new Uint8Array([1, 2, 3, 4]));
     expect(calls).toHaveLength(1);
     expect(calls[0]!.signal).toBe(true);
+    expect(calls[0]!.headers).toMatchObject({ 'X-Version': '1', 'X-API-Key': 'cle-de-test' });
     // Même phrase : servie du cache, sans appel ni décompte.
     expect((await say('Bonjour')).status).toBe(200);
     expect(calls).toHaveLength(1);

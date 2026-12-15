@@ -2,7 +2,7 @@
  * Génère une fois pour toutes l'audio de la voix off du tutoriel dans public/voice/ (livré avec le
  * jeu, donc aussi dans l'application Windows) : plus besoin du serveur pour entendre la voix.
  *
- * Passe par POST /api/tts du serveur local (qui garde la clé Cartesia et son cache disque) :
+ * Passe par POST /api/tts du serveur local (qui garde la clé et son cache disque) :
  *   pnpm dev:server                                  (dans un autre terminal)
  *   pnpm --filter @allezrobert/client voice          (AR_API=http://… pour un autre serveur)
  *

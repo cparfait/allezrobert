@@ -1,5 +1,5 @@
 /**
- * Banque de phrases du coach vocal du test FTP, enregistrées une fois pour toutes (Cartesia, même voix que le
+ * Banque de phrases du coach vocal du test FTP, enregistrées une fois pour toutes (même voix que le
  * speaker) dans public/voice/coach/<langue>/<clé>-<empreinte>.mp3, table coach.json (langue → clé → fichier) :
  *   pnpm --filter @allezrobert/client exec tsx scripts/bake-coach-voice.ts
  * Le jeu n'appelle aucune API pendant le test : il enchaîne des morceaux (« Palier » « 4 » « 160 » « watts »).

@@ -1,6 +1,6 @@
 ---
 name: asset-provenance
-description: Registre des licences et de la provenance des assets d'Allez Robert (ASSETS_LICENSES.md) et contrôles d'un modèle 3D avant de l'ajouter au jeu. À lire dès qu'un modèle, une texture, un son, une musique, une police, une donnée ou un décor généré (FLUX, TRELLIS, Suno, Cartesia, Sketchfab, Poly Haven, Quaternius…) entre dans le dépôt ou dans public/, ou quand on parle de licence, crédit, attribution, CC BY, IA générative.
+description: Registre des licences et de la provenance des assets d'Allez Robert (ASSETS_LICENSES.md) et contrôles d'un modèle 3D avant de l'ajouter au jeu. À lire dès qu'un modèle, une texture, un son, une musique, une police, une donnée ou un décor généré (FLUX, TRELLIS, Suno, voix de synthèse, Sketchfab, Poly Haven, Quaternius…) entre dans le dépôt ou dans public/, ou quand on parle de licence, crédit, attribution, CC BY, IA générative.
 ---
 
 # Provenance des assets

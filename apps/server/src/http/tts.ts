@@ -1,5 +1,5 @@
 /**
- * Voix off (POST /api/tts) : synthèse Cartesia côté serveur — la clé ne quitte jamais le
+ * Voix off (POST /api/tts) : synthèse côté serveur — la clé ne quitte jamais le
  * serveur. Réponse MP3, mise en cache sur disque par empreinte (texte, langue, voix, modèle),
  * débit limité par adresse et plafond journalier global pour protéger le quota ; cache borné en taille.
  */
@@ -13,9 +13,6 @@ import type { AppContext } from '../context.ts';
 import { HttpError } from './middleware.ts';
 
 const Body = z.object({ text: z.string().min(1).max(600), lang: z.enum(['fr', 'en']).default('fr') });
-
-const CARTESIA_URL = 'https://api.cartesia.ai/tts/bytes';
-const CARTESIA_VERSION = '2025-04-16';
 
 /** Supprime les fichiers les plus anciens tant que le cache dépasse `maxBytes`. Renvoie le nombre de fichiers supprimés. */
 export async function pruneTtsCache(dir: string, maxBytes: number): Promise<number> {
@@ -64,10 +61,11 @@ export function ttsRoutes(ctx: AppContext): express.Router {
 
   r.post('/', async (req, res) => {
     const cfg = ctx.config;
-    if (!cfg.CARTESIA_API_KEY) throw new HttpError(503, 'Synthèse vocale non configurée', 'tts_unavailable');
+    const { TTS_API_KEY: apiKey, TTS_API_URL: url, TTS_MODEL: model } = cfg;
+    if (!apiKey || !url || !model || !cfg.TTS_VOICE_FR || !cfg.TTS_VOICE_EN) throw new HttpError(503, 'Synthèse vocale non configurée', 'tts_unavailable');
     const { text, lang } = Body.parse(req.body);
-    const voice = lang === 'fr' ? cfg.CARTESIA_VOICE_FR : cfg.CARTESIA_VOICE_EN;
-    const key = createHash('sha256').update(`${cfg.CARTESIA_MODEL}|${voice}|${lang}|${text}`).digest('hex').slice(0, 32);
+    const voice = lang === 'fr' ? cfg.TTS_VOICE_FR : cfg.TTS_VOICE_EN;
+    const key = createHash('sha256').update(`${model}|${voice}|${lang}|${text}`).digest('hex').slice(0, 32);
     const file = path.resolve(cfg.TTS_CACHE_DIR, `${key}.mp3`);
     res.setHeader('Content-Type', 'audio/mpeg');
     res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
@@ -94,12 +92,12 @@ export function ttsRoutes(ctx: AppContext): express.Router {
     }
     day.n++;
 
-    const upstream = await ctx.fetchFn(CARTESIA_URL, {
+    const upstream = await ctx.fetchFn(url, {
       signal: AbortSignal.timeout(20_000),
       method: 'POST',
-      headers: { 'X-API-Key': cfg.CARTESIA_API_KEY, 'Cartesia-Version': CARTESIA_VERSION, 'Content-Type': 'application/json' },
+      headers: { ...cfg.TTS_API_HEADERS, 'X-API-Key': apiKey, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        model_id: cfg.CARTESIA_MODEL,
+        model_id: model,
         transcript: text,
         voice: { mode: 'id', id: voice },
         language: lang,
@@ -108,7 +106,7 @@ export function ttsRoutes(ctx: AppContext): express.Router {
     });
     if (!upstream.ok) {
       const detail = (await upstream.text()).slice(0, 200);
-      ctx.log('warn', `Cartesia ${upstream.status} : ${detail}`);
+      ctx.log('warn', `synthèse vocale ${upstream.status} : ${detail}`);
       throw new HttpError(502, 'Synthèse vocale indisponible', 'tts_upstream');
     }
     const audio = Buffer.from(await upstream.arrayBuffer());

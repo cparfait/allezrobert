@@ -61,7 +61,7 @@ Chaque jalon n'est déclaré terminé qu'après vérification : tests (protocole
 
 - [x] Séquences HyperFrames en jeu : intro et compte à rebours, KOM / sprint, arrivée et podium, habillage TV
 - [ ] Vidéo résumé MP4 rendue sur le VPS
-- [x] Onboarding guidé avec voix off FR / EN (Cartesia) et sous-titres, rejouable
+- [x] Onboarding guidé avec voix off FR / EN et sous-titres, rejouable
 
 ## Idées NCT Ride (ajoutées le 22/10/2026)
 

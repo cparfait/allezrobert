@@ -25,7 +25,7 @@ Décidé et fait (touche F : auto / file indienne / deux files tournantes / bord
 
 ## Voix off
 - [ ] Les 8 répliques anglaises.
-- [ ] **En attente** : crédits Cartesia.
+- [ ] **En attente** : crédits de synthèse vocale.
 
 ## Quadrillage de l'Île-de-France
 - [ ] **À valider** : mailles de 25 km OK ?

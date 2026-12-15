@@ -2,7 +2,7 @@
  * Script versionné de la voix off du tutoriel (FR / EN). Chaque réplique est lue par la
  * synthèse vocale et affichée en sous-titres. Modifier ici, jamais dans le code de l'écran.
  *
- * Balises Cartesia (sonic-3 et plus récents), retirées des sous-titres : `<emotion value="happy"/>`,
+ * Balises de la synthèse vocale, retirées des sous-titres : `<emotion value="happy"/>`,
  * `<speed ratio="1.1"/>` (0,6 à 1,5), `<volume ratio="1.2"/>` (0,5 à 2), `<break time="300ms"/>`.
  * Une seule émotion par réplique, en tête (les changements en cours de phrase sont instables),
  * et peu de pauses : la ponctuation suffit le plus souvent.
@@ -124,7 +124,7 @@ export function spoken(text: string, lang: 'fr' | 'en'): string {
     .replace(/\bhome[- ]trainer\b/gi, 'home traineur');
 }
 
-/** Texte affiché (sous-titres, voix du système) : sans les balises Cartesia. */
+/** Texte affiché (sous-titres, voix du système) : sans les balises de voix. */
 export function plainText(text: string): string {
   return text.replace(/<[^>]*>/g, '').replace(/\s{2,}/g, ' ').trim();
 }

@@ -17,7 +17,7 @@ npx tsc -p apps/server/tsconfig.json              # types
 Itinéraires : `ROUTES_DIR` (JSON `RouteData` de tools/terrain ; plusieurs dossiers séparés par des virgules) ; sinon boucle procédurale de 10 km.
 Tests d'API sur un vrai PostgreSQL : `TEST_DATABASE_URL=postgres://… npx vitest run apps/server/test/api.test.ts`.
 
-### Voix en local (LiveKit) et voix off (Cartesia)
+### Voix en local (LiveKit) et voix off
 
 ```bash
 docker run -d --name allezrobert-livekit -p 7880:7880 -p 7881:7881 -p 7882:7882/udp livekit/livekit-server:latest --dev --bind 0.0.0.0 --node-ip 127.0.0.1
@@ -30,8 +30,8 @@ sinon WebRTC annonce l'IP interne du conteneur (« could not establish pc connec
 Repli de la voix : `DISCORD_VOICE_INVITE=https://discord.gg/…` (salon vocal Discord proposé dans le jeu quand
 LiveKit est absent ou échoue ; `GET /api/voice` → `{ livekit, discordInvite }`).
 
-Voix off du tutoriel : `CARTESIA_API_KEY=…` dans `apps/server/.env` (jamais versionné). `POST /api/tts {text, lang}`
-renvoie un MP3 mis en cache dans `TTS_CACHE_DIR` ; voix réglables par `CARTESIA_VOICE_FR` / `CARTESIA_VOICE_EN`.
+Voix off du tutoriel : `TTS_API_KEY`, `TTS_API_URL`, `TTS_API_HEADERS`, `TTS_MODEL` dans `apps/server/.env` (jamais versionné). `POST /api/tts {text, lang}`
+renvoie un MP3 mis en cache dans `TTS_CACHE_DIR` ; voix réglables par `TTS_VOICE_FR` / `TTS_VOICE_EN`.
 
 ## Organisation
 

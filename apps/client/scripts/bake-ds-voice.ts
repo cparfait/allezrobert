@@ -4,7 +4,7 @@
  *
  *   pnpm --filter @allezrobert/client exec tsx scripts/bake-ds-voice.ts
  *
- * Appelle Cartesia directement avec la clé, le modèle et les voix de apps/server/.env (mêmes réglages que
+ * Appelle le service de synthèse avec les réglages TTS_* de apps/server/.env (mêmes réglages que
  * POST /api/tts, donc même voix que le speaker et le tutoriel) ; le serveur n'a pas besoin de tourner.
  * À relancer après chaque modification de dsLines.ts ou des noms des coureurs IA (aiNames.ts) : seules les phrases
  * nouvelles ou modifiées sont synthétisées (nom de fichier = empreinte du texte), les fichiers orphelins
@@ -23,17 +23,22 @@ if (existsSync(envFile))
     if (m) env[m[1] as string] = (m[2] as string).replace(/^["']|["']$/g, '');
   }
 const get = (k: string, d = '') => process.env[k] ?? env[k] ?? d;
-const key = get('CARTESIA_API_KEY');
-if (!key) throw new Error('CARTESIA_API_KEY absente (apps/server/.env)');
-// Valeurs par défaut identiques à apps/server/src/config.ts.
-const model = get('CARTESIA_MODEL', 'sonic-3.6');
-const voices = { fr: get('CARTESIA_VOICE_FR', '8f1e9d27-96ff-405e-9213-7432a784ac0b'), en: get('CARTESIA_VOICE_EN', 'a5136bf9-224c-4d76-b823-52bd5efcffcc') };
+const need = (k: string) => {
+  const v = get(k);
+  if (!v) throw new Error(`${k} absente (apps/server/.env)`);
+  return v;
+};
+const key = need('TTS_API_KEY');
+const url = need('TTS_API_URL');
+const headers = JSON.parse(get('TTS_API_HEADERS') || '{}') as Record<string, string>;
+const model = need('TTS_MODEL');
+const voices = { fr: need('TTS_VOICE_FR'), en: need('TTS_VOICE_EN') };
 
 async function tts(text: string, lang: 'fr' | 'en'): Promise<Buffer> {
   for (let attempt = 0; attempt < 6; attempt++) {
-    const r = await fetch('https://api.cartesia.ai/tts/bytes', {
+    const r = await fetch(url, {
       method: 'POST',
-      headers: { 'X-API-Key': key, 'Cartesia-Version': '2025-04-16', 'Content-Type': 'application/json' },
+      headers: { ...headers, 'X-API-Key': key, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         model_id: model,
         transcript: text,
@@ -46,7 +51,7 @@ async function tts(text: string, lang: 'fr' | 'en'): Promise<Buffer> {
     if (r.status !== 429 && r.status < 500) throw new Error(`${text} : ${r.status} ${(await r.text()).slice(0, 200)}`);
     await new Promise((res) => setTimeout(res, 5000 * (attempt + 1)));
   }
-  throw new Error(`${text} : Cartesia indisponible`);
+  throw new Error(`${text} : synthèse vocale indisponible`);
 }
 
 const root = resolve(import.meta.dirname, '../public/voice/ds');

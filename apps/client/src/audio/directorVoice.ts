@@ -9,7 +9,7 @@ type Out = { ctx: BaseAudioContext; dest: AudioNode };
 /**
  * Voix du directeur sportif (game/directeur.ts) : morceaux enregistrés une fois pour toutes et livrés avec le jeu
  * (public/voice/ds et public/voice/coach, voir audio/dsLines.ts), enchaînés par le lecteur du coach sur le bus « voix ».
- * Rien n'est synthétisé pendant la course : ni appel à Cartesia, ni voix Piper locale (ONNX en WebAssembly, ≈ 8 % du
+ * Rien n'est synthétisé pendant la course : ni appel à un service, ni voix Piper locale (ONNX en WebAssembly, ≈ 8 % du
  * processeur à chaque phrase hors ligne, mesuré à 40 coureurs le 26/11/2026). Une phrase sans morceaux enregistrés
  * (cas imprévu) est dite par la voix du système.
  *

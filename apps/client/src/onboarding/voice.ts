@@ -5,7 +5,7 @@ import { ONBOARDING_SCRIPT, plainText, spoken } from './script.ts';
 import { serverEndpoint } from '../game/multiplayer.ts';
 import { music } from '../audio/music.ts';
 
-/** Audio Cartesia déjà reçu (par texte et langue) : chaque réplique n'est téléchargée qu'une fois. */
+/** Audio déjà reçu (par texte et langue) : chaque réplique n'est téléchargée qu'une fois. */
 const audioCache = new Map<string, Promise<string | null>>();
 
 /**
@@ -33,11 +33,11 @@ const tutorialUrl = (id: string, lang: string): Promise<string | null> =>
 /** Audio d'une réplique dans la langue des voix ; null : voix du système. */
 function lineUrl(line: { fr: string; en: string }, id: string): Promise<string | null> {
   const lang = getVoiceLang();
-  return lang === 'fr' || lang === 'en' ? cartesiaUrl(line[lang], lang) : tutorialUrl(id, lang).then((url) => url ?? cartesiaUrl(line.en, 'en'));
+  return lang === 'fr' || lang === 'en' ? voiceUrl(line[lang], lang) : tutorialUrl(id, lang).then((url) => url ?? voiceUrl(line.en, 'en'));
 }
 
-/** Voix de qualité (Cartesia) : fichier livré avec le jeu, sinon le serveur qui garde la clé ; null si indisponible. */
-export function cartesiaUrl(display: string, lang: 'fr' | 'en'): Promise<string | null> {
+/** Voix de qualité : fichier livré avec le jeu, sinon le serveur qui garde la clé ; null si indisponible. */
+export function voiceUrl(display: string, lang: 'fr' | 'en'): Promise<string | null> {
   const text = spoken(display, lang);
   const key = `${lang}|${text}`;
   let p = audioCache.get(key);
@@ -101,7 +101,7 @@ export class VoiceOver {
   }
 
   /**
-   * Sous-titre dans la langue des menus, voix dans la sienne. Le texte peut contenir des balises Cartesia : envoyées à
+   * Sous-titre dans la langue des menus, voix dans la sienne. Le texte peut contenir des balises de voix : envoyées à
    * la synthèse, retirées de l'affichage.
    */
   private speak(line: { fr: string; en: string }, id: string): Promise<void> {

@@ -59,16 +59,29 @@ export const ConfigSchema = z.object({
     'DISCORD_VOICE_INVITE : lien https://discord.gg/… ou https://discord.com/invite/… attendu',
   ),
 
-  /** Synthèse vocale (voix off du tutoriel) : clé Cartesia, uniquement côté serveur. */
-  CARTESIA_API_KEY: optionalString,
-  /** sonic-3.6 (sonic-3 ou plus récent requis pour les balises <emotion/>, <speed/>, <volume/> du script du tuto). */
-  CARTESIA_MODEL: z.string().default('sonic-3.6'),
-  /** Voix : Jules (« Polished Host ») en français, Jameson (« Easygoing Support ») en anglais. */
-  CARTESIA_VOICE_FR: z.string().default('8f1e9d27-96ff-405e-9213-7432a784ac0b'),
-  CARTESIA_VOICE_EN: z.string().default('a5136bf9-224c-4d76-b823-52bd5efcffcc'),
+  /** Synthèse vocale (voix off du tutoriel) : clé du service, uniquement côté serveur. Tout est requis, sauf les en-têtes. */
+  TTS_API_KEY: optionalString,
+  TTS_API_URL: optionalString,
+  /** En-têtes propres au service (objet JSON). */
+  TTS_API_HEADERS: z
+    .string()
+    .default('{}')
+    .transform((v, c) => {
+      try {
+        return z.record(z.string(), z.string()).parse(JSON.parse(v.trim() || '{}'));
+      } catch {
+        c.addIssue({ code: 'custom', message: 'TTS_API_HEADERS : objet JSON attendu' });
+        return z.NEVER;
+      }
+    }),
+  /** Le modèle doit comprendre les balises <emotion/>, <speed/>, <volume/> du script du tuto. */
+  TTS_MODEL: optionalString,
+  /** Identifiants des voix française et anglaise. */
+  TTS_VOICE_FR: optionalString,
+  TTS_VOICE_EN: optionalString,
   /** Cache disque des répliques synthétisées (une même phrase n'est générée qu'une fois). */
   TTS_CACHE_DIR: z.string().default('./tts-cache'),
-  /** Plafond de nouvelles synthèses par jour, tous visiteurs confondus (protège le quota Cartesia ; le cache ne compte pas). */
+  /** Plafond de nouvelles synthèses par jour, tous visiteurs confondus (protège le quota ; le cache ne compte pas). */
   TTS_DAILY_LIMIT: z.coerce.number().int().min(0).default(1500),
   /** Taille maximale du cache disque des répliques (Mo) : au-delà, les plus anciennes sont supprimées. */
   TTS_CACHE_MAX_MB: z.coerce.number().min(1).default(500),

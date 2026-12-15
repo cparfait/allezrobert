@@ -39,7 +39,7 @@ const PAD_S = 0.025;
 
 /**
  * Retire les blancs de début et de fin d'un morceau (≈ 0,15 s devant, 0,2 s derrière dans les fichiers
- * Cartesia) : sans cela, « deux cent | quarante-cinq | watts » serait haché.
+ * enregistrés) : sans cela, « deux cent | quarante-cinq | watts » serait haché.
  */
 export function trimSilence(ctx: BaseAudioContext, b: AudioBuffer): AudioBuffer {
   const n = b.length;

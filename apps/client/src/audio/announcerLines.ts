@@ -1,5 +1,5 @@
 /**
- * Banque de phrases de la voix de course (générées une fois par Cartesia, `pnpm --filter @allezrobert/client
+ * Banque de phrases de la voix de course (générées une fois, `pnpm --filter @allezrobert/client
  * voice`, fichiers dans public/voice/announcer) : le jeu enchaîne des morceaux pour annoncer temps et
  * records (« Temps : » « 5 » « minutes » « 11 » « secondes »), le speaker de départ et d'arrivée, et les cris
  * du public (filtrés et superposés à la lecture, voir announcer.ts).
