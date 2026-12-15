@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import express from 'express';
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
-import { FRIEND_INVITE_TTL_S, FRIEND_ONLINE_WINDOW_S, formatFriendCode, isFriendCode, type FriendsOverview } from '@allezrobert/shared';
+import { FRIEND_INVITE_TTL_S, FRIEND_ONLINE_WINDOW_S, formatFriendCode, isFriendCode, type FriendSearchEntry, type FriendsOverview } from '@allezrobert/shared';
 import { testConfig } from '../src/config.ts';
 import { createDb, migrate, type Db } from '../src/db/db.ts';
 import { createContext, type AppContext } from '../src/context.ts';
@@ -116,6 +116,35 @@ describe('amis — code et demandes', () => {
     expect(regen.body.code).not.toBe(c1);
     expect((await b.json('POST', '/api/friends/requests', { code: c1 })).body.error).toBe('unknown_code');
     expect((await b.json('POST', '/api/friends/requests', { code: regen.body.code })).status).toBe(201);
+  });
+
+  it('recherche par nom : accents et casse ignorés, sans identifiant, puis demande', async () => {
+    const a = await login('Cherche-A');
+    const b = await login('Chéïck Test');
+    const c = await login('Jean Cheick');
+    const find = (s: Session, name: string) => s.json<FriendSearchEntry[]>('POST', '/api/friends/search', { name });
+    const r = await find(a, '  CHEICK ');
+    expect(r.status).toBe(200);
+    expect(r.body.map((x) => x.name)).toEqual(['Chéïck Test', 'Jean Cheick']);
+    expect(r.body[0]).toMatchObject({ relation: 'none', level: 1 });
+    expect(JSON.stringify(r.body)).not.toContain(b.id);
+    expect((await find(b, 'chéick')).body.map((x) => x.name)).toEqual(['Jean Cheick']);
+    expect((await find(a, 'c')).body).toMatchObject({ error: 'short_name' });
+    expect((await find(a, '%_')).body).toEqual([]);
+    const hit = (await find(a, 'cheick')).body[0]!;
+    // Poignée propre au compte qui a cherché, et remplacée à chaque recherche.
+    expect((await c.json('POST', '/api/friends/requests', { result: hit.result })).body.error).toBe('search_expired');
+    expect((await a.json('POST', '/api/friends/requests', { result: r.body[0]!.result })).body.error).toBe('search_expired');
+    expect((await a.json('POST', '/api/friends/requests', { result: hit.result })).body).toMatchObject({ status: 'pending', name: 'Chéïck Test' });
+    expect((await find(a, 'cheick')).body[0]!.relation).toBe('sent');
+    const back = (await find(b, 'cherche-a')).body[0]!;
+    expect(back.relation).toBe('received');
+    expect((await b.json('POST', '/api/friends/requests', { result: back.result })).body.status).toBe('accepted');
+    expect((await find(a, 'cheick')).body[0]!.relation).toBe('friend');
+    // Compte suspendu : introuvable. Sans compte : refusé.
+    await db.query('UPDATE users SET disabled_at = now() WHERE id = $1', [c.id]);
+    expect((await find(a, 'jean cheick')).body).toEqual([]);
+    expect((await find(new Session(), 'cheick')).status).toBe(401);
   });
 
   it('demande, doublons, soi-même, codes invalides', async () => {

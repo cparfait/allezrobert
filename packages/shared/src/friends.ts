@@ -37,6 +37,37 @@ export function formatFriendCode(code: string): string {
   return c.length === FRIEND_CODE_LENGTH ? `${c.slice(0, 4)}-${c.slice(4)}` : c;
 }
 
+/** Recherche d'un coureur par nom : longueur minimale (sans les blancs) et nombre de réponses au plus. */
+export const FRIEND_SEARCH_MIN = 2;
+export const FRIEND_SEARCH_MAX = 10;
+
+const ACCENTS = 'àáâãäåçèéêëìíîïñòóôõöùúûüýÿ';
+const PLAIN = 'aaaaaaceeeeiiiinooooouuuuyy';
+/** Lettres accentuées (deux casses) et leur équivalent sans accent : la base replie les noms avec les mêmes. */
+export const FOLD_FROM = ACCENTS + ACCENTS.slice(0, -1).toUpperCase();
+export const FOLD_TO = PLAIN + PLAIN.slice(0, -1);
+
+/** « Chéïck  B. » → « cheick b. » : recherche sans tenir compte des accents ni des majuscules. */
+export function foldName(name: string): string {
+  return [...name.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase()]
+    .map((c) => {
+      const i = FOLD_FROM.indexOf(c);
+      return i < 0 ? c : (FOLD_TO[i] as string);
+    })
+    .join('');
+}
+
+/** Coureur trouvé par son nom (POST /api/friends/search). */
+export interface FriendSearchEntry {
+  /** Poignée valable quelques minutes pour ce compte seulement (pas l'identifiant du coureur). */
+  result: string;
+  name: string;
+  color: string;
+  level: number;
+  /** Lien actuel avec soi. */
+  relation: 'none' | 'friend' | 'sent' | 'received';
+}
+
 /** Sortie en cours d'un ami (seulement visible de ses amis). */
 export interface FriendRideInfo {
   routeId: string;

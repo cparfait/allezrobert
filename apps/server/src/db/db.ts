@@ -44,10 +44,19 @@ function wrapPool(pool: pg.Pool, kind: Db['kind']): Db {
 
 export async function createDb(databaseUrl: string, ssl = false): Promise<Db> {
   if (databaseUrl === 'memory') {
-    const { newDb } = await import('pg-mem').catch(() => {
+    const { newDb, DataType } = await import('pg-mem').catch(() => {
       throw new Error('DATABASE_URL=memory nécessite pg-mem (dépendance de développement) : utiliser PostgreSQL');
     });
     const mem = newDb({ autoCreateForeignKeyIndices: true });
+    // Fonctions de PostgreSQL absentes de pg-mem (recherche d'un coureur par nom).
+    const { text, integer } = DataType;
+    mem.public.registerFunction({ name: 'strpos', args: [text, text], returns: integer, implementation: (s: string, sub: string) => s.indexOf(sub) + 1 });
+    mem.public.registerFunction({
+      name: 'translate',
+      args: [text, text, text],
+      returns: text,
+      implementation: (s: string, from: string, to: string) => [...s].map((c) => (from.includes(c) ? (to[from.indexOf(c)] ?? '') : c)).join(''),
+    });
     const adapter = mem.adapters.createPg();
     const pool = new adapter.Pool() as pg.Pool;
     return wrapPool(pool, 'memory');

@@ -3,16 +3,22 @@
  * compte). Code ami, demandes, liste avec présence, « rejoindre » un ami, invitations à rouler,
  * records des amis.
  *
+ * Recherche par nom : elle ne donne que le nom, la couleur du maillot et le niveau, avec une
+ * poignée temporaire propre au compte qui cherche.
+ *
  * Confidentialité : aucun identifiant de compte n'est exposé (les actions passent par
  * l'identifiant de la relation ou de l'invitation) ; présence, sortie en cours et code de
  * sortie ne sont donnés qu'aux amis ; une relation inconnue et celle d'un autre compte
  * reçoivent la même réponse 404.
  */
+import { randomUUID } from 'node:crypto';
 import express from 'express';
 import { z } from 'zod';
 import {
   FRIEND_INVITE_MAX,
+  FRIEND_SEARCH_MIN,
   FRIENDS_POLL_S,
+  foldName,
   isFriendCode,
   normalizeFriendCode,
   rankRouteId,
@@ -20,6 +26,7 @@ import {
   type FriendGhostLap,
   type FriendJoinInfo,
   type FriendRequestResult,
+  type FriendSearchEntry,
   type FriendsOverview,
   type RideMode,
 } from '@allezrobert/shared';
@@ -31,7 +38,10 @@ import { HttpError, RateLimiter, requireUser, type AuthedRequest } from './middl
 export const FRIEND_LIMITS = { friends: 200, outgoing: 50, incoming: 100 } as const;
 
 const IdSchema = z.string().uuid();
-const RequestSchema = z.object({ code: z.string().min(1).max(32) }).strict();
+const RequestSchema = z.union([z.object({ code: z.string().min(1).max(32) }).strict(), z.object({ result: IdSchema }).strict()]);
+const SearchSchema = z.object({ name: z.string().min(1).max(64) }).strict();
+/** Durée de vie d'un résultat de recherche. */
+const SEARCH_TTL_MS = 10 * 60_000;
 const InviteSchema = z.object({ roomId: z.string().min(1).max(64), friends: z.array(IdSchema).min(1).max(FRIEND_INVITE_MAX) }).strict();
 const BestsQuery = z.object({ routeId: z.string().min(1).max(80) });
 
@@ -47,6 +57,9 @@ export function friendRoutes(ctx: AppContext): express.Router {
   const repo = hub.repo;
   // Contre l'énumération des codes et le harcèlement : demandes et régénérations limitées.
   const requestsByUser = new RateLimiter(20, 10 * 60_000);
+  const searchesByUser = new RateLimiter(40, 10 * 60_000);
+  /** Résultats de recherche en cours : poignée → coureur trouvé, pour le compte qui a cherché. */
+  const found = new Map<string, { by: string; id: string; name: string; expiresAt: number }>();
   const codesByUser = new RateLimiter(10, 60 * 60_000);
   const invitesByUser = new RateLimiter(30, 10 * 60_000);
 
@@ -78,14 +91,42 @@ export function friendRoutes(ctx: AppContext): express.Router {
     res.json({ code: await repo.regenerateCode(u.userId) });
   });
 
-  /** Demande d'ami par code (ou lien /?ami=CODE). Si l'autre avait déjà demandé : amitié faite. */
+  /** Recherche d'un coureur par nom (POST : le nom cherché ne finit pas dans les journaux d'adresses). */
+  r.post('/search', async (req: AuthedRequest, res) => {
+    const u = requireUser(req);
+    const { name } = SearchSchema.parse(req.body);
+    if (!searchesByUser.allow(u.userId)) throw new HttpError(429, 'Trop de recherches, réessaie dans quelques minutes', 'rate_limited');
+    if (foldName(name).length < FRIEND_SEARCH_MIN) throw new HttpError(400, `${FRIEND_SEARCH_MIN} lettres au moins`, 'short_name');
+    const now = Date.now();
+    for (const [k, v] of found) if (v.expiresAt < now || v.by === u.userId) found.delete(k);
+    const hits = await repo.searchByName(name, u.userId);
+    const rel = new Map((await repo.relationsOf(u.userId)).map((x) => [x.otherId, x]));
+    const body: FriendSearchEntry[] = hits.map((h) => {
+      const result = randomUUID();
+      found.set(result, { by: u.userId, id: h.id, name: h.name, expiresAt: now + SEARCH_TTL_MS });
+      const x = rel.get(h.id);
+      return { result, name: h.name, color: h.color, level: h.level, relation: !x ? 'none' : x.status === 'accepted' ? 'friend' : x.incoming ? 'received' : 'sent' };
+    });
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(body);
+  });
+
+  /** Demande d'ami par code (ou lien /?ami=CODE) ou depuis un résultat de recherche. Si l'autre avait déjà demandé : amitié faite. */
   r.post('/requests', async (req: AuthedRequest, res) => {
     const u = requireUser(req);
-    const code = normalizeFriendCode(RequestSchema.parse(req.body).code);
+    const asked = RequestSchema.parse(req.body);
     if (!requestsByUser.allow(u.userId)) throw new HttpError(429, 'Trop de demandes, réessaie dans quelques minutes', 'rate_limited');
-    if (!isFriendCode(code)) throw new HttpError(400, 'Code ami invalide (8 caractères)', 'bad_code');
-    const target = await repo.userByCode(code);
-    if (!target) throw new HttpError(404, 'Aucun coureur avec ce code', 'unknown_code');
+    let target: { id: string; name: string } | null;
+    if ('result' in asked) {
+      const hit = found.get(asked.result);
+      target = hit && hit.by === u.userId && hit.expiresAt >= Date.now() ? hit : null;
+      if (!target) throw new HttpError(404, 'Recherche expirée', 'search_expired');
+    } else {
+      const code = normalizeFriendCode(asked.code);
+      if (!isFriendCode(code)) throw new HttpError(400, 'Code ami invalide (8 caractères)', 'bad_code');
+      target = await repo.userByCode(code);
+      if (!target) throw new HttpError(404, 'Aucun coureur avec ce code', 'unknown_code');
+    }
     if (target.id === u.userId) throw new HttpError(400, 'C’est ton propre code ami', 'self');
     const existing = await repo.between(u.userId, target.id);
     if (existing?.status === 'accepted') throw new HttpError(409, 'Vous êtes déjà amis', 'already_friends');

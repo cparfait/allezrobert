@@ -138,6 +138,8 @@ export function joinSettings(
 export function friendErrorMessage(code: string | undefined, lang: Lang): string {
   const fr: Record<string, string> = {
     unknown_code: 'Aucun coureur avec ce code.',
+    short_name: 'Écris au moins 2 lettres du nom.',
+    search_expired: 'Recherche trop ancienne : cherche à nouveau.',
     bad_code: 'Le code ami fait 8 caractères (ex. K7QM-2XRA).',
     self: 'C’est ton propre code ami !',
     already_friends: 'Vous êtes déjà amis.',
@@ -154,6 +156,8 @@ export function friendErrorMessage(code: string | undefined, lang: Lang): string
   };
   const en: Record<string, string> = {
     unknown_code: 'No rider with this code.',
+    short_name: 'Type at least 2 letters of the name.',
+    search_expired: 'This search is too old: search again.',
     bad_code: 'A friend code has 8 characters (e.g. K7QM-2XRA).',
     self: 'That is your own friend code!',
     already_friends: 'You are already friends.',

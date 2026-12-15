@@ -1,7 +1,7 @@
 /**
  * Onglet « Amis » du menu principal et invitations en cours de sortie.
  *
- * - Mon code ami (copier, lien `/?ami=CODE`, nouveau code), ajout par code ou par lien.
+ * - Mon code ami (copier, lien `/?ami=CODE`, nouveau code), ajout par nom, par code ou par lien.
  * - Demandes reçues / envoyées, invitations à rouler reçues (aussi en bandeau sur tous les
  *   onglets), liste des amis avec présence : hors ligne, dans le menu, en train de rouler
  *   (« Rejoindre » en un clic, sans code : le serveur ne le donne qu'aux amis).
@@ -13,7 +13,7 @@
  * (interrogation légère plutôt qu'un canal temps réel : voir apps/server/src/friends/hub.ts).
  */
 import { findRoute } from '../game/direction.ts';
-import { formatFriendCode, FRIEND_INVITE_MAX, FRIENDS_POLL_S, type FriendJoinInfo, type FriendRequestResult, type FriendsOverview, type RouteData } from '@allezrobert/shared';
+import { formatFriendCode, FRIEND_INVITE_MAX, FRIENDS_POLL_S, isFriendCode, normalizeFriendCode, type FriendJoinInfo, type FriendRequestResult, type FriendSearchEntry, type FriendsOverview, type RouteData } from '@allezrobert/shared';
 import { getLang, strings } from '../i18n/index.ts';
 import { apiBase } from './account.ts';
 import {
@@ -54,9 +54,13 @@ const S = strings(
     youWillBeOffered: 'La demande te sera proposée après la connexion.',
     signIn: 'Se connecter',
     addAFriend: 'Ajouter un ami',
-    friendCode: 'Code ami',
-    theirFriendCodeE: 'Son code ami, par exemple K7QM-2XRA',
+    friendCode: 'Nom ou code ami',
+    theirFriendCodeE: 'Son nom ou son code ami',
+    search: 'Chercher',
     add: 'Ajouter',
+    noRiderNamed: 'Aucun coureur trouvé pour « {n} ».',
+    alreadyFriend: 'Déjà ami',
+    requestPending: 'Demande envoyée',
     loading: 'Chargement…',
     myFriendCode: 'Mon code ami',
     giveItToYour: 'À donner à tes amis',
@@ -134,9 +138,13 @@ const S = strings(
     youWillBeOffered: 'You will be offered to send the request after signing in.',
     signIn: 'Sign in',
     addAFriend: 'Add a friend',
-    friendCode: 'Friend code',
-    theirFriendCodeE: 'Their friend code, e.g. K7QM-2XRA',
+    friendCode: 'Name or friend code',
+    theirFriendCodeE: 'Their name or friend code',
+    search: 'Search',
     add: 'Add',
+    noRiderNamed: 'No rider found for “{n}”.',
+    alreadyFriend: 'Already friends',
+    requestPending: 'Request sent',
     loading: 'Loading…',
     myFriendCode: 'My friend code',
     giveItToYour: 'Give it to your friends',
@@ -285,6 +293,9 @@ export class FriendsPanel {
   private painted = '';
   private readonly selected = new Set<string>();
   private msg: { text: string; ok: boolean } | null = null;
+  /** Coureurs trouvés par leur nom (liste sous le champ « Ajouter un ami »). */
+  private hits: FriendSearchEntry[] = [];
+  private searchSeq = 0;
   private boards: { routeId: string; period: 'week' | 'all'; at: number; html: string } | null = null;
   /** Période des classements entre amis : semaine en cours (depuis lundi 0 h, heure de Paris) ou depuis toujours. */
   private boardPeriod: 'week' | 'all' = 'all';
@@ -369,10 +380,11 @@ export class FriendsPanel {
         <div class="ab-tile ab-plain fr-addbox">
           <b class="fr-add-t">${S('addAFriend')}</b>
           <form class="fr-add" id="fr-add" autocomplete="off">
-            <input id="fr-input" class="mm-input" maxlength="16" spellcheck="false" aria-label="${S('friendCode')}" placeholder="${S('theirFriendCodeE')}" value="${esc(formatFriendCode(pendingCode() ?? ''))}" />
-            <button class="ab-btn" type="submit">${S('add')}</button>
+            <input id="fr-input" class="mm-input" maxlength="32" spellcheck="false" aria-label="${S('friendCode')}" placeholder="${S('theirFriendCodeE')}" value="${esc(formatFriendCode(pendingCode() ?? ''))}" />
+            <button class="ab-btn" type="submit">${S('search')}</button>
           </form>
           <div class="fr-msg" id="fr-msg" aria-live="polite"></div>
+          <ul class="fr-hits" id="fr-hits"></ul>
         </div>
       </div>
       <div id="fr-left"></div>
@@ -406,7 +418,7 @@ export class FriendsPanel {
       panel.querySelector('#fr-add')?.addEventListener('submit', (e) => {
         e.preventDefault();
         const input = panel.querySelector<HTMLInputElement>('#fr-input');
-        void this.addByCode(input?.value ?? '');
+        void this.find(input?.value ?? '');
       });
     }
     root.querySelector('#m-friendbar')?.addEventListener('click', (e) => this.onClick(e));
@@ -435,7 +447,7 @@ export class FriendsPanel {
     const bar = root.querySelector<HTMLElement>('#m-friendbar');
     if (bar) bar.innerHTML = this.tabOpen ? '' : this.bannerHtml();
     if (!this.tabOpen || !this.hooks.loggedIn()) return;
-    const key = JSON.stringify([this.data, this.failure, this.msg, [...this.selected], this.bests?.id, L, Math.floor(Date.now() / 60_000)]);
+    const key = JSON.stringify([this.data, this.failure, this.msg, this.hits, [...this.selected], this.bests?.id, L, Math.floor(Date.now() / 60_000)]);
     if (key === this.painted) return;
     this.painted = key;
     const mine = root.querySelector('#fr-mine');
@@ -443,6 +455,8 @@ export class FriendsPanel {
     const right = root.querySelector('#fr-right');
     const msg = root.querySelector('#fr-msg');
     if (msg) msg.innerHTML = this.msg ? `<span class="${this.msg.ok ? 'ok' : 'bad'}">${esc(this.msg.text)}</span>` : '';
+    const hits = root.querySelector('#fr-hits');
+    if (hits) hits.innerHTML = this.hitsHtml();
     if (!this.data) {
       const text = this.failure ? friendErrorMessage(this.failure, getLang()) : S('loading');
       if (mine) mine.innerHTML = `<b class="fr-add-t">${S('myFriendCode')}</b><b class="fr-code fr-dim">····-····</b>`;
@@ -463,6 +477,14 @@ export class FriendsPanel {
         <button class="ab-btn ab-chip" data-fr="copy-link">${S('copyLink')}</button>
         <button class="mm-link" data-fr="regen" title="${S('theOldCodeAnd')}">${S('newCode')}</button>
       </div>`;
+  }
+
+  private hitsHtml(): string {
+    const action = (h: FriendSearchEntry) =>
+      h.relation === 'friend' || h.relation === 'sent'
+        ? `<span class="fr-hit-state">${S(h.relation === 'friend' ? 'alreadyFriend' : 'requestPending')}</span>`
+        : `<button class="ab-act" data-fr="add-hit" data-id="${esc(h.result)}">${S(h.relation === 'received' ? 'accept' : 'add')}</button>`;
+    return this.hits.map((h) => `<li>${this.dot(h.name, h.color)}<b>${esc(h.name)} <small>${S('lvl')} ${h.level}</small></b>${action(h)}</li>`).join('');
   }
 
   private pendingHtml(): string {
@@ -666,10 +688,33 @@ export class FriendsPanel {
     this.paint();
   }
 
-  private async addByCode(raw: string): Promise<void> {
-    const r = await call<FriendRequestResult>('POST', '/friends/requests', { code: raw.slice(0, 32) });
+  /** Champ « Ajouter un ami » : un code ami part en demande ; tout le reste (ou un code inconnu) est cherché comme un nom. */
+  private async find(raw: string): Promise<void> {
+    const text = raw.trim().slice(0, 32);
+    if (!text) return;
+    const seq = ++this.searchSeq;
+    this.hits = [];
+    // Un nom de 8 lettres peut ressembler à un code : sans réponse pour ce code, on cherche le nom.
+    if (isFriendCode(normalizeFriendCode(text)) && (await this.addByCode(text, true))) return;
+    const r = await call<FriendSearchEntry[]>('POST', '/friends/search', { name: text });
+    if (seq !== this.searchSeq) return;
+    if (!r.ok) return this.say(friendErrorMessage(r.error, getLang()), false);
+    this.hits = r.data;
+    this.msg = r.data.length ? null : { text: S('noRiderNamed').replace('{n}', () => text), ok: false };
+    this.paint();
+  }
+
+  private addByCode(raw: string, orName = false): Promise<boolean> {
+    return this.request({ code: raw.slice(0, 32) }, orName);
+  }
+
+  /** Envoie une demande d'ami. `orName` : code inconnu passé sous silence (renvoie faux, l'appelant cherche un nom). */
+  private async request(body: { code: string } | { result: string }, orName = false): Promise<boolean> {
+    const r = await call<FriendRequestResult>('POST', '/friends/requests', body);
+    if (!r.ok && orName && r.error === 'unknown_code') return false;
     if (r.ok) {
-      clearPendingCode();
+      this.hits = [];
+      if ('code' in body) clearPendingCode();
       const input = this.root?.querySelector<HTMLInputElement>('#fr-input');
       if (input) input.value = '';
       this.say(
@@ -680,6 +725,7 @@ export class FriendsPanel {
       );
     } else this.say(friendErrorMessage(r.error, getLang()), false);
     await this.refresh();
+    return true;
   }
 
   private async copy(text: string, done: string): Promise<void> {
@@ -716,6 +762,10 @@ export class FriendsPanel {
       case 'regen':
         if (!confirm(S('createANewFriend'))) return;
         void this.act('POST', '/friends/code', (ok) => ok && this.say(S('newCodeCreated'), true));
+        return;
+      case 'add-hit':
+        el.setAttribute('disabled', '');
+        void this.request({ result: id }).finally(() => el.removeAttribute('disabled'));
         return;
       case 'pending-send':
         void this.addByCode(pendingCode() ?? '');

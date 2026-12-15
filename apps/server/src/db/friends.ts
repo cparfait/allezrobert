@@ -5,7 +5,7 @@
  * ne sort de ce module vers l'API.
  */
 import { randomInt, randomUUID } from 'node:crypto';
-import { DEFAULT_LOOK, FRIEND_CODE_ALPHABET, FRIEND_CODE_LENGTH, levelForXp } from '@allezrobert/shared';
+import { DEFAULT_LOOK, FOLD_FROM, FOLD_TO, FRIEND_CODE_ALPHABET, FRIEND_CODE_LENGTH, FRIEND_SEARCH_MAX, foldName, levelForXp } from '@allezrobert/shared';
 import type { Db } from './db.ts';
 
 export type FriendStatus = 'pending' | 'accepted';
@@ -25,6 +25,17 @@ export interface FriendRelation {
 }
 
 const toDate = (v: unknown): Date => (v instanceof Date ? v : new Date(v as string));
+
+/** Couleur du maillot d'une apparence enregistrée (texte JSON ou objet), celle par défaut si elle est illisible. */
+function jerseyOf(raw: unknown): string {
+  try {
+    const avatar = (typeof raw === 'string' ? JSON.parse(raw) : raw) as { jersey?: unknown } | null;
+    if (typeof avatar?.jersey === 'string') return avatar.jersey;
+  } catch {
+    // apparence illisible
+  }
+  return DEFAULT_LOOK.jersey;
+}
 
 /** Paire rangée : la contrainte friendships_order_chk impose user_a < user_b. */
 export function orderedPair(x: string, y: string): [string, string] {
@@ -77,6 +88,21 @@ export class FriendRepo {
   async userByCode(code: string): Promise<{ id: string; name: string } | null> {
     const r = await this.db.query('SELECT u.id, u.display_name FROM friend_codes c JOIN users u ON u.id = c.user_id WHERE c.code = $1', [code]);
     return r.rows[0] ? { id: r.rows[0].id as string, name: r.rows[0].display_name as string } : null;
+  }
+
+  /** Comptes actifs dont le nom contient `query` (accents et casse ignorés), sauf soi : nom exact, puis début, puis le reste. */
+  async searchByName(query: string, userId: string): Promise<Array<{ id: string; name: string; color: string; level: number }>> {
+    const r = await this.db.query(
+      `SELECT s.id, s.display_name, p.avatar, g.xp
+         FROM (SELECT id, display_name, translate(lower(display_name), $3, $4) AS folded FROM users WHERE id <> $1 AND disabled_at IS NULL) s
+         LEFT JOIN profiles p ON p.user_id = s.id
+         LEFT JOIN progression g ON g.user_id = s.id
+        WHERE strpos(s.folded, $2) > 0
+        ORDER BY CASE WHEN s.folded = $2 THEN 0 WHEN strpos(s.folded, $2) = 1 THEN 1 ELSE 2 END, s.display_name
+        LIMIT ${FRIEND_SEARCH_MAX}`,
+      [userId, foldName(query), FOLD_FROM, FOLD_TO],
+    );
+    return r.rows.map((row) => ({ id: row.id as string, name: row.display_name as string, color: jerseyOf(row.avatar), level: levelForXp(Number(row.xp ?? 0)) }));
   }
 
   /* ───────────── Relations ───────────── */
@@ -171,17 +197,11 @@ export class FriendRepo {
   }
 
   private mapRelation(row: any, userId: string): FriendRelation {
-    let avatar: { jersey?: unknown } = {};
-    try {
-      avatar = (typeof row.avatar === 'string' ? JSON.parse(row.avatar) : row.avatar) ?? {};
-    } catch {
-      avatar = {};
-    }
     return {
       id: row.id,
       otherId: row.other_id,
       name: row.display_name,
-      color: typeof avatar.jersey === 'string' ? avatar.jersey : DEFAULT_LOOK.jersey,
+      color: jerseyOf(row.avatar),
       level: levelForXp(Number(row.xp ?? 0)),
       status: row.status === 'accepted' ? 'accepted' : 'pending',
       incoming: row.requested_by !== userId,
