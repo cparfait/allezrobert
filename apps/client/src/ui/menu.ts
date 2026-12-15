@@ -10,7 +10,8 @@ import { crossedArmsSrc } from './waitBike.ts';
 import type { AvatarLook, CosmeticItem, RouteData, RouteSegment, WorldCatalogue } from '@allezrobert/shared';
 import type { WorldRoutes } from '../world/routeStore.ts';
 import { ROAD_FEEL, ROAD_FEEL_TEXT, clampRoadFeel, roadFeelLevel } from '@allezrobert/shared';
-import { GRAPHIC_STYLE, REAL_V3, V3_AVAILABLE, V3_RIDERS, setGraphicStyle, type GraphicStyle } from '../engine/style.ts';
+import { v3Resource } from '../engine/v3Access.ts';
+import { GRAPHIC_STYLE, REAL_V3, V3_RIDERS, setGraphicStyle, v3Offered, type GraphicStyle } from '../engine/style.ts';
 import { readKomRecord } from '../game/challenge.ts';
 import { zoneClimbs, type KomIndex } from './komCatalog.ts';
 import { COUNTRIES, BIKE_BRANDS, BIKE_GROUPS, BIKE_TEAMS, COSMETICS, DEFAULT_BIKE, bikeById, routesForBike, mirrorStartM, rankRouteId, lookSex, tuneItem, withSex, bottleCapacity, bikeSetupFor, jerseyLookOf, helmetLookOf, glassesLookOf, levelProgress, xpForLevel, SHOE_MARKS, equippedTuneIds, trainerOf, type BikeCollection, type BikeType, type CapLook, type CosmeticSlot } from '@allezrobert/shared';
@@ -822,39 +823,35 @@ const S = strings(
 const SET = strings(
   {
     ghost: 'Fantôme',
-    ghostHelp: 'Ton meilleur tour (ou celui d’un ami) roule à côté de toi. Touche G en sortie.',
+    ghostHelp: 'Ton meilleur tour, ou celui d’un ami. Touche G en sortie.',
     lapTarget: 'Cible de tour',
-    lapTargetHelp: 'Sur une boucle, l’écart avec cette cible s’affiche à chaque quart du tour.',
+    lapTargetHelp: 'Sur une boucle : l’écart à chaque quart de tour.',
     lapOff: 'Aucune',
     lapEasy: 'Facile',
     lapSteady: 'Soutenu',
     lapStrong: 'Fort',
     lapBest: 'Mon record',
     pacer: 'Meneur d’allure',
-    pacerHelp: 'Un coureur qui roule seul à puissance constante, à suivre ou à battre.',
+    pacerHelp: 'Il roule à puissance constante, à suivre ou à battre.',
     shownOn: 'Affiché',
     shownOff: 'Masqué',
-    soloAi: 'Équipiers IA en sortie libre',
-    soloAiHelp: 'Coureurs IA qui roulent avec toi. Chacun coûte des images par seconde : 0 pour rouler seul.',
+    soloAi: 'Équipiers IA',
+    soloAiHelp: 'En sortie libre. Chacun ralentit un peu l’affichage.',
     advanced: 'Avancé',
-    sub: 'Chaque choix s’applique tout de suite, sauf mention contraire.',
-    qualityHelp: 'Plus haut : plus beau, plus exigeant pour la carte graphique.',
     style: 'Style graphique',
     styleGame: 'Jeu vidéo',
     styleReal: 'Réaliste',
-    fpsCap: 'Images par seconde max.',
-    fpsHelp: 'Moins d’images : carte graphique plus calme et plus froide. Pris en compte à la prochaine sortie.',
+    fpsCap: 'Images par seconde',
     fpsScreen: 'Écran',
     aspect: 'Format de l’image',
-    aspectHelp: 'Bandes noires sur un écran plus large que le format choisi.',
     aspectFull: 'Plein écran',
-    maxRes: 'Résolution max.',
+    maxRes: 'Résolution',
     hudMine: 'Mes données',
     hudRoute: 'Parcours et environnement',
     hudOthers: 'Autres coureurs',
     hudMap: 'Carte et profil',
     overlay: 'Overlay par-dessus une vidéo',
-    overlayHelp: 'Une fenêtre toujours au premier plan, posée sur YouTube, une série ou n’importe quelle appli. Étendue, elle montre le HUD du jeu en entier (compteurs, carte, profil, coureurs, séance) ; réduite, une bande compacte (puissance, cible ERG, FC, cadence, vitesse, graphique de la séance). Tu t’entraînes sans regarder le jeu, la séance ERG continue de piloter le home trainer. Touche O en sortie, ou depuis l’appli compagnon (écran). Transparence réglable ; verrouillée, elle laisse passer les clics à la vidéo.',
+    overlayHelp: 'Une petite fenêtre toujours au premier plan, sur YouTube ou une série. Touche O en sortie.',
     overlayOpen: 'Ouvrir l’overlay',
     overlayClose: 'Fermer l’overlay',
     overlayNone: 'Pas disponible ici : il faut l’app de bureau, ou Chrome ou Edge sur ordinateur.',
@@ -862,16 +859,13 @@ const SET = strings(
     overlayTestHelp: 'Joue une séance simulée dans l’overlay pendant 1 min 30.',
     nextRide: 'Prend effet à la prochaine sortie.',
     shown: 'Éléments affichés en sortie',
-    shownHelp: 'Décoche ce que ton matériel ne mesure pas ou ce que tu ne veux pas voir.',
     uiArea: 'Zone de l’interface',
     uiAreaHelp: 'Sur un écran très large, garde les compteurs au centre.',
     uiFull: 'Toute la largeur',
     startTime: 'Heure de départ',
-    nowTime: 'Heure actuelle',
     customTime: 'Réglée',
     clouds: 'Nuages',
     rain: 'Pluie',
-    rainHelp: 'La chaussée mouillée roule moins bien.',
     fog: 'Brouillard',
     evolve: 'Météo pendant la sortie',
     fixed: 'Fixe',
@@ -884,17 +878,14 @@ const SET = strings(
     inertia: 'Inertie',
     inertiaHelp: '100 % : masse et roues réelles. Plus bas, la vitesse suit plus vite les relances.',
     smooth: 'Lissage de la puissance',
-    smoothHelp: 'Affiche la moyenne sur 3 secondes.',
+    smoothHelp: 'Moyenne sur 3 secondes.',
     off: 'Non',
     stand: 'Danseuse au-delà de',
     standHelp: 'Auto : le coureur se lève en sprint, en côte et en force.',
     music: 'Musique',
-    gameSounds: 'Sons du jeu',
-    gameSoundsHelp: 'Volume général, puis un curseur par famille de sons, voix comprises.',
     tutorial: 'Tutoriel',
     tutorialHelp: 'La présentation du premier lancement.',
     tutorialAgain: 'Revoir le tutoriel',
-    myData: 'Mes données',
     exportData: 'Télécharger mes données',
     exportHelp: 'Un fichier avec tout ce que le serveur garde de ton compte.',
     exportGo: 'Télécharger',
@@ -905,12 +896,14 @@ const SET = strings(
     deleteType: 'Tape SUPPRIMER pour confirmer.',
     deleteForGood: 'Effacer définitivement',
     deleteFailed: 'Échec de la suppression',
-    stravaHelp: 'Envoi de tes sorties à la fin de chacune.',
+    stravaHelp: 'Mes sorties terminées',
     stravaSkip: 'Ne pas envoyer',
     stravaSend: 'Envoyer',
     catImage: 'Image',
     catInterface: 'Interface',
-    catRide: 'Sortie',
+    catRide: 'Saison et météo',
+    catRiders: 'Coureurs',
+    now: 'Maintenant',
     catTrainer: 'Home trainer',
     trainerSettings: 'Réglages du home trainer',
     catSound: 'Son et musique',
@@ -921,39 +914,35 @@ const SET = strings(
   },
   {
     ghost: 'Ghost',
-    ghostHelp: 'Your best lap (or a friend’s) rides next to you. G key while riding.',
+    ghostHelp: 'Your best lap, or a friend’s. G key while riding.',
     lapTarget: 'Lap target',
-    lapTargetHelp: 'On a loop, the gap to this target shows at each quarter of the lap.',
+    lapTargetHelp: 'On a loop: the gap at each quarter lap.',
     lapOff: 'None',
     lapEasy: 'Easy',
     lapSteady: 'Steady',
     lapStrong: 'Strong',
     lapBest: 'My best',
     pacer: 'Pacer',
-    pacerHelp: 'A rider who rides alone at a steady power, to follow or to beat.',
+    pacerHelp: 'Rides at a steady power, to follow or to beat.',
     shownOn: 'Shown',
     shownOff: 'Hidden',
-    soloAi: 'AI teammates on free rides',
-    soloAiHelp: 'AI riders who ride with you. Each one costs frames per second: 0 to ride alone.',
+    soloAi: 'AI teammates',
+    soloAiHelp: 'On free rides. Each one slows the picture a little.',
     advanced: 'Advanced',
-    sub: 'Every choice applies right away unless stated otherwise.',
-    qualityHelp: 'Higher: prettier, harder on the graphics card.',
     style: 'Graphic style',
     styleGame: 'Video game',
     styleReal: 'Realistic',
-    fpsCap: 'Max frames per second',
-    fpsHelp: 'Fewer frames: a quieter, cooler graphics card. Applies from the next ride.',
+    fpsCap: 'Frames per second',
     fpsScreen: 'Screen',
     aspect: 'Picture format',
-    aspectHelp: 'Black bars on a screen wider than the chosen format.',
     aspectFull: 'Full',
-    maxRes: 'Max resolution',
+    maxRes: 'Resolution',
     hudMine: 'My data',
     hudRoute: 'Route and conditions',
     hudOthers: 'Other riders',
     hudMap: 'Map and profile',
     overlay: 'Overlay on top of a video',
-    overlayHelp: 'An always-on-top window over YouTube, a series or any app. Extended, it shows the full game HUD (gauges, map, profile, riders, workout); reduced, a compact strip (power, ERG target, HR, cadence, speed, workout chart). Train without watching the game; the ERG workout keeps driving the trainer. Press O while riding, or use the companion app (screen). Adjustable transparency; when locked, clicks go through to the video.',
+    overlayHelp: 'A small always-on-top window, over YouTube or a series. O key while riding.',
     overlayOpen: 'Open the overlay',
     overlayClose: 'Close the overlay',
     overlayNone: 'Not available here: use the desktop app, or Chrome or Edge on a computer.',
@@ -961,16 +950,13 @@ const SET = strings(
     overlayTestHelp: 'Plays a simulated workout in the overlay for 1 min 30.',
     nextRide: 'Applies from the next ride.',
     shown: 'Shown during the ride',
-    shownHelp: 'Untick what your hardware does not measure or what you do not want to see.',
     uiArea: 'Interface area',
     uiAreaHelp: 'On a very wide screen, keeps the gauges in the centre.',
     uiFull: 'Full width',
     startTime: 'Start time',
-    nowTime: 'Current time',
     customTime: 'Custom',
     clouds: 'Clouds',
     rain: 'Rain',
-    rainHelp: 'A wet road rolls slower.',
     fog: 'Fog',
     evolve: 'Weather during the ride',
     fixed: 'Fixed',
@@ -983,17 +969,14 @@ const SET = strings(
     inertia: 'Inertia',
     inertiaHelp: '100%: real mass and wheels. Lower: speed follows accelerations faster.',
     smooth: 'Power smoothing',
-    smoothHelp: 'Shows the 3-second average.',
+    smoothHelp: '3-second average.',
     off: 'Off',
     stand: 'Stand up above',
     standHelp: 'Auto: the rider stands in sprints, climbs and low-cadence efforts.',
     music: 'Music',
-    gameSounds: 'Game sounds',
-    gameSoundsHelp: 'Master volume, then one slider per sound family, voices included.',
     tutorial: 'Tutorial',
     tutorialHelp: 'The first-launch walkthrough.',
     tutorialAgain: 'Watch the tutorial again',
-    myData: 'My data',
     exportData: 'Download my data',
     exportHelp: 'A file with everything the server keeps about your account.',
     exportGo: 'Download',
@@ -1004,12 +987,14 @@ const SET = strings(
     deleteType: 'Type SUPPRIMER to confirm.',
     deleteForGood: 'Erase for good',
     deleteFailed: 'Deletion failed',
-    stravaHelp: 'Uploads your rides when each one ends.',
+    stravaHelp: 'My finished rides',
     stravaSkip: 'Don’t upload',
     stravaSend: 'Upload',
     catImage: 'Picture',
     catInterface: 'Interface',
-    catRide: 'Ride',
+    catRide: 'Season and weather',
+    catRiders: 'Riders',
+    now: 'Now',
     catTrainer: 'Smart trainer',
     trainerSettings: 'Smart trainer settings',
     catSound: 'Sound and music',
@@ -1089,6 +1074,7 @@ const count = (n: number, one: Parameters<typeof MX>[0], many: Parameters<typeof
 const dec = (v: number, d = 1): string => v.toFixed(d).replace('.', MX('dec'));
 import './blocks.css';
 import './menu.css';
+import './settingsPage.css';
 import { clearRideCode, pendingRideCode } from './rideLink.ts';
 
 /** Ce que l'écran d'appairage sait faire, quel que soit le transport (implémenté avec @allezrobert/devices). */
@@ -2586,7 +2572,7 @@ export class MainMenu {
     };
     // Liste longue (vélos) : même panneau, même position de défilement après un nouveau rendu.
     const key = `${this.tab}/${this.garageSlot}/${this.bikeFilter}/${this.bikeType}`;
-    const scroll = key === this.panelKey ? ((this.root.querySelector('.gr-body') ?? this.root.querySelector('.mm-side'))?.scrollTop ?? 0) : 0;
+    const scroll = key === this.panelKey ? ((this.root.querySelector('.gr-body') ?? this.root.querySelector('.mm-side') ?? this.root.querySelector('.set-panes'))?.scrollTop ?? 0) : 0;
     this.panelKey = key;
     // Fenêtre des séances : même défilement après une étoile ; à l'ouverture, la séance choisie en vue.
     const wkKey = this.picker === 'workouts' ? `${this.wkFilter}|${this.wkDur}|${this.wkSort}|${this.wkQuery}` : null;
@@ -2625,7 +2611,7 @@ export class MainMenu {
     </div>`;
     if (V3_RIDERS) this.onV3Garage?.(this.root.querySelector('[data-v3-garage]'), this.root.querySelector('[data-v3-top]'));
     if (this.tab === 'devices') this.renderDevices();
-    const side = this.root.querySelector('.gr-body') ?? this.root.querySelector('.mm-side');
+    const side = this.root.querySelector('.gr-body') ?? this.root.querySelector('.mm-side') ?? this.root.querySelector('.set-panes');
     if (side) side.scrollTop = scroll;
     const wks = this.root.querySelector<HTMLElement>('.ws-grid');
     const wkOn = wks?.querySelector<HTMLElement>('.ws-card.is-on');
@@ -2663,8 +2649,15 @@ export class MainMenu {
           x.setAttribute('aria-current', x === b ? 'true' : 'false');
         });
         this.root.querySelectorAll<HTMLElement>('[data-setpane]').forEach((x) => (x.hidden = x.dataset.setpane !== id));
+        const panes = this.root.querySelector('.set-panes');
+        if (panes) panes.scrollTop = 0;
+        b.scrollIntoView({ block: 'nearest', inline: 'center' });
       });
     }
+    this.paintRanges();
+    // Image absente (Beta sans ses fichiers) : le choix garde son nom sur un fond uni.
+    for (const img of this.root.querySelectorAll<HTMLImageElement>('.set-pics img')) img.addEventListener('error', () => (img.style.visibility = 'hidden'));
+    this.root.querySelector('.set-panes')?.addEventListener('input', (e) => this.paintRanges(e.target));
     for (const d of this.root.querySelectorAll<HTMLDetailsElement>('details.set-sec, details.set-adv')) {
       d.addEventListener('toggle', () => {
         const id = d.dataset.sec ?? '';
@@ -4158,28 +4151,67 @@ export class MainMenu {
     } catch {
       /* stockage indisponible : écran */
     }
-    const opts: Array<[string, string]> = [['0', SET('fpsScreen')], ['30', '30'], ['60', '60'], ['120', '120']];
+    const opts: Array<[string, string]> = [['30', '30'], ['60', '60'], ['120', '120'], ['0', SET('fpsScreen')]];
     // Valeur posée à la main (144…) : proposée telle quelle pour ne pas l'effacer sans le vouloir.
     if (!opts.some(([v]) => v === cur)) opts.push([cur, cur]);
     return this.seg('m-fpscap', cur, opts);
   }
 
+  /** Réglages : la partie de la piste à gauche du curseur est remplie (`--p`) ; un seul curseur, ou tous sans argument. */
+  private paintRanges(target?: EventTarget | null): void {
+    const list = target === undefined ? [...this.root.querySelectorAll('.set-panes input[type="range"]')] : [target];
+    for (const el of list) {
+      if (!(el instanceof HTMLInputElement) || el.type !== 'range') continue;
+      const min = Number(el.min);
+      el.style.setProperty('--p', `${((Number(el.value) - min) / (Number(el.max) - min || 1)) * 100}%`);
+    }
+  }
+
+  /** Choix en images du jeu (style, saison) : mêmes attributs que `seg`, donc branché par `bindSegs`. */
+  private pics(id: string, name: string, current: string, opts: Array<[value: string, label: string, img: string]>): string {
+    return `<div class="mm-seg set-pics" id="${id}" data-value="${esc(current)}" role="radiogroup" aria-label="${esc(name)}">${opts
+      .map(([v, label, img]) => `<button type="button" role="radio" aria-checked="${v === current}" class="${v === current ? 'on' : ''}" data-v="${esc(v)}"><img src="${esc(img)}" alt="" loading="lazy" /><span>${esc(label)}</span></button>`)
+      .join('')}</div>`;
+  }
+
+  /** Style Beta proposé : seulement une fois que le service l'a confirmé pour cette adresse IP. */
+  private betaOffered = GRAPHIC_STYLE === 'v3';
+  private betaChecked = false;
+
+  private checkBeta(): void {
+    if (this.betaChecked) return;
+    this.betaChecked = true;
+    void v3Offered().then((offered) => {
+      if (offered === this.betaOffered) return;
+      this.betaOffered = offered;
+      if (this.tab === 'settings' && this.root.querySelector('.mm-settings')) this.render();
+    });
+  }
+
   private settingsHtml(): string {
+    this.checkBeta();
     const s = this.s;
     const L = fr();
-    const opt = (label: string, help: string, control: string, col = false) => this.setOpt(label, help, control, col);
-    const range = (id: string, min: number, max: number, step: number, value: number) => `<input class="set-range" id="${id}" type="range" min="${min}" max="${max}" step="${step}" value="${value}" />`;
-    const val = (id: string, text: string) => ` <span class="set-val" id="${id}">${text}</span>`;
+    /**
+     * Un réglage = un bloc : son nom, sa valeur en grand s'il en a une, sa commande juste dessous.
+     * `span` : largeur sur six colonnes (2 = un tiers, 3 = la moitié, 6 = toute la ligne).
+     */
+    const tile = (span: 2 | 3 | 6, name: string, help: string, control: string, value = '') =>
+      `<div class="set-tile set-s${span}"><div class="set-tile-t"><b>${name}</b>${value}${help ? `<small>${help}</small>` : ''}</div>${control}</div>`;
+    const val = (id: string, text: string) => `<output id="${id}v" for="${id}">${text}</output>`;
+    const range = (id: string, min: number, max: number, step: number, value: number, cls = '') => `<input class="set-range${cls}" id="${id}" type="range" min="${min}" max="${max}" step="${step}" value="${value}" />`;
+    const grid = (body: string) => `<div class="set-grid">${body}</div>`;
+    const pct = (v: number) => `${Math.round(v * 100)} %`;
+    /** Image fixe du menu : la même scène dans chaque style et à chaque saison. */
+    const still = (style: GraphicStyle, season: Settings['season']) => (style === 'v3' ? `${v3Resource('menu')}/still-v3-${season}.jpg` : `/menu/still-${style === 'lowpoly' ? 'lowpoly-' : ''}${season}.jpg`);
 
     const image = `
-      ${opt(t('quality'), SET('qualityHelp'), this.seg('m-quality', s.quality, (['low', 'medium', 'high', 'ultra'] as const).map((q) => [q, t(q)])), true)}
-      ${opt(SET('style'), '', this.seg('m-style', GRAPHIC_STYLE, [['lowpoly', SET('styleGame')], ['real', SET('styleReal')], ...(V3_AVAILABLE ? [['v3', 'Beta'] as [string, string]] : [])]), true)}
-      ${opt(SET('fpsCap'), SET('fpsHelp'), this.fpsCapSeg(), true)}
-      ${this.setAdvanced(
-        'image',
-        `${opt(SET('aspect'), SET('aspectHelp'), this.seg('m-aspect', getAspectCap(), [['full', SET('aspectFull')], ['16:9', '16:9'], ['21:9', '21:9'], ['32:9', '32:9']]), true)}
-        ${opt(SET('maxRes'), '<span id="m-res-now"></span>', this.seg('m-maxres', getResolutionCap(), [['auto', 'Auto'], ['1080p', '1080p'], ['1440p', '1440p'], ['4k', '4K']]), true)}`,
-      )}`;
+      ${this.pics('m-style', SET('style'), GRAPHIC_STYLE, [['lowpoly', SET('styleGame'), still('lowpoly', 'summer')], ['real', SET('styleReal'), still('real', 'summer')], ...(this.betaOffered ? [['v3', 'Beta', still('v3', 'summer')] as [string, string, string]] : [])])}
+      ${grid(`
+      ${tile(3, t('quality'), '', this.seg('m-quality', s.quality, (['low', 'medium', 'high', 'ultra'] as const).map((q) => [q, t(q)])))}
+      ${tile(3, SET('fpsCap'), SET('nextRide'), this.fpsCapSeg())}
+      ${tile(3, SET('maxRes'), '<span id="m-res-now"></span>', this.seg('m-maxres', getResolutionCap(), [['auto', 'Auto'], ['1080p', '1080p'], ['1440p', '1440p'], ['4k', '4K']]))}
+      ${tile(3, SET('aspect'), '', this.seg('m-aspect', getAspectCap(), [['full', SET('aspectFull')], ['16:9', '16:9'], ['21:9', '21:9'], ['32:9', '32:9']]))}`)}`;
 
     // Blocs du HUD : décocher ce que son matériel ne mesure pas (cardio, cadence…), rangés par famille.
     const hidden = new Set(s.hudHidden);
@@ -4197,45 +4229,43 @@ export class MainMenu {
       const b = HUD_BLOCKS.find((x) => x.id === id);
       return b ? `<label class="mm-check"><input type="checkbox" data-hudblock="${b.id}" ${hidden.has(b.id) ? '' : 'checked'}/> ${L ? b.fr : b.en}</label>` : '';
     };
-    const interfaceCat = `
-      ${opt(SET('overlay'), SET('overlayHelp'), overlayAvailable() ? `<div class="mm-ovl-btns"><button type="button" class="ab-btn" id="m-overlay">${videoOverlay.isOpen ? SET('overlayClose') : SET('overlayOpen')}</button><button type="button" class="ab-btn" id="m-overlay-test" title="${SET('overlayTestHelp')}">${SET('overlayTest')}</button></div>` : `<small>${SET('overlayNone')}</small>`, true)}
-      <div class="mm-opt mm-opt-col"><div class="mm-opt-l"><b>${SET('shown')}</b><small>${SET('shownHelp')}</small></div>
-        <div class="set-groups">${groups.map(([title, ids]) => `<div class="set-group"><h4>${title}</h4>${ids.map(check).join('')}</div>`).join('')}</div></div>
-      ${this.setAdvanced('interface', opt(SET('uiArea'), SET('uiAreaHelp'), this.seg('m-uiaspect', getUiAspectCap(), [['full', SET('uiFull')], ['16:9', '16:9'], ['21:9', '21:9']]), true))}`;
+    const overlayCtl = overlayAvailable()
+      ? `<div class="mm-ovl-btns"><button type="button" class="ab-btn" id="m-overlay">${videoOverlay.isOpen ? SET('overlayClose') : SET('overlayOpen')}</button><button type="button" class="ab-btn" id="m-overlay-test" title="${SET('overlayTestHelp')}">${SET('overlayTest')}</button></div>`
+      : `<small>${SET('overlayNone')}</small>`;
+    const interfaceCat = grid(`
+      ${tile(6, SET('shown'), '', `<div class="set-groups">${groups.map(([title, ids]) => `<div class="set-group"><h4>${title}</h4>${ids.map(check).join('')}</div>`).join('')}</div>`)}
+      ${tile(3, SET('smooth'), SET('smoothHelp'), this.seg('m-smooth', s.smoothing3s ? '1' : '0', [['0', SET('off')], ['1', '3 s']]))}
+      ${tile(3, SET('uiArea'), SET('uiAreaHelp'), this.seg('m-uiaspect', getUiAspectCap(), [['full', SET('uiFull')], ['16:9', '16:9'], ['21:9', '21:9']]))}
+      ${tile(6, SET('overlay'), SET('overlayHelp'), overlayCtl)}`);
 
     const ride = `
-      ${opt(SET('soloAi'), SET('soloAiHelp'), this.stepper('m-solo-ai', 0, 8, s.soloAiRiders ?? 0))}
-      ${opt(SET('ghost'), SET('ghostHelp'), this.seg('m-ghost', s.showGhost === false ? '0' : '1', [['1', SET('shownOn')], ['0', SET('shownOff')]]))}
-      ${opt(SET('lapTarget'), SET('lapTargetHelp'), this.seg('m-laptarget', s.lapTarget ?? 'off', [['off', SET('lapOff')], ['easy', SET('lapEasy')], ['steady', SET('lapSteady')], ['strong', SET('lapStrong')], ['best', SET('lapBest')]]), true)}
-      ${opt(SET('pacer'), SET('pacerHelp'), this.seg('m-pacer', String(s.pacerWatts ?? 0), [['0', SET('lapOff')], ...[150, 180, 200, 220, 250, 280, 320].map((w) => [String(w), `${w} W`] as [string, string])]), true)}
-      ${opt(t('season'), '', this.seg('m-season', s.season, (['spring', 'summer', 'autumn', 'winter'] as const).map((q) => [q, t(q)])), true)}
-      ${opt(SET('startTime'), '', this.seg('m-realtime', s.realTime ? '1' : '0', [['1', `${SET('nowTime')} · ${this.hourLabel(nowHour())}`], ['0', SET('customTime')]]), true)}
-      ${s.realTime ? '' : opt(`${t('hour')}${val('m-hourv', this.hourLabel(s.hour))}`, '', range('m-hour', 0, 23.9833333333, 0.0166666667, s.hour))}
-      ${opt(SET('clouds'), '', range('m-clouds', 0, 1, 0.05, s.clouds))}
-      ${opt(SET('rain'), SET('rainHelp'), range('m-rain', 0, 1, 0.05, s.rain))}
-      ${opt(SET('fog'), '', range('m-fog', 0, 1, 0.05, s.fog))}
-      ${opt(SET('evolve'), '', this.seg('m-evolve', s.weatherEvolves ? '1' : '0', [['0', SET('fixed')], ['1', SET('changing')]]), true)}
-      ${this.setAdvanced(
-        'ride',
-        `${opt(SET('smooth'), SET('smoothHelp'), this.seg('m-smooth', s.smoothing3s ? '1' : '0', [['0', SET('off')], ['1', '3 s']]))}
-        ${opt(`${SET('stand')}${val('m-standv', s.standWatts ? `${s.standWatts} W` : 'Auto')}`, SET('standHelp'), range('m-stand', 0, 1200, 25, s.standWatts))}`,
-      )}`;
+      ${this.pics('m-season', t('season'), s.season, (['spring', 'summer', 'autumn', 'winter'] as const).map((q) => [q, t(q), still(GRAPHIC_STYLE, q)]))}
+      ${grid(`
+      ${tile(3, SET('startTime'), '', `${s.realTime ? '' : range('m-hour', 0, 23.9833333333, 0.0166666667, s.hour, ' set-sky')}${this.seg('m-realtime', s.realTime ? '1' : '0', [['1', SET('now')], ['0', SET('customTime')]])}`, val('m-hour', this.hourLabel(s.realTime ? nowHour() : s.hour)))}
+      ${tile(3, SET('evolve'), '', this.seg('m-evolve', s.weatherEvolves ? '1' : '0', [['0', SET('fixed')], ['1', SET('changing')]]))}
+      ${tile(2, SET('clouds'), '', range('m-clouds', 0, 1, 0.05, s.clouds), val('m-clouds', pct(s.clouds)))}
+      ${tile(2, SET('rain'), '', range('m-rain', 0, 1, 0.05, s.rain), val('m-rain', pct(s.rain)))}
+      ${tile(2, SET('fog'), '', range('m-fog', 0, 1, 0.05, s.fog), val('m-fog', pct(s.fog)))}`)}`;
 
-    const sound = `
-      <div class="mm-opt mm-opt-col"><div class="mm-opt-l"><b>${SET('music')}</b></div><div id="m-music-settings" class="mm-musicset"></div></div>
-      <div class="mm-opt mm-opt-col"><div class="mm-opt-l"><b>${SET('gameSounds')}</b><small>${SET('gameSoundsHelp')}</small></div><div id="m-sound-settings"></div></div>`;
+    const riders = grid(`
+      ${tile(3, SET('soloAi'), SET('soloAiHelp'), this.stepper('m-solo-ai', 0, 8, s.soloAiRiders ?? 0))}
+      ${tile(3, SET('ghost'), SET('ghostHelp'), this.seg('m-ghost', s.showGhost === false ? '0' : '1', [['1', SET('shownOn')], ['0', SET('shownOff')]]))}
+      ${tile(6, SET('pacer'), SET('pacerHelp'), this.seg('m-pacer', String(s.pacerWatts ?? 0), [['0', SET('off')], ...[150, 180, 200, 220, 250, 280, 320].map((w) => [String(w), `${w} W`] as [string, string])]))}
+      ${tile(6, SET('lapTarget'), SET('lapTargetHelp'), this.seg('m-laptarget', s.lapTarget ?? 'off', [['off', SET('lapOff')], ['easy', SET('lapEasy')], ['steady', SET('lapSteady')], ['strong', SET('lapStrong')], ['best', SET('lapBest')]]))}
+      ${tile(6, SET('stand'), SET('standHelp'), range('m-stand', 0, 1200, 25, s.standWatts), val('m-stand', s.standWatts ? `${s.standWatts} W` : 'Auto'))}`);
+
+    const sound = `${grid(tile(6, SET('music'), '', '<div id="m-music-settings" class="mm-musicset"></div>'))}<div id="m-sound-settings"></div>`;
 
     const general = `
-      ${opt(t('language'), '', this.seg('m-lang', s.lang, [['fr', 'Français'], ['en', 'English']]))}
-      ${opt(SET('tutorial'), SET('tutorialHelp'), `<button type="button" class="ab-btn" id="m-tuto">${SET('tutorialAgain')}</button>`)}
-      ${opt('Strava', SET('stravaHelp'), this.seg('m-strava', s.skipStrava ? 'skip' : 'send', [['skip', SET('stravaSkip')], ['send', SET('stravaSend')]]))}
-      <div id="m-strava-link"></div>
+      ${grid(`
+      ${tile(3, t('language'), '', this.seg('m-lang', s.lang, [['fr', 'Français'], ['en', 'English']]))}
+      ${tile(3, SET('tutorial'), SET('tutorialHelp'), `<button type="button" class="ab-btn" id="m-tuto">${SET('tutorialAgain')}</button>`)}
+      ${tile(6, 'Strava', SET('stravaHelp'), `${this.seg('m-strava', s.skipStrava ? 'skip' : 'send', [['skip', SET('stravaSkip')], ['send', SET('stravaSend')]])}<div id="m-strava-link"></div>`)}
       ${
         // Compte connecté : portabilité (export JSON) et droit à l'effacement (confirmation en tapant SUPPRIMER).
         this.account
-          ? `<h4 class="ab-section mm-data-title">${SET('myData')}</h4>
-      ${opt(SET('exportData'), SET('exportHelp'), `<button type="button" class="ab-btn mm-data-btn" id="m-export">${SET('exportGo')}</button>`)}
-      ${opt(SET('deleteAccount'), SET('deleteHelp'), `<button type="button" class="ab-btn mm-danger mm-data-btn" id="m-delete" aria-expanded="false" aria-controls="m-delete-box">${SET('deleteOpen')}</button>`)}
+          ? `${tile(3, SET('exportData'), SET('exportHelp'), `<button type="button" class="ab-btn" id="m-export">${SET('exportGo')}</button>`)}
+      ${tile(3, SET('deleteAccount'), SET('deleteHelp'), `<button type="button" class="ab-btn mm-danger" id="m-delete" aria-expanded="false" aria-controls="m-delete-box">${SET('deleteOpen')}</button>`)}
       <div class="mm-delete-box" id="m-delete-box" hidden>
         <p class="mm-delete-what">${SET('deleteWhat')}</p>
         <label class="mm-delete-type" for="m-delete-word">${SET('deleteType')}</label>
@@ -4243,28 +4273,26 @@ export class MainMenu {
         <p class="mm-delete-msg" id="m-delete-msg" aria-live="polite"></p>
       </div>`
           : ''
-      }`;
+      }`)}`;
 
-    const ico = (d: string): string => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+    const ico = (d: string): string => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
     const cats: Array<[id: string, name: string, icon: string, body: string]> = [
-      ['image', SET('catImage'), ico('<rect x="3" y="5" width="18" height="13" rx="2"/><path d="M8 21h8"/>'), image],
-      ['interface', SET('catInterface'), ico('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/>'), interfaceCat],
-      ['ride', SET('catRide'), ico('<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>'), ride],
+      ['image', SET('catImage'), ico('<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>'), image],
+      ['interface', SET('catInterface'), ico('<path d="M4 18a9 9 0 1 1 16 0"/><path d="M12 14l4-5"/><circle cx="12" cy="14" r="1.2"/>'), interfaceCat],
+      ['ride', SET('catRide'), ico('<path d="M8 3v1.5M3 8h1.5M4.5 4.5l1 1M11.5 4.5l-1 1"/><path d="M5.5 10.5A3 3 0 1 1 10.8 8"/><path d="M8 20h9a3.5 3.5 0 0 0 .4-7A5 5 0 0 0 8 13a3.5 3.5 0 0 0 0 7z"/>'), ride],
+      ['riders', SET('catRiders'), ico('<circle cx="5.5" cy="16.5" r="3.5"/><circle cx="18.5" cy="16.5" r="3.5"/><path d="M5.5 16.5l3.5-7h6l3.5 7M9 9.5l3.5 7L15 9.5M14.5 6.5H17M7.5 7.5h3"/>'), riders],
       ['sound', SET('catSound'), ico('<path d="M4 10v4h4l5 4V6L8 10H4z"/><path d="M16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11"/>'), sound],
       ['companion', SET('catCompanion'), ico('<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>'), '<div id="m-companion-settings"></div>'],
       ['zones', SET('catZones'), ico('<path d="M12 4v10M8 10l4 4 4-4M5 19h14"/>'), '<div id="m-zones-settings"></div>'],
-      ['general', SET('catGeneral'), ico('<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>'), general],
+      ['general', SET('catGeneral'), ico('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'), general],
       ['expert', 'Expert', ico('<path d="M4 20l5-1 10-10-4-4L5 15l-1 5z"/><path d="M13 7l4 4"/>'), '<div id="m-expert-settings"></div>'],
     ];
     const cur = cats.some(([id]) => id === this.settingsCat) ? this.settingsCat : 'image';
     // Toutes les catégories restent dans la page (le branchement des réglages les trouve) ; une seule est visible.
-    // Gros blocs : catégories en blocs à gauche, la catégorie choisie dans un bloc à droite (blocks.css).
+    // Mise en page et couleurs : settingsPage.css.
     return `<section class="mm-panel mm-center mm-wide mm-xl mm-settings">${this.closeBtn()}
-      <header class="mm-head"><h2 class="ab-title">${t('settings')}</h2><p class="ab-sub">${SET('sub')}</p></header>
-      <div class="set-layout">
-        <div class="set-side"><nav class="set-nav" aria-label="${t('settings')}">${cats.map(([id, name, icon]) => `<button type="button" data-setcat="${id}" class="set-cat${id === cur ? ' on' : ''}" aria-current="${id === cur ? 'true' : 'false'}"><span class="set-cat-ico">${icon}</span><span>${name}</span></button>`).join('')}</nav><p class="set-version">${versionLineHtml()}</p></div>
-        <div class="set-panes">${cats.map(([id, name, , body]) => `<div class="set-pane" data-setpane="${id}" ${id === cur ? '' : 'hidden'}><h3 class="ab-section set-title">${name}</h3><div class="ab-tile ab-plain set-card">${body}</div></div>`).join('')}</div>
-      </div>
+      <div class="set-side"><h2>${t('settings')}</h2><nav class="set-nav" aria-label="${t('settings')}">${cats.map(([id, name, icon]) => `<button type="button" data-setcat="${id}" class="set-cat${id === cur ? ' on' : ''}" aria-current="${id === cur ? 'true' : 'false'}">${icon}${name}</button>`).join('')}</nav><p class="set-version">${versionLineHtml()}</p></div>
+      <div class="set-panes">${cats.map(([id, name, , body]) => `<div class="set-pane" data-setpane="${id}" ${id === cur ? '' : 'hidden'}><h3 class="set-title">${name}</h3>${body}</div>`).join('')}</div>
     </section>`;
   }
 
@@ -4324,6 +4352,7 @@ export class MainMenu {
         <label class="mm-vol">Volume<input id="mu-vol" type="range" min="0" max="1" step="0.05" value="${music.volume}" /></label>
         ${spotify.connected ? `<span class="mm-seg-inline"><button class="btn small ${musicSource() === 'game' ? 'primary' : ''}" id="src-game">${S('sourceGameMusic')}</button><button class="btn small ${musicSource() === 'spotify' ? 'primary' : ''}" id="src-spotify">${S('sourceSpotify')}</button></span>` : ''}
         ${spotify.connected ? `<button class="btn small" id="sp-logout">${S('disconnectSpotify')}</button>` : `<button class="btn small mm-spotify" id="sp-login2"><i class="sp">●</i> ${S('connectSpotify')}</button>`}`;
+      this.paintRanges();
       set.querySelector('#mu-toggle2')?.addEventListener('click', () => {
         music.toggle();
         this.renderMusic();
@@ -5708,7 +5737,7 @@ export class MainMenu {
       const c = document.getElementById('scene') as HTMLCanvasElement | null;
       if (!out || !c?.width) return;
       const lang = MX('locale');
-      out.textContent = `${SET('renderNow')}${S('txt')}${c.width.toLocaleString(lang)} × ${c.height.toLocaleString(lang)} · ${((c.width * c.height) / 1e6).toLocaleString(lang, { maximumFractionDigits: 1 })} Mpx`;
+      out.textContent = `${SET('renderNow')}${S('txt')}${c.width.toLocaleString(lang)} × ${c.height.toLocaleString(lang)}`;
     };
     showRes();
     on<HTMLSelectElement>('m-maxres', 'change', (el) => {
@@ -5758,9 +5787,9 @@ export class MainMenu {
       changed();
       this.render();
     });
-    range('m-clouds', 'clouds');
-    range('m-rain', 'rain');
-    range('m-fog', 'fog');
+    range('m-clouds', 'clouds', 'm-cloudsv', (v) => `${Math.round(v * 100)} %`);
+    range('m-rain', 'rain', 'm-rainv', (v) => `${Math.round(v * 100)} %`);
+    range('m-fog', 'fog', 'm-fogv', (v) => `${Math.round(v * 100)} %`);
     range('m-diff', 'trainerDifficulty', 'm-diffv', (v) => `${Math.round(v * 100)} %`);
     range('m-inertia', 'inertia', 'm-inertiav', (v) => `${Math.round(v * 100)} %`);
     on<HTMLSelectElement>('m-lang', 'change', (el) => {

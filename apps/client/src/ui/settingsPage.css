@@ -1,0 +1,156 @@
+/*
+ * Page Réglages (menu.ts, `settingsHtml`), au langage de l'écran « Prêt à rouler ? » : un bloc par réglage, son nom en
+ * gras, sa valeur en grand, sa commande juste dessous. Aplats seulement ; le jaune veut toujours dire « choisi ».
+ */
+.mm-panel.mm-settings { --set-fond: #10161f; --set-cote: #0a0e15; --set-bloc: #1c2531; --set-bouton: #2e3a4a; --set-survol: #3b4a5d; --set-texte: #f5f7fa; --set-doux: #c3cddb;
+  display: grid; grid-template-columns: 244px minmax(0, 1fr); height: min(840px, calc(100% - 22px)); max-height: none; padding: 0; overflow: hidden;
+  border: 0; border-radius: 22px; background: var(--set-fond); backdrop-filter: none; color: var(--set-texte); }
+.mm-settings .mm-close { top: 18px; right: 20px; width: 44px; height: 44px; border-radius: 12px; font-size: 26px; background: var(--set-bloc); color: var(--set-texte); }
+.mm-settings .mm-close:hover { background: var(--set-survol); transform: none; }
+.mm-settings :is(button, a, input, summary, select):focus-visible { outline: 3px solid #fff; outline-offset: 3px; box-shadow: none; }
+
+/* Colonne des catégories. */
+.set-side { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 24px 12px 18px; background: var(--set-cote); overflow-y: auto; }
+.mm-settings .set-side h2 { margin: 0 12px 18px; font-size: 30px; font-weight: 800; letter-spacing: -0.02em; text-transform: none; color: var(--set-texte); }
+.set-nav { display: flex; flex-direction: column; gap: 2px; }
+.set-nav button { appearance: none; display: flex; align-items: center; gap: 12px; border: 0; border-radius: 12px; padding: 11px 12px; background: none; color: var(--set-doux); font: 600 17px/1.3 var(--font); text-align: left; cursor: pointer; }
+.set-nav svg { flex: none; width: 24px; height: 24px; }
+.set-nav button:hover { background: var(--set-bloc); color: var(--set-texte); }
+.set-nav button.on { background: var(--set-bouton); color: #fff; font-weight: 800; }
+.set-nav button.on svg { color: var(--ar-accent, #ffd23f); }
+.mm-settings .set-nav button:focus-visible { outline-offset: -3px; }
+.set-nav button[data-setcat='companion'] { margin-top: 20px; }
+.set-version { margin: auto 12px 0; padding-top: 14px; font-size: 14px; font-weight: 600; color: var(--set-doux); }
+.set-version .ab-btn { display: block; margin-top: 8px; }
+
+/* Page ouverte ; son titre reste en haut pendant le défilement, la croix ne passe jamais sur un réglage. */
+.set-panes { min-width: 0; min-height: 0; overflow-y: auto; padding: 0 28px 28px; scrollbar-color: #4b5b70 transparent; }
+.mm-panel.mm-settings .set-pane .set-title { position: sticky; top: 0; z-index: 1; margin: 0 -8px; padding: 22px 8px 16px; background: var(--set-fond); font-size: 28px; line-height: 1.2; font-weight: 800; letter-spacing: -0.02em; text-transform: none; color: var(--set-texte); }
+
+/* Blocs. */
+.set-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px; }
+.set-pics + .set-grid, .set-grid + div { margin-top: 14px; }
+.set-s2 { grid-column: span 2; }
+.set-s3 { grid-column: span 3; }
+.set-s6, .set-grid > .mm-delete-box { grid-column: 1 / -1; }
+.set-tile { display: flex; flex-direction: column; justify-content: space-between; gap: 14px; min-width: 0; padding: 16px 18px 18px; border-radius: 18px; background: var(--set-bloc); }
+.set-tile-t { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; }
+.set-tile-t b { font-size: 18px; line-height: 1.25; font-weight: 800; }
+.set-tile-t small { grid-column: 1 / -1; }
+.set-tile small { font-size: 15px; line-height: 1.35; color: var(--set-doux); }
+.set-tile output { font-size: 30px; line-height: 1; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.set-tile > .ab-btn, .set-tile > .mm-stepper { align-self: flex-start; }
+
+/* Choix en mots : chaque option est un vrai bouton, le choix fait est jaune. */
+.mm-settings .set-tile .mm-seg { display: flex; flex-wrap: nowrap; gap: 8px; margin: 0; padding: 0; border: 0; background: none; }
+.mm-settings .set-tile .mm-seg button { flex: 1 1 0; display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; min-height: 50px; padding: 6px 4px; border-radius: 12px; background: var(--set-bouton); color: var(--set-texte); font-size: 16px; font-weight: 700; white-space: nowrap; }
+.mm-settings .set-tile .mm-seg button:hover { background: var(--set-survol); }
+.mm-settings .set-tile .mm-seg button.on { background: var(--ar-accent, #ffd23f); color: #0a0e16; font-weight: 800; box-shadow: none; }
+/* Formats d'écran dessinés à leurs proportions, au-dessus de leur nom. */
+.mm-settings .set-tile :is(#m-aspect, #m-uiaspect) button { flex-direction: column; gap: 5px; min-height: 58px; font-size: 15px; }
+.mm-settings :is(#m-aspect, #m-uiaspect) button::before { content: ''; width: 25px; height: 14px; box-sizing: border-box; border: 2px solid currentColor; border-radius: 3px; }
+.mm-settings :is(#m-aspect, #m-uiaspect) [data-v='full']::before { border-style: solid; background: currentColor; }
+.mm-settings [data-v='21:9']::before { width: 33px !important; }
+.mm-settings [data-v='32:9']::before { width: 50px !important; }
+
+/* Choix en images du jeu. */
+.mm-settings .set-pics { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 14px; margin: 0; padding: 4px 0 0; border: 0; background: none; }
+.mm-settings .set-pics button { position: relative; display: block; min-width: 0; padding: 0; overflow: hidden; border-radius: 18px; background: var(--set-bloc); color: var(--set-texte); text-align: left; }
+.mm-settings .set-pics img { display: block; width: 100%; height: 216px; object-fit: cover; object-position: 60% 55%; }
+.mm-settings #m-season img { height: 148px; object-position: 8% 30%; }
+.mm-settings .set-pics span { display: flex; align-items: center; justify-content: space-between; min-height: 48px; padding: 0 16px; font-size: 18px; font-weight: 800; }
+.mm-settings .set-pics button:hover { background: var(--set-survol); }
+.mm-settings .set-pics button.on { background: var(--ar-accent, #ffd23f); color: #0a0e16; box-shadow: 0 0 0 4px var(--ar-accent, #ffd23f); }
+.mm-settings .set-pics button.on span::after { content: '✓'; }
+.mm-settings .set-pics button:focus-visible { outline-offset: 5px; }
+
+/* Curseurs : piste remplie jusqu'à la valeur (`--p`, posé par `paintRanges`). */
+.mm-settings .set-panes input[type='range'] { flex: none; width: 100%; max-width: none; height: 14px; margin: 10px 0 8px; border-radius: 7px; background: linear-gradient(90deg, var(--ar-accent, #ffd23f) var(--p, 0%), var(--set-bouton) var(--p, 0%)); }
+.mm-settings .set-panes input[type='range']::-webkit-slider-thumb { width: 28px; height: 28px; border-radius: 50%; border: 0; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5); }
+.mm-settings .set-panes input[type='range']::-moz-range-thumb { width: 28px; height: 28px; border-radius: 50%; border: 0; background: #fff; }
+/* Heure : la piste est le ciel de la journée, de minuit à minuit. */
+.mm-settings .set-panes input.set-sky { height: 28px; margin: 0; border-radius: 14px; background: linear-gradient(90deg, #0b1226 0 18%, #d98a62 27%, #8fc3e6 36%, #6db3e6 55%, #9cc7df 74%, #e08a55 84%, #2a2a4d 91%, #0b1226); }
+.mm-settings .set-panes input.set-sky::-webkit-slider-thumb { width: 34px; height: 34px; border: 5px solid #fff; background: #6db3e6; }
+
+/* Cases, champs et boutons. */
+.mm-settings input[type='checkbox'] { flex: none; width: 24px !important; height: 24px; margin: 0; accent-color: var(--ar-accent, #ffd23f); }
+.mm-settings .ab-btn, .mm-settings .btn { min-height: 46px; padding: 10px 18px; border: 0; border-radius: 12px; background: var(--set-bouton); color: var(--set-texte); font-size: 16px; font-weight: 700; box-shadow: none; }
+.mm-settings :is(.ab-btn, .btn):hover:not(:disabled) { background: var(--set-survol); }
+.mm-settings .btn.on { background: var(--ar-accent, #ffd23f); color: #0a0e16; }
+.mm-settings .ab-btn.mm-danger { background: none; color: #fca5a5; box-shadow: inset 0 0 0 2px rgba(239, 68, 68, 0.7); }
+.mm-settings .ab-btn.mm-danger-go { background: #dc2626; color: #fff; }
+.mm-settings .ab-btn.mm-danger-go:disabled { background: var(--set-bouton); color: #9aa6b5; }
+.mm-settings .mm-delete-box { margin: 0; border-radius: 18px; background: var(--set-cote); }
+.mm-settings .mm-stepper { gap: 8px; border-radius: 0; background: none; overflow: visible; }
+.mm-settings .mm-stepper button { width: 64px; min-height: 50px; border-radius: 12px; background: var(--set-bouton); color: var(--set-texte); font-size: 26px; }
+.mm-settings .mm-stepper button:hover { background: var(--set-survol); color: var(--set-texte); }
+.mm-settings .mm-stepper input { width: 72px; color: var(--set-texte); font-size: 30px; font-weight: 800; }
+
+/* Liaison Strava (stravaLink.ts) : le bloc porte déjà le nom ; il reste l'explication, l'état et l'action. */
+.mm-settings #m-strava-link .ab-tile { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'detail act' 'state act'; gap: 6px 24px; padding: 0 !important; border: 0; border-radius: 0; background: none; }
+.mm-settings #m-strava-link :is(.ab-ico, .ab-name) { display: none; }
+
+/* Interface. */
+.mm-ovl-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.set-groups { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px 20px; }
+.set-group { display: flex; flex-direction: column; gap: 9px; }
+.mm-panel.mm-settings .set-group h4 { margin: 0 0 2px; font-size: 15px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--set-doux); }
+.mm-settings .mm-check { gap: 10px; font-size: 16px; font-weight: 600; line-height: 1.2; color: var(--set-texte); }
+
+/* Son : un bloc par curseur (soundSettings.ts), quatre par ligne. */
+.mm-settings .snd-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.mm-settings .snd-slider { justify-content: space-between; margin: 0; padding: 14px 16px; border: 0; border-radius: 18px; background: var(--set-bloc); }
+.mm-settings .snd-slider .snd-l b { font-size: 17px; }
+.mm-settings .snd-slider .snd-l span { font-size: 22px; font-weight: 800; color: var(--set-texte); }
+.mm-settings .snd-slider small { flex: 1; font-size: 14px; color: var(--set-doux); }
+.mm-settings .snd-check, .mm-settings .snd-free, .mm-settings .snd-devices .field { margin-top: 14px; font-size: 16px; font-weight: 700; color: var(--set-texte); }
+.mm-settings .snd-devices { margin-top: 0 !important; }
+.mm-settings .set-panes .mm-vol input[type='range'] { flex: 1 1 0; width: 0; min-width: 0; }
+.mm-settings .mm-vol { flex: 1 1 240px; min-width: 0; gap: 14px; font-size: 16px; font-weight: 700; color: var(--set-texte); }
+
+/* Compagnon et expert. */
+.mm-settings :is(.cmp-settings, #m-expert-settings) { padding: 18px; border-radius: 18px; background: var(--set-bloc); }
+.mm-settings :is(.cmp-settings p, .cmp-offer, #m-expert-settings .field) { font-size: 16px; color: var(--set-texte); }
+.mm-settings .cmp-hint { font-size: 14px; color: var(--set-doux); }
+
+/* Zones hors ligne. */
+.mm-settings .mm-hint { font-size: 15px; color: var(--set-doux); }
+.mm-settings .zs-search { min-height: 50px; border-radius: 12px; background: var(--set-bloc); font-size: 16px; }
+.mm-settings .zs-list { max-height: none; overflow: visible; gap: 8px; margin-top: 14px; padding: 0; }
+.mm-settings .set-panes .zs-list .zs-row:nth-child(n) { min-height: 64px; padding: 8px 12px 8px 18px; border: 0; border-radius: 14px; background: var(--set-bloc); }
+.mm-settings .zs-list .zs-row.cur { box-shadow: inset 0 0 0 2px var(--ar-accent, #ffd23f); }
+.mm-settings .zs-name b { font-size: 17px; }
+.mm-settings .zs-name small, .mm-settings .zs-state { font-size: 15px; color: var(--set-doux); }
+.mm-settings .zs-state.ok { color: #86efac; }
+.mm-settings .zs-state.err { color: #fca5a5; }
+.mm-settings .zs-state:is(.warn, .busy) { color: #ffe37a; }
+
+@media (max-width: 1080px) {
+  .set-groups, .mm-settings .snd-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .set-s3 { grid-column: 1 / -1; }
+}
+@media (max-width: 900px) {
+  .mm-panel.mm-settings { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); height: calc(100% - 8px); }
+  .set-side { padding: 14px 0 8px; overflow: visible; }
+  .mm-settings .set-side h2 { margin: 0 70px 10px 16px; font-size: 24px; }
+  .set-nav { flex-direction: row; gap: 4px; padding: 0 12px; overflow-x: auto; scrollbar-width: none; }
+  .set-nav button { flex: none; padding: 10px 14px; font-size: 16px; white-space: nowrap; }
+  .set-nav button[data-setcat='companion'] { margin-top: 0; }
+  .set-version { display: none; }
+  .mm-settings .mm-close { top: 8px; right: 10px; }
+  .set-panes { padding: 0 14px 20px; }
+  .mm-panel.mm-settings .set-pane .set-title { padding: 14px 8px 12px; font-size: 24px; }
+  .mm-settings .set-pics img { height: 130px; }
+  .mm-settings #m-season { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
+  .mm-settings #m-season img { height: 100px; }
+}
+@media (max-width: 560px) {
+  .set-s2 { grid-column: 1 / -1; }
+  .mm-settings .snd-grid { grid-template-columns: minmax(0, 1fr); }
+  .mm-settings .set-pics span { padding: 0 10px; font-size: 15px; }
+  .mm-settings .set-tile .mm-seg { gap: 6px; }
+  .mm-settings .set-tile .mm-seg button { font-size: 14px; }
+  .mm-settings .set-tile :is(#m-pacer, #m-laptarget) { flex-wrap: wrap; }
+  .mm-settings .set-tile #m-pacer button { flex: 1 0 22%; }
+  .mm-settings .set-tile #m-laptarget button { flex: 1 0 30%; }
+}

@@ -14,6 +14,8 @@
 	servers {
 		# Derrière un proxy (NPM) : garder l'IP réelle du joueur dans X-Forwarded-For.
 		trusted_proxies static private_ranges
+		# Adresse ajoutée par NPM, jamais celle que le visiteur annonce lui-même (la Beta est réservée par IP).
+		trusted_proxies_strict
 	}
 }
 

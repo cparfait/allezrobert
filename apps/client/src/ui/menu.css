@@ -1121,23 +1121,7 @@ button.mm-credits small { font-size: 12px; font-weight: 600; color: #e6cf86; }
 .mm-wxcard .mm-opt-first .mm-seg { flex: none; }
 .mm-wxcard .mm-weather { margin: 10px 0 0; padding: 10px 0 0; border: 0; border-top: 1px solid rgba(255, 255, 255, 0.08); border-radius: 0; background: none; }
 
-/* Réglages : catégories à gauche, une seule affichée à droite, un réglage par ligne (.mm-opt). */
-.set-layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 20px; align-items: start; min-height: 0; }
-.set-nav { display: flex; flex-direction: column; gap: 2px; position: sticky; top: 0; }
-.set-side { display: flex; flex-direction: column; align-self: stretch; gap: 14px; min-width: 0; }
-/* Version du jeu : en bas à gauche du panneau. */
-.set-version { margin: auto 0 0; font-size: 14px; font-weight: 600; color: #9aa6b5; }
-.set-version .ab-btn { display: block; margin-top: 8px; }
-.set-nav { gap: 8px; }
-/* Catégories en gros blocs : icône carrée, nom en gras ; la catégorie ouverte bordée de jaune. */
-.set-nav button { appearance: none; display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; border: 2px solid rgba(255, 255, 255, 0.1); border-radius: 18px; background: linear-gradient(180deg, rgba(22, 29, 43, 0.92), rgba(12, 16, 25, 0.9)); color: var(--ar-fg); font: 800 16px var(--font); text-align: left; cursor: pointer; transition: transform 0.12s, border-color 0.12s; }
-.set-cat-ico { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; color: #c3cddb; background: rgba(255, 255, 255, 0.06); }
-.set-nav button:hover { transform: translateY(-1px); border-color: rgba(255, 210, 63, 0.7); }
-.set-nav button.on { border-color: var(--ar-accent); }
-.set-nav button.on .set-cat-ico { color: #0a0e16; background: var(--ar-accent); }
-.set-nav button:focus-visible { outline: 3px solid var(--ar-accent, #ffd23f); outline-offset: 3px; }
-.set-panes { min-width: 0; }
-.set-pane[hidden] { display: none; }
+/* Lignes de réglage (Capteurs) ; la page Réglages a sa propre mise en page : settingsPage.css. */
 .mm-panel .set-pane .set-title { margin: 4px 0 10px; font-size: 22px; font-weight: 800; letter-spacing: -0.01em; text-transform: none; color: var(--ar-fg); }
 .set-card { padding: 8px 22px 20px; }
 .set-card > .mm-opt:first-child { border-top: 0; margin-top: 4px; }
@@ -1154,19 +1138,10 @@ button.mm-credits small { font-size: 12px; font-weight: 600; color: #e6cf86; }
 .set-adv[open] > summary::before { transform: rotate(45deg); }
 .set-adv > summary:hover { color: var(--ar-fg); }
 .set-adv-t { margin: 0; padding: 14px 0 4px; font-size: 15px; font-weight: 700; color: #aeb7c3; }
-.mm-ovl-btns { display: flex; flex-wrap: wrap; gap: 10px; }
-.set-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 24px; }
-.set-group { display: flex; flex-direction: column; gap: 7px; }
-.mm-panel .set-group h4 { margin: 0 0 2px; font-size: 15px; font-weight: 700; letter-spacing: 0; text-transform: none; color: #aeb7c3; }
 .zs-search { margin-top: 10px; }
 .zs-row[hidden], .zs-none[hidden] { display: none; }
 @media (max-width: 900px) {
-  .set-layout { grid-template-columns: 1fr; gap: 10px; }
-  .set-nav { flex-direction: row; overflow-x: auto; position: static; padding-bottom: 4px; scrollbar-width: thin; }
-  .set-nav button { flex: none; width: auto; white-space: nowrap; padding: 8px 12px; }
-  .set-cat-ico { width: 32px; height: 32px; }
   .mm-head h2.ab-title { font-size: 24px; }
-  .set-groups { grid-template-columns: 1fr; }
   .set-range { width: 100%; flex: 1 1 auto; }
   .set-pane .mm-opt:not(.mm-opt-col) > .mm-seg { min-width: 0; }
 }

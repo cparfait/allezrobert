@@ -1,5 +1,6 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
+import { BlockList, isIP } from 'node:net';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -13,11 +14,35 @@ const SESSION_TTL = 365 * 24 * 60 * MINUTE;
 const code = process.env.AR_V3_ACCESS_CODE;
 const origin = process.env.AR_V3_PUBLIC_ORIGIN;
 const expected = code && digest(code);
+// Beta réservée à ces adresses (IP ou réseaux, séparés par des virgules). Liste vide : fermée à tout le monde.
+const allowed = allowList(process.env.AR_V3_ALLOWED_IPS ?? '');
 const visibilityFile = process.env.AR_V3_VISIBILITY_FILE;
 const key = sessionKey();
 const limits = new Map<string, number>();
 let failures = 0;
 let windowEnd = 0;
+
+function allowList(value: string): BlockList {
+  const list = new BlockList();
+  for (const entry of value.split(',').map(part => part.trim()).filter(Boolean)) {
+    const [address, prefix] = entry.split('/') as [string, string?];
+    const family = isIP(address);
+    if (!family) throw new Error('AR_V3_ALLOWED_IPS : adresse invalide');
+    if (prefix === undefined) list.addAddress(address, family === 6 ? 'ipv6' : 'ipv4');
+    else list.addSubnet(address, Number(prefix), family === 6 ? 'ipv6' : 'ipv4');
+  }
+  return list;
+}
+
+/** Adresse du joueur : seul Caddy joint ce port et remplace lui-même X-Real-IP. */
+function clientAddress(req: import('node:http').IncomingMessage): string {
+  return String(req.headers['x-real-ip'] ?? req.socket.remoteAddress ?? '').replace(/^::ffff:/i, '');
+}
+
+function isAllowed(address: string): boolean {
+  const family = isIP(address);
+  return family !== 0 && allowed.check(address, family === 6 ? 'ipv6' : 'ipv4');
+}
 
 function digest(value: string) {
   return createHash('sha256').update(value).digest();
@@ -66,6 +91,8 @@ createServer(async (req, res) => {
     return assets(req, res);
   }
   if (!path?.startsWith(PREFIX + '/')) return reply(404);
+  // Vérifié à chaque requête : une session déjà ouverte ailleurs ne sert plus. 404 = le jeu ne propose pas la Beta.
+  if (!isAllowed(clientAddress(req))) return reply(404);
   if (!expected) return reply(503);
 
   const now = Date.now();
@@ -101,8 +128,7 @@ createServer(async (req, res) => {
     failures = 0;
     limits.clear();
   }
-  // Seul Caddy joint ce port et remplace lui-même X-Real-IP.
-  const address = String(req.headers['x-real-ip'] ?? req.socket.remoteAddress ?? '');
+  const address = clientAddress(req);
   const attempts = limits.get(address) ?? 0;
   if (attempts >= 5 || failures >= 40) {
     res.setHeader('Retry-After', String(Math.ceil((windowEnd - now) / 1000)));

@@ -37,7 +37,8 @@ async function bootStyle(): Promise<GraphicStyle> {
   // V3_STATUS_TIMEOUT_MS sans réponse, le service est tenu pour injoignable (même repli que hors ligne).
   const status = activating ? 403 : await Promise.race([v3AccessStatus(), new Promise<number>((resolve) => setTimeout(() => resolve(503), V3_STATUS_TIMEOUT_MS))]);
   // Pas de réseau et rien de copié sur le disque : sortie en Réel cette fois, le choix V3 reste enregistré.
-  if (status === 503) return DEFAULT_STYLE;
+  // 404 : la Beta n'est pas ouverte à cette adresse IP ; ni code demandé, ni mention à l'écran.
+  if (status === 503 || status === 404) return DEFAULT_STYLE;
   const allowed = status === 204 || await requestV3Access();
   if (activating || !allowed) {
     const url = new URL(location.href);
@@ -66,6 +67,14 @@ export const REAL_V3 = GRAPHIC_STYLE === 'real' && typeof location !== 'undefine
   && new URLSearchParams(location.search).get('reelv3') !== '0';
 /** Coureurs V3 actifs : style Bêta, ou style Réel en refonte. */
 export const V3_RIDERS = V3_STYLE || REAL_V3;
+
+/** La Beta est-elle à proposer dans les Réglages ? Le service ne répond 204 ou 403 (code à saisir) qu'aux adresses autorisées. */
+export async function v3Offered(): Promise<boolean> {
+  if (!V3_AVAILABLE) return false;
+  if (!protectedV3 || V3_STYLE) return true;
+  const status = await v3AccessStatus();
+  return status === 204 || status === 403;
+}
 
 /** Change le style et recharge (les matériaux du monde sont construits au chargement). */
 export function setGraphicStyle(style: GraphicStyle): void {

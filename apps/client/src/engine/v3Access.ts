@@ -18,7 +18,7 @@ async function access(code?: string): Promise<number> {
 
 /**
  * État de l'accès V3 : 204 ouvert (en ligne, ou copie hors ligne de l'application de bureau), 403 code à saisir,
- * 503 service injoignable (pas de réseau) sans copie hors ligne.
+ * 404 Beta non proposée à cette adresse IP (AR_V3_ALLOWED_IPS du service), 503 service injoignable (pas de réseau) sans copie hors ligne.
  */
 export async function v3AccessStatus(): Promise<number> {
   try {
