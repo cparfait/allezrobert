@@ -70,6 +70,7 @@ export class BackgroundMusic {
   /** Ambiance recherchée : douce au menu, péchue en sortie. */
   private mood: Mood = 'calm';
   private duck = 1;
+  private hushed = false;
   /** Atténuation sous la voix du tutoriel (indépendante de setDuck, que Spotify réécrit). */
   private voice = 1;
   private voiceTimer: ReturnType<typeof setInterval> | null = null;
@@ -171,6 +172,12 @@ export class BackgroundMusic {
   setVolume(v: number): void {
     this.volume = v;
     localStorage.setItem('ar.music.volume', String(v));
+    this.apply();
+  }
+
+  /** Silence passager (« Couper tout le son » de la pause) : rien n'est enregistré, la lecture continue. */
+  setHushed(on: boolean): void {
+    this.hushed = on;
     this.apply();
   }
 
@@ -298,7 +305,7 @@ export class BackgroundMusic {
   }
 
   private apply(): void {
-    const base = this.volume * this.duck * this.voice;
+    const base = this.hushed ? 0 : this.volume * this.duck * this.voice;
     this.el.volume = Math.max(0, Math.min(1, base * this.fade));
     if (this.out) this.out.volume = Math.max(0, Math.min(1, base * this.outFade));
   }

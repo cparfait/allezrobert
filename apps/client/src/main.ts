@@ -90,7 +90,7 @@ import { offerRideRecovery } from './ui/rideRecovery.ts';
 import { rideEndOf, rideEndView, type AccountState, type SaveState } from './ui/rideOutcome.ts';
 import { uploadRideFit } from './ui/rideExports.ts';
 import { activateFocus, moveFocus } from './ui/focusNav.ts';
-import { HARDWARE_MENU_NAV, MenuGamepad, menuNav, menuNavState } from './ui/remoteFocus.ts';
+import { HARDWARE_MENU_NAV, hideHalo, MenuGamepad, menuNav, menuNavState, showHalo } from './ui/remoteFocus.ts';
 import type { PairNavAction, RouteSegment } from '@allezrobert/shared';
 import { initVersionBadge } from './ui/versionBadge.ts';
 import { RideAlong } from './game/rideAlong.ts';
@@ -2280,7 +2280,10 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
       togglePause();
       input.haptic?.('confirm');
     }
-    else if (cmd?.kind === 'focus') moveFocus(cmd.dir);
+    else if (cmd?.kind === 'focus') {
+      moveFocus(cmd.dir);
+      if (pauseOpen) showHalo();
+    }
     else if (cmd?.kind === 'activate') activateFocus();
     else if (cmd?.kind === 'shift') onShift(cmd.action);
   };
@@ -2590,6 +2593,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     // Second clic pendant l'attente de l'enregistrement.
     if (disposed) return;
     disposed = true;
+    music.setHushed(false);
     friendClimb?.dispose(engine.scene);
     videoOverlay.provider = null;
     videoOverlay.profileProvider = null;
@@ -2990,6 +2994,30 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     condAcc = Infinity;
     companion.notify();
   };
+  // « Couper tout le son » de la pause : jeu, voix et musique. Remettre le son d'où que ce soit (touche M, téléphone) rend tout.
+  let allSoundOff = false;
+  let spotifyStopped = false;
+  const setAllSoundOff = (off: boolean) => {
+    allSoundOff = off;
+    if (audio.isMuted() !== off) audio.toggleMute();
+    music.setHushed(off);
+    if (musicSource() === 'spotify') {
+      if (off) void spotify.nowPlaying().then((np) => {
+        if (!np?.isPlaying || !allSoundOff) return;
+        spotifyStopped = true;
+        void spotify.toggleSmart();
+      });
+      else if (spotifyStopped) void spotify.toggleSmart();
+    }
+    if (!off) spotifyStopped = false;
+    companion.notify();
+  };
+  const toggleGameSound = () => {
+    if (!allSoundOff) return void audio.toggleMute();
+    setAllSoundOff(false);
+    // Bouton de la pause à jour quand le son revient par la touche M ou le téléphone.
+    if (pauseOpen) showPauseScreen();
+  };
   const showPauseScreen = () => {
     const sensors = sensorsOption();
     const elapsed = weatherElapsedS(rideWeather, ride.elapsedS, mp?.net.serverNow());
@@ -2999,6 +3027,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
       onResume: togglePause,
       onFinish: finish,
       onCompanion: () => companionQr().show(),
+      allSound: { off: () => allSoundOff, toggle: () => setAllSoundOff(!allSoundOff) },
       ...(sensors ? { sensors } : {}),
       weather: {
         hour: weather.hour,
@@ -3012,16 +3041,16 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
           onPreset: setRideWeatherPreset,
         } : {}),
       },
-      graphics: {
-        level: s.quality,
-        current: engine.quality.level,
-        onLevel: (l) => {
-          s.quality = l;
-          localStorage.setItem('ar.quality', l);
-          saveSettings(s);
+      // Pour cette sortie seulement : le menu et la sortie suivante reprennent la saison des réglages.
+      season: {
+        value: world.env.state.season,
+        onChange: (season) => {
+          if (world.env.state.season !== season) world.setSeason(season);
         },
-        effects: { ao: engine.quality.ao, bloom: engine.quality.bloom, taa: engine.quality.taa },
-        onEffect: (k) => engine.rebuildPipeline({ ...engine.quality, [k]: !engine.quality[k] }),
+      },
+      effects: {
+        on: { ao: engine.quality.ao, bloom: engine.quality.bloom, taa: engine.quality.taa },
+        onToggle: (k) => engine.rebuildPipeline({ ...engine.quality, [k]: !engine.quality[k] }),
       },
       // Panneaux montrés pendant la sortie : bascule immédiate, gardée dans les réglages (comme les boutons des panneaux).
       display: {
@@ -3048,6 +3077,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     pauseOpen = ride.paused;
     if (ride.paused) showPauseScreen();
     else {
+      hideHalo();
       // Reprise par une autre voie (cintre, compagnon) pendant que l'écran des capteurs est ouvert : il se referme.
       sensorsCheck?.close();
       sensorsCheck = null;
@@ -3307,7 +3337,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
       case 'toggleHud':
         return hud.toggle();
       case 'mute':
-        audio.toggleMute();
+        toggleGameSound();
         return;
       // Musique : B lecture / arrêt (Spotify s'il est connecté, sinon musique du jeu), N morceau suivant.
       case 'music':
@@ -4282,6 +4312,8 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     const wNext = w && workout ? workout.workout.steps[w.stepIndex + 1] : undefined;
     return {
       phase: pauseOpen ? 'paused' : 'ride',
+      // Pause : le téléphone devient la télécommande de son écran, comme dans les menus.
+      ...(pauseOpen ? { menu: menuNavState() } : {}),
       ...(!summaryUp && !disposed ? { finish: room?.racing ? ('abandon' as const) : ('end' as const) } : {}),
       ...(awaitedStart() ? { awaitingStart: awaitedStart()! } : checkAwaitingStart() ? { awaitingStart: 'ride' as const } : {}),
       routeName: track.route.name,
@@ -4357,6 +4389,15 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
         break;
       case 'resume':
         if (pauseOpen) togglePause();
+        break;
+      case 'nav':
+        // Retour = Échap : ferme les capteurs ou le code du téléphone s'ils sont ouverts, sinon reprend la sortie.
+        if (!pauseOpen) break;
+        menuNav(c.action, {
+          back: () => (document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true })), true),
+          active: () => pauseOpen && !disposed,
+        });
+        setTimeout(() => companion.refresh(), 60);
         break;
       case 'finishRide':
         // « Terminer la sortie » du téléphone : comme « Terminer » à la pause (abandon en pleine course).
@@ -4444,7 +4485,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
         rig.lookBack = c.on;
         break;
       case 'mute':
-        audio.toggleMute();
+        toggleGameSound();
         break;
       case 'sound':
         // Un type de son coupé ou remis depuis le téléphone (même réglage que Réglages › Son).

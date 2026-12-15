@@ -132,9 +132,9 @@ function updateDock(tab: Tab): void {
   const nav = $('dock');
   const tabs = tabsFor(S.st);
   const ride = !!S.st && S.st.phase !== 'menu';
-  // Hors sortie, jeu présent : l'accueil est la télécommande des menus.
+  // Hors sortie ou en pause, jeu présent : la première page est la télécommande.
   const home = remoteUp() ? t.remote : t.home;
-  setHtml(nav, tabs.map((k) => `<button data-tab="${k}">${icon(k === 'dash' && !ride ? (remoteUp() ? 'grid' : 'home') : TAB_ICONS[k])}<span>${esc(k === 'dash' && !ride ? home : t.tabs[k])}</span><i class="badge"></i></button>`).join(''));
+  setHtml(nav, tabs.map((k) => `<button data-tab="${k}">${icon(k === 'dash' && remoteUp() ? 'grid' : k === 'dash' && !ride ? 'home' : TAB_ICONS[k])}<span>${esc(k === 'dash' && (!ride || remoteUp()) ? (ride ? t.paused : home) : t.tabs[k])}</span><i class="badge"></i></button>`).join(''));
   nav?.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => {
     const on = b.dataset.tab === tab;
     b.classList.toggle('on', on);
@@ -151,12 +151,13 @@ function updatePage(tab: Tab, ride: boolean): void {
   if (!c) return;
   const st = S.st;
   const m = st?.metrics;
-  const kind = tab === 'music' ? 'music' : ride && st && m ? tab : tab === 'dash' && remoteUp() ? 'remote' : 'wait';
+  const kind = tab === 'music' ? 'music' : tab === 'dash' && remoteUp() ? 'remote' : ride && st && m ? tab : 'wait';
   const own = kind === 'dash' ? dashKey() : kind === 'map' ? mapKey(st!) : kind === 'act' ? actionsKey(st!) : kind === 'grp' ? groupKey(st!) : kind === 'wait' ? waitKey() : kind === 'remote' ? remoteKey() : '';
   const key = `${kind}|${uiLang}|${own}`;
   if (key !== pageKey || !c.firstElementChild) {
     pageKey = key;
     c.dataset.page = kind;
+    $('shell')!.classList.toggle('paused-remote', kind === 'remote' && ride);
     c.innerHTML = kind === 'music' ? musicHtml() : kind === 'remote' ? remoteHtml() : kind === 'dash' ? dashHtml() : kind === 'map' ? mapHtml(st!) : kind === 'act' ? actionsHtml(st!) : kind === 'grp' ? groupHtml(st!) : waitHtml();
     c.scrollTop = 0;
   }
@@ -175,7 +176,7 @@ function updateKind(kind: string, st: PairState | null, m: Metrics | undefined):
 
 /**
  * Une seule grosse action jaune en bas : donner le départ (partout), ou reprendre quand la sortie est en pause (compteur,
- * carte) ; en pause, « Terminer la sortie » dessous (appui maintenu).
+ * carte) ; en pause, « Terminer la sortie » dessous (appui maintenu). Sous la télécommande, les deux tiennent sur une ligne.
  */
 function updateScene(tab: Tab): void {
   const el = $('scene');
@@ -207,8 +208,11 @@ function robertWait(): string {
 }
 
 const gameUp = (): boolean => S.conn === 'connected' && S.presence.game && !!S.st;
-/** Télécommande des menus : jeu sur ses menus, pas de départ en attente (l'écran « Prêt à rouler ? » garde son gros bouton). */
-const remoteUp = (): boolean => gameUp() && S.st?.phase === 'menu' && !S.st.awaitingStart && !!S.st.menu;
+/**
+ * Télécommande : jeu sur ses menus ou en pause (il envoie alors `menu`), pas de départ en attente (l'écran « Prêt à
+ * rouler ? » garde son gros bouton).
+ */
+const remoteUp = (): boolean => gameUp() && !!S.st && S.st.phase !== 'ride' && !S.st.awaitingStart && !!S.st.menu;
 const waitKey = (): string => `${S.conn}${gameUp()}${S.st?.awaitingStart ?? ''}`;
 
 function waitHtml(): string {

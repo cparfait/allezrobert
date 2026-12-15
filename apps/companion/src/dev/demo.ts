@@ -67,8 +67,8 @@ export function startDemo(kind: string, h: LinkHandlers): void {
   const names = multi ? ['Luc', 'Marie-Hélène', 'Ahmed'] : ['Bernard', 'Raymond', 'Jacques', 'Lucien', 'Federico'];
   link.demo = (c: PhoneCommand) => {
     console.info('[demo]', JSON.stringify(c));
-    if (c.kind === 'pause') st.phase = 'paused';
-    else if (c.kind === 'resume') st.phase = 'ride';
+    if (c.kind === 'pause') [st.phase, st.menu] = ['paused', { screen: 'Sortie', focus: 'Reprendre', adjust: null, tabPrev: null, tabNext: 'Affichage' }];
+    else if (c.kind === 'resume') [st.phase, st.menu] = ['ride', undefined];
     else if (c.kind === 'finishRide') [st.phase, st.finish] = ['menu', undefined];
     else if (c.kind === 'camera') st.camera = c.camera;
     else if (c.kind === 'cameraTune') st.cameraTune = stepCameraTune(st.cameraTune ?? { height: 0, tilt: 0 }, c);

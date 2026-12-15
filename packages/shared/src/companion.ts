@@ -122,7 +122,7 @@ export type PhoneCommand =
   /** Le téléphone redemande le fichier de la dernière sortie (renvoyé en morceaux, événements « rideFile »). */
   | { kind: 'rideFile' }
   | { kind: 'sync' }
-  /** Télécommande des menus (hors sortie) : déplacer le cadre, valider, revenir, changer d'onglet, régler ou faire défiler. */
+  /** Télécommande des menus (hors sortie) et de la pause : déplacer le cadre, valider, revenir, changer d'onglet, régler ou faire défiler. */
   | { kind: 'nav'; action: PairNavAction };
 
 /** Gestes de la télécommande des menus. */
@@ -310,7 +310,7 @@ export interface PairState {
   weather?: PairWeather | null;
   /** Chat vocal de la sortie : connecté (le téléphone peut prêter son micro), micro du téléphone ouvert. */
   voice?: { available: boolean; phoneMic: boolean };
-  /** Menus (phase `menu`) : de quoi afficher la télécommande. */
+  /** Menus (phase `menu`) et écran de pause : de quoi afficher la télécommande. */
   menu?: PairMenuNav;
 }
 

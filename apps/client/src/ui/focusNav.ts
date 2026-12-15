@@ -65,10 +65,11 @@ export const SELECTED = '.on, .is-on, .is-cur, .is-selected, [aria-pressed="true
 
 /**
  * Premier élément encadré d'un écran : celui qui est déjà choisi (hors barre d'onglets), sinon le premier élément qui n'est
- * pas l'action principale jaune : un premier appui ne doit jamais lancer la sortie par erreur.
+ * pas l'action principale jaune : un premier appui ne doit jamais lancer la sortie par erreur. `data-focus-first` passe
+ * avant tout (pause : « Reprendre »).
  */
 export function initialFocus(list: readonly HTMLElement[]): HTMLElement | undefined {
-  return list.find((el) => el.matches(SELECTED) && !el.closest('nav')) ?? list.find((el) => !el.classList.contains('ab-go') && !el.closest('nav')) ?? list[0];
+  return list.find((el) => el.matches('[data-focus-first]')) ?? list.find((el) => el.matches(SELECTED) && !el.closest('nav')) ?? list.find((el) => !el.classList.contains('ab-go') && !el.closest('nav')) ?? list[0];
 }
 
 /** Déplace le focus ; sans focus dans l'écran, le pose sur l'élément déjà choisi (voir `initialFocus`). */

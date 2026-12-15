@@ -1,0 +1,140 @@
+/*
+ * Écran de pause (ridepanels.ts, `showPause`), aux couleurs des Réglages (settingsPage.css). Une seule grille de quatre
+ * colonnes égales pour tout l'écran : gros boutons, onglets, curseurs, cases et listes ont les mêmes bords. Sur un
+ * ordinateur, aucune page ne défile (tout se resserre sur un écran bas) ; sur un téléphone, la page ouverte peut défiler.
+ */
+.pause-overlay { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.mm-panel.mm-settings.pz { --pz-gap: 14px; --pz-x: 16px; --pz-row: 88px;
+  display: flex; flex-direction: column; gap: var(--pz-gap); box-sizing: border-box; width: min(1180px, 100%); height: min(706px, 100%); padding: 20px 24px 24px; text-align: left; }
+.pz-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 16px; }
+.mm-settings.pz .pz-head h2 { margin: 0; font-size: 32px; line-height: 1.15; font-weight: 800; letter-spacing: -0.02em; text-transform: none; color: var(--set-texte); }
+.pz-head p { margin: 0; font-size: 16px; color: var(--set-doux); }
+.pz kbd { display: inline-block; min-width: 1.7em; box-sizing: border-box; padding: 1px 7px; border-radius: 7px; background: var(--set-bouton); font: 700 14px/1.35 var(--font); text-align: center; color: var(--set-texte); }
+
+.pz-actions, .pz-tabs, .pz-page { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--pz-gap); }
+.pz-page[hidden] { display: none; }
+.pz-s2 { grid-column: span 2; }
+.pz-s4, .pz-page > h3, .pz-note { grid-column: 1 / -1; }
+
+/* Gros boutons : nom et détail partent de la même hauteur dans les quatre. */
+.pz-actions:not(:has(> :nth-child(4))) { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.pz .ab-tile.pz-act { grid-template: 'ico name' auto 'ico detail' 38px / 52px minmax(0, 1fr); align-content: center; gap: 4px 12px; min-height: 96px; padding: 10px var(--pz-x); border: 0; border-radius: 18px; background: var(--set-bloc); }
+.pz .ab-tile.pz-act:hover:not(:disabled) { background: var(--set-bouton); transform: none; }
+.pz .pz-act .ab-ico { align-self: center; width: 52px; height: 52px; border-radius: 14px; }
+.pz .pz-act .ab-ico svg { width: 32px; height: 32px; }
+.pz .pz-act .ab-name { align-self: center; font-size: 19px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pz .pz-act .ab-detail { font-size: 14px; line-height: 19px; color: var(--set-doux); }
+.pz .pz-act .ab-detail > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.pz .ab-tile.pz-act.is-bad { box-shadow: inset 0 0 0 2px rgba(239, 68, 68, 0.8); }
+.pz .ab-tile.pz-act.pz-go, .pz .ab-tile.pz-act.pz-go:hover:not(:disabled) { background: var(--ar-accent, #ffd23f); color: #0a0e16; }
+.pz .ab-tile.pz-act.pz-go:hover { filter: brightness(1.08); }
+.pz .pz-go .ab-ico { background: rgba(10, 14, 22, 0.14); color: #0a0e16; }
+.pz .pz-go .ab-detail { color: #0a0e16; }
+.pz .pz-go kbd { background: rgba(10, 14, 22, 0.14); color: #0a0e16; }
+.pz .ab-tile.pz-act.pz-armed, .pz .ab-tile.pz-act.pz-armed:hover:not(:disabled) { background: #dc2626; }
+.pz .pz-armed :is(.ab-detail, .ab-ico) { color: #fff; }
+
+/* Onglets : une barre, quatre cases égales. */
+.pz-tabs { flex: none; padding: 6px 0; border-radius: 16px; background: var(--set-cote); }
+.pz-tabs button { appearance: none; display: flex; align-items: center; justify-content: center; gap: 10px; min-width: 0; min-height: 46px; margin: 0 6px; padding: 6px 8px; border: 0; border-radius: 12px; background: none; color: var(--set-doux); font: 700 17px/1.2 var(--font); cursor: pointer; }
+.pz-tabs svg { flex: none; width: 24px; height: 24px; }
+.pz-tabs button:hover { background: var(--set-bloc); color: var(--set-texte); }
+.pz-tabs button.on { background: var(--set-bouton); color: #fff; }
+.pz-tabs button.on svg { color: var(--ar-accent, #ffd23f); }
+
+.pz .set-panes { flex: 1; padding: 0; }
+.mm-panel.mm-settings.pz .pz-page > h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; margin: 6px 0 -4px; font-size: 18px; line-height: 1.25; font-weight: 800; letter-spacing: 0; text-transform: none; color: var(--set-texte); }
+.pz-page > h3:first-child { margin-top: 0 !important; }
+.pz-page > h3 small { font-size: 15px; font-weight: 500; color: var(--set-doux); }
+.pz-note { margin: 0; font-size: 15px; color: var(--set-doux); }
+
+/* Case de la grille : même hauteur, même marge, qu'elle porte un bouton, un curseur, une case à cocher ou une liste. */
+.pz-btn, .pz-toggle, .mm-settings.pz .snd-slider, .pz-page-sound .field, .mm-settings.pz .snd-music-row .ab-btn { box-sizing: border-box; min-width: 0; min-height: var(--pz-row); margin: 0 !important; padding: 10px var(--pz-x); border: 0; border-radius: 18px; }
+.pz-btn, .mm-settings.pz .snd-music-row .ab-btn { appearance: none; display: flex; align-items: center; justify-content: center; gap: 10px; background: var(--set-bouton); color: var(--set-texte); font: 700 17px/1.2 var(--font); text-align: center; cursor: pointer; }
+.pz-btn:hover, .mm-settings.pz .snd-music-row .ab-btn:hover { background: var(--set-survol); }
+.pz-btn.on { background: var(--ar-accent, #ffd23f); color: #0a0e16; font-weight: 800; }
+.pz-btn svg { flex: none; width: 28px; height: 28px; }
+.pz .pz-btn:is([data-weather], [data-season], #p-overlay) { min-height: 64px; }
+.pz .set-tile { gap: 10px; padding: 14px var(--pz-x) 16px; }
+
+.pz-toggle { display: flex; align-items: center; gap: 12px; min-height: 64px; background: var(--set-bloc); cursor: pointer; }
+.pz-toggle:hover { background: var(--set-bouton); }
+.pz-toggle b { display: block; font-size: 16px; line-height: 1.2; font-weight: 700; }
+.pz-toggle small { display: block; margin-top: 2px; font-size: 14px; line-height: 1.2; color: var(--set-doux); }
+.pz-toggle:has(input:focus-visible) { outline: 3px solid #fff; outline-offset: 3px; }
+.mm-settings .pz-toggle input:focus-visible { outline: 0; }
+
+/* Son : les contrôles communs (soundSettings.ts) se posent directement sur les quatre colonnes. */
+.pz-page-sound :is(#p-music, #p-sound, .snd-music-row, .snd-grid, .snd-devices, .grid3) { display: contents; }
+.mm-settings.pz .snd-slider { display: flex; flex-direction: column; justify-content: center; gap: 4px; background: var(--set-bloc); }
+.mm-settings.pz .snd-slider small { display: none; }
+.mm-settings.pz .snd-slider .snd-l { align-items: center; }
+.mm-settings.pz .snd-slider .snd-l b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; }
+.mm-settings.pz .snd-slider .snd-l span { flex: none; font-size: 20px; line-height: 1.2; white-space: nowrap; }
+.mm-settings.pz .pz-page-sound .field:not(.snd-slider) { display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 6px; background: var(--set-bloc); font-size: 16px; font-weight: 700; color: var(--set-texte); }
+.mm-settings.pz .pz-page-sound .snd-check { order: 1; flex-direction: row !important; align-items: center !important; justify-content: flex-start !important; gap: 12px !important; line-height: 1.2; cursor: pointer; }
+.pz-page-sound .snd-devices :is(.mm-link, .mm-hint) { order: 2; grid-column: 1 / -1; justify-self: start; margin: 0; padding: 0; font-size: 15px; }
+.pz-page-sound .grid3 > .mm-hint { order: 0; grid-column: auto; align-self: center !important; }
+.pz-page-sound .mm-hint:empty { display: none; }
+.mm-settings.pz select { box-sizing: border-box; width: 100%; min-height: 40px; border-radius: 10px; background-color: var(--set-bouton); font-size: 15px; }
+
+/* Curseurs : le menu retire leur aspect d'origine, la sortie non. */
+.mm-settings.pz input[type='range'], .mm-settings.pz input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; }
+.mm-settings.pz input[type='range'] { padding: 0; border: 0; cursor: pointer; }
+
+/* Amis à inviter (friends.ts) : le bloc n'existe que si la liste se remplit. */
+#p-friends:empty { display: none; }
+#p-friends .fr-ride { margin: 0; padding: 14px var(--pz-x) 16px; border-radius: 18px; background: var(--set-bloc); }
+#p-friends .fr-ride h3 { margin: 0 0 10px; font-size: 18px; font-weight: 800; letter-spacing: 0; text-transform: none; color: var(--set-texte); }
+#p-friends .fr-ride-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); max-height: none; }
+#p-friends .fr-ride-row span { font-size: 16px; }
+#p-friends :is(.fr-ride-row small, .fr-ride-msg) { font-size: 14px; color: var(--set-doux); }
+
+/* Raccourcis : deux colonnes, la seconde sur toute la hauteur. */
+.pz-page-keys { align-items: stretch; }
+.pz .pz-keys { justify-content: flex-start; }
+.pz-keys:nth-child(2) { grid-column: 3 / span 2; grid-row: 1 / span 2; }
+.pz-keys dl { display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: 6px 14px; align-items: center; margin: 0; font-size: 15px; line-height: 1.25; }
+.pz-keys:nth-child(2) dl { gap: 12px 14px; }
+.pz-keys dt { white-space: nowrap; }
+.pz-keys dd { margin: 0; }
+
+/* Écran bas (portable) : tout se resserre pour tenir sans défiler. */
+@media (max-height: 780px) and (min-width: 901px) {
+  .pause-overlay { padding: 10px; }
+  .mm-panel.mm-settings.pz { --pz-gap: 10px; --pz-row: 74px; padding: 12px 20px 16px; }
+  .mm-settings.pz .pz-head h2 { font-size: 26px; }
+  .pz .ab-tile.pz-act { min-height: 80px; padding-block: 6px; }
+  .pz-tabs { padding: 4px 0; }
+  .pz-tabs button { min-height: 40px; margin: 0 4px; }
+  .mm-settings.pz .snd-slider, .pz-page-sound .field { padding-block: 6px; }
+  .mm-settings.pz .set-panes .snd-slider input[type='range'] { margin: 6px 0; }
+  .mm-settings.pz select { min-height: 36px; }
+  .pz .pz-btn:is([data-weather], [data-season], #p-overlay), .pz-toggle { min-height: 52px; }
+  .pz .set-tile { gap: 8px; padding-block: 10px 12px; }
+  .pz-keys dl { gap: 3px 14px; }
+  .pz-keys:nth-child(2) dl { gap: 8px 14px; }
+}
+@media (max-width: 1080px) {
+  .mm-panel.mm-settings.pz { --pz-x: 12px; }
+  .pz .ab-tile.pz-act { grid-template-columns: 40px minmax(0, 1fr); gap: 4px 10px; }
+  .pz .pz-act .ab-ico { width: 40px; height: 40px; border-radius: 12px; }
+  .pz .pz-act .ab-ico svg { width: 26px; height: 26px; }
+  .pz .pz-act .ab-name { font-size: 17px; }
+  .pz .pz-act .ab-detail { font-size: 13px; }
+  .mm-settings.pz .snd-slider .snd-l b { font-size: 14px; }
+  .mm-settings.pz .snd-slider .snd-l span { font-size: 17px; }
+  .pz-btn, .mm-settings.pz .snd-music-row .ab-btn, .pz-tabs button { font-size: 16px; }
+}
+@media (max-width: 900px) {
+  .pause-overlay { padding: 8px; }
+  .mm-panel.mm-settings.pz { --pz-gap: 10px; --pz-row: 72px; height: 100%; padding: 12px 14px; }
+  .pz-actions, .pz-actions:not(:has(> :nth-child(4))), .pz-page { grid-template-columns: 1fr 1fr; grid-auto-flow: row; }
+  .pz .ab-tile.pz-act { min-height: 60px; }
+  .pz .ab-tile.pz-act:not(.pz-armed) { grid-template: 'ico name' auto / 40px minmax(0, 1fr); }
+  .pz .ab-tile.pz-act:not(.pz-armed) .ab-detail { display: none; }
+  .pz-tabs { gap: 0; padding: 4px 0; }
+  .pz-tabs button { flex-direction: column; gap: 3px; font-size: 13px; }
+  .pz-keys:nth-child(n) { grid-column: 1 / -1; grid-row: auto; }
+  #p-friends .fr-ride-list { grid-template-columns: 1fr 1fr; }
+}

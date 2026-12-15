@@ -87,6 +87,8 @@ function currentFocus(): HTMLElement | null {
 export interface MenuNavHost {
   /** Retour : ferme la fenêtre ouverte, sinon revient en arrière (Échap). Vrai si le menu a réagi. */
   back(): boolean;
+  /** Faux dès que l'écran piloté s'est refermé (sortie reprise depuis la pause) : le cadre ne va pas sur le jeu. */
+  active?(): boolean;
 }
 
 /** Exécute un geste de la télécommande ; vrai s'il a eu un effet. */
@@ -128,10 +130,16 @@ export function menuNav(action: PairNavAction, host: MenuNavHost): boolean {
       done = adjust(action === 'plus' ? 1 : -1);
       break;
   }
+  const gone = (): boolean => host.active?.() === false;
+  if (gone()) {
+    hideHalo();
+    return done;
+  }
   if (!had && !currentFocus() && action !== 'back') focusInitial();
   // Après un clic, l'écran se reconstruit souvent (parfois un peu plus tard) : le focus est reposé sur l'élément choisi
   // du nouvel écran. Minuteries plutôt que requestAnimationFrame, arrêté quand la fenêtre du jeu est en arrière-plan.
   const settle = () => {
+    if (gone()) return hideHalo();
     if (!currentFocus() && !(was && refocusTwin(was))) focusInitial();
     showHalo();
   };
@@ -177,8 +185,21 @@ function tabIndex(tabs: HTMLElement[]): number {
   return tabs.findIndex((b) => b.classList.contains('on'));
 }
 
+/** Pages d'un écran qui a les siennes (pause : `nav[data-remote-tabs]`), vide sinon. */
+function pageTabs(): HTMLElement[] {
+  return [...navRoot().querySelectorAll<HTMLElement>('nav[data-remote-tabs] button')];
+}
+
 /** Onglet voisin : la fenêtre ouverte se referme d'abord ; depuis l'accueil, « suivant » ouvre Rouler. */
 function switchTab(d: 1 | -1, host: MenuNavHost): boolean {
+  const pages = pageTabs();
+  if (pages.length) {
+    const page = pages[tabIndex(pages) + d];
+    if (!page) return false;
+    page.click();
+    page.focus({ preventScroll: true });
+    return true;
+  }
   for (let i = 0; i < 4 && navRoot() !== document; i++) if (!host.back()) break;
   const tabs = tabButtons();
   if (!tabs.length) {
@@ -239,8 +260,10 @@ function adjust(d: 1 | -1): boolean {
     const btn = box?.querySelector<HTMLElement>(`[data-step="${d}"]`);
     if (btn) btn.click();
     else {
-      if (d > 0) el.stepUp();
-      else el.stepDown();
+      // Curseur très fin à la souris (heure, à la minute) : `data-remote-step` crans par appui.
+      const n = Number(el.dataset.remoteStep) || 1;
+      if (d > 0) el.stepUp(n);
+      else el.stepDown(n);
       el.dispatchEvent(new Event('input', { bubbles: true }));
       el.dispatchEvent(new Event('change', { bubbles: true }));
     }
@@ -308,6 +331,11 @@ export function labelOf(el: HTMLElement): string {
   const aria = el.getAttribute('aria-label') ?? el.getAttribute('title') ?? el.getAttribute('placeholder');
   if (aria) return squash(aria);
   if (el.matches('nav.mm-tabs .mm-tab')) return squash(tabText(el));
+  // Case à cocher : son étiquette et son état.
+  if (el instanceof HTMLInputElement && el.type === 'checkbox') {
+    const name = el.labels?.[0]?.querySelector('b')?.textContent ?? el.labels?.[0]?.textContent ?? '';
+    return squash(`${el.checked ? '☑' : '☐'} ${name}`);
+  }
   const lines = (el.innerText || el.textContent || '').split('\n').map((l) => l.trim()).filter(Boolean);
   return squash(lines.slice(0, 2).join(' · '));
 }
@@ -321,6 +349,8 @@ export function tabText(b: Element): string {
 function screenName(): string {
   const root = navRoot();
   if (root !== document) {
+    const pages = pageTabs();
+    if (pages.length) return squash(tabText(pages[tabIndex(pages)] ?? pages[0]!), 40);
     const h = (root as HTMLElement).querySelector<HTMLElement>('h1, h2, h3, [id$="-title"]');
     if (h) return squash(h.innerText || h.textContent || '', 40);
   }
@@ -335,8 +365,8 @@ function screenName(): string {
 function adjustLabel(): string | null {
   const el = currentFocus();
   if (el instanceof HTMLInputElement && (el.type === 'range' || el.type === 'number')) {
-    const lbl = el.labels?.[0]?.textContent ?? el.getAttribute('aria-label') ?? '';
-    return squash(`${lbl} ${el.value}`, 40);
+    const lbl = el.getAttribute('aria-label') ?? el.labels?.[0]?.textContent ?? '';
+    return squash(`${lbl} ${el.getAttribute('aria-valuetext') ?? el.value}`, 40);
   }
   if (el instanceof HTMLSelectElement) return squash(el.selectedOptions[0]?.textContent ?? '', 40);
   const st = findStepper(navRoot(), el);
@@ -345,7 +375,8 @@ function adjustLabel(): string | null {
 
 export function menuNavState(): PairMenuNav {
   const el = currentFocus();
-  const tabs = tabButtons();
+  const pages = pageTabs();
+  const tabs = pages.length ? pages : tabButtons();
   const i = tabIndex(tabs);
   const home = !tabs.length && !!document.querySelector('.mm-home-go');
   const name = (b: HTMLElement | undefined) => (b ? squash(tabText(b), 20) : null);
