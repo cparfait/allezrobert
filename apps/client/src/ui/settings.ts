@@ -49,6 +49,8 @@ export interface Settings {
   lapTarget: 'off' | 'easy' | 'steady' | 'strong' | 'best';
   /** Meneur d'allure : un coureur seul à puissance constante (W) ; 0 = aucun. */
   pacerWatts: number;
+  /** Meneur de la semaine choisi (clé de game/pacerWeek.ts : semaine, zone, parcours) ; '' = non. */
+  pacerWeek: string;
   /** Niveau des coureurs IA en fraction de la FTP du joueur (0,8 / 1 / 1,15). */
   aiLevel: number;
   /** Sortie de groupe avec IA : vitesse moyenne visée (km/h) ; 0 = libre (allure des coureurs). */
@@ -135,6 +137,7 @@ export const DEFAULT_SETTINGS: Settings = {
   showGhost: true,
   lapTarget: 'off',
   pacerWatts: 0,
+  pacerWeek: '',
   aiLevel: 1,
   groupTargetKmh: 0,
   powerSource: 'pedals',

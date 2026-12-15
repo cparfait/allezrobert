@@ -1260,6 +1260,12 @@ button.mm-credits small { font-size: 12px; font-weight: 600; color: #e6cf86; }
 /* Parcours : barre de tri, blocs, attente. */
 .rpk-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .rpk-bar .mm-seg { margin: 0; flex: none; }
+.rpk-week { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin: 12px 0; padding: 14px 18px; border-radius: 18px; border: 2px solid rgba(255, 210, 63, 0.35); background: linear-gradient(90deg, rgba(58, 52, 32, 0.9), rgba(16, 22, 34, 0.9)); }
+.rpk-week.on { border-color: var(--ar-accent); }
+.rpk-week > div { display: grid; gap: 3px; flex: 1 1 280px; min-width: 0; }
+.rpk-week small { color: var(--ar-accent); font-size: 13px; font-weight: 800; }
+.rpk-week b { font-size: 18px; }
+.rpk-week div > span { color: #c3cddb; font-size: 14px; }
 .rpk-count { font-size: 14.5px; font-weight: 700; color: #c3cddb; }
 .mm-routepick.rpk { border-radius: 22px; border: 2px solid rgba(255, 255, 255, 0.1); background: linear-gradient(180deg, rgba(22, 29, 43, 0.92), rgba(12, 16, 25, 0.9)); overflow: hidden; }
 .mm-routepick.rpk .mm-routecard { border: 0; background: none; box-shadow: none; border-radius: 0; }

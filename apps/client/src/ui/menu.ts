@@ -65,6 +65,8 @@ import { companion } from '../game/companionLink.ts';
 const PHONE_ICO = '<svg class="mm-chip-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></svg>';
 import { FranceMap, type MapZone } from './franceMap.ts';
 import { IslandAtlas } from './islandAtlas.ts';
+import { chosenWeekWatts, pacerOfWeek, paceWatts, type PacerWeek } from '../game/pacerWeek.ts';
+import type { WorldRouteRef } from '../world/routeStore.ts';
 import { bindCityPicker, cityPickerHtml } from './cityPicker.ts';
 import { bindStartPicker, loadRouteBoards, routeDetailHtml } from './routeDetail.ts';
 import { findRoute, canMoveStart, canReverse, reversedOf, routeKey, snapStartM, startedOf } from '../game/direction.ts';
@@ -193,6 +195,9 @@ const S = strings(
     exploreTheMap: 'Explorer la carte',
     freeCameraNoRiding: 'Caméra libre, sans rouler · Échap pour revenir',
     routes: 'Parcours',
+    weekPacer: 'Meneur de la semaine',
+    weekPacerHelp: 'Le même parcours et le même effort pour tous, jusqu’à dimanche.',
+    weekPacerPick: 'Rouler avec lui',
     oneClickSelectsThe: 'Un clic choisit le parcours ; sa fiche montre les montées et les records.',
     normal: 'Sens normal',
     reversed2: 'Sens inverse',
@@ -557,6 +562,9 @@ const S = strings(
     exploreTheMap: 'Explore the map',
     freeCameraNoRiding: 'Free camera, no riding · Esc to come back',
     routes: 'Routes',
+    weekPacer: 'Pacer of the week',
+    weekPacerHelp: 'Same route and same effort for everyone, until Sunday.',
+    weekPacerPick: 'Ride with them',
     oneClickSelectsThe: 'One click selects the route; its details show climbs and records.',
     normal: 'Normal',
     reversed2: 'Reversed',
@@ -2940,13 +2948,32 @@ export class MainMenu {
     // Entraînement : pas de carte (la séance compte, pas le paysage) ; sinon seulement après un choix.
     const map = this.openWorld && this.selMap && this.s.mode !== 'workout' ? this.planner.preview(route, free ? this.freeStart : null) : '';
     const body = map ? `<div class="mm-selmap">${map}</div>` : route ? this.routeCard(route) : '';
+    // Meneur de la semaine choisi : rappelé sous le parcours.
+    const weekW = route && this.s.mode === 'free' ? chosenWeekWatts(this.s.pacerWeek, this.worldId, route.id, this.s.ftpWatts) : 0;
+    const weekLine = weekW ? `<p class="mm-hint">${S('weekPacer')} · ${weekW} W</p>` : '';
     const pickers = `<div class="mm-pickers mm-pickers-one">
       <button class="mm-pick mm-pick-big ab-btn" data-picker="zones"><b>${what ? (S('changeRide')) : S('chooseMyRide')}</b></button>
     </div>`;
     // Sans carte de la zone, la fiche du parcours porte déjà son nom et ses chiffres.
     const head = map || !route ? `<b>${esc(what)}</b><span>${esc(stats)}</span>` : '';
     return `${what ? `<button class="mm-sel" data-picker="zone" title="${S('changeRoute')}"><span class="mm-sel-head"><small>${esc(zone)}</small>${head}</span>${body}</button>` : ''}
-    ${pickers}`;
+    ${weekLine}${pickers}`;
+  }
+
+  /** Meneur de la semaine dans cette zone, parmi les parcours du vélo équipé. */
+  private weekPacer(): PacerWeek<WorldRouteRef> | null {
+    const visible = new Set(this.routeIds);
+    return pacerOfWeek(this.worldId, this.routeStore.index.filter((r) => visible.has(r.id)));
+  }
+
+  /** Carte « Meneur de la semaine » en tête des parcours de la zone. */
+  private weekPacerHtml(): string {
+    const w = this.weekPacer();
+    if (!w) return '';
+    const on = this.s.mode === 'free' && this.s.routeId === w.route.id && this.s.pacerWeek === w.key;
+    return `<div class="rpk-week${on ? ' on' : ''}"><div><small>${S('weekPacer')}</small><b>${esc(w.route.name)}</b><span>${this.km(w.route.lengthM)} km · ${paceWatts(w.pace, this.s.ftpWatts)} W (${Math.round(w.pace * 100)} % FTP) · ${S('weekPacerHelp')}</span></div>${
+      on ? `<span class="ab-state is-ok"><i></i>${S('selectedRoute')}</span>` : `<button type="button" class="ab-btn" data-routepick="${esc(w.route.id)}" data-week-pacer>${S('weekPacerPick')}</button>`
+    }</div>`;
   }
 
   /** Fenêtre centrée : liste des zones (avec leurs packs) ou des parcours de la zone. */
@@ -2959,7 +2986,7 @@ export class MainMenu {
         lang: getLang(), routes: this.routeStore.index.filter((r) => visible.has(r.id)),
         all: this.routeStore.index, bike: bikeSetupFor(loadProgress().equipped).tyre ?? 'road',
         allowFree: this.openWorld && this.s.mode !== 'race', allowDraw: this.openWorld,
-        packAction: this.packAction(pw.id), world: pw,
+        packAction: this.packAction(pw.id), world: pw, week: this.weekPacer(), ftpWatts: this.s.ftpWatts,
       });
     }
     // Zone ouverte choisie : sa carte, où l'on trace son itinéraire (ou roulage libre).
@@ -2989,6 +3016,7 @@ export class MainMenu {
       ['dist', S('byDistance')],
       ['climb', S('byClimbing')],
     ])}</div>
+      ${this.weekPacerHtml()}
       <div class="mm-cardgrid">${sorted
         .map((x) => {
           const on = x.id === this.s.routeId;
@@ -5003,11 +5031,14 @@ export class MainMenu {
         this.render();
       }),
     );
-    const pickRoute = () => {
+    const pickRoute = (week = '') => {
       this.selMap = true;
       s.routeId = this.detailId;
       s.reverse = this.detailReverse;
       s.startM = this.detailStartM;
+      s.pacerWeek = week;
+      // Le meneur de la semaine ne roule qu'en sortie libre.
+      if (week) s.mode = 'free';
       if (s.mode === 'open' || s.mode === 'ftpTest' || s.mode === 'challenge') s.mode = 'free';
       this.picker = null;
       changed();
@@ -5017,10 +5048,12 @@ export class MainMenu {
       const choose = (): void => {
         const id = el.dataset.routepick as string;
         // Parcours déjà choisi : son sens et son départ sont gardés.
-        this.detailReverse = id === s.routeId && s.reverse;
-        this.detailStartM = id === s.routeId ? s.startM || 0 : 0;
+        // Meneur de la semaine : le même parcours pour tous, donc dans son sens et depuis son départ.
+        const week = el.hasAttribute('data-week-pacer') ? this.weekPacer() : null;
+        this.detailReverse = !week && id === s.routeId && s.reverse;
+        this.detailStartM = !week && id === s.routeId ? s.startM || 0 : 0;
         this.detailId = id;
-        pickRoute();
+        pickRoute(week?.route.id === id ? week.key : '');
         this.render();
       };
       el.addEventListener('click', choose);

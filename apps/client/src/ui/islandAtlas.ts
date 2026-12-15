@@ -2,13 +2,14 @@ import { routeBike, type RouteBike, type RouteData, type RoutePoint } from '@all
 import type { WorldRouteRef, WorldRoutes } from '../world/routeStore.ts';
 import { foundPlaces } from '../world/islandDiscover.ts';
 import { POLY_WORLDS, type PolyWorld } from '../world/polyWorlds.ts';
+import { paceWatts, type PacerWeek } from '../game/pacerWeek.ts';
 import './islandAtlas.css';
 
 const ISLAND_BOUNDS = { minX: -19000, minZ: -13000, width: 38000, height: 26000 };
 const MAP_W = 1520;
 const COPY = {
-  fr: { title: 'L’Île de Robert', mode: 'MODE POLY', coast: 'Front de mer', ring: 'Circuit vélo', climb: 'Montée', loop: 'Boucle', oneWay: 'Point à point', free: 'Roulage libre', draw: 'Tracer un parcours', pick: 'Choisir ce parcours', details: 'Voir la fiche', unavailable: 'Aucun parcours disponible pour ce vélo.', previewError: 'Aperçu indisponible.', close: 'Fermer', island: 'Vue d’ensemble', zoom: 'Zoom parcours', map: 'Carte topographique de l’Île de Robert', north: 'Nord', start: 'Départ', trace: 'Parcours sélectionné', about: 'environ', paved: 'bitume', boards: 'planches', offroad: 'chemins', bikes: { road: 'Parcours route', gravel: 'Parcours gravel', mtb: 'Parcours VTT' }, withBike: 'Autre vélo au garage :', other: { road: '# parcours route', gravel: '# gravel', mtb: '# VTT' }, climbs: 'côte', sprints: 'sprint', found: 'Lieux découverts', foundHint: 'Passe près d’un lieu pour le découvrir', worlds: 'Choix du monde', daily: 'Défi du jour', beat: 'temps à battre', classic: 'Classique', chrono: 'Contre-la-montre', discovery: 'Découverte · 10 min', night: 'Montée de nuit' },
-  en: { title: 'Robert’s Island', mode: 'POLY MODE', coast: 'Seafront', ring: 'Circuit', climb: 'Climb', loop: 'Loop', oneWay: 'Point to point', free: 'Free ride', draw: 'Draw a route', pick: 'Choose this route', details: 'View route details', unavailable: 'No routes are available for this bike.', previewError: 'Preview unavailable.', close: 'Close', island: 'Overview', zoom: 'Zoom to route', map: 'Topographic map of Robert’s Island', north: 'North', start: 'Start', trace: 'Selected route', about: 'about', paved: 'tarmac', boards: 'boardwalk', offroad: 'off-road', bikes: { road: 'Road routes', gravel: 'Gravel routes', mtb: 'MTB trails' }, withBike: 'With another garage bike:', other: { road: '# road', gravel: '# gravel', mtb: '# MTB' }, climbs: 'climb', sprints: 'sprint', found: 'Places discovered', foundHint: 'Ride near a place to discover it', worlds: 'World choice', daily: 'Daily challenge', beat: 'time to beat', classic: 'Classic', chrono: 'Time trial', discovery: 'Discovery · 10 min', night: 'Night climb' },
+  fr: { title: 'L’Île de Robert', mode: 'MODE POLY', coast: 'Front de mer', ring: 'Circuit vélo', climb: 'Montée', loop: 'Boucle', oneWay: 'Point à point', free: 'Roulage libre', draw: 'Tracer un parcours', pick: 'Choisir ce parcours', details: 'Voir la fiche', unavailable: 'Aucun parcours disponible pour ce vélo.', previewError: 'Aperçu indisponible.', close: 'Fermer', island: 'Vue d’ensemble', zoom: 'Zoom parcours', map: 'Carte topographique de l’Île de Robert', north: 'Nord', start: 'Départ', trace: 'Parcours sélectionné', about: 'environ', paved: 'bitume', boards: 'planches', offroad: 'chemins', bikes: { road: 'Parcours route', gravel: 'Parcours gravel', mtb: 'Parcours VTT' }, withBike: 'Autre vélo au garage :', other: { road: '# parcours route', gravel: '# gravel', mtb: '# VTT' }, climbs: 'côte', sprints: 'sprint', found: 'Lieux découverts', foundHint: 'Passe près d’un lieu pour le découvrir', worlds: 'Choix du monde', week: 'Meneur de la semaine', ftp: 'de ta FTP', daily: 'Défi du jour', beat: 'temps à battre', classic: 'Classique', chrono: 'Contre-la-montre', discovery: 'Découverte · 10 min', night: 'Montée de nuit' },
+  en: { title: 'Robert’s Island', mode: 'POLY MODE', coast: 'Seafront', ring: 'Circuit', climb: 'Climb', loop: 'Loop', oneWay: 'Point to point', free: 'Free ride', draw: 'Draw a route', pick: 'Choose this route', details: 'View route details', unavailable: 'No routes are available for this bike.', previewError: 'Preview unavailable.', close: 'Close', island: 'Overview', zoom: 'Zoom to route', map: 'Topographic map of Robert’s Island', north: 'North', start: 'Start', trace: 'Selected route', about: 'about', paved: 'tarmac', boards: 'boardwalk', offroad: 'off-road', bikes: { road: 'Road routes', gravel: 'Gravel routes', mtb: 'MTB trails' }, withBike: 'With another garage bike:', other: { road: '# road', gravel: '# gravel', mtb: '# MTB' }, climbs: 'climb', sprints: 'sprint', found: 'Places discovered', foundHint: 'Ride near a place to discover it', worlds: 'World choice', week: 'Pacer of the week', ftp: 'of your FTP', daily: 'Daily challenge', beat: 'time to beat', classic: 'Classic', chrono: 'Time trial', discovery: 'Discovery · 10 min', night: 'Night climb' },
 } as const;
 
 interface AtlasOptions {
@@ -22,6 +23,9 @@ interface AtlasOptions {
   packAction: string;
   /** Monde Poly affiché (île ou Pays de Robert) ; les onglets du haut changent de monde. */
   world: PolyWorld;
+  /** Meneur de la semaine (game/pacerWeek.ts) et FTP du joueur, pour afficher ses watts. */
+  week: PacerWeek<WorldRouteRef> | null;
+  ftpWatts: number;
 }
 
 const esc = (value: string): string => value.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
@@ -175,7 +179,7 @@ export class IslandAtlas {
   private activeId = '';
   private bounds = ISLAND_BOUNDS;
 
-  html({ routes, all, bike, lang, allowDraw, allowFree, packAction, world }: AtlasOptions): string {
+  html({ routes, all, bike, lang, allowDraw, allowFree, packAction, world, week, ftpWatts }: AtlasOptions): string {
     const bounds = this.bounds = world.atlasBounds ?? ISLAND_BOUNDS;
     const mapHeight = Math.round(MAP_W * bounds.height / bounds.width);
     const copy = COPY[lang];
@@ -186,6 +190,7 @@ export class IslandAtlas {
     const km = new Intl.NumberFormat(lang, { maximumFractionDigits: 1 });
     const daily = dailyChallenge(sorted);
     const dailyHtml = daily ? `<button type="button" class="ia-daily" data-ia-choice="${esc(daily.route.id)}"><small>${copy.daily}</small><b>${esc(routeLabel(daily.route.id, lang) ?? daily.route.name)}</b><span class="num">${copy.beat} ${Math.floor(daily.targetS / 3600) ? `${Math.floor(daily.targetS / 3600)} h ` : ''}${String(Math.floor((daily.targetS % 3600) / 60)).padStart(2, '0')} min</span></button>` : '';
+    const weekHtml = week ? `<button type="button" class="ia-daily" data-ia-choice="${esc(week.route.id)}" data-ia-week><small>${copy.week}</small><b>${esc(routeLabel(week.route.id, lang) ?? week.route.name)}</b><span class="num">${paceWatts(week.pace, ftpWatts)} W · ${Math.round(week.pace * 100)} % ${copy.ftp}</span></button>` : '';
     const found = foundPlaces(world.foundKey);
     const stars = world.discover.map((p) => `<span class="ia-star${found.has(p.id) ? ' is-found' : ''}" style="left:${(mapX(p.x, bounds) * 100).toFixed(2)}%;top:${(mapZ(p.z, bounds) * 100).toFixed(2)}%" title="${found.has(p.id) ? esc(p.name[lang]) : '?'}" aria-hidden="true">${found.has(p.id) ? '★' : '·'}</span>`).join('');
     const marker = world.places.map((p) => {
@@ -218,7 +223,7 @@ export class IslandAtlas {
         <div class="ia-side">
           <header class="ia-side-head"><h3>${copy.bikes[bike]} <small>${routes.length}</small></h3><button type="button" class="mm-x" data-picker-close aria-label="${copy.close}">×</button></header>
           ${others ? `<p class="ia-others">${others}</p>` : ''}
-          ${dailyHtml}<div class="ia-routes">${rows || `<p class="ia-empty">${copy.unavailable}</p>`}</div>
+          ${dailyHtml}${weekHtml}<div class="ia-routes">${rows || `<p class="ia-empty">${copy.unavailable}</p>`}</div>
           ${rows ? `<div class="ia-selection"><canvas class="ia-profile" width="480" height="42" aria-hidden="true"></canvas><p class="ia-facts" data-ia-facts></p><button type="button" class="ia-pick" data-routepick="${esc(this.activeId)}">${copy.pick}<span aria-hidden="true"> →</span></button><button type="button" class="ia-detail" data-route="${esc(this.activeId)}">${copy.details}</button></div>` : ''}
           <footer class="ia-actions">${allowFree ? `<button type="button" data-zc="free">${copy.free}</button>` : ''}${allowDraw ? `<button type="button" data-zc="draw">${copy.draw}</button>` : ''}${packAction}</footer>
         </div>
@@ -258,12 +263,15 @@ export class IslandAtlas {
         marker.tabIndex = x >= 0 && x < 1 && z >= 0 && z < 1 ? 0 : -1;
       }
     };
-    const choose = (id: string) => {
+    const weekCard = atlas.querySelector<HTMLElement>('[data-ia-week]');
+    /** `week` : choisi par la carte « Meneur de la semaine », il roulera avec lui. */
+    const choose = (id: string, week = false) => {
       if (!store.index.some((route) => route.id === id)) return;
       this.activeId = id;
       pick.dataset.routepick = id;
+      pick.toggleAttribute('data-week-pacer', week);
       details.dataset.route = id;
-      choices.forEach((el) => el.setAttribute('aria-pressed', String(el.dataset.iaChoice === id)));
+      choices.forEach((el) => el.setAttribute('aria-pressed', String(el === weekCard ? week : el.dataset.iaChoice === id)));
       const row = Array.from(choices).find((el) => el.hasAttribute('data-ia-row') && el.dataset.iaChoice === id);
       if (row && !row.matches(':focus')) {
         const list = row.parentElement!;
@@ -298,7 +306,7 @@ export class IslandAtlas {
     };
     atlas.addEventListener('click', (event) => {
       const button = (event.target as HTMLElement).closest<HTMLElement>('[data-ia-choice]');
-      if (button) choose(button.dataset.iaChoice!);
+      if (button) choose(button.dataset.iaChoice!, button === weekCard);
     });
     zoom.addEventListener('click', () => {
       zoomed = !zoomed;

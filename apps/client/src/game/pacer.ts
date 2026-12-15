@@ -38,6 +38,8 @@ export class Pacer {
     readonly watts: number,
     private readonly params: RiderPhysicsParams,
     look: AvatarLook,
+    /** Meneur de la semaine (game/pacerWeek.ts) : nommé ainsi dans le bilan. */
+    private readonly weekly = false,
   ) {
     this.avatar = createAvatar(look);
     scene.add(this.avatar.root);
@@ -81,10 +83,11 @@ export class Pacer {
   /** Bilan en fin de sortie : « Le meneur (200 W) termine 340 m devant toi ». */
   verdict(fr: boolean): string {
     const m = Math.round(Math.abs(this.gapM));
-    if (m < 20) return fr ? `Tu termines avec le meneur (${this.watts} W)` : `You finish with the pacer (${this.watts} W)`;
+    const who = fr ? `meneur${this.weekly ? ' de la semaine' : ''} (${this.watts} W)` : `${this.weekly ? 'weekly ' : ''}pacer (${this.watts} W)`;
+    if (m < 20) return fr ? `Tu termines avec le ${who}` : `You finish with the ${who}`;
     const amount = m >= 1000 ? `${(m / 1000).toFixed(1).replace('.', fr ? ',' : '.')} km` : `${m} m`;
-    if (this.gapM > 0) return fr ? `Le meneur (${this.watts} W) termine ${amount} devant toi` : `The pacer (${this.watts} W) finishes ${amount} ahead of you`;
-    return fr ? `Tu termines ${amount} devant le meneur (${this.watts} W)` : `You finish ${amount} ahead of the pacer (${this.watts} W)`;
+    if (this.gapM > 0) return fr ? `Le ${who} termine ${amount} devant toi` : `The ${who} finishes ${amount} ahead of you`;
+    return fr ? `Tu termines ${amount} devant le ${who}` : `You finish ${amount} ahead of the ${who}`;
   }
 
   dispose(scene: THREE.Scene): void {

@@ -120,6 +120,7 @@ import { buildCityRoute, parseCityRouteId } from './game/tourRoutes.ts';
 import { fmtLapTime, postRideEfforts, RouteTimer } from './game/efforts.ts';
 import { LAP_TARGET_FTP, LapTarget, lapTargetName, lapTargetText, recordedLapTable, steadyLapTable } from './game/lapTarget.ts';
 import { Pacer } from './game/pacer.ts';
+import { chosenWeekWatts } from './game/pacerWeek.ts';
 import { waitBike } from './ui/waitBike.ts';
 import { openTuningPanel } from './dev/tuning.ts';
 import { frameStats } from './engine/frameStats.ts';
@@ -2106,7 +2107,11 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
       setTimeout(() => hud.toast(`${fr ? 'Cible' : 'Target'} : ${lapTargetName(lapTargetKind, fr)} · ${fmtLapTime((lapTarget as LapTarget).lapTimeS)}`, true), 5000);
     }
   }
-  const pacer = s.pacerWatts > 0 && !mp && !workout && !challenge && !tour ? new Pacer(engine.scene, track, s.pacerWatts, ride.params, withHeadgear({ ...DEFAULT_LOOK, jersey: '#ff9f1c', jerseyAccent: '#1d1f22', heightCm: 178 }, myGear, 1, { keepCap: true, bikeIndex: 2 })) : null;
+  // Meneur de la semaine (choisi au menu pour ce parcours) : il passe avant celui des réglages.
+  const weekWatts = s.mode === 'free' ? chosenWeekWatts(s.pacerWeek, source.id, track.route.id, s.ftpWatts) : 0;
+  const pacerWatts = weekWatts || s.pacerWatts;
+  const pacer = pacerWatts > 0 && !mp && !workout && !challenge && !tour ? new Pacer(engine.scene, track, pacerWatts, ride.params, withHeadgear({ ...DEFAULT_LOOK, jersey: '#ff9f1c', jerseyAccent: '#1d1f22', heightCm: 178 }, myGear, 1, { keepCap: true, bikeIndex: 2 }), weekWatts > 0) : null;
+  if (pacer && weekWatts) setTimeout(() => !disposed && hud.toast(getLang() === 'fr' ? `Meneur de la semaine : ${weekWatts} W, reste avec lui !` : `Pacer of the week: ${weekWatts} W, stay with them!`, true), 5000);
   let pacerPrevD = ride.state.distM;
   let lastRideSummary: PairRideSummary | null = null;
   const lensSun = new THREE.Vector3();
