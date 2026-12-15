@@ -31,18 +31,3 @@
 .pu-badge.is-failed .pu-bar i { background: #ef4444; }
 @keyframes pu-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .pu-spin { animation: none; } .pu-bar i { transition: none; } }
-/* Proposition (« Mettre à jour » / « Plus tard ») : la pastille devient cliquable, une seule action jaune. */
-.pu-badge.is-ask { pointer-events: auto; }
-.pu-badge.is-ask .pu-sub { margin-top: 4px; }
-.pu-actions { display: flex; gap: 8px; margin-top: 10px; }
-.pu-actions button { min-height: 36px; padding: 0 14px; border-radius: 10px; font: 750 13px/1 Inter, 'Segoe UI', system-ui, sans-serif; cursor: pointer; }
-.pu-go { border: 0; background: #ffd23f; color: #1a1a1a; }
-.pu-go:hover { background: #ffdd66; }
-.pu-later { border: 1px solid rgba(255, 255, 255, 0.18); background: transparent; color: #c3cddb; }
-.pu-later:hover { color: #f5f7fa; border-color: rgba(255, 255, 255, 0.35); }
-.pu-actions button:focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; }
-
-/* Centrée à l'écran : la proposition au milieu, l'avancement en bas au centre (au-dessus du profil de la sortie). */
-.pu-badge.is-ask { top: 50%; bottom: auto; transform: translate(-50%, -50%); width: min(420px, calc(100vw - 32px)); padding: 16px 18px; text-align: center; }
-.pu-badge.is-ask .pu-row { justify-content: center; }
-.pu-badge.is-ask .pu-actions { justify-content: center; }

@@ -2,6 +2,7 @@ import './desktopUi.css';
 import { getLang } from '../i18n/index.ts';
 import { inDesktop, invoke, listen, revealPath } from '../platform/desktop.ts';
 import { formatBytes } from '../world/packs.ts';
+import { showUpdateDialog } from './updateDialog.ts';
 
 /**
  * Écrans propres à l'application Windows : mise à jour disponible, dossier des données (Réglages › Zones et
@@ -32,7 +33,6 @@ export function exportSaved(path: string): void {
 interface UpdateInfo {
   version: string;
   current: string;
-  notes?: string;
 }
 
 /**
@@ -52,30 +52,30 @@ export async function offerDesktopUpdate(): Promise<void> {
   const info = await Promise.race([check, new Promise<null>((r) => setTimeout(() => r(null), 6000))]);
   if (!info) return;
   const L = fr();
-  const el = notice(
-    `<span><b>${L ? 'Nouvelle version' : 'New version'} ${esc(info.version)}</b> · ${L ? 'tu as la' : 'you have'} ${esc(info.current)}</span>
-     <button class="btn small primary" data-up-go>${L ? 'Installer et redémarrer' : 'Install and restart'}</button><button class="btn small" data-up-later>${L ? 'Plus tard' : 'Later'}</button>`,
-    0,
-  );
   await new Promise<void>((resolve) => {
-    el.querySelector('[data-up-later]')?.addEventListener('click', () => {
-      el.remove();
-      resolve();
-    });
-    el.querySelector('[data-up-go]')?.addEventListener('click', () => {
-      el.querySelectorAll('button').forEach((b) => (b.disabled = true));
-      const label = el.querySelector('span') as HTMLElement;
-      label.textContent = L ? 'Téléchargement de la mise à jour…' : 'Downloading the update…';
-      void listen<{ done: number; total?: number }>('update://progress', (p) => {
-        label.textContent = `${L ? 'Téléchargement' : 'Downloading'} ${p.total ? `${Math.floor((p.done / p.total) * 100)} %` : formatBytes(p.done, L)}`;
-      }).then((off) =>
-        invoke('update_install').catch((err) => {
-          off();
-          label.textContent = `${L ? 'Mise à jour impossible' : 'Update failed'} : ${String(err)}`;
-          el.querySelectorAll('button').forEach((b) => (b.disabled = false));
-        }),
-      );
-    });
+    showUpdateDialog(
+      {
+        title: L ? 'Nouvelle version disponible' : 'New version available',
+        version: `${info.current} → ${info.version}`,
+        go: L ? 'Installer et redémarrer' : 'Install and restart',
+        later: L ? 'Plus tard' : 'Later',
+      },
+      {
+        later: resolve,
+        go: (d) => {
+          d.busy(L ? 'Téléchargement de la mise à jour…' : 'Downloading the update…', 0);
+          void listen<{ done: number; total?: number }>('update://progress', (p) => {
+            const pct = p.total ? Math.floor((p.done / p.total) * 100) : undefined;
+            d.busy(`${L ? 'Téléchargement' : 'Downloading'} ${pct === undefined ? formatBytes(p.done, L) : `${pct} %`}`, pct);
+          }).then((off) =>
+            invoke('update_install').catch((err) => {
+              off();
+              d.failed(`${L ? 'Mise à jour impossible' : 'Update failed'} : ${String(err)}`);
+            }),
+          );
+        },
+      },
+    );
   });
 }
 

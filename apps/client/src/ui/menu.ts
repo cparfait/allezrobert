@@ -65,6 +65,7 @@ import { companion } from '../game/companionLink.ts';
 const PHONE_ICO = '<svg class="mm-chip-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></svg>';
 import { FranceMap, type MapZone } from './franceMap.ts';
 import { IslandAtlas } from './islandAtlas.ts';
+import { versionLineHtml } from './versionBadge.ts';
 import { chosenWeekWatts, pacerOfWeek, paceWatts, type PacerWeek } from '../game/pacerWeek.ts';
 import type { WorldRouteRef } from '../world/routeStore.ts';
 import { bindCityPicker, cityPickerHtml } from './cityPicker.ts';
@@ -4261,7 +4262,7 @@ export class MainMenu {
     return `<section class="mm-panel mm-center mm-wide mm-xl mm-settings">${this.closeBtn()}
       <header class="mm-head"><h2 class="ab-title">${t('settings')}</h2><p class="ab-sub">${SET('sub')}</p></header>
       <div class="set-layout">
-        <nav class="set-nav" aria-label="${t('settings')}">${cats.map(([id, name, icon]) => `<button type="button" data-setcat="${id}" class="set-cat${id === cur ? ' on' : ''}" aria-current="${id === cur ? 'true' : 'false'}"><span class="set-cat-ico">${icon}</span><span>${name}</span></button>`).join('')}</nav>
+        <div class="set-side"><nav class="set-nav" aria-label="${t('settings')}">${cats.map(([id, name, icon]) => `<button type="button" data-setcat="${id}" class="set-cat${id === cur ? ' on' : ''}" aria-current="${id === cur ? 'true' : 'false'}"><span class="set-cat-ico">${icon}</span><span>${name}</span></button>`).join('')}</nav><p class="set-version">${versionLineHtml()}</p></div>
         <div class="set-panes">${cats.map(([id, name, , body]) => `<div class="set-pane" data-setpane="${id}" ${id === cur ? '' : 'hidden'}><h3 class="ab-section set-title">${name}</h3><div class="ab-tile ab-plain set-card">${body}</div></div>`).join('')}</div>
       </div>
     </section>`;

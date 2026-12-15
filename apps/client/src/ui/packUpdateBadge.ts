@@ -1,5 +1,5 @@
 /**
- * Mise à jour des zones téléchargées (world/packs.ts) : au lancement, une pastille au centre de l’écran propose la
+ * Mise à jour des zones téléchargées (world/packs.ts) : au lancement, un message en grand (ui/updateDialog.ts) propose la
  * nouvelle version des zones regénérées (« Mettre à jour » / « Plus tard »), sans la forcer. Acceptée, elle montre
  * l'avancement (nom de la zone, pourcentage, barre), au menu comme en sortie, puis « Zones à jour ». Refusée, elle est
  * reproposée au prochain lancement ; en attendant, le jeu lit ces zones en ligne.
@@ -8,6 +8,7 @@ import './packUpdateBadge.css';
 import { getLang } from '../i18n/index.ts';
 import { formatBytes, onPackUpdate, stalePacks, updateStalePacks } from '../world/packs.ts';
 import { polyWorld } from '../world/polyWorlds.ts';
+import { showUpdateDialog } from './updateDialog.ts';
 
 const COPY = {
   fr: {
@@ -50,7 +51,7 @@ function mount(): HTMLElement {
     const c = COPY[lang];
     window.clearTimeout(hideTimer);
     el.hidden = false;
-    el.classList.remove('is-ask', 'is-done', 'is-failed');
+    el.classList.remove('is-done', 'is-failed');
     if (e.kind === 'progress') {
       const name = polyWorld(e.id)?.title[lang] ?? e.name;
       const p = e.total > 0 ? Math.min(100, Math.floor((e.done / e.total) * 100)) : 0;
@@ -75,24 +76,20 @@ export async function proposePackUpdates(): Promise<void> {
   if (typeof document === 'undefined') return;
   const stale = await stalePacks();
   if (!stale.length) return;
-  const el = mount();
+  mount();
   const lang = getLang() === 'en' ? 'en' : 'fr';
   const c = COPY[lang];
   const names = stale.map((z) => polyWorld(z.id)?.title[lang] ?? z.name).join(', ');
   const bytes = stale.reduce((s, z) => s + z.bytes, 0);
-  el.classList.remove('is-done', 'is-failed');
-  el.classList.add('is-ask');
-  el.innerHTML = `<div class="pu-row"><b class="pu-title"></b></div><small class="pu-sub"></small><div class="pu-actions"><button type="button" class="pu-go" data-pu="go"></button><button type="button" class="pu-later" data-pu="later"></button></div>`;
-  el.querySelector('.pu-title')!.textContent = c.ask(stale.length);
-  el.querySelector('.pu-sub')!.textContent = `${names} · ${formatBytes(bytes, lang === 'fr')}. ${stale.length > 1 ? c.meanwhileMany : c.meanwhile}`;
-  el.querySelector('[data-pu="go"]')!.textContent = c.update;
-  el.querySelector('[data-pu="later"]')!.textContent = c.later;
-  el.hidden = false;
-  el.querySelector<HTMLButtonElement>('[data-pu="go"]')!.addEventListener('click', () => {
-    el.classList.remove('is-ask');
-    void updateStalePacks(stale.map((z) => z.id));
-  });
-  el.querySelector<HTMLButtonElement>('[data-pu="later"]')!.addEventListener('click', () => {
-    el.hidden = true;
-  });
+  showUpdateDialog(
+    { title: c.ask(stale.length), version: names, sub: `${formatBytes(bytes, lang === 'fr')}. ${stale.length > 1 ? c.meanwhileMany : c.meanwhile}`, go: c.update, later: c.later },
+    {
+      later: () => undefined,
+      // L'avancement continue en bas de l'écran : on peut rouler pendant ce temps.
+      go: (d) => {
+        d.close();
+        void updateStalePacks(stale.map((z) => z.id));
+      },
+    },
+  );
 }
