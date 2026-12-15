@@ -30,7 +30,7 @@ backup (pg_dump quotidien) ──► deploy/backups/
 | `caddy` | `ghcr.io/cparfait/allezrobert-web` | HTTPS, jeu et compagnon statiques, proxy vers l'API et LiveKit |
 | `server` | `ghcr.io/cparfait/allezrobert-server` | Colyseus (sorties à 10 Hz), API, migrations SQL au démarrage |
 | `postgres` | `postgres:17-alpine` | Comptes, profils, sorties, segments, progression |
-| `livekit` | `livekit/livekit-server` | Voix des sorties (une salle LiveKit par sortie) |
+| `livekit` | `livekit/livekit-server:v1.14.0` (version figée, §14) | Voix des sorties (une salle LiveKit par sortie) |
 | `renderer` | `ghcr.io/cparfait/allezrobert-renderer` | Vidéos résumé (Node 22 + FFmpeg + Chromium), optionnel |
 | `backup` | `postgres:17-alpine` | `pg_dump` quotidien, rétention 14 jours |
 
@@ -393,6 +393,31 @@ Retour arrière : dans `.env`, épingler l'étiquette précédente
 (`SERVER_IMAGE=ghcr.io/cparfait/allezrobert-server:sha-abc1234`, idem `WEB_IMAGE`) puis
 `./deploy.sh`. Les migrations sont additives : une image plus ancienne fonctionne sur le schéma
 plus récent tant qu'aucune migration destructive n'est annoncée dans les notes de version.
+
+### PostgreSQL et LiveKit (correctifs de sécurité)
+
+**PostgreSQL** : `postgres:17-alpine` suit les correctifs de la version 17, mais un conteneur déjà
+lancé garde son ancienne image tant qu'il n'est pas recréé. 17.12 au minimum (correctifs du
+12/11/2026, avis : https://www.postgresql.org/support/security/). Depuis `deploy/` :
+
+```bash
+docker compose run --rm --entrypoint /bin/sh backup /backup/backup-loop.sh now   # sauvegarde
+docker compose exec -T postgres pg_restore --list < "$(ls -1t backups/*.dump | head -1)" | tail -3   # lisible ?
+docker compose pull postgres backup
+docker compose up -d --no-deps postgres   # coupure de quelques secondes
+docker compose up -d --no-deps backup
+docker compose exec postgres postgres --version
+```
+
+Passer de 17 à 18 est une autre opération (sauvegarde puis restauration, §16) : ne pas changer le
+« 17 » de l'image sans elle.
+
+**LiveKit** : la version est figée dans `docker-compose.yml` et dans `deploy/.env`
+(`LIVEKIT_IMAGE`, prioritaire). 1.14.0 au minimum : les versions 1.13.11 et antérieures ont des
+failles connues. Pour en changer, lire les notes de version
+(https://github.com/livekit/livekit/releases), modifier les deux, puis
+`docker compose pull livekit && docker compose up -d --no-deps livekit` (les voix en cours sont
+coupées) et refaire l'essai de voix du §13.
 
 ## 15. Sauvegardes
 

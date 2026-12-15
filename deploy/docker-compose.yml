@@ -147,7 +147,8 @@ services:
     logging: *logging
 
   livekit:
-    image: ${LIVEKIT_IMAGE:-livekit/livekit-server:latest}
+    # Version figée (jamais « latest ») : la changer ici ET dans deploy/.env, qui est prioritaire (docs/DEPLOY.md §14).
+    image: ${LIVEKIT_IMAGE:-livekit/livekit-server:v1.14.0}
     restart: unless-stopped
     command: ["--config", "/etc/livekit.yaml"]
     environment:

@@ -212,6 +212,16 @@ Onglet **SSL** : *Request a new SSL Certificate*, **Force SSL** activé, **HTTP/
 activé, ton e-mail, accepter les conditions Let's Encrypt. Laisser **HSTS** désactivé : Caddy
 envoie déjà l'en-tête.
 
+**Force SSL est obligatoire** sur les deux hôtes : sans lui, le site, l'API et la voix répondent aussi
+en `http://`, et un mot de passe ou un jeton peut passer en clair. À revérifier après tout changement
+de certificat ou d'hôte (étape 11).
+
+Sur le VPS actuel, la case n'est pas cochée : depuis le 15/12/2026, la redirection des deux hôtes vient
+du fichier `~/docker/npm/data/nginx/custom/server_proxy.conf`, que NPM inclut dans chaque hôte (301 vers
+`https://`, sauf `/.well-known/acme-challenge/` pour les certificats). Ce fichier sert aussi à un autre
+site : ne pas le supprimer. Cocher *Force SSL* ensuite ne gêne pas. Sur une nouvelle installation, la
+case suffit.
+
 Onglet **Advanced** (Custom Nginx Configuration) :
 
 ```nginx
@@ -268,6 +278,9 @@ curl -s $D/telechargement/version.json                  # version publiée
 curl -sI -H "Origin: http://tauri.localhost" $D/worlds/chevreuse/tiles/pack.json | grep -i -e "^HTTP" -e access-control
                                                         # 200 + Access-Control-Allow-Origin: *
 curl -s https://livekit.allezrobert.cparfait.ovh/       # OK
+# HTTP → HTTPS : 301 vers https://… pour les deux domaines
+curl -sI http://allezrobert.cparfait.ovh/api/health | grep -i -e "^HTTP" -e "^location"
+curl -sI http://livekit.allezrobert.cparfait.ovh/ | grep -i -e "^HTTP" -e "^location"
 ```
 
 Puis, dans l'application Windows installée : menu des zones → télécharger une zone → rouler.
@@ -291,6 +304,7 @@ Sauvegardes, restauration et exploitation : [DEPLOY.md §15 à §17](DEPLOY.md#1
 | Page vide / 404 venant de Caddy | `DOMAIN` dans `.env` différent du domaine saisi dans NPM (Caddy aiguille par nom d'hôte) |
 | `Bind for 0.0.0.0:80 failed` au démarrage | la surcharge n'est pas active : ligne `COMPOSE_FILE=…npm.yml` dans `.env` |
 | `ports: !reset` refusé | Docker Compose trop ancien (< 2.24) : mettre à jour Docker |
+| `http://` répond 200 au lieu de 301 | *Force SSL* décoché et `custom/server_proxy.conf` absent ou modifié (étape 9) ; tester avec `docker exec npm-npm-1 nginx -t` |
 | Multijoueur bloqué sur « connexion… » | *Websockets Support* non coché sur l'hôte 1 |
 | Zones : « pack introuvable sur le serveur » | tuiles absentes de `deploy/data/worlds/<zone>/tiles/` (étape 7) |
 | Voix muette | 7881/tcp et 7882/udp (ufw + pare-feu OVH), hôte 2 avec Websockets |
