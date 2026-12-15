@@ -5,6 +5,7 @@
  * La rubrique n'apparaît que si le compte est relié à intervals.icu ; « Synchroniser » relit le calendrier, et une
  * ligne d'erreur dit quand la lecture échoue.
  */
+import { tx } from '../i18n/index.ts';
 import { apiBase } from './account.ts';
 import './plannedWorkouts.css';
 
@@ -36,9 +37,9 @@ function dayLabel(day: string, today: string, fr: boolean): string {
   const d = new Date(`${day}T12:00:00`);
   const t = new Date(`${today}T12:00:00`);
   const diff = Math.round((d.getTime() - t.getTime()) / 86_400_000);
-  if (diff === 0) return fr ? 'Aujourd’hui' : 'Today';
-  if (diff === 1) return fr ? 'Demain' : 'Tomorrow';
-  const s = d.toLocaleDateString(fr ? 'fr-FR' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  if (diff === 0) return fr ? 'Aujourd’hui' : tx('Today');
+  if (diff === 1) return fr ? 'Demain' : tx('Tomorrow');
+  const s = d.toLocaleDateString(fr ? 'fr-FR' : tx('en-GB'), { weekday: 'long', day: 'numeric', month: 'long' });
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
@@ -67,11 +68,11 @@ export function plannedWorkoutsHtml(state: PlannedState, fr: boolean, today = lo
         .join('')
     : busy
       ? ''
-      : `<p class="pw-empty">${fr ? 'Aucune séance de vélo prévue cette semaine sur intervals.icu.' : 'No ride workouts planned this week on intervals.icu.'}</p>`;
+      : `<p class="pw-empty">${fr ? 'Aucune séance de vélo prévue cette semaine sur intervals.icu.' : tx('No ride workouts planned this week on intervals.icu.')}</p>`;
   const err = state.kind === 'error' ? `<p class="pw-err" role="alert">${esc(state.message)}</p>` : '';
-  return `<section class="pw" aria-label="${fr ? 'Séances planifiées sur intervals.icu' : 'Workouts planned on intervals.icu'}">
-    <header class="pw-head"><h3>${fr ? 'Planifiées' : 'Planned'} <small>(intervals.icu)</small></h3>
-      <button type="button" class="ab-btn pw-sync" data-pw-sync ${busy ? 'disabled' : ''}>${busy ? (fr ? 'Synchronisation…' : 'Syncing…') : fr ? 'Synchroniser' : 'Sync'}</button></header>
+  return `<section class="pw" aria-label="${fr ? 'Séances planifiées sur intervals.icu' : tx('Workouts planned on intervals.icu')}">
+    <header class="pw-head"><h3>${fr ? 'Planifiées' : tx('Planned')} <small>(intervals.icu)</small></h3>
+      <button type="button" class="ab-btn pw-sync" data-pw-sync ${busy ? 'disabled' : ''}>${busy ? (fr ? 'Synchronisation…' : tx('Syncing…')) : fr ? 'Synchroniser' : tx('Sync')}</button></header>
     ${err}<div class="pw-days">${body}</div></section>`;
 }
 
@@ -137,11 +138,11 @@ export class PlannedWorkouts {
       } else {
         const r = await get(`/integrations/intervals/planned?from=${localDay()}`);
         if (r.status === 404) this.state = { kind: 'hidden' };
-        else if (!r.ok) fail(fr ? `intervals.icu ne répond pas (${r.status}). Réessaie avec « Synchroniser ».` : `intervals.icu is not answering (${r.status}). Try “Sync” again.`);
+        else if (!r.ok) fail(fr ? `intervals.icu ne répond pas (${r.status}). Réessaie avec « Synchroniser ».` : tx`intervals.icu is not answering (${r.status}). Try “Sync” again.`);
         else this.state = { kind: 'ok', list: ((await r.json()) as { workouts?: PlannedWorkout[] }).workouts ?? [] };
       }
     } catch {
-      if (wasShown) fail(fr ? 'Lecture du calendrier intervals.icu impossible (hors ligne ?).' : 'Could not read the intervals.icu calendar (offline?).');
+      if (wasShown) fail(fr ? 'Lecture du calendrier intervals.icu impossible (hors ligne ?).' : tx('Could not read the intervals.icu calendar (offline?).'));
       else this.state = { kind: 'hidden' };
     }
     this.busy = false;

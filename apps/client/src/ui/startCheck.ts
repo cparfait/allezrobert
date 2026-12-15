@@ -6,6 +6,7 @@
  * La logique (quel bloc, quel état, bouton actif ou non) est dans des fonctions pures, testées
  * (test/startCheck.test.ts) ; l'affichage ne fait que les dessiner.
  */
+import { getLang, tx, txAll } from '../i18n/index.ts';
 import './startCheck.css';
 import type { DeviceLive, DevicePanel } from './menu.ts';
 
@@ -127,14 +128,14 @@ export function startCheckModel(input: CheckInput): CheckModel {
 
 /** Résumé des capteurs pour le bloc « Capteurs » de la pause : ton du bloc et une ligne de texte. Fonction pure. */
 export function sensorsSummary(m: CheckModel, fr: boolean): { tone: 'ok' | 'info' | 'bad'; text: string } {
-  const names = (ts: CheckTile[]): string => ts.map((t) => TEXTS[fr ? 'fr' : 'en'].role[t.role]).join(', ');
-  if (m.powerSource === 'none') return { tone: 'bad', text: fr ? 'Aucune source de puissance : associe ton home trainer.' : 'No power source: pair your trainer.' };
+  const names = (ts: CheckTile[]): string => ts.map((t) => txAll(TEXTS[fr ? 'fr' : 'en']).role[t.role]).join(', ');
+  if (m.powerSource === 'none') return { tone: 'bad', text: fr ? 'Aucune source de puissance : associe ton home trainer.' : tx('No power source: pair your trainer.') };
   const lost = m.tiles.filter((t) => t.state === 'lost');
-  if (lost.length) return { tone: 'bad', text: `${fr ? 'Signal perdu' : 'Signal lost'} : ${names(lost)}` };
+  if (lost.length) return { tone: 'bad', text: `${fr ? 'Signal perdu' : tx('Signal lost')} : ${names(lost)}` };
   const searching = m.tiles.filter((t) => t.state === 'searching');
-  if (searching.length) return { tone: 'info', text: `${fr ? 'Recherche' : 'Searching'} : ${names(searching)}` };
-  if (m.powerSource === 'simulator') return { tone: 'info', text: fr ? 'Simulateur en marche : associe tes vrais capteurs.' : 'Simulator running: pair your real sensors.' };
-  return { tone: 'ok', text: fr ? 'Connectés. Associer, reconnecter, voir l’état.' : 'Connected. Pair, reconnect, check status.' };
+  if (searching.length) return { tone: 'info', text: `${fr ? 'Recherche' : tx('Searching')} : ${names(searching)}` };
+  if (m.powerSource === 'simulator') return { tone: 'info', text: fr ? 'Simulateur en marche : associe tes vrais capteurs.' : tx('Simulator running: pair your real sensors.') };
+  return { tone: 'ok', text: fr ? 'Connectés. Associer, reconnecter, voir l’état.' : tx('Connected. Pair, reconnect, check status.') };
 }
 
 /** Faut-il sauter l'écran ? Seulement si le joueur l'a demandé et que tout ce qui est associé répond. */
@@ -340,7 +341,7 @@ export interface StartCheckHandle {
 
 /** Affiche l'écran de départ par-dessus l'écran d'attente. Le chargement continue derrière. */
 export function openStartCheck(parent: HTMLElement, o: StartCheckOptions): StartCheckHandle {
-  const T = TEXTS[o.fr ? 'fr' : 'en'];
+  const T = txAll(TEXTS[o.fr ? 'fr' : 'en']);
   const panel = o.panel;
   const inRide = !!o.inRide;
   const el = document.createElement('div');
@@ -442,7 +443,7 @@ export function openStartCheck(parent: HTMLElement, o: StartCheckOptions): Start
       const u = grid.querySelector<HTMLElement>(`[data-unit="${t.role}"]`);
       const text = t.value === undefined ? '' : String(t.value);
       if (v && v.textContent !== text) v.textContent = text;
-      const unit = t.value === undefined ? '' : (t.unit ?? '');
+      const unit = t.value === undefined ? '' : t.unit === 'tr/min' && getLang() !== 'fr' ? tx('rpm') : (t.unit ?? '');
       if (u && u.textContent !== unit) u.textContent = unit;
     }
     goBtn.disabled = !m.canStart;

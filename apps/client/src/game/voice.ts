@@ -1,5 +1,5 @@
 import type { Room, RemoteTrack, RemoteTrackPublication, Participant } from 'livekit-client';
-import { getLang } from '../i18n/index.ts';
+import { getLang, tx } from '../i18n/index.ts';
 import { apiBase } from '../ui/account.ts';
 import { getAudioDevices, onAudioDevices } from '../audio/devices.ts';
 
@@ -164,16 +164,16 @@ export class VoiceChat {
         const fr = getLang() === 'fr';
         this.micError =
           name === 'NotFoundError'
-            ? fr ? 'Aucun micro trouvé : branche-en un ou choisis-le dans Réglages › Audio.' : 'No microphone found: plug one in or pick it in Settings › Audio.'
+            ? fr ? 'Aucun micro trouvé : branche-en un ou choisis-le dans Réglages › Audio.' : tx('No microphone found: plug one in or pick it in Settings › Audio.')
             : name === 'NotAllowedError' || name === 'SecurityError'
-              ? fr ? 'Micro refusé : autorise-le (Windows : Paramètres › Confidentialité › Microphone, « Autoriser les applications de bureau » ; Mac : Réglages Système › Confidentialité › Microphone).' : 'Microphone blocked: allow it in your system privacy settings.'
-              : fr ? `Micro indisponible (${name || 'erreur'}).` : `Microphone unavailable (${name || 'error'}).`;
+              ? fr ? 'Micro refusé : autorise-le (Windows : Paramètres › Confidentialité › Microphone, « Autoriser les applications de bureau » ; Mac : Réglages Système › Confidentialité › Microphone).' : tx('Microphone blocked: allow it in your system privacy settings.')
+              : fr ? `Micro indisponible (${name || 'erreur'}).` : tx`Microphone unavailable (${name || 'error'}).`;
         return false;
       }
     }
     await this.room.localParticipant.setMicrophoneEnabled(this.micOn).catch((e) => {
       this.micOn = false;
-      this.micError = `${getLang() === 'fr' ? 'Micro indisponible' : 'Microphone unavailable'} (${String((e as Error)?.message ?? e).slice(0, 80)}).`;
+      this.micError = `${getLang() === 'fr' ? 'Micro indisponible' : tx('Microphone unavailable')} (${String((e as Error)?.message ?? e).slice(0, 80)}).`;
     });
     return this.micOn;
   }

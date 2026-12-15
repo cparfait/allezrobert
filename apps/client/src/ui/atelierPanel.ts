@@ -19,7 +19,7 @@ import {
   type TuneSlot,
 } from '@allezrobert/shared';
 import { TUNE_BONUS_CAP, bikeStats, tuneGains, tunedBikeSetup, type BikeStats } from '@allezrobert/physics';
-import { getLang, strings } from '../i18n/index.ts';
+import { getLang, strings, tx } from '../i18n/index.ts';
 import type { Settings } from './settings.ts';
 import { applyServerPurchase, buyLocal, equipKit, equipTune, equippedTune, loadProgress, resetTune, unequipTune } from './garage.ts';
 import { buyOnServer } from './account.ts';
@@ -150,7 +150,7 @@ export const TUNE_SLOT_LABEL: Record<TuneSlot, [string, string]> = {
   saddle: ['Selle', 'Saddle'],
   seatpost: ['Tige de selle', 'Seatpost'],
   paint: ['Livrées', 'Liveries'],
-  finish: ['Vernis', 'Finish'],
+  finish: ['Vernis', 'Paint finish'],
   sticker: ['Autocollants', 'Stickers'],
   number: ['Plaques', 'Numbers'],
   rimdecal: ['Décors de jante', 'Rim decals'],
@@ -202,10 +202,10 @@ function inkOn(bg: string): string {
 }
 
 const fr = () => getLang() === 'fr';
-const L2 = (p: [string, string]) => (fr() ? p[0] : p[1]);
+const L2 = (p: [string, string]) => (fr() ? p[0] : tx(p[1]));
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);
-const n = (v: number, d = 1) => v.toFixed(d).replace('.', fr() ? ',' : '.');
-const credits = (v: number) => `${Math.round(v).toLocaleString(fr() ? 'fr-FR' : 'en-GB')}`;
+const n = (v: number, d = 1) => v.toFixed(d).replace('.', fr() ? ',' : tx('.'));
+const credits = (v: number) => `${Math.round(v).toLocaleString(fr() ? 'fr-FR' : tx('en-GB'))}`;
 /** Pictogramme des crédits (pièce). */
 export const COIN = `<svg class="at-coin" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="#ffd23f"/><circle cx="8" cy="8" r="4.6" fill="none" stroke="#a87d00" stroke-width="1.4"/></svg>`;
 
@@ -450,7 +450,7 @@ export class AtelierPanel {
     const rar = RARITY_LABEL[t.rarity];
     const state = on ? S('equipped') : owned ? S('owned') : locked ? (av === 'level' && 'level' in t.unlock ? fill(S('levelN'), { n: t.unlock.level }) : S('locked')) : fill(S('creditsN'), { n: credits(t.price) });
     const badge = on ? '<u class="ok">✓</u>' : locked ? `<u>${pic('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>').replace('width="26" height="26"', 'width="10" height="10"')}</u>` : owned ? '' : `<u class="coin">${COIN}</u>`;
-    return `<button type="button" class="at-item at-chip ${on ? 'on' : ''} ${owned ? 'owned' : ''} ${locked ? 'locked' : ''} ${this.selected === t.id ? 'sel' : ''}" data-tune="${t.id}" data-cap-name="${esc(t.name[L ? 'fr' : 'en'])}" data-cap-effect="${esc(t.effect[L ? 'fr' : 'en'])}" data-cap-state="${esc(state)}" style="--rar:${rar.color};background:${bg};color:${inkOn(bg)}" aria-label="${esc(t.name[L ? 'fr' : 'en'])} — ${esc(state)}">${badge}</button>`;
+    return `<button type="button" class="at-item at-chip ${on ? 'on' : ''} ${owned ? 'owned' : ''} ${locked ? 'locked' : ''} ${this.selected === t.id ? 'sel' : ''}" data-tune="${t.id}" data-cap-name="${esc(tx(t.name[L ? 'fr' : 'en']))}" data-cap-effect="${esc(tx(t.effect[L ? 'fr' : 'en']))}" data-cap-state="${esc(state)}" style="--rar:${rar.color};background:${bg};color:${inkOn(bg)}" aria-label="${esc(tx(t.name[L ? 'fr' : 'en']))} — ${esc(state)}">${badge}</button>`;
   }
 
   private stateLabel(t: TuneItem, owned: boolean, on: boolean, level: number, creditsNow: number): string {
@@ -458,8 +458,8 @@ export class AtelierPanel {
     if (on) return `<span class="at-st on">${S('equipped')}</span>`;
     if (owned) return `<span class="at-st own">${S('owned')}</span>`;
     const av = tuneAvailability(t, level, []);
-    if (av === 'event' && 'event' in t.unlock) return `<span class="at-st ev">🏆 ${esc(TUNE_EVENT_LABEL[t.unlock.event][L ? 'fr' : 'en'])}</span>`;
-    if (av === 'kit' && 'kit' in t.unlock) return `<span class="at-st kit">${esc(fill(S('setName'), { name: tuneItem(t.unlock.kit)?.name[L ? 'fr' : 'en'] ?? '' }))}</span>`;
+    if (av === 'event' && 'event' in t.unlock) return `<span class="at-st ev">🏆 ${esc(tx(TUNE_EVENT_LABEL[t.unlock.event][L ? 'fr' : 'en']))}</span>`;
+    if (av === 'kit' && 'kit' in t.unlock) return `<span class="at-st kit">${esc(fill(S('setName'), { name: tx(tuneItem(t.unlock.kit)?.name[L ? 'fr' : 'en']) ?? '' }))}</span>`;
     if (av === 'level' && 'level' in t.unlock) return `<span class="at-st lock">🔒 ${fill(S('levelLower'), { n: t.unlock.level })}</span>`;
     return `<span class="at-st price ${creditsNow < t.price ? 'short' : ''}">${COIN} ${credits(t.price)}</span>`;
   }
@@ -470,9 +470,9 @@ export class AtelierPanel {
     const on = !!t.slot && p.equipped[t.slot] === t.id;
     const rar = RARITY_LABEL[t.rarity];
     const sel = this.selected === t.id;
-    return `<button type="button" class="at-item ${on ? 'on' : ''} ${owned ? 'owned' : ''} ${sel ? 'sel' : ''}" data-tune="${t.id}" style="--rar:${rar.color}" title="${esc(t.desc[L ? 'fr' : 'en'])}">
+    return `<button type="button" class="at-item ${on ? 'on' : ''} ${owned ? 'owned' : ''} ${sel ? 'sel' : ''}" data-tune="${t.id}" style="--rar:${rar.color}" title="${esc(tx(t.desc[L ? 'fr' : 'en']))}">
       <i class="at-sw" style="background:${swatch(t)}"></i>
-      <span class="at-body"><b>${esc(t.name[L ? 'fr' : 'en'])}</b><small><em class="at-rar">${rar[L ? 'fr' : 'en']}</em>${this.family === 'event' && t.slot ? ` · ${L2(TUNE_SLOT_LABEL[t.slot])}` : ''}</small><span class="at-eff ${t.effect.fr === 'Style uniquement' ? 'style' : ''}">${esc(t.effect[L ? 'fr' : 'en'])}</span></span>
+      <span class="at-body"><b>${esc(tx(t.name[L ? 'fr' : 'en']))}</b><small><em class="at-rar">${tx(rar[L ? 'fr' : 'en'])}</em>${this.family === 'event' && t.slot ? ` · ${L2(TUNE_SLOT_LABEL[t.slot])}` : ''}</small><span class="at-eff ${t.effect.fr === 'Style uniquement' ? 'style' : ''}">${esc(tx(t.effect[L ? 'fr' : 'en']))}</span></span>
       ${this.stateLabel(t, owned, on, level, p.credits)}</button>`;
   }
 
@@ -493,14 +493,14 @@ export class AtelierPanel {
         : creditsNow < price
           ? `<button type="button" class="at-btn ab-btn ghost" disabled>${S('missing')} ${COIN} ${credits(price - creditsNow)}</button>`
           : `<button type="button" class="at-btn ab-btn" data-atbuy="${k.id}">${S('buy')} · ${COIN} ${credits(price)}</button>`;
-    const title = esc(k.title?.[L ? 'fr' : 'en'] ?? '');
+    const title = esc(tx(k.title?.[L ? 'fr' : 'en']) ?? '');
     return `<article class="at-kit ${prog.complete ? 'done' : ''} ${this.selected === k.id ? 'sel' : ''}" data-tune="${k.id}" style="--rar:${rar.color};--badge:${k.badge ?? rar.color}">
       <div class="at-kit-top">${bikeThumb(build, k.id)}<span class="at-badge" title="${title}">${prog.complete ? '★' : ''}</span></div>
-      <div class="at-kit-body"><b>${esc(k.name[L ? 'fr' : 'en'])}</b><small><em class="at-rar">${rar[L ? 'fr' : 'en']}</em></small>
-        <p>${esc(k.desc[L ? 'fr' : 'en'])}</p>
+      <div class="at-kit-body"><b>${esc(tx(k.name[L ? 'fr' : 'en']))}</b><small><em class="at-rar">${tx(rar[L ? 'fr' : 'en'])}</em></small>
+        <p>${esc(tx(k.desc[L ? 'fr' : 'en']))}</p>
         <div class="at-prog"><i style="width:${((prog.have / Math.max(1, prog.total)) * 100).toFixed(0)}%"></i></div>
         <span class="at-count">${prog.have}/${fill(S('partsCount'), { n: prog.total })}${prog.complete ? ` · ${fill(S('titleName'), { name: title })}` : ''}</span>
-        <ul class="at-pieces">${pieces.map((t) => `<li class="${owned.includes(t.id) ? 'have' : ''}">${esc(t.name[L ? 'fr' : 'en'])}</li>`).join('')}</ul>
+        <ul class="at-pieces">${pieces.map((t) => `<li class="${owned.includes(t.id) ? 'have' : ''}">${esc(tx(t.name[L ? 'fr' : 'en']))}</li>`).join('')}</ul>
       <div class="at-kit-act"><button type="button" class="at-btn ab-btn" data-atkit="${k.id}">${S('equipSet')}</button>${action}</div>
       </div></article>`;
   }
@@ -522,9 +522,9 @@ export class AtelierPanel {
           ? `<button type="button" class="at-btn ab-btn ab-go" data-atbuy="${t.id}">${S('buyEquip')} · ${COIN} ${credits(t.price)}</button>`
           : `<button type="button" class="at-btn ab-btn ghost" disabled>${S('missing')} ${COIN} ${credits(t.price - p.credits)}</button>`;
     else act = this.stateLabel(t, false, false, level, p.credits);
-    if (!on && !owned && t.slot) act = `<button type="button" class="at-btn ab-btn ab-go" data-atequip="${t.id}">${L ? 'Monter hors course en ligne' : 'Fit for non-competitive rides'}</button>${act}`;
+    if (!on && !owned && t.slot) act = `<button type="button" class="at-btn ab-btn ab-go" data-atequip="${t.id}">${L ? 'Monter hors course en ligne' : tx('Fit for non-competitive rides')}</button>${act}`;
     return `<div class="at-detail" style="--rar:${RARITY_LABEL[t.rarity].color}">
-      <div><b>${esc(t.name[L ? 'fr' : 'en'])}</b>${t.brand ? ` <small>${esc(t.brand)}</small>` : ''}<p>${esc(t.desc[L ? 'fr' : 'en'])}</p><span class="at-eff">${esc(t.effect[L ? 'fr' : 'en'])}</span></div>
+      <div><b>${esc(tx(t.name[L ? 'fr' : 'en']))}</b>${t.brand ? ` <small>${esc(t.brand)}</small>` : ''}<p>${esc(tx(t.desc[L ? 'fr' : 'en']))}</p><span class="at-eff">${esc(tx(t.effect[L ? 'fr' : 'en']))}</span></div>
       <div class="at-detail-act">${act}<button type="button" class="at-btn ab-btn ghost" data-atclose>${S('stopTrying')}</button></div></div>`;
   }
 
@@ -642,7 +642,7 @@ export class AtelierPanel {
         const t = tuneItem(id);
         const p = loadProgress();
         if (t && t.family !== 'kit' && t.slot && p.owned.includes(id) && p.equipped[t.slot] !== id && equipTune(t, this.s)) {
-          this.done(t, fill(S('fitted'), { name: t.name[fr() ? 'fr' : 'en'] }));
+          this.done(t, fill(S('fitted'), { name: tx(t.name[fr() ? 'fr' : 'en']) }));
           return;
         }
         this.selected = this.selected === id ? null : id;
@@ -661,7 +661,7 @@ export class AtelierPanel {
     q('[data-atequip]').forEach((el) =>
       el.addEventListener('click', () => {
         const t = tuneItem(el.dataset.atequip);
-        if (t && equipTune(t, this.s)) this.done(t, fill(S('fitted'), { name: t.name[fr() ? 'fr' : 'en'] }));
+        if (t && equipTune(t, this.s)) this.done(t, fill(S('fitted'), { name: tx(t.name[fr() ? 'fr' : 'en']) }));
       }),
     );
     q('[data-atoff]').forEach((el) =>
@@ -680,7 +680,7 @@ export class AtelierPanel {
         const k = tuneItem(el.dataset.atkit);
         if (!k) return;
         const count = equipKit(k, this.s);
-        this.done(k, fill(S(count > 1 ? 'kitFittedMany' : 'kitFittedOne'), { n: count, name: k.name[fr() ? 'fr' : 'en'] }));
+        this.done(k, fill(S(count > 1 ? 'kitFittedMany' : 'kitFittedOne'), { n: count, name: tx(k.name[fr() ? 'fr' : 'en']) }));
       }),
     );
     q('[data-atrider]').forEach((el) =>
@@ -733,7 +733,7 @@ export class AtelierPanel {
     if (!ok) return this.host.rerender();
     if (t.family === 'kit') equipKit(t, this.s);
     else equipTune(t, this.s);
-    this.done(t, fill(S('bought'), { name: t.name[L ? 'fr' : 'en'] }));
+    this.done(t, fill(S('bought'), { name: tx(t.name[L ? 'fr' : 'en']) }));
   }
 
   /** Chiffres seulement (survol), sans refaire tout le panneau. */

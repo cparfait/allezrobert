@@ -1,4 +1,17 @@
-/** Internationalisation FR / EN (français par défaut). */
+/**
+ * Langues du jeu. FR et EN sont écrits à côté du code ; ES, DE, IT et PT viennent des catalogues de `locales/`
+ * (texte anglais → traduction, voir packages/shared/src/i18n.ts). Tout texte anglais affiché passe par `tx` :
+ *
+ *   fr ? 'Annuler' : tx('Cancel')        fr ? `${n} tours` : tx`${n} laps`
+ *
+ * `pnpm --filter @allezrobert/client i18n` relève les textes et liste ceux qui restent à traduire.
+ */
+import { closestLang, isUiLang, setCatalog, tx, txAll, txRoute, type Catalog, type UiLang } from '@allezrobert/shared';
+
+export { tx, txAll };
+export { LANG_NAMES, UI_LANGS, type UiLang } from '@allezrobert/shared';
+
+/** Langue des textes écrits dans le code : l'anglais sert de base aux langues des catalogues. */
 export type Lang = 'fr' | 'en';
 
 const fr = {
@@ -184,37 +197,77 @@ const en: Record<I18nKey, string> = {
 };
 
 /** Langue enregistrée, sinon celle du navigateur ; hors navigateur (tests, outils) : français. */
-function initialLang(): Lang {
+function initialLang(): UiLang {
   try {
     const saved = typeof localStorage === 'undefined' ? null : localStorage.getItem('ar.lang');
-    if (saved === 'fr' || saved === 'en') return saved;
+    if (isUiLang(saved)) return saved;
   } catch {
     // Stockage interdit : langue du navigateur.
   }
   // Hors navigateur (tests, outils) : français, quelle que soit la langue de la machine (Node 22 définit `navigator`,
   // en anglais sur la CI ; les tests attendent les textes français).
   if (typeof window === 'undefined' || typeof navigator === 'undefined') return 'fr';
-  return navigator.language.startsWith('fr') ? 'fr' : 'en';
+  return closestLang(navigator.language);
 }
 
-let lang: Lang = initialLang();
+const CATALOGS: Partial<Record<UiLang, () => Promise<{ default: Catalog }>>> = {
+  es: () => import('./locales/es.json'),
+  de: () => import('./locales/de.json'),
+  it: () => import('./locales/it.json'),
+  pt: () => import('./locales/pt.json'),
+};
+
+let uiLang: UiLang = initialLang();
+/** Traductions de la langue de départ chargées. */
+export const langReady = loadCatalog(uiLang);
+
+/** Charge les traductions d'une langue ; en cas d'échec (fichier injoignable), les textes restent en anglais. */
+async function loadCatalog(l: UiLang): Promise<void> {
+  const load = CATALOGS[l];
+  if (!load) return setCatalog(null);
+  const c = await load().then(
+    (m) => m.default,
+    () => null,
+  );
+  // Langue changée entre-temps : ce catalogue n'est plus le bon.
+  if (l === uiLang) setCatalog(c);
+}
 
 export function t(key: I18nKey): string {
-  return lang === 'fr' ? fr[key] : en[key];
+  return uiLang === 'fr' ? fr[key] : tx(en[key]);
 }
 
+/** Base des textes du code : 'fr' en français, 'en' dans toutes les autres langues (à passer par `tx`). */
 export function getLang(): Lang {
-  return lang;
+  return uiLang === 'fr' ? 'fr' : 'en';
 }
 
-export function setLang(l: Lang): void {
-  lang = l;
+/** Nom d'un parcours dans la langue en cours. */
+export function routeTitle(r: { name: string; nameEn?: string | undefined }): string {
+  return uiLang === 'fr' ? r.name : txRoute(r.nameEn ?? r.name);
+}
+
+/** Langue choisie par le joueur. */
+export function getUiLang(): UiLang {
+  return uiLang;
+}
+
+/** Relit la langue enregistrée, changée par une autre fenêtre. */
+export function reloadLang(): Promise<void> {
+  uiLang = initialLang();
+  return loadCatalog(uiLang);
+}
+
+/** Change la langue ; attendre la promesse avant de réafficher (catalogue à charger). */
+export function setLang(l: UiLang): Promise<void> {
+  uiLang = isUiLang(l) ? l : 'en';
   try {
     localStorage.setItem('ar.lang', l);
   } catch {
     // Stockage plein ou interdit : langue valable pour la session.
   }
-  document.documentElement.lang = l;
+  document.documentElement.lang = uiLang;
+  return loadCatalog(uiLang);
 }
 
 /**
@@ -225,5 +278,14 @@ export function setLang(l: Lang): void {
  *   el.textContent = S('title');
  */
 export function strings<const F extends Record<string, string>>(frDict: F, enDict: { readonly [K in keyof F]: string }): (key: keyof F & string) => string {
-  return (key) => (lang === 'fr' ? frDict[key] : enDict[key]) as string;
+  return (key) => (uiLang === 'fr' ? frDict[key] : tx(enDict[key])) as string;
+}
+
+/** Rang dans la langue des menus, hors français : « 1st », « 22nd », « 1.º », « 3. »… */
+export function ordinal(n: number): string {
+  if (uiLang === 'en' || uiLang === 'fr') {
+    const teen = n % 100 >= 11 && n % 100 <= 13;
+    return `${n}${teen ? 'th' : n % 10 === 1 ? 'st' : n % 10 === 2 ? 'nd' : n % 10 === 3 ? 'rd' : 'th'}`;
+  }
+  return n === 1 ? tx('1st') : n === 2 ? tx('2nd') : n === 3 ? tx('3rd') : tx`${n}th`;
 }

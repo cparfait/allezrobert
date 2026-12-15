@@ -5,7 +5,7 @@
  * sortie sur place. Molette : zoom, glisser : se déplacer, Échap : fermer.
  */
 import type { RoadGraphData, WorldPlace } from '@allezrobert/shared';
-import { strings } from '../i18n/index.ts';
+import { strings, tx } from '../i18n/index.ts';
 import './blocks.css';
 import './worldMap.css';
 
@@ -498,5 +498,5 @@ export class WorldMap {
 function kindLabel(kind: string, fr: boolean): string {
   const m: Record<string, [string, string]> = { city: ['ville', 'city'], town: ['ville', 'town'], village: ['village', 'village'], hamlet: ['hameau', 'hamlet'], locality: ['lieu-dit', 'locality'] };
   const v = m[kind];
-  return v ? v[fr ? 0 : 1] : kind;
+  return v ? tx(v[fr ? 0 : 1]) : kind;
 }

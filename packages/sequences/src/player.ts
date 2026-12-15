@@ -7,7 +7,7 @@
  * du jeu.
  */
 import type { HyperframesPlayer } from '@hyperframes/player';
-import { assembleComposition } from './assemble.ts';
+import { assembleComposition, type AssembleOptions, type SharedAssets } from './assemble.ts';
 import {
   SEQUENCES,
   SEQUENCE_NAMES,
@@ -18,7 +18,7 @@ import {
   type TvLiveData,
 } from './catalog.ts';
 import { loadCompositionHtml, loadPlayerElement, loadSharedAssets } from './loaders.ts';
-import type { Lang } from './strings.ts';
+import { localizedStrings, type Lang } from './strings.ts';
 
 /** Marges (px CSS) laissées libres autour de la zone de lecture, ex. pour le HUD. */
 export interface Insets {
@@ -99,6 +99,12 @@ function createPlayerElement(): HyperframesPlayer {
   el.style.cssText =
     'position:absolute;inset:0;width:100%;height:100%;display:block;background:transparent;pointer-events:none;';
   return el;
+}
+
+/** Textes de la composition dans la langue des menus, lus au moment de jouer (le catalogue peut changer entre-temps). */
+function localized(shared: SharedAssets, options: AssembleOptions): [SharedAssets, AssembleOptions] {
+  const { strings, i18n } = localizedStrings();
+  return [{ ...shared, strings }, { ...options, i18n }];
 }
 
 export class SequencePlayer {
@@ -190,7 +196,7 @@ export class SequencePlayer {
       }
       el.addEventListener('ready', finish, { once: true });
       el.addEventListener('error', finish, { once: true });
-      el.setAttribute('srcdoc', assembleComposition(html, shared, { lang: this.lang }));
+      el.setAttribute('srcdoc', assembleComposition(html, ...localized(shared, { lang: this.lang })));
       this.layer.appendChild(el);
     });
   }
@@ -218,7 +224,7 @@ export class SequencePlayer {
         loadPlayerElement(),
       ]);
       const lang = options.lang ?? this.lang;
-      doc = assembleComposition(html, shared, { variables: serializeVariables(name, variables, lang), lang });
+      doc = assembleComposition(html, ...localized(shared, { variables: serializeVariables(name, variables, lang), lang }));
     } catch (err) {
       return { name, completed: false, reason: 'error', error: String(err) };
     }

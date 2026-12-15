@@ -1,5 +1,5 @@
 import type { RideSession } from '../game/ride.ts';
-import { getLang } from '../i18n/index.ts';
+import { getLang, tx } from '../i18n/index.ts';
 import { CARD_STAT_LABEL, loadCardStats, type CardStat } from './cardStats.ts';
 
 /**
@@ -71,7 +71,7 @@ export async function shareCard(ride: RideSession, opts: { routeName: string; ri
   ctx.font = '600 28px Inter, "Segoe UI", sans-serif';
   const title = `${opts.riderName} · ${opts.routeName}`;
   ctx.fillText(title.length > 46 ? `${title.slice(0, 45).trimEnd()}…` : title, 60, 148);
-  const dec = (v: number, n: number) => v.toFixed(n).replace('.', fr ? ',' : '.');
+  const dec = (v: number, n: number) => v.toFixed(n).replace('.', fr ? ',' : tx('.'));
   const value: Record<CardStat, string> = {
     distance: `${dec(km, 1)} km`,
     time: h ? `${h} h ${String(m).padStart(2, '0')}` : `${m} min`,
@@ -90,7 +90,7 @@ export async function shareCard(ride: RideSession, opts: { routeName: string; ri
     const y = (big ? 240 : 220) + Math.floor(i / 2) * (big ? 150 : 92);
     ctx.fillStyle = '#9aa5b1';
     ctx.font = `600 ${big ? 24 : 20}px Inter, "Segoe UI", sans-serif`;
-    ctx.fillText(CARD_STAT_LABEL[k][fr ? 'fr' : 'en'].toUpperCase(), x, y);
+    ctx.fillText(tx(CARD_STAT_LABEL[k][fr ? 'fr' : 'en']).toUpperCase(), x, y);
     ctx.fillStyle = '#f5f7fa';
     ctx.font = `800 ${big ? 64 : 44}px "JetBrains Mono", Consolas, monospace`;
     ctx.fillText(value[k], x, y + (big ? 66 : 46));

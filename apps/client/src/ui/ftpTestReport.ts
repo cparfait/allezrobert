@@ -9,6 +9,7 @@
  *  - progression de la FTP (historique) et date conseillée du prochain test (6 semaines).
  * Ici, des calculs, des textes et du HTML sans état (écran : summary.ts).
  */
+import { tx, txAll } from '../i18n/index.ts';
 import type { FtpTestProtocol } from '@allezrobert/physics';
 import { POWER_ZONES } from '../game/stats.ts';
 import { ftpResultView, type FtpResultInput } from './ftpResult.ts';
@@ -136,11 +137,11 @@ export function ftpZones(ftp: number, fr: boolean): ZoneRow[] {
     const lo = i === 0 ? null : (cuts[i - 1] as number);
     const hi = i < cuts.length ? (cuts[i] as number) : null;
     const range = lo === null ? `< ${hi} W` : hi === null ? `> ${lo} W` : `${lo}–${hi} W`;
-    return { label: `Z${i + 1}`, name: fr ? f : e, color: ZONE_HEX[i] as string, range };
+    return { label: `Z${i + 1}`, name: fr ? f : tx(e), color: ZONE_HEX[i] as string, range };
   });
 }
 
-const num = (v: number, d: number, fr: boolean) => v.toFixed(d).replace('.', fr ? ',' : '.');
+const num = (v: number, d: number, fr: boolean) => v.toFixed(d).replace('.', fr ? ',' : tx('.'));
 
 /**
  * Textes du bilan. La langue est un paramètre des fonctions (`fr`), pas la langue du jeu : le bilan et ses
@@ -240,7 +241,7 @@ const EN: Dict = {
   progressTitle: 'Your progress',
   firstTest: 'First recorded test: it will be your starting point.',
 };
-const tx = (fr: boolean): Dict => (fr ? FR : EN);
+const dictOf = (fr: boolean): Dict => (fr ? FR : txAll(EN));
 /** Remplit les `{clé}` d'un gabarit. */
 const fill = (tpl: string, v: Record<string, string | number>): string => tpl.replace(/\{(\w+)\}/g, (m, k: string) => (k in v ? String(v[k]) : m));
 
@@ -252,7 +253,7 @@ function hms(s: number): string {
 }
 
 const durLabel = (d: number) => (d < 60 ? `${d} s` : `${d / 60} min`);
-const dateLabel = (t: number, fr: boolean) => new Date(t).toLocaleDateString(fr ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+const dateLabel = (t: number, fr: boolean) => new Date(t).toLocaleDateString(fr ? 'fr-FR' : tx('en-GB'), { day: 'numeric', month: 'long', year: 'numeric' });
 
 export interface FtpReportView {
   title: string;
@@ -270,7 +271,7 @@ export interface FtpReportView {
 
 /** Textes du bilan (sans DOM, pour les tests). */
 export function ftpReportView(r: FtpTestReport, fr: boolean): FtpReportView {
-  const D = tx(fr);
+  const D = dictOf(fr);
   const ramp = r.protocol !== 'ftp20';
   const res = r.result;
   const oldW = Math.round(r.oldFtp);
@@ -284,7 +285,7 @@ export function ftpReportView(r: FtpTestReport, fr: boolean): FtpReportView {
         ? fill(D.keptOld, { w: oldW })
         : D.choose;
   const wkg = res && r.massKg > 0 ? res.newFtp / r.massKg : null;
-  const level = wkg === null ? null : { index: levelIndex(wkg), name: (LEVELS[levelIndex(wkg)] as [number, string, string])[fr ? 1 : 2], wkg };
+  const level = wkg === null ? null : { index: levelIndex(wkg), name: tx((LEVELS[levelIndex(wkg)] as [number, string, string])[fr ? 1 : 2]), wkg };
   const next = r.now + RETEST_DAYS * 86_400_000;
   const nextTestText = fill(D.nextTest, { date: dateLabel(next, fr) });
   const prevTest = [...r.history].reverse().find((h) => h.source === 'ramp' || h.source === '20min') ?? r.history.at(-1);
@@ -358,7 +359,7 @@ function ensureStyle(): void {
  */
 export function ftpResultCardHtml(r: FtpTestReport, fr: boolean): string {
   ensureStyle();
-  const D = tx(fr);
+  const D = dictOf(fr);
   const v = ftpReportView(r, fr);
   const res = r.result;
   if (!res)
@@ -442,7 +443,7 @@ export function ftpTestChartSvg(r: FtpTestReport, fr: boolean): string {
     const y = Y(r.result.newFtp).toFixed(1);
     parts.push(`<line x1="${P.l}" x2="${W - P.r}" y1="${y}" y2="${y}" stroke="#f5f7fa" stroke-dasharray="6 4" stroke-width="1"/><text x="${W - P.r - 4}" y="${(Number(y) - 5).toFixed(1)}" fill="#f5f7fa" font-size="11" text-anchor="end">FTP ${Math.round(r.result.newFtp)} W</text>`);
   }
-  const D = tx(fr);
+  const D = dictOf(fr);
   const hlName = r.protocol === 'ftp20' ? D.hl20 : D.hlMinute;
   return `<div class="ftprep-legend"><span><i style="background:#ffd23f"></i>${D.yourPower}</span><span><i style="background:rgba(192,132,252,.6)"></i>${D.target}</span>${hl ? `<span><i style="background:rgba(34,197,94,.6)"></i>${hlName} : ${Math.round(hl.watts)} W</span>` : ''}</div>
     <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${D.chartLabel}">${parts.join('')}</svg>`;
@@ -451,7 +452,7 @@ export function ftpTestChartSvg(r: FtpTestReport, fr: boolean): string {
 /** Profil de puissance (5 s, 1 min, 5 min, 20 min). */
 export function ftpProfileHtml(r: FtpTestReport, fr: boolean): string {
   if (!r.profile.length) return '';
-  const D = tx(fr);
+  const D = dictOf(fr);
   const max = Math.max(...r.profile.map((p) => p.watts), 1);
   return `<section class="sum-card sum-chart"><h3 class="ab-section">${D.profileTitle}</h3>
     <div class="ftprep-prof">${r.profile
@@ -465,7 +466,7 @@ export function ftpProfileHtml(r: FtpTestReport, fr: boolean): string {
 
 /** Zones de puissance avec la FTP retenue, et repères de séance. */
 export function ftpZonesHtml(r: FtpTestReport, fr: boolean): string {
-  const D = tx(fr);
+  const D = dictOf(fr);
   const v = ftpReportView(r, fr);
   const f = v.zonesFtp;
   const band = (a: number, b: number) => `${Math.round(a * f)}–${Math.round(b * f)} W`;
@@ -488,8 +489,8 @@ const SOURCE: Record<string, [string, string]> = {
 export function ftpHistoryHtml(r: FtpTestReport, fr: boolean): string {
   const v = ftpReportView(r, fr);
   const past = r.history.slice(-5);
-  const rows = past.map((h) => `<div><span>${dateLabel(h.t, fr)} · ${(SOURCE[h.source] ?? [h.source, h.source])[fr ? 0 : 1]}</span><b>${Math.round(h.ftp)} W</b></div>`);
-  const D = tx(fr);
+  const rows = past.map((h) => `<div><span>${dateLabel(h.t, fr)} · ${tx((SOURCE[h.source] ?? [h.source, h.source])[fr ? 0 : 1])}</span><b>${Math.round(h.ftp)} W</b></div>`);
+  const D = dictOf(fr);
   if (r.result) rows.push(`<div class="now"><span>${D.today}</span><b>${Math.round(r.result.newFtp)} W</b></div>`);
   return `<section class="sum-card"><h3 class="ab-section">${D.progressTitle}</h3>
     ${rows.length ? `<div class="ftprep-hist">${rows.join('')}</div>` : ''}

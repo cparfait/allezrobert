@@ -3,13 +3,13 @@
  * son, écran, message tout prêt, Ride On (grosses touches, retour automatique au bout de 20 s sans appui). À l'arrêt :
  * réglages, chat écrit, recherche de musique ou de destination.
  */
-import { CAMERA_TUNE, PAIR_WEATHERS, type PairWeather, PAIR_FAN_MODES, PAIR_SOUND_BUSES, ROAD_FEEL, ROAD_FEEL_SURFACE_LABEL, ROAD_FEEL_TEXT, roadFeelLevel, type CameraMode, type PairFanMode, type PairSoundBus } from '@allezrobert/shared';
+import { CAMERA_TUNE, PAIR_WEATHERS, type PairWeather, PAIR_FAN_MODES, PAIR_SOUND_BUSES, ROAD_FEEL, ROAD_FEEL_SURFACE_LABEL, ROAD_FEEL_TEXT, roadFeelLevel, type CameraMode, type PairFanMode, type PairSoundBus, tx, txAll, LANG_NAMES, UI_LANGS } from '@allezrobert/shared';
 import { $, esc, setHtml, setText } from './dom.ts';
 import { icon, tile, type IconId } from './icons.ts';
 import type { Density } from './logic.ts';
 import { fanWord } from './pages/actions.ts';
 import { humans } from './pages/group.ts';
-import { ALL_FIELDS, inRide, lang, S, send, t, withLocal, type PanelId } from './state.ts';
+import { ALL_FIELDS, inRide, lang, S, send, t, uiLang, withLocal, type PanelId } from './state.ts';
 
 const CAMERAS: CameraMode[] = ['chase', 'cockpit', 'action', 'gopro', 'drone', 'tv', 'photo'];
 const FAN_ICONS: Record<PairFanMode, IconId> = { off: 'off', manual: 'fan', speed: 'gauge', heartRate: 'heart', grade: 'mountain' };
@@ -135,10 +135,10 @@ function clock(sec: number): string {
 function summaryHtml(): string {
   const r = S.summary;
   if (!r) return '';
-  const dec = (v: number, n: number) => v.toFixed(n).replace('.', lang === 'fr' ? ',' : '.');
+  const dec = (v: number, n: number) => v.toFixed(n).replace('.', lang === 'fr' ? ',' : tx('.'));
   const big = (label: string, v: string) => `<div class="sum-big"><span>${esc(label)}</span><b>${esc(v)}</b></div>`;
   return `<p class="hint">${esc(r.routeName)}</p>
-    <div class="sum-grid">${big('Distance', `${dec(r.distanceM / 1000, 2)} km`)}${big(lang === 'fr' ? 'Temps' : 'Time', clock(r.movingS))}${big(lang === 'fr' ? 'Puissance moy.' : 'Avg power', `${Math.round(r.avgWatts)} W`)}${big(lang === 'fr' ? 'Dénivelé' : 'Climbing', `${Math.round(r.elevationM)} m`)}${big(lang === 'fr' ? 'Vitesse moy.' : 'Avg speed', `${dec(r.avgSpeedKmh, 1)} km/h`)}${big('kcal', String(Math.round(r.kcal)))}</div>
+    <div class="sum-grid">${big('Distance', `${dec(r.distanceM / 1000, 2)} km`)}${big(lang === 'fr' ? 'Temps' : tx('Time'), clock(r.movingS))}${big(lang === 'fr' ? 'Puissance moy.' : tx('Avg power'), `${Math.round(r.avgWatts)} W`)}${big(lang === 'fr' ? 'Dénivelé' : tx('Climbing'), `${Math.round(r.elevationM)} m`)}${big(lang === 'fr' ? 'Vitesse moy.' : tx('Avg speed'), `${dec(r.avgSpeedKmh, 1)} km/h`)}${big('kcal', String(Math.round(r.kcal)))}</div>
     ${r.laps.length ? `<h2>${esc(t.summaryLaps)}</h2><ol class="sum-laps">${r.laps.map((l) => `<li>${clock(l)}</li>`).join('')}</ol>` : ''}
     ${r.notes.map((n) => `<p class="hint">${esc(n)}</p>`).join('')}
     ${r.fileName ? `<button class="btn go" data-act="ride-file" id="p-file">${icon('download')}<span id="p-file-tx"></span></button>` : ''}`;
@@ -156,11 +156,18 @@ function settingsHtml(): string {
       .map((f, i) => `<button class="opt" data-slot="${i}"><small>${i + 1}</small>${esc(t.fields[f])}</button>`)
       .join('')}</div>
     <button class="btn ghost" data-act="reset-fields">${esc(t.resetFields)}</button>
-    ${st?.roadFeel ? `<h2>${esc(ROAD_FEEL_TEXT[lang].title)}</h2><div class="stepper"><button data-road="-1" aria-label="−">${icon('minus')}</button><div><b id="p-road"></b></div><button data-road="1" aria-label="+">${icon('plus')}</button></div><p class="road" id="p-roadmsg"></p>` : ''}
+    ${st?.roadFeel ? `<h2>${esc(txAll(ROAD_FEEL_TEXT[lang]).title)}</h2><div class="stepper"><button data-road="-1" aria-label="−">${icon('minus')}</button><div><b id="p-road"></b></div><button data-road="1" aria-label="+">${icon('plus')}</button></div><p class="road" id="p-roadmsg"></p>` : ''}
     <h2>${esc(t.setPhone)}</h2>
-    <div class="opts"><button class="opt ${fs ? 'on' : ''}" data-act="fullscreen">${esc(t.fullscreen)}</button>${canRotate ? `<button class="opt" data-act="rotate">${esc(t.rotate)} : ${esc(t.orient[S.orient])}</button>` : ''}<button class="opt" data-act="lang">${lang === 'fr' ? 'English' : 'Français'}</button></div>
+    <div class="opts"><button class="opt ${fs ? 'on' : ''}" data-act="fullscreen">${esc(t.fullscreen)}</button>${canRotate ? `<button class="opt" data-act="rotate">${esc(t.rotate)} : ${esc(t.orient[S.orient])}</button>` : ''}</div>
+    <h2>${esc(t.language)}</h2>
+    <div class="opts langs">${langButtons()}</div>
     <h2>${esc(t.setMore)}</h2>
     <div class="opts"><button class="opt" data-panel="chat">${esc(st?.multiplayer ? t.chat : t.news)}</button>${st?.phase === 'menu' ? `<button class="opt" data-act="remote-tuto">${esc(t.rmTutoAgain)}</button>` : ''}<button class="opt danger" data-hold="unpair">${esc(t.unpair)}</button></div>`;
+}
+
+/** Choix de la langue : chaque langue par son nom (réglages et écran d'appairage). */
+export function langButtons(): string {
+  return UI_LANGS.map((l) => `<button type="button" class="opt ${l === uiLang ? 'on' : ''}" data-lang="${l}" lang="${l}" aria-pressed="${l === uiLang}">${LANG_NAMES[l]}</button>`).join('');
 }
 
 /** Met à jour le panneau ouvert, sans remplacer les touches. */
@@ -303,8 +310,8 @@ export function updatePanel(): void {
       if (msg) {
         msg.className = `road ${S.roadArmed ? 'extreme' : level}`;
         // Revêtement simulé en ce moment : on voit le ressenti suivre la route.
-        const now = rf.supported && pct > 0 && inRide() ? ` ${t.now} : ${ROAD_FEEL_SURFACE_LABEL[lang][rf.surface] ?? rf.surface}.` : '';
-        setText(msg, S.roadArmed ? `${t.roadConfirm} (${ROAD_FEEL.extremePercent} %)` : `${ROAD_FEEL_TEXT[lang][level]}${rf.supported ? '' : ` ${ROAD_FEEL_TEXT[lang].unsupported}`}${now}`);
+        const now = rf.supported && pct > 0 && inRide() ? ` ${t.now} : ${txAll(ROAD_FEEL_SURFACE_LABEL[lang])[rf.surface] ?? rf.surface}.` : '';
+        setText(msg, S.roadArmed ? `${t.roadConfirm} (${ROAD_FEEL.extremePercent} %)` : `${txAll(ROAD_FEEL_TEXT[lang])[level]}${rf.supported ? '' : ` ${txAll(ROAD_FEEL_TEXT[lang]).unsupported}`}${now}`);
       }
       break;
     }

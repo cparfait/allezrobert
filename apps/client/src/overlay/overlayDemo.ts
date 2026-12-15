@@ -2,6 +2,7 @@
  * Essai de l'overlay sans sortie (bouton « Tester » des Réglages) : une séance de la bibliothèque jouée en accéléré,
  * avec une puissance, une FC et une cadence simulées, pour voir l'affichage avant de rouler.
  */
+import { tx } from '../i18n/index.ts';
 import { WORKOUT_LIBRARY } from '@allezrobert/physics';
 import { WorkoutController } from '../game/workout.ts';
 import { overlayWorkout, powerTrace, workoutRows, type OverlayLang, type OverlayProfile, type OverlayState } from './overlayModel.ts';
@@ -19,7 +20,7 @@ export function overlayDemo(lang: OverlayLang, ftp = 250, hidden: string[] = [],
   const ctl = new WorkoutController('library', ftp, undefined, preset.id, 1);
   const t0 = now();
   const samples: number[] = [];
-  const title = `${lang === 'fr' ? 'Essai' : 'Test'} · ${ctl.workout.name}`;
+  const title = `${lang === 'fr' ? 'Essai' : tx('Test')} · ${ctl.workout.name}`;
   const at = (): number => ((now() - t0) / 1000) * SPEED;
   // Puissance simulée : la cible, avec une petite houle (un peu sous la cible de temps en temps).
   const watts = (t: number, target: number | null): number => Math.max(0, Math.round((target ?? ftp * 0.6) + 9 * Math.sin(t / 7) - 6 * Math.sin(t / 23)));

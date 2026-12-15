@@ -1,3 +1,4 @@
+import { getLang, tx } from '../i18n/index.ts';
 import { bootLabel, bootStep } from '../ui/splash.ts';
 import { GRAPHIC_STYLE } from '../engine/style.ts';
 import { declinedPacks, formatBytes, installPack, installedPacks, loadCatalogue } from '../world/packs.ts';
@@ -156,7 +157,7 @@ function showChip(text: string | null): void {
  */
 export async function installBackgroundZones(): Promise<void> {
   if (!inDesktop || background || autostart()) return;
-  const fr = typeof document === 'undefined' || document.documentElement.lang !== 'en';
+  const fr = getLang() === 'fr';
   for (const zone of DEFAULT_ZONES.filter((z) => z.when === 'background')) {
     if (!worldAvailableInStyle(zone.id, GRAPHIC_STYLE)) continue;
     const { decision, bytes } = await decide(zone);
@@ -169,12 +170,12 @@ export async function installBackgroundZones(): Promise<void> {
       await install(
         zone.id,
         (done, total) => {
-          if (total > 1) showChip(`${fr ? 'Installation de' : 'Installing'} ${zone.name} : ${Math.round((100 * done) / total)} %`);
+          if (total > 1) showChip(`${fr ? 'Installation de' : tx('Installing')} ${zone.name} : ${Math.round((100 * done) / total)} %`);
         },
         background.signal,
         60_000,
       );
-      showChip(fr ? `${zone.name} : prête hors ligne` : `${zone.name}: ready offline`);
+      showChip(fr ? `${zone.name} : prête hors ligne` : tx`${zone.name}: ready offline`);
       setTimeout(() => showChip(null), 6000);
     } catch (err) {
       showChip(null);

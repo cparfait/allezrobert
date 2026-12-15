@@ -6,7 +6,7 @@
 
 import './blocks.css';
 import './rideRecovery.css';
-import { getLang, strings } from '../i18n/index.ts';
+import { getLang, strings, tx } from '../i18n/index.ts';
 import { loadDraft, pendingDrafts, type DraftStore, type RideDraft } from '../game/rideDraft.ts';
 import { accountView, saveView, type AccountState } from './rideOutcome.ts';
 
@@ -67,8 +67,8 @@ export interface RecoveryActions {
 }
 
 
-const num = (x: number, digits: number): string => x.toLocaleString(getLang() === 'fr' ? 'fr-FR' : 'en-GB', { minimumFractionDigits: digits, maximumFractionDigits: digits });
-const clock = (t: number): string => new Date(t).toLocaleString(getLang() === 'fr' ? 'fr-FR' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+const num = (x: number, digits: number): string => x.toLocaleString(getLang() === 'fr' ? 'fr-FR' : tx('en-GB'), { minimumFractionDigits: digits, maximumFractionDigits: digits });
+const clock = (t: number): string => new Date(t).toLocaleString(getLang() === 'fr' ? 'fr-FR' : tx('en-GB'), { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 const duration = (s: number): string => {
   const m = Math.round(s / 60);
   return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
@@ -128,7 +128,7 @@ function showDraft(store: DraftStore, draft: RideDraft, actions: RecoveryActions
     root.setAttribute('aria-modal', 'true');
     root.setAttribute('aria-labelledby', 'rr-title');
     root.innerHTML = `<div class="rr-card">
-      <header><h2 class="ab-title" id="rr-title">${S('title')}</h2><p class="ab-sub">${S('sub').replace('{time}', esc(new Date(lastT).toLocaleTimeString(getLang() === 'fr' ? 'fr-FR' : 'en-GB', { hour: '2-digit', minute: '2-digit' })))}</p></header>
+      <header><h2 class="ab-title" id="rr-title">${S('title')}</h2><p class="ab-sub">${S('sub').replace('{time}', esc(new Date(lastT).toLocaleTimeString(getLang() === 'fr' ? 'fr-FR' : tx('en-GB'), { hour: '2-digit', minute: '2-digit' })))}</p></header>
       <div class="ab-tile is-info rr-tile">
         <span class="ab-name">${esc(draft.name)}</span>
         <span class="ab-detail">${esc(clock(draft.startT))}</span>
@@ -195,7 +195,7 @@ function showDraft(store: DraftStore, draft: RideDraft, actions: RecoveryActions
         setState('history', h.tone, `${h.word}${xp > 0 ? ` · ${S('xp').replace('{n}', String(xp))}` : ''}`, h.detail);
         if (account) {
           const v = accountView(account, fr);
-          setState('account', v.tone, v.word, account === 'sent' ? v.detail : fr ? 'Le FIT n’est pas sur ton compte : télécharge-le maintenant, il ne sera plus proposé.' : 'The FIT is not on your account: download it now, it will not be offered again.');
+          setState('account', v.tone, v.word, account === 'sent' ? v.detail : fr ? 'Le FIT n’est pas sur ton compte : télécharge-le maintenant, il ne sera plus proposé.' : tx('The FIT is not on your account: download it now, it will not be offered again.'));
         }
         msg.textContent = gone ? '' : S('stillThere');
         btn('ignore').remove();

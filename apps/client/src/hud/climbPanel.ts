@@ -1,5 +1,5 @@
 import { climbAhead, climbElevation, detectClimbs, drawClimbProfile, gradeColor, type Climb, type ClimbAhead, type RouteTrack } from '@allezrobert/shared';
-import { getLang, strings } from '../i18n/index.ts';
+import { getLang, strings, tx } from '../i18n/index.ts';
 
 const S = strings(
   { summit: 'Sommet !', climb: 'Montée', left: 'Reste', gainLeft: 'D+ restant', avgLeft: 'Moy. restante', startsIn: 'pied dans', climbing: 'en montée', section: 'Tronçon' },
@@ -93,7 +93,7 @@ export class ClimbPanel {
     const cur = a && a.pos >= -APPROACH_M ? a : null;
     const start = cur ? routeM - cur.pos : null;
     const fr = getLang() === 'fr';
-    const nf = (v: number, d = 0) => v.toLocaleString(fr ? 'fr' : 'en', { minimumFractionDigits: d, maximumFractionDigits: d });
+    const nf = (v: number, d = 0) => v.toLocaleString(fr ? 'fr' : tx('en-GB'), { minimumFractionDigits: d, maximumFractionDigits: d });
     // Changement de montée (ou plus de montée) : la précédente a-t-elle été gravie ?
     if (this.end !== null && (start === null || start > this.end - 1)) {
       const prev = this.current;

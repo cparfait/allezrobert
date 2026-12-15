@@ -3,6 +3,7 @@
  * doucement de 50 à 75 % de la FTP, puis un court palier à 60 % ; ensuite la route reprend la main (mode
  * simulation). Les messages disent où on en est.
  */
+import { tx } from '@allezrobert/shared';
 import type { Workout, WorkoutStep } from './model.ts';
 
 /** Durées proposées (minutes) ; 0 = pas d'échauffement. */
@@ -29,7 +30,7 @@ export function warmupWorkout(minutes: number, lang: 'fr' | 'en' = 'fr'): Workou
     powerStart: 0.5,
     powerEnd: 0.75,
     powerUnit: 'ftp',
-    textEvents: [{ offsetS: 0, message: fr ? `Échauffement ${Math.round(total / 60)} min : la résistance monte doucement` : `${Math.round(total / 60)} min warm-up: the resistance rises gently`, durationS: 8 }],
+    textEvents: [{ offsetS: 0, message: fr ? `Échauffement ${Math.round(total / 60)} min : la résistance monte doucement` : tx`${Math.round(total / 60)} min warm-up: the resistance rises gently`, durationS: 8 }],
   };
   const steady: WorkoutStep = {
     kind: 'steady',
@@ -39,9 +40,9 @@ export function warmupWorkout(minutes: number, lang: 'fr' | 'en' = 'fr'): Workou
     powerEnd: 0.6,
     powerUnit: 'ftp',
     textEvents: [
-      { offsetS: 0, message: fr ? 'Fin de l’échauffement, souffle un peu' : 'End of the warm-up, ease off a little', durationS: 6 },
-      ...(steadyS > 20 ? [{ offsetS: steadyS - 15, message: fr ? 'Dans 15 s, la route reprend la main' : 'In 15 s, the road takes over', durationS: 8 }] : []),
+      { offsetS: 0, message: fr ? 'Fin de l’échauffement, souffle un peu' : tx('End of the warm-up, ease off a little'), durationS: 6 },
+      ...(steadyS > 20 ? [{ offsetS: steadyS - 15, message: fr ? 'Dans 15 s, la route reprend la main' : tx('In 15 s, the road takes over'), durationS: 8 }] : []),
     ],
   };
-  return { name: fr ? 'Échauffement' : 'Warm-up', steps: [ramp, steady] };
+  return { name: fr ? 'Échauffement' : tx('Warm-up'), steps: [ramp, steady] };
 }

@@ -2,7 +2,7 @@
  * Coquille : barre du haut (route, micro, réglages), bandeau de trois chiffres (sur toutes les pages sauf le compteur, on ne
  * quitte jamais sa puissance des yeux), page, barre du bas. Tout est rafraîchi sur place à chaque état reçu.
  */
-import { gradeColor, type PairState } from '@allezrobert/shared';
+import { gradeColor, type PairState, tx } from '@allezrobert/shared';
 import { climbBarHtml, climbLeft, moveClimbMark } from './climb.ts';
 import { $, esc, numHtml, setHtml, setNum, setText } from './dom.ts';
 import { fmtDist, fmtTime, nf, zoneOf } from './format.ts';
@@ -15,8 +15,8 @@ import { groupHtml, groupKey, updateGroup } from './pages/group.ts';
 import { mapHtml, mapKey, updateMap } from './pages/mapPage.ts';
 import { musicHtml, updateMusic } from './pages/music.ts';
 import { remoteHtml, remoteKey, updateRemote } from './pages/remote.ts';
-import { renderPanel, updatePanel } from './panels.ts';
-import { curTab, inRide, isStale, lang, S, t, type Metrics } from './state.ts';
+import { langButtons, renderPanel, updatePanel } from './panels.ts';
+import { curTab, inRide, isStale, lang, S, t, uiLang, type Metrics } from './state.ts';
 import type { PhoneMic } from './phoneMic.ts';
 
 const app = document.getElementById('app')!;
@@ -29,14 +29,14 @@ export function useMic(m: PhoneMic): void {
 
 /** Reconstruit tout (démarrage, langue, appairage). */
 export function render(): void {
-  document.documentElement.lang = lang;
+  document.documentElement.lang = uiLang;
   if (!S.pair) {
     app.innerHTML = `<main class="scan">
       ${robertWait()}
       <h1>${esc(t.scanTitle)}</h1>
       <p>${esc(t.scanText)}</p>
       <form data-form="pair"><input name="link" placeholder="${esc(t.scanPaste)}" autocomplete="off"/><button class="btn go">${esc(t.scanGo)}</button></form>
-      <button class="btn ghost" data-act="lang">${lang === 'fr' ? 'English' : 'Français'}</button>
+      <div class="opts langs">${langButtons()}</div>
     </main>`;
     return;
   }
@@ -121,7 +121,7 @@ function updateBand(tab: Tab, ride: boolean): void {
     setNum(a!, t.power, nf(m.watts3s), 'W', z.color);
     setNum(b!, t.fields.speed, nf(m.speedKmh, 1), 'km/h');
     if (m.hr !== undefined) setNum(c!, t.heart, nf(m.hr), 'bpm');
-    else setNum(c!, t.fields.cadence, nf(m.cadence), lang === 'fr' ? 'tr/min' : 'rpm');
+    else setNum(c!, t.fields.cadence, nf(m.cadence), lang === 'fr' ? 'tr/min' : tx('rpm'));
   }
   const bar = $('band-climb');
   setHtml(bar, kind === 'climb' && S.climb ? climbBarHtml(S.climb.climb) : '');
@@ -153,7 +153,7 @@ function updatePage(tab: Tab, ride: boolean): void {
   const m = st?.metrics;
   const kind = tab === 'music' ? 'music' : ride && st && m ? tab : tab === 'dash' && remoteUp() ? 'remote' : 'wait';
   const own = kind === 'dash' ? dashKey() : kind === 'map' ? mapKey(st!) : kind === 'act' ? actionsKey(st!) : kind === 'grp' ? groupKey(st!) : kind === 'wait' ? waitKey() : kind === 'remote' ? remoteKey() : '';
-  const key = `${kind}|${lang}|${own}`;
+  const key = `${kind}|${uiLang}|${own}`;
   if (key !== pageKey || !c.firstElementChild) {
     pageKey = key;
     c.dataset.page = kind;

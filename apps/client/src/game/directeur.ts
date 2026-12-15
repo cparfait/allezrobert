@@ -1,3 +1,4 @@
+import { tx, txAll } from '../i18n/index.ts';
 import { dsNumberKeys, nameKeys, ordinalKeys, secondsKeys } from '../audio/dsLines.ts';
 
 /**
@@ -109,7 +110,7 @@ export class DirecteurSportif {
       const fem = !!who?.female;
       say({
         fr: `${n} a coincé, ${fem ? 'elle est cramée' : 'il est cramé'}.`,
-        en: `${n} has cracked, ${fem ? 'she’s' : 'he’s'} cooked.`,
+        en: tx`${n} has cracked, ${fem ? tx('she’s') : tx('he’s')} cooked.`,
         urgent: true,
         keys: both(who ? [...who.keys, fem ? 'crackF' : 'crackM'] : ['crackAnon']),
       });
@@ -127,10 +128,10 @@ export class DirecteurSportif {
     const dropped = s.gapAheadM !== null && s.gapAheadM > 30 && !s.timeTrial;
     if (away && !this.wasAway && this.ready('away', 40)) {
       const t = secs(s.gapBehindM ?? 0, s.speedMs);
-      say({ fr: `Tu es parti ! ${t} secondes d’avance. Ne te retourne pas, roule !`, en: `You’re away! ${t} seconds clear. Don’t look back, ride!`, keys: join(both(['away']), secK(t), both(['awayTail'])) });
+      say({ fr: `Tu es parti ! ${t} secondes d’avance. Ne te retourne pas, roule !`, en: tx`You’re away! ${t} seconds clear. Don’t look back, ride!`, keys: join(both(['away']), secK(t), both(['awayTail'])) });
     } else if (away && this.ready('awayGap', 60)) {
       const t = secs(s.gapBehindM ?? 0, s.speedMs);
-      say({ fr: `Tu as ${t} secondes sur le groupe.`, en: `You have ${t} seconds on the group.`, keys: join(both(['youHave']), secK(t), both(['onGroup'])) });
+      say({ fr: `Tu as ${t} secondes sur le groupe.`, en: tx`You have ${t} seconds on the group.`, keys: join(both(['youHave']), secK(t), both(['onGroup'])) });
     }
     if (dropped && !this.wasDropped && this.ready('dropped', 40)) say({ fr: 'Tu es décroché, accroche-toi, reviens dans les roues !', en: 'You’re dropped, hang on, get back on the wheels!', keys: both(['dropped']) });
     this.wasAway = away;
@@ -144,17 +145,17 @@ export class DirecteurSportif {
       this.alerted = true;
       say({
         fr: `Attention, tu t’emballes, ${r10(s.watts3s)} watts. Calme le jeu, ${target} watts suffisent pour le moment.`,
-        en: `Careful, you’re overdoing it, ${r10(s.watts3s)} watts. Ease off, ${target} watts is enough for now.`,
+        en: tx`Careful, you’re overdoing it, ${r10(s.watts3s)} watts. Ease off, ${target} watts is enough for now.`,
         keys: both(['overA', ...dsNumberKeys(r10(s.watts3s)), 'overB', ...dsNumberKeys(target), 'overC']),
       });
     } else if (this.under > 10 && this.ready('under', 30)) {
       this.alerted = true;
-      say({ fr: `Tu peux en mettre plus, vise ${target} watts.`, en: `You can push more, aim for ${target} watts.`, keys: both(['underA', ...dsNumberKeys(target), 'wattsDot']) });
+      say({ fr: `Tu peux en mettre plus, vise ${target} watts.`, en: tx`You can push more, aim for ${target} watts.`, keys: both(['underA', ...dsNumberKeys(target), 'wattsDot']) });
     } else if (this.alerted && Math.abs(s.watts3s - target) < target * 0.06 && this.ready('onTarget', 30)) {
       this.alerted = false;
       say({
         fr: `Parfait, ${r10(s.watts3s)} watts, reste fixé sur ta cible.${s.timeTrial ? ' Reste bien allongé, respire.' : ''}`,
-        en: `Perfect, ${r10(s.watts3s)} watts, stay on target.${s.timeTrial ? ' Stay low, breathe.' : ''}`,
+        en: tx`Perfect, ${r10(s.watts3s)} watts, stay on target.${s.timeTrial ? tx(' Stay low, breathe.') : ''}`,
         keys: both(['perfect', ...dsNumberKeys(r10(s.watts3s)), 'onTarget', ...(s.timeTrial ? ['ttLow'] : [])]),
       });
     }
@@ -170,23 +171,23 @@ export class DirecteurSportif {
     if (deltaS <= 0)
       return {
         fr: `Tu es dans le meilleur temps, ${d} secondes d’avance${rivalName ? ` sur ${rivalName}` : ''}. Continue !`,
-        en: `You’re fastest, ${d} seconds up${rivalName ? ` on ${rivalName}` : ''}. Keep going!`,
+        en: tx`You’re fastest, ${d} seconds up${rivalName ? tx` on ${rivalName}` : ''}. Keep going!`,
         keys: join(both(['cpFast']), secK(d), both(rival ? ['aheadOn', ...rival.keys] : ['aheadDot']), both(['keepGoing'])),
       };
     return {
       fr: `${d} secondes de retard${rivalName ? ` sur ${rivalName}` : ''}. Il faut appuyer !`,
-      en: `${d} seconds down${rivalName ? ` on ${rivalName}` : ''}. Push on!`,
+      en: tx`${d} seconds down${rivalName ? tx` on ${rivalName}` : ''}. Push on!`,
       keys: join(secK(d), both(rival ? ['behindOn', ...rival.keys] : ['behindDot']), both(['pushOn'])),
     };
   }
 
   /** Arrivée du contre-la-montre : place, écart au vainqueur (s), ou avance sur le deuxième (s) quand on gagne. */
   static ttFinish(rank: number, gapS: number, leadS: number, winnerName: string | undefined): DsLine {
-    if (rank === 1) return { fr: `Victoire ! Meilleur temps, ${leadS} secondes d’avance.`, en: `Win! Fastest time, ${leadS} seconds up.`, urgent: true, keys: join(both(['win']), secK(leadS), both(['aheadDot'])) };
+    if (rank === 1) return { fr: `Victoire ! Meilleur temps, ${leadS} secondes d’avance.`, en: tx`Win! Fastest time, ${leadS} seconds up.`, urgent: true, keys: join(both(['win']), secK(leadS), both(['aheadDot'])) };
     const winner = winnerName ? nameKeys(winnerName) : null;
     return {
       fr: `Tu termines ${rank}e, à ${gapS} secondes de ${winnerName ?? 'la tête'}.`,
-      en: `You finish ${rank}th, ${gapS} seconds behind ${winnerName ?? 'the winner'}.`,
+      en: tx`You finish ${rank}th, ${gapS} seconds behind ${winnerName ?? 'the winner'}.`,
       urgent: true,
       keys: join(both(['youFinish', ...ordinalKeys(rank), 'at']), secK(gapS), both(winner ? ['of', ...winner.keys] : ['ofWinner'])),
     };

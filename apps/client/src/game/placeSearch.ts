@@ -6,6 +6,7 @@
  *
  * L'index (noms normalisés, arêtes regroupées par nom de route) est construit une fois par sortie.
  */
+import { tx, txAll } from '../i18n/index.ts';
 import { PAIR_PLACE_MAX_ITEMS, PAIR_PLACE_NAME_MAX, type PairPlaceItem, type RoadGraphData, type WorldPlace } from '@allezrobert/shared';
 
 interface IndexedPlace {
@@ -91,7 +92,7 @@ function nearestOnRoad(graph: RoadGraphData, road: IndexedRoad, x: number, z: nu
 function distanceLabel(m: number, lang: 'fr' | 'en'): string {
   if (m < 950) return `${Math.max(10, Math.round(m / 10) * 10)} m`;
   const km = (m / 1000).toFixed(1);
-  return `${lang === 'fr' ? km.replace('.', ',') : km} km`;
+  return `${km.replace('.', lang === 'fr' ? ',' : tx('.'))} km`;
 }
 
 /**
@@ -115,7 +116,7 @@ export function searchPlaces(index: PlaceIndex, query: string, me: { x: number; 
     }
   }
   found.sort((a, b) => a.rank - b.rank || Number(a.road) - Number(b.road) || a.d - b.d || a.name.localeCompare(b.name));
-  const labels = KIND_LABEL[lang];
+  const labels = txAll(KIND_LABEL[lang]);
   return found.slice(0, Math.max(0, Math.min(limit, PAIR_PLACE_MAX_ITEMS))).map((f) => ({
     name: f.name.slice(0, PAIR_PLACE_NAME_MAX),
     sub: `${labels[f.kind] ?? labels.locality} · ${distanceLabel(f.d, lang)}`,

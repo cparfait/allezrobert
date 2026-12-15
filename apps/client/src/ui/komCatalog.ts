@@ -4,7 +4,7 @@
  * L'index (`src/data/komIndex.json`) est fabriqué par `scripts/kom-index.ts` à partir du catalogue et des
  * fichiers d'itinéraires : le tableau n'attend plus que chaque zone ait été ouverte dans le navigateur.
  */
-import type { RouteBike, RouteSegment } from '@allezrobert/shared';
+import { txRoute, type RouteBike, type RouteSegment } from '@allezrobert/shared';
 
 /** Une montée du tableau. */
 export interface KomClimb {
@@ -79,7 +79,7 @@ export function zoneClimbs(z: KomZoneIndex, tyre: RouteBike | undefined, lang: s
     const r = routes.get(c.routeId);
     if (!r || seen.has(c.name)) continue;
     seen.add(c.name);
-    list.push({ ...c, routeName: lang === 'en' && r.nameEn ? r.nameEn : r.name });
+    list.push({ ...c, routeName: lang === 'fr' ? r.name : txRoute(r.nameEn ?? r.name) });
   }
   return list;
 }

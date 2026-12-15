@@ -1,6 +1,7 @@
-import { getLang } from '../i18n/index.ts';
 import { CoachVoice } from './coachVoice.ts';
+import { getLang, tx } from '../i18n/index.ts';
 import { music } from './music.ts';
+import { getVoiceLang, keysLang, type VoiceLang } from './voiceLang.ts';
 import type { DsLine } from '../game/directeur.ts';
 
 type Out = { ctx: BaseAudioContext; dest: AudioNode };
@@ -18,11 +19,11 @@ type Out = { ctx: BaseAudioContext; dest: AudioNode };
 export class DirectorVoice {
   /** Coupée par le joueur (son du jeu coupé, bus « voix » coupé). */
   muted = false;
-  private readonly players = new Map<'fr' | 'en', CoachVoice>();
+  private readonly players = new Map<VoiceLang, CoachVoice>();
 
   constructor(private readonly out: () => Out | null) {}
 
-  private player(lang: 'fr' | 'en'): CoachVoice {
+  private player(lang: VoiceLang): CoachVoice {
     let p = this.players.get(lang);
     if (!p) this.players.set(lang, (p = new CoachVoice(this.out, lang, ['ds', 'coach'])));
     return p;
@@ -30,18 +31,19 @@ export class DirectorVoice {
 
   /** Charge la table des morceaux avant la première phrase. */
   warm(): void {
-    this.player(getLang() === 'fr' ? 'fr' : 'en');
+    this.player(getVoiceLang());
   }
 
   say(line: DsLine): void {
     if (this.muted) return;
-    const lang = getLang() === 'fr' ? 'fr' : 'en';
-    const keys = line.keys?.[lang];
+    const lang = getVoiceLang();
+    const base = keysLang(lang);
+    const keys = line.keys?.[base];
     const p = this.player(lang);
     void (keys?.length ? p.has(keys) : Promise.resolve(false)).then((ok) => {
       if (this.muted) return;
       if (ok && keys) p.say([{ keys, urgent: !!line.urgent, ttlS: 6 }]);
-      else this.system(lang === 'fr' ? line.fr : line.en, lang, !!line.urgent);
+      else this.system(line, !!line.urgent);
     });
   }
 
@@ -52,12 +54,12 @@ export class DirectorVoice {
     music.talkOver(false);
   }
 
-  /** Secours : voix du système (rien à calculer dans le jeu). */
-  private system(text: string, lang: 'fr' | 'en', urgent: boolean): void {
+  /** Secours : voix du système (rien à calculer dans le jeu), dans la langue des menus, celle où la phrase est écrite. */
+  private system(line: DsLine, urgent: boolean): void {
     if (!('speechSynthesis' in window)) return;
     if (urgent) speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = lang === 'fr' ? 'fr-FR' : 'en-GB';
+    const u = new SpeechSynthesisUtterance(line[getLang()]);
+    u.lang = getLang() === 'fr' ? 'fr-FR' : tx('en-GB');
     u.rate = 1.08;
     music.talkOver(true);
     u.onend = u.onerror = () => music.talkOver(false);

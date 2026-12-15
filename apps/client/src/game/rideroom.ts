@@ -1,6 +1,6 @@
 import '../ui/blocks.css';
 import './rideroom.css';
-import { strings } from '../i18n/index.ts';
+import { strings, tx } from '../i18n/index.ts';
 import type { RideEventMsg, RideResult, RouteTrack } from '@allezrobert/shared';
 import { flagSvg } from '../ui/flagSvg.ts';
 import type { RideNetClient } from '../net/index.ts';
@@ -384,7 +384,7 @@ export class RideRoomUi {
       }
       case 'options': {
         const pace = ev.options.paceWkg;
-        this.o.toast(pace === null ? S('freePace') : fill(S('announcedPaceToast'), { p: pace.toFixed(1).replace('.', fr ? ',' : '.') }));
+        this.o.toast(pace === null ? S('freePace') : fill(S('announcedPaceToast'), { p: pace.toFixed(1).replace('.', fr ? ',' : tx('.')) }));
         break;
       }
       default:
@@ -622,7 +622,7 @@ export class RideRoomUi {
     const me = this.net.selfId;
     const canRegroup = me === this.net.hostId || me === leaderId;
     const band = pace !== null ? paceBand(self.wkg, pace) : 'ok';
-    const nf = (v: number) => v.toFixed(1).replace('.', fr ? ',' : '.');
+    const nf = (v: number) => v.toFixed(1).replace('.', fr ? ',' : tx('.'));
     setHtml(this.body, `<h4><span>${S('groupRide')}</span><span>${w.options.stickyGroup ? S('sticky') : ''}</span></h4>
       ${w.regrouping ? `<div class="mp-banner">${S('regrouping')}</div>` : ''}
       ${target !== null ? `<div class="mp-line"><span>${S('targetAvg')}</span><b class="num">${nf(target).replace(/[,.]0$/, '')} km/h</b></div>` : ''}

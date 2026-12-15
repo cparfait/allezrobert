@@ -12,7 +12,7 @@ import { roadEffectHtml } from '../ui/roadEffect.ts';
 import { loadProgress } from '../ui/garage.ts';
 import { loadSettings } from '../ui/settings.ts';
 import { v3Resource } from '../engine/v3Access.ts';
-import { getLang, strings } from '../i18n/index.ts';
+import { getLang, strings, tx } from '../i18n/index.ts';
 import '../ui/blocks.css';
 import './garage.css';
 import { REAL_V3 } from '../engine/style.ts';
@@ -163,7 +163,7 @@ const S = strings(
 /** Gabarit du dictionnaire avec ses valeurs (`{n}` → 12). */
 const fill = (text: string, values: Record<string, string | number>): string => text.replace(/\{(\w+)\}/g, (m, k: string) => (k in values ? String(values[k]) : m));
 /** Nombres à la française ou à l'anglaise selon la langue. */
-const locale = (): string => (getLang() === 'fr' ? 'fr-FR' : 'en-GB');
+const locale = (): string => (getLang() === 'fr' ? 'fr-FR' : tx('en-GB'));
 
 export interface V3GarageActions {
   equipment(equipment: V3Equipment): void;
@@ -757,7 +757,7 @@ export function createV3Garage(actions: V3GarageActions) {
   trainers.setAttribute('role', 'radiogroup');
   trainers.setAttribute('aria-label', S('trainer'));
   const trainerOptions: Array<[string | null, string]> = [
-    [null, S('none')], ...COSMETICS.filter(item => item.slot === 'trainer').map(item => [item.id, item.name[getLang() === 'fr' ? 'fr' : 'en']] as [string, string]),
+    [null, S('none')], ...COSMETICS.filter(item => item.slot === 'trainer').map(item => [item.id, tx(item.name[getLang() === 'fr' ? 'fr' : 'en'])] as [string, string]),
   ];
   // Replié par défaut : l'intertitre montre le home trainer choisi.
   const trainerToggle = document.createElement('button');
@@ -869,7 +869,7 @@ export function createV3Garage(actions: V3GarageActions) {
     for (const bike of earned) counts.set(bike.type, (counts.get(bike.type) ?? 0) + 1);
     const known = BIKE_TYPES.filter(([id]) => counts.has(id));
     const other = [...counts.keys()].filter(id => !BIKE_TYPES.some(([type]) => type === id)).map(id => [id, id] as [string, string]);
-    const options: Array<[string, string]> = [['all', getLang() === 'fr' ? 'Tous' : 'All'],
+    const options: Array<[string, string]> = [['all', getLang() === 'fr' ? 'Tous' : tx('All')],
       ...[...known, ...other].map(([id, label]): [string, string] =>
         [id, BIKE_TYPES.some(([type]) => type === id) ? typeLabel(id) : label])];
     // Le type demandé peut avoir disparu (recherche, catalogue) : on retombe sur « Tous ».

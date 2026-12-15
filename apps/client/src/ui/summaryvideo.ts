@@ -1,5 +1,5 @@
 import { SequencePlayer, summaryVariablesFromRide, type RideSummaryInput } from '@allezrobert/sequences';
-import { getLang } from '../i18n/index.ts';
+import { getLang, tx } from '../i18n/index.ts';
 import { apiBase } from './account.ts';
 import type { RideSession } from '../game/ride.ts';
 
@@ -120,36 +120,36 @@ export class SummaryVideoPanel {
     const available = !!this.caps?.available;
     let meta: string;
     let action = '';
-    const preview = `<button class="btn small" data-video="preview">${fr ? 'Voir le résumé animé' : 'Play animated summary'}</button>`;
+    const preview = `<button class="btn small" data-video="preview">${fr ? 'Voir le résumé animé' : tx('Play animated summary')}</button>`;
     if (this.state === 'done' && this.job?.fileUrl) {
       const url = `${apiBase()}${this.job.fileUrl.replace(/^\/api/, '')}`;
-      this.box.innerHTML = `<h2>${fr ? 'Vidéo résumé' : 'Summary video'}</h2>
+      this.box.innerHTML = `<h2>${fr ? 'Vidéo résumé' : tx('Summary video')}</h2>
         <video controls playsinline src="${esc(url)}" style="width:100%;border-radius:12px;background:#000;max-height:44vh"></video>
-        <div class="row" style="justify-content:flex-end;margin-top:8px"><a class="btn small" href="${esc(url)}" download="allez-robert-resume.mp4">${fr ? 'Télécharger le MP4' : 'Download MP4'}</a></div>`;
+        <div class="row" style="justify-content:flex-end;margin-top:8px"><a class="btn small" href="${esc(url)}" download="allez-robert-resume.mp4">${fr ? 'Télécharger le MP4' : tx('Download MP4')}</a></div>`;
       return;
     }
     if (this.state === 'queued' || this.state === 'running') {
-      meta = this.state === 'queued' ? (fr ? 'En file d’attente sur le serveur…' : 'Queued on the server…') : fr ? 'Rendu en cours (1 à 3 min)…' : 'Rendering (1–3 min)…';
+      meta = this.state === 'queued' ? (fr ? 'En file d’attente sur le serveur…' : tx('Queued on the server…')) : fr ? 'Rendu en cours (1 à 3 min)…' : tx('Rendering (1–3 min)…');
     } else if (this.state === 'failed') {
-      meta = `${fr ? 'Rendu impossible' : 'Rendering failed'}${this.job?.error ? ` : ${esc(this.job.error.slice(0, 160))}` : ''}`;
+      meta = `${fr ? 'Rendu impossible' : tx('Rendering failed')}${this.job?.error ? ` : ${esc(this.job.error.slice(0, 160))}` : ''}`;
       action = preview;
     } else if (!this.caps) {
-      meta = fr ? 'Vérification du rendu vidéo…' : 'Checking video rendering…';
+      meta = fr ? 'Vérification du rendu vidéo…' : tx('Checking video rendering…');
       action = preview;
     } else if (!available) {
-      meta = fr ? 'Rendu MP4 indisponible sur le serveur (FFmpeg absent ou worker arrêté) : résumé animé dans le navigateur.' : 'MP4 rendering unavailable on the server: animated summary in the browser.';
+      meta = fr ? 'Rendu MP4 indisponible sur le serveur (FFmpeg absent ou worker arrêté) : résumé animé dans le navigateur.' : tx('MP4 rendering unavailable on the server: animated summary in the browser.');
       action = preview;
     } else if (!this.loggedIn) {
-      meta = fr ? 'Connecte-toi pour obtenir la vidéo MP4 de ta sortie.' : 'Sign in to get an MP4 of your ride.';
+      meta = fr ? 'Connecte-toi pour obtenir la vidéo MP4 de ta sortie.' : tx('Sign in to get an MP4 of your ride.');
       action = preview;
     } else if (!this.activityId) {
-      meta = fr ? 'Enregistre d’abord la sortie sur ton compte (ci-dessous), puis crée la vidéo.' : 'Save the ride to your account first, then create the video.';
-      action = `${preview}<button class="btn small" disabled>${fr ? 'Créer la vidéo (MP4)' : 'Create video (MP4)'}</button>`;
+      meta = fr ? 'Enregistre d’abord la sortie sur ton compte (ci-dessous), puis crée la vidéo.' : tx('Save the ride to your account first, then create the video.');
+      action = `${preview}<button class="btn small" disabled>${fr ? 'Créer la vidéo (MP4)' : tx('Create video (MP4)')}</button>`;
     } else {
-      meta = this.caps.engine === 'ffmpeg' ? (fr ? 'Rendu simplifié (FFmpeg) sur le serveur, ~15 s.' : 'Simplified render (FFmpeg) on the server, ~15 s.') : fr ? 'Rendu HyperFrames sur le serveur, 1 à 3 min.' : 'HyperFrames render on the server, 1–3 min.';
-      action = `${preview}<button class="btn small primary" data-video="render">${fr ? 'Créer la vidéo (MP4)' : 'Create video (MP4)'}</button>`;
+      meta = this.caps.engine === 'ffmpeg' ? (fr ? 'Rendu simplifié (FFmpeg) sur le serveur, ~15 s.' : tx('Simplified render (FFmpeg) on the server, ~15 s.')) : fr ? 'Rendu HyperFrames sur le serveur, 1 à 3 min.' : tx('HyperFrames render on the server, 1–3 min.');
+      action = `${preview}<button class="btn small primary" data-video="render">${fr ? 'Créer la vidéo (MP4)' : tx('Create video (MP4)')}</button>`;
     }
-    this.box.innerHTML = `<h2>${fr ? 'Vidéo résumé' : 'Summary video'}</h2><div class="device-list"><div class="device"><div><b>${fr ? 'Ta sortie en 30 secondes' : 'Your ride in 30 seconds'}</b><div class="meta">${meta}</div></div><div class="row" style="gap:6px">${action}</div></div></div>`;
+    this.box.innerHTML = `<h2>${fr ? 'Vidéo résumé' : tx('Summary video')}</h2><div class="device-list"><div class="device"><div><b>${fr ? 'Ta sortie en 30 secondes' : tx('Your ride in 30 seconds')}</b><div class="meta">${meta}</div></div><div class="row" style="gap:6px">${action}</div></div></div>`;
   }
 
   private async startRender(): Promise<void> {

@@ -7,18 +7,19 @@
  * filtrée par la distance et prise dans une courte réverbération : une personne parmi la foule enregistrée
  * (les copies superposées d'une même voix sonnaient comme un chœur).
  */
-import { getLang } from '../i18n/index.ts';
 import { CROWD_SHOUTS, durationKeys } from './announcerLines.ts';
 import { music } from './music.ts';
+import { bankOf, getVoiceLang, type VoiceLang } from './voiceLang.ts';
 
 type Effect = 'plain' | 'pa';
 
-let table: Promise<Record<string, string>> | null = null;
-const loadTable = (lang: 'fr' | 'en'): Promise<Record<string, string>> =>
+type Table = Record<string, Record<string, string> | undefined>;
+/** Toutes les langues : celle des voix peut changer d'une sortie à l'autre. */
+let table: Promise<Table> | null = null;
+const loadTable = (lang: VoiceLang): Promise<Record<string, string>> =>
   (table ??= fetch('/voice/announcer/announcer.json')
-    .then((r) => (r.ok ? (r.json() as Promise<Record<string, Record<string, string>>>) : {}))
-    .then((t) => (t as Record<string, Record<string, string>>)[lang] ?? {})
-    .catch(() => ({})));
+    .then((r): Promise<Table> | Table => (r.ok ? (r.json() as Promise<Table>) : {}))
+    .catch((): Table => ({}))).then((t) => bankOf(t, lang) ?? {});
 
 export class Announcer {
   private readonly buffers = new Map<string, Promise<AudioBuffer | null>>();
@@ -26,10 +27,10 @@ export class Announcer {
   private busyUntil = 0;
   private reverb: ConvolverNode | null = null;
   private nextShout = 0;
-  private readonly lang: 'fr' | 'en';
+  private readonly lang: VoiceLang;
 
   constructor(private readonly out: () => { ctx: BaseAudioContext; dest: AudioNode } | null) {
-    this.lang = getLang() === 'fr' ? 'fr' : 'en';
+    this.lang = getVoiceLang();
     void loadTable(this.lang);
   }
 

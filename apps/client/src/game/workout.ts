@@ -12,6 +12,7 @@ import {
   type Workout,
   type WorkoutPosition,
 } from '@allezrobert/physics';
+import { workoutText } from './workoutText.ts';
 
 export type WorkoutKind = 'file' | 'library' | FtpTestProtocol;
 
@@ -75,6 +76,7 @@ export class WorkoutController {
       : kind === 'library'
         ? (preset as (typeof WORKOUT_LIBRARY)[number]).build()
         : parseWorkoutFile((file as { name: string }).name, (file as { content: string }).content);
+    if (kind !== 'file') this.workout = { ...this.workout, name: workoutText(this.workout.name) };
     this.runner = new WorkoutRunner(this.workout, { ftpWatts, intensity: isFtpTestKind(kind) ? 1 : clampWorkoutIntensity(intensity) });
     this.position = this.runner.at(0);
     // Rampe : les paliers suivent l'échauffement ; 20 min : l'étape d'effort libre.

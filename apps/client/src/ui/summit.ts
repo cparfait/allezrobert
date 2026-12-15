@@ -1,4 +1,4 @@
-import { getLang, strings } from '../i18n/index.ts';
+import { getLang, strings, tx } from '../i18n/index.ts';
 import { thousands, type SummitStats } from '../game/climb.ts';
 import './blocks.css';
 import './summit.css';
@@ -73,7 +73,7 @@ export function showSummit(root: HTMLElement, data: { routeName: string; altitud
   }
   root.innerHTML = `<div class="smt">
     <div class="smt-card">
-      <p class="smt-kicker">${data.flat ? (fr ? 'Arrivée' : 'Finish') : S('summitFinish')}</p>
+      <p class="smt-kicker">${data.flat ? (fr ? 'Arrivée' : tx('Finish')) : S('summitFinish')}</p>
       <h1 class="ab-title">${esc(data.routeName)}</h1>
       <p class="smt-alt num">${thousands(data.altitudeM, fr)} m</p>
       <div class="smt-tiles">

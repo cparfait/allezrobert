@@ -1,3 +1,4 @@
+import { ordinal, tx, txAll } from '../i18n/index.ts';
 import './blocks.css';
 import './raceReport.css';
 import type { RaceReport } from '../game/raceReport.ts';
@@ -19,7 +20,7 @@ function clock(s: number): string {
   return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
 }
 
-const ord = (n: number, fr: boolean) => (fr ? (n === 1 ? '1er' : `${n}e`) : n === 1 ? '1st' : n === 2 ? '2nd' : n === 3 ? '3rd' : `${n}th`);
+const ord = (n: number, fr: boolean) => (fr ? (n === 1 ? '1er' : `${n}e`) : ordinal(n));
 
 const svg = (d: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const jersey = (fill: string, dots = false) =>
@@ -75,16 +76,16 @@ const T = {
     title: 'Your race',
     titleTt: 'Your time trial',
     place: 'Your place',
-    of: (n: number) => `out of ${n} riders`,
+    of: (n: number) => tx`out of ${n} riders`,
     win: 'Victory!',
     podium: 'On the podium',
-    behind: (gap: string, who: string) => `${gap} behind ${who}`,
+    behind: (gap: string, who: string) => tx`${gap} behind ${who}`,
     time: 'Your time',
     timeDetail: 'from start line to finish',
     green: 'Green jersey',
-    greenDetail: (f: number, s: number) => `finish ${f} · sprints ${s}`,
+    greenDetail: (f: number, s: number) => tx`finish ${f} · sprints ${s}`,
     kom: 'Polka-dot jersey',
-    komDetail: (n: number) => (n ? `${n} summit${n > 1 ? 's' : ''} crossed` : 'no scored summit'),
+    komDetail: (n: number) => (n ? tx`${n} summit${n > 1 ? 's' : ''} crossed` : tx('no scored summit')),
     pts: 'pts',
     finish: 'The finish',
     around: 'Around you',
@@ -92,8 +93,8 @@ const T = {
     you: 'You',
     marks: 'Your scored points',
     sprintKind: 'Sprint',
-    komKind: (c: number) => (c === 0 ? 'Climb, beyond category' : `Category ${c} climb`),
-    effortFor: (d: string) => `${d} effort`,
+    komKind: (c: number) => (c === 0 ? tx('Climb, beyond category') : tx`Category ${c} climb`),
+    effortFor: (d: string) => tx`${d} effort`,
     unplaced: 'Unplaced',
     efforts: 'Your efforts',
     race: 'Whole race',
@@ -101,7 +102,7 @@ const T = {
     sprintE: 'Your final sprint',
     sprintDetail: 'best 10 s in the last 500 metres',
     lastKm: 'The last kilometre',
-    ftp: (p: number) => `${p}% of your FTP`,
+    ftp: (p: number) => tx`${p}% of your FTP`,
     laps: 'Your laps',
     lap: 'Lap',
     best: 'best',
@@ -114,8 +115,8 @@ function tile(o: { ico: string; name: string; detail: string; val: string; unit?
 }
 
 export function raceReportHtml(r: RaceReport, fr: boolean, ftp = 0): string {
-  const S = fr ? T.fr : T.en;
-  const dec = (v: number, d = 1) => (fr ? v.toFixed(d).replace('.', ',') : v.toFixed(d));
+  const S = fr ? T.fr : txAll(T.en);
+  const dec = (v: number, d = 1) => v.toFixed(d).replace('.', fr ? ',' : tx('.'));
   const me = r.rows.find((x) => x.me);
   const winner = r.rows[0];
   const nearest = me && me.rank > 1 ? r.rows[me.rank - 2] : null;

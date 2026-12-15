@@ -5,6 +5,7 @@
  * Volontairement discret : une ligne à chaque quart du tour, dorée quand on est devant, jamais de rouge ; au-delà d'une
  * minute de retard, plus rien n'est annoncé. (Idée reprise de Golden Hour Ride, MIT, Jamie Marsland.)
  */
+import { tx } from '../i18n/index.ts';
 import { steadyStateSpeed, type Environment, type RiderPhysicsParams } from '@allezrobert/physics';
 
 export type LapTargetKind = 'off' | 'easy' | 'steady' | 'strong' | 'best';
@@ -134,13 +135,13 @@ export class LapTarget {
 export function lapTargetText(call: LapTargetCall, name: string, fr: boolean): string {
   const s = Math.round(Math.abs(call.deltaS));
   const amount = s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${s} s`;
-  const where = call.quarter === 4 ? '' : fr ? `${['¼', '½', '¾'][call.quarter - 1]} du tour · ` : `${['¼', '½', '¾'][call.quarter - 1]} lap · `;
-  if (s === 0) return `${where}${fr ? `à égalité avec ${name}` : `level with ${name}`}`;
+  const where = call.quarter === 4 ? '' : fr ? `${['¼', '½', '¾'][call.quarter - 1]} du tour · ` : tx`${['¼', '½', '¾'][call.quarter - 1]} lap · `;
+  if (s === 0) return `${where}${fr ? `à égalité avec ${name}` : tx`level with ${name}`}`;
   const ahead = call.deltaS < 0;
-  return `${where}${amount} ${fr ? (ahead ? `d’avance sur ${name}` : `de retard sur ${name}`) : ahead ? `ahead of ${name}` : `behind ${name}`}`;
+  return `${where}${amount} ${fr ? (ahead ? `d’avance sur ${name}` : `de retard sur ${name}`) : ahead ? tx`ahead of ${name}` : tx`behind ${name}`}`;
 }
 
 export function lapTargetName(kind: Exclude<LapTargetKind, 'off'>, fr: boolean): string {
-  const names = fr ? { easy: 'Facile', steady: 'Soutenu', strong: 'Fort', best: 'ton record' } : { easy: 'Easy', steady: 'Steady', strong: 'Strong', best: 'your best' };
+  const names = fr ? { easy: 'Facile', steady: 'Soutenu', strong: 'Fort', best: 'ton record' } : { easy: tx('Easy'), steady: tx('Steady'), strong: tx('Strong'), best: tx('your best') };
   return names[kind];
 }

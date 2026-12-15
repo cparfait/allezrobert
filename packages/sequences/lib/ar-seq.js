@@ -39,7 +39,7 @@
 
   function setLang(lang) {
     state.lang = lang === 'en' ? 'en' : 'fr';
-    document.documentElement.setAttribute('lang', state.lang);
+    document.documentElement.setAttribute('lang', state.lang === 'en' ? locale().slice(0, 2) : 'fr');
     return state.lang;
   }
 
@@ -59,8 +59,13 @@
     return fr[text] !== undefined ? t(text) : String(text);
   }
 
+  /** Formats de la langue des menus, donnés par le jeu ; absents (rendu vidéo) = anglais. */
+  function i18n() {
+    return W.__AR_I18N || {};
+  }
+
   function locale() {
-    return state.lang === 'en' ? 'en-GB' : 'fr-FR';
+    return state.lang === 'en' ? i18n().locale || 'en-GB' : 'fr-FR';
   }
 
   function num(n, decimals) {
@@ -89,7 +94,7 @@
     var r = v - m * 60;
     var whole = Math.floor(r);
     var tenth = Math.floor((r - whole) * 10 + 1e-6);
-    return m + ':' + pad2(whole) + (state.lang === 'en' ? '.' : ',') + tenth;
+    return m + ':' + pad2(whole) + (state.lang === 'en' ? i18n().dec || '.' : ',') + tenth;
   }
 
   /** Écart : 42 → « +0:42 », 0 → « — ». */
@@ -102,6 +107,8 @@
   function ordinal(n) {
     var v = Math.round(Number(n) || 0);
     if (state.lang === 'en') {
+      var o = i18n().ordinal;
+      if (o && o[3] !== '{0}th') return v >= 1 && v <= 3 ? o[v - 1] : o[3].replace('{0}', v);
       var m100 = v % 100;
       var m10 = v % 10;
       var suf = m100 >= 11 && m100 <= 13 ? 'th' : m10 === 1 ? 'st' : m10 === 2 ? 'nd' : m10 === 3 ? 'rd' : 'th';

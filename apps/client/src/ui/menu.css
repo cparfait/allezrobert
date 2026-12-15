@@ -1416,7 +1416,7 @@ p.kom-empty { margin: 0; padding: 28px 14px; text-align: center; color: #aeb7c3;
 .kom-list { gap: 2px; }
 .kom-row.kom-tile { grid-template-areas: none; padding: 6px 12px; border-radius: 10px; border-width: 1px; min-height: 0; }
 /* Sans icône : la première colonne est le nom. */
-.kom-list { --kom-cols: minmax(0, 1fr) 96px 104px 132px 104px; }
+.kom-list { --kom-cols: minmax(0, 1fr) 108px 124px 140px 118px; }
 .kom-head span:first-child { text-align: left; }
 .kom-row .kr-main b { font-size: 15.5px; }
 .kom-row .kr-main small { font-size: 12.5px; }

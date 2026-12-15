@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json",
-    "voice": "tsx scripts/bake-voice.ts"
+    "voice": "tsx scripts/bake-voice.ts",
+    "i18n": "tsx scripts/i18n.ts"
   },
   "dependencies": {
     "@allezrobert/devices": "workspace:*",

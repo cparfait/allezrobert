@@ -25,7 +25,7 @@ import { renderHardwarePanel } from '../ui/hardware-panel.ts';
 import { loadSettings } from '../ui/settings.ts';
 import type { InputSource, RideInputs } from './inputs.ts';
 import { loadHardwarePrefs, onHardwarePrefs, updateHardwarePrefs, type HardwarePrefs } from './hardware.ts';
-import { getLang, strings, t } from '../i18n/index.ts';
+import { getLang, strings, t, tx, txAll } from '../i18n/index.ts';
 import { noBluetoothHint } from '../platform/bluetoothHint.ts';
 
 export interface DeviceLayer {
@@ -424,7 +424,7 @@ export function createDeviceLayer(): DeviceLayer {
           candidates.some((d) => /^assioma\s*\d+l$/i.test(d.name)) && candidates.some((d) => /^assioma\s*\d+r$/i.test(d.name))) {
         throw new Error(getLang() === 'fr'
           ? 'Les Assioma gauche et droite sont détectées séparément. Dans l’appli Favero, ouvre « Compatibilité avec d’autres applis » et choisis le canal unifié G+D. Ferme Favero puis associe à nouveau les pédales.'
-          : 'The left and right Assioma pedals were detected separately. In the Favero app, open “Compatibility with other apps” and select the unified L+R channel. Close Favero and pair again.');
+          : tx('The left and right Assioma pedals were detected separately. In the Favero app, open “Compatibility with other apps” and select the unified L+R channel. Close Favero and pair again.'));
       }
       await manager.connect(best, { roles: [role] });
       changed();
@@ -628,7 +628,7 @@ class ManagerInputSource implements InputSource {
   private roadFeelChip(deviceId: string): string {
     const rf = this.roadFeelSent;
     if (!rf || rf.surface === 'off' || this.manager.roles.trainer !== deviceId) return '';
-    return ` · ${ROAD_FEEL_SURFACE_LABEL[getLang() === 'fr' ? 'fr' : 'en'][rf.surface] ?? rf.surface} ${rf.intensityPercent} %`;
+    return ` · ${txAll(ROAD_FEEL_SURFACE_LABEL[getLang() === 'fr' ? 'fr' : 'en'])[rf.surface] ?? rf.surface} ${rf.intensityPercent} %`;
   }
 
   status(): Array<{ label: string; state: 'ok' | 'warn' | 'off' }> {

@@ -32,7 +32,7 @@ button.ab-tile:hover:not(:disabled), a.ab-tile:hover, .ab-tile[role='button']:ho
 .ab-ico.sm { width: 56px; height: 56px; border-radius: 16px; }
 .ab-ico svg { width: 52px; height: 52px; }
 .ab-ico.sm svg { width: 34px; height: 34px; }
-.ab-name { grid-area: name; align-self: end; font-size: clamp(19px, 1.9vw, 25px); font-weight: 800; line-height: 1.15; }
+.ab-name { grid-area: name; align-self: end; font-size: clamp(19px, 1.9vw, 25px); font-weight: 800; line-height: 1.15; hyphens: auto; overflow-wrap: anywhere; }
 .ab-detail { grid-area: detail; align-self: start; font-size: 14.5px; line-height: 1.35; color: #c3cddb; }
 .ab-val { grid-area: val; display: flex; align-items: baseline; gap: 8px; min-height: 46px; }
 .ab-val b { font-family: var(--mono, ui-monospace, monospace); font-variant-numeric: tabular-nums; font-size: clamp(30px, 3.2vw, 44px); font-weight: 800; line-height: 1; }

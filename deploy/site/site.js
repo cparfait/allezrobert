@@ -1,14 +1,15 @@
 /* Site de présentation d'Allez Robert ! — télémétrie du hero, défilement, comparateur, zones, version publiée. */
-(function () {
+window.arLang.ready.then(function () {
   'use strict';
+  var t = window.arLang.t, locale = window.arLang.locale;
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var root = document.documentElement;
   var body = document.body;
-  var fr = function (n, d) { return n.toLocaleString('fr-FR', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); };
+  var fr = function (n, d) { return n.toLocaleString(locale, { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); };
   var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
-  var fmtMo = function (b) { return (b / 1e6 < 10 ? (b / 1e6).toFixed(1) : Math.round(b / 1e6)).toString().replace('.', ',') + ' Mo'; };
+  var fmtMo = function (b) { return fr(b / 1e6, b / 1e6 < 10 ? 1 : 0) + ' ' + t('Mo'); };
   var ease = function (t) { return 1 - Math.pow(1 - t, 3); };
 
   /* ——— entrée du hero ——— */
@@ -17,7 +18,7 @@
 
   /* ——— compteurs du hero : même cadran que le jeu, valeurs en fonction du temps (pas d'aléatoire) ——— */
   var ZH = ['#9aa5b1', '#3b82f6', '#22c55e', '#eab308', '#f97316', '#ef4444', '#a855f7'], ZB = [.55, .75, .9, 1.05, 1.2, 1.5];
-  var ZN = ['Z1 Récup', 'Z2 Endurance', 'Z3 Tempo', 'Z4 Seuil', 'Z5 VO2max', 'Z6 Anaérobie', 'Z7 Sprint'];
+  var ZN = ['Z1 Récup', 'Z2 Endurance', 'Z3 Tempo', 'Z4 Seuil', 'Z5 VO2max', 'Z6 Anaérobie', 'Z7 Sprint'].map(t);
   var FTP = 250, DC = 2 * Math.PI * 66, DL = DC * .75;
   var hfc = $('#h-fc'), hr = $('#h-rpm'), hw = $('#h-w'), hwkg = $('#h-wkg'), hk = $('#h-kmh'), hp = $('#h-pct');
   var hfill = $('#h-fill'), hdial = $('#h-dial');
@@ -123,9 +124,9 @@
     .then(function (r) { return r.ok ? r.json() : null; })
     .then(function (v) {
       if (!v || !v.exe) return;
-      var date = v.date ? new Date(v.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
-      $('#hero-version').textContent = 'Version ' + v.version + ' · ' + fmtMo(v.exe.bytes) + ' · Windows 10 / 11 · 64 bits · gratuit';
-      $('#dl-version').textContent = 'Version ' + v.version + (date ? ' du ' + date : '') + ' · ' + fmtMo(v.exe.bytes);
+      var date = v.date ? new Date(v.date).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+      $('#hero-version').textContent = 'Version ' + v.version + ' · ' + fmtMo(v.exe.bytes) + t(' · Windows 10 / 11 · 64 bits · gratuit');
+      $('#dl-version').textContent = 'Version ' + v.version + (date ? t(' du ') + date : '') + ' · ' + fmtMo(v.exe.bytes);
       $$('a[data-dl="exe"]').forEach(function (a) { a.href = '/telechargement/' + v.exe.file; });
       if (v.msi) $$('a[data-dl="msi"]').forEach(function (a) { a.href = '/telechargement/' + v.msi.file; });
       else $('#dl-msi').removeAttribute('href');
@@ -148,17 +149,17 @@
     var list = $('#zone-list');
     var maxGain = zones.reduce(function (m, z) { return Math.max(m, z.s.gain); }, 1);
     var q = norm(query);
-    var rows = zones.filter(function (z) { return !q || norm(z.name + ' ' + (z.region || '')).indexOf(q) >= 0; });
+    var rows = zones.filter(function (z) { return !q || norm(t(z.name) + ' ' + t(z.region || '')).indexOf(q) >= 0; });
     rows.sort(function (a, b) {
       if (sort === 'gain') return b.s.gain - a.s.gain;
       if (sort === 'len') return b.s.len - a.s.len;
-      return a.name.localeCompare(b.name, 'fr');
+      return t(a.name).localeCompare(t(b.name), locale);
     });
     list.innerHTML = rows.length ? rows.map(function (z) {
-      return '<div class="zone"><b>' + esc(z.name) + '</b><small>' + esc(z.region || '') + '</small>' +
-        '<span>' + fr(z.s.len / 1000, 1) + ' km · +' + fr(Math.round(z.s.gain)) + ' m' + (z.s.n > 1 ? ' · ' + z.s.n + ' parcours' : '') + '</span>' +
+      return '<div class="zone"><b>' + esc(t(z.name)) + '</b><small>' + esc(t(z.region || '')) + '</small>' +
+        '<span>' + fr(z.s.len / 1000, 1) + ' km · +' + fr(Math.round(z.s.gain)) + ' m' + (z.s.n > 1 ? ' · ' + z.s.n + t(' parcours') : '') + '</span>' +
         '<i style="--g:' + Math.max(4, Math.round(z.s.gain / maxGain * 100)) + '%"></i></div>';
-    }).join('') : '<p class="none">Aucune zone ne correspond.</p>';
+    }).join('') : '<p class="none">' + t('Aucune zone ne correspond.') + '</p>';
   }
   fetch('/worlds/index.json')
     .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
@@ -168,8 +169,8 @@
       $('#zone-n').textContent = n;
       var sz = $('#stat-zones'); sz.dataset.count = n; sz.textContent = n;
       $('#ticker').innerHTML = [0, 1].map(function () {
-        return zones.slice().sort(function (a, b) { return a.name.localeCompare(b.name, 'fr'); })
-          .map(function (z) { return '<span>' + esc(z.name) + '</span>'; }).join('');
+        return zones.slice().sort(function (a, b) { return t(a.name).localeCompare(t(b.name), locale); })
+          .map(function (z) { return '<span>' + esc(t(z.name)) + '</span>'; }).join('');
       }).join('');
       [['alpe-dhuez', 'g-alpe'], ['tourmalet', 'g-tourmalet'], ['etretat', 'g-etretat'], ['chevreuse', 'g-chevreuse']].forEach(function (p) {
         var z = zones.filter(function (x) { return x.id === p[0]; })[0];
@@ -177,7 +178,7 @@
       });
       renderZones();
     })
-    .catch(function () { $('#zone-list').innerHTML = '<p class="meta">La liste des zones est momentanément indisponible.</p>'; });
+    .catch(function () { $('#zone-list').innerHTML = '<p class="meta">' + t('La liste des zones est momentanément indisponible.') + '</p>'; });
   $('#zone-q').addEventListener('input', function (e) { query = e.target.value; renderZones(); });
   $$('.sorts .chip').forEach(function (c) {
     c.addEventListener('click', function () {
@@ -186,4 +187,4 @@
       renderZones();
     });
   });
-})();
+});

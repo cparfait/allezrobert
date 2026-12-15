@@ -8,6 +8,7 @@
  * Chaque pièce a un emplacement (une seule par emplacement) ; un ensemble regroupe des pièces.
  * L'effet physique (`perf`) est appliqué et plafonné par @allezrobert/physics (tuning.ts).
  */
+import { tx } from './i18n.ts';
 import catalogJson from './tuning.json' with { type: 'json' };
 import { BIKE_BRANDS, type BikeBuild, type BikeLivery, type FrameMark, type LiveryFinish, type WheelType } from './bikes.ts';
 
@@ -190,42 +191,48 @@ export const TUNE_EVENT_LABEL: Record<TuneEvent, { fr: string; en: string }> = {
   century: { fr: 'Rouler 100 km d’une traite', en: 'Ride 100 km in one go' },
 };
 
-const num = (v: number, fr: boolean) => (Math.round(v * 10) / 10).toString().replace('.', fr ? ',' : '.');
+const num = (v: number, fr: boolean) => (Math.round(v * 10) / 10).toString().replace('.', fr ? ',' : tx('.'));
 
 /** Effet en jeu : gains annoncés, sinon pénalités physiques, sinon style seul. */
 function effectOf(it: RawItem): { fr: string; en: string } {
   if (it.family === 'kit') return { fr: 'Ensemble : titre et badge, aucun bonus', en: 'Set: title and badge, no bonus' };
   const fr: string[] = [];
-  const en: string[] = [];
+  // L'anglais et ses traductions s'écrivent à la lecture : la langue n'est pas encore chargée ici.
+  const en: Array<() => string> = [];
   const b = it.bonus ?? {};
   if (b.flat) {
     fr.push(`+${num(b.flat, true)} % sur le plat`);
-    en.push(`+${num(b.flat, false)}% on the flat`);
+    en.push(() => tx`+${num(b.flat as number, false)}% on the flat`);
   }
   if (b.climb) {
     fr.push(`+${num(b.climb, true)} % en côte`);
-    en.push(`+${num(b.climb, false)}% climbing`);
+    en.push(() => tx`+${num(b.climb as number, false)}% climbing`);
   }
   const p = it.perf ?? {};
   if (!fr.length) {
     if (p.cdaFactor && p.cdaFactor > 1) {
       fr.push(`+${num((p.cdaFactor - 1) * 100, true)} % de traînée`);
-      en.push(`+${num((p.cdaFactor - 1) * 100, false)}% drag`);
+      en.push(() => tx`+${num(((p.cdaFactor as number) - 1) * 100, false)}% drag`);
     }
     if (p.crrFactor && p.crrFactor > 1) {
       fr.push(`+${num((p.crrFactor - 1) * 100, true)} % de résistance au roulement`);
-      en.push(`+${num((p.crrFactor - 1) * 100, false)}% rolling resistance`);
+      en.push(() => tx`+${num(((p.crrFactor as number) - 1) * 100, false)}% rolling resistance`);
     }
     if (p.massKg && p.massKg > 0) {
       fr.push(`+${num(p.massKg, true)} kg`);
-      en.push(`+${num(p.massKg, false)} kg`);
+      en.push(() => `+${num(p.massKg as number, false)} kg`);
     }
   } else if (p.massKg && p.massKg > 0) {
     fr.push(`mais +${num(p.massKg, true)} kg`);
-    en.push(`but +${num(p.massKg, false)} kg`);
+    en.push(() => tx`but +${num(p.massKg as number, false)} kg`);
   }
   if (!fr.length) return { fr: 'Style uniquement', en: 'Style only' };
-  return { fr: fr.join(', '), en: en.join(', ') };
+  return {
+    fr: fr.join(', '),
+    get en() {
+      return en.map((f) => f()).join(', ');
+    },
+  };
 }
 
 export const TUNE_ITEMS: readonly TuneItem[] = (catalogJson as unknown as { items: RawItem[] }).items.map((it) => ({ ...it, effect: effectOf(it) }));

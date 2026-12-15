@@ -108,9 +108,9 @@
 .mm-settings .set-panes .mm-vol input[type='range'] { flex: 1 1 0; width: 0; min-width: 0; }
 .mm-settings .mm-vol { flex: 1 1 240px; min-width: 0; gap: 14px; font-size: 16px; font-weight: 700; color: var(--set-texte); }
 
-/* Compagnon et expert. */
-.mm-settings :is(.cmp-settings, #m-expert-settings) { padding: 18px; border-radius: 18px; background: var(--set-bloc); }
-.mm-settings :is(.cmp-settings p, .cmp-offer, #m-expert-settings .field) { font-size: 16px; color: var(--set-texte); }
+/* Compagnon. */
+.mm-settings .cmp-settings { padding: 18px; border-radius: 18px; background: var(--set-bloc); }
+.mm-settings :is(.cmp-settings p, .cmp-offer) { font-size: 16px; color: var(--set-texte); }
 .mm-settings .cmp-hint { font-size: 14px; color: var(--set-doux); }
 
 /* Zones hors ligne. */

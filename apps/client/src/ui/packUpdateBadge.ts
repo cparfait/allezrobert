@@ -5,7 +5,7 @@
  * reproposée au prochain lancement ; en attendant, le jeu lit ces zones en ligne.
  */
 import './packUpdateBadge.css';
-import { getLang } from '../i18n/index.ts';
+import { getLang, tx, txAll } from '../i18n/index.ts';
 import { formatBytes, onPackUpdate, stalePacks, updateStalePacks } from '../world/packs.ts';
 import { polyWorld } from '../world/polyWorlds.ts';
 import { showUpdateDialog } from './updateDialog.ts';
@@ -23,7 +23,7 @@ const COPY = {
     failed: 'Mise à jour impossible, elle sera reproposée au prochain lancement',
   },
   en: {
-    ask: (n: number) => (n > 1 ? `${n} areas have a new version` : 'New version of an area'),
+    ask: (n: number) => (n > 1 ? tx`${n} areas have a new version` : tx('New version of an area')),
     update: 'Update',
     later: 'Later',
     meanwhile: 'Until then it is streamed online.',
@@ -48,12 +48,12 @@ function mount(): HTMLElement {
   let hideTimer = 0;
   onPackUpdate((e) => {
     const lang = getLang() === 'en' ? 'en' : 'fr';
-    const c = COPY[lang];
+    const c = txAll(COPY[lang]);
     window.clearTimeout(hideTimer);
     el.hidden = false;
     el.classList.remove('is-done', 'is-failed');
     if (e.kind === 'progress') {
-      const name = polyWorld(e.id)?.title[lang] ?? e.name;
+      const name = tx(polyWorld(e.id)?.title[lang]) ?? e.name;
       const p = e.total > 0 ? Math.min(100, Math.floor((e.done / e.total) * 100)) : 0;
       const count = e.count > 1 ? `${e.index + 1} ${c.of} ${e.count} · ` : '';
       el.innerHTML = `<div class="pu-row"><span class="pu-spin" aria-hidden="true"></span><b class="pu-title"></b><span class="pu-pct">${p} %</span></div><div class="pu-bar"><i style="width:${p}%"></i></div><small class="pu-sub"></small>`;
@@ -78,8 +78,8 @@ export async function proposePackUpdates(): Promise<void> {
   if (!stale.length) return;
   mount();
   const lang = getLang() === 'en' ? 'en' : 'fr';
-  const c = COPY[lang];
-  const names = stale.map((z) => polyWorld(z.id)?.title[lang] ?? z.name).join(', ');
+  const c = txAll(COPY[lang]);
+  const names = stale.map((z) => tx(polyWorld(z.id)?.title[lang]) ?? z.name).join(', ');
   const bytes = stale.reduce((s, z) => s + z.bytes, 0);
   showUpdateDialog(
     { title: c.ask(stale.length), version: names, sub: `${formatBytes(bytes, lang === 'fr')}. ${stale.length > 1 ? c.meanwhileMany : c.meanwhile}`, go: c.update, later: c.later },

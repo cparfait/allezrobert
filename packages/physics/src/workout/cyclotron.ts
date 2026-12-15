@@ -5,6 +5,7 @@
  * noms et descriptions traduits. Les identifiants (`cy.…`) sont gardés avec les sorties : ne
  * jamais en renommer un.
  */
+import { tx, txAll } from '@allezrobert/shared';
 import type { WorkoutStep } from './model.ts';
 import type { LibraryWorkout, WorkoutType } from './library.ts';
 
@@ -33,7 +34,7 @@ const MSG = {
  * l'échauffement, une rampe descendante en fin le retour au calme.
  */
 export function convertCyclotronSteps(steps: readonly CyStep[], lang: 'fr' | 'en' = 'fr'): WorkoutStep[] {
-  const m = MSG[lang];
+  const m = txAll(MSG[lang]);
   const out: WorkoutStep[] = [];
   const walk = (list: readonly CyStep[], rpt?: { index: number; count: number; hardest: number }): void => {
     for (const st of list) {
@@ -151,5 +152,5 @@ export const CYCLOTRON_WORKOUTS: LibraryWorkout[] = DEFS.map(([id, type, name, d
   source: 'cyclotron',
   name,
   description,
-  build: (lang: 'fr' | 'en' = 'fr') => ({ name: name[lang], author: 'Cyclotron', description: description[lang], tags: [type], steps: convertCyclotronSteps(steps, lang) }),
+  build: (lang: 'fr' | 'en' = 'fr') => ({ name: tx(name[lang]), author: 'Cyclotron', description: tx(description[lang]), tags: [type], steps: convertCyclotronSteps(steps, lang) }),
 }));

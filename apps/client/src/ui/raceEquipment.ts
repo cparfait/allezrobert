@@ -1,6 +1,6 @@
 import { COSMETICS, TUNE_ITEMS, isTuneSlot, levelForXp, lookSex, lookWithItem, type AvatarLook, type RideMode } from '@allezrobert/shared';
 import { REAL_V3, V3_RIDERS } from '../engine/style.ts';
-import { getLang } from '../i18n/index.ts';
+import { getLang, tx } from '../i18n/index.ts';
 import { v3Shown } from '../v3/catalogAdmin.ts';
 import { bikeLevel, gearLevel, wheelLevel } from '../v3/levels.ts';
 import { getV3Catalog, getV3Gear, itemFits, mountedWheel, readV3Equipment, wheelsFor, type V3Equipment } from '../v3/visuals.ts';
@@ -22,7 +22,7 @@ export function onlineRace(s: Pick<Settings, 'mode' | 'raceFormat' | 'raceSolo'>
 /** Un code peut être saisi depuis l'écran Groupe ou Course. Le mode de la salle fait foi. */
 export async function invitedMode(code: string): Promise<RideMode> {
   const response = await fetch(`${apiBase()}/rides/code/${encodeURIComponent(code)}`, { credentials: 'include' });
-  if (!response.ok) throw new Error(getLang() === 'fr' ? 'Ce code ne permet pas de rejoindre une sortie.' : 'No ride found for this code.');
+  if (!response.ok) throw new Error(getLang() === 'fr' ? 'Ce code ne permet pas de rejoindre une sortie.' : tx('No ride found for this code.'));
   const info = await response.json() as { mode: RideMode };
   return info.mode;
 }
@@ -34,12 +34,12 @@ type Change = { current: string; options: Option[] };
 export async function chooseRaceEquipment(s: Settings, accountLevel?: number): Promise<RaceEquipment | null> {
   const lang = getLang();
   const fr = lang === 'fr';
-  const stock = fr ? 'Équipement d’origine' : 'Stock equipment';
+  const stock = fr ? 'Équipement d’origine' : tx('Stock equipment');
   const p = loadProgress();
   const level = accountLevel ?? levelForXp(p.xp);
   const choice: RaceEquipment = { equipped: { ...p.equipped }, look: { ...s.look } };
   const changes: Change[] = [];
-  const atLevel = (label: string, needed: number) => `${label} · ${fr ? 'Niveau' : 'Level'} ${needed}`;
+  const atLevel = (label: string, needed: number) => `${label} · ${fr ? 'Niveau' : tx('Level')} ${needed}`;
   for (const [slot, id] of Object.entries(p.equipped)) {
     if (!id || slot === 'trainer') continue;
     if (V3_RIDERS && (!isTuneSlot(slot) || slot === 'wheelset')) {
@@ -49,18 +49,18 @@ export async function chooseRaceEquipment(s: Settings, accountLevel?: number): P
     if (isTuneSlot(slot)) {
       const current = TUNE_ITEMS.find(item => item.id === id && item.slot === slot);
       if (!current || p.owned.includes(id)) continue;
-      changes.push({ current: current.name[lang], options: [
+      changes.push({ current: tx(current.name[lang]), options: [
         { id: '', label: stock, apply: () => { delete choice.equipped[slot]; } },
         ...TUNE_ITEMS.filter(item => item.slot === slot && p.owned.includes(item.id)).map(item => ({
-          id: item.id, label: item.name[lang], apply: () => { choice.equipped[slot] = item.id; },
+          id: item.id, label: tx(item.name[lang]), apply: () => { choice.equipped[slot] = item.id; },
         })),
       ] });
     } else {
       const current = COSMETICS.find(item => item.id === id && item.slot === slot);
       if (!current || current.level <= level) continue;
       const allowed = COSMETICS.filter(item => item.slot === current.slot && item.level <= level);
-      changes.push({ current: atLevel(current.name[lang], current.level), options: allowed.map(item => ({
-        id: item.id, label: item.name[lang], apply: () => {
+      changes.push({ current: atLevel(tx(current.name[lang]), current.level), options: allowed.map(item => ({
+        id: item.id, label: tx(item.name[lang]), apply: () => {
           choice.equipped[current.slot] = item.id;
           choice.look = lookWithItem(choice.look, item);
         },
@@ -113,11 +113,11 @@ function ask(changes: Change[], stock: string, fr: boolean): Promise<boolean> {
   dialog.style.maxHeight = 'min(80vh, 680px)';
   dialog.style.overflowY = 'auto';
   dialog.setAttribute('aria-labelledby', 'race-equipment-title');
-  dialog.innerHTML = `<form method="dialog"><header><h2 class="ab-title" id="race-equipment-title">${fr ? 'Équipement de course' : 'Race equipment'}</h2>
-    <p class="ab-sub">${fr ? 'Choisis un remplacement pour chaque pièce encore verrouillée en course en ligne.' : 'Choose a replacement for each item still locked for online races.'}</p></header>
+  dialog.innerHTML = `<form method="dialog"><header><h2 class="ab-title" id="race-equipment-title">${fr ? 'Équipement de course' : tx('Race equipment')}</h2>
+    <p class="ab-sub">${fr ? 'Choisis un remplacement pour chaque pièce encore verrouillée en course en ligne.' : tx('Choose a replacement for each item still locked for online races.')}</p></header>
     <div data-changes class="set-body"></div><footer class="ab-foot"><div class="ab-btns">
-    <button type="button" class="ab-btn" data-back>${fr ? 'Annuler' : 'Cancel'}</button>
-    <button class="ab-btn ab-go" value="start">${fr ? 'Continuer' : 'Continue'}</button></div></footer></form>`;
+    <button type="button" class="ab-btn" data-back>${fr ? 'Annuler' : tx('Cancel')}</button>
+    <button class="ab-btn ab-go" value="start">${fr ? 'Continuer' : tx('Continue')}</button></div></footer></form>`;
   const selections = changes.map(change => {
     const field = document.createElement('label');
     field.className = 'field';
@@ -126,7 +126,7 @@ function ask(changes: Change[], stock: string, fr: boolean): Promise<boolean> {
     const select = document.createElement('select');
     select.className = 'mm-input';
     select.required = true;
-    select.add(new window.Option(fr ? 'Choisir une pièce' : 'Choose an item', '', true, true));
+    select.add(new window.Option(fr ? 'Choisir une pièce' : tx('Choose an item'), '', true, true));
     select.options[0]!.disabled = true;
     change.options.forEach((option, index) => select.add(new window.Option(option.label || stock, String(index))));
     field.append(name, select);

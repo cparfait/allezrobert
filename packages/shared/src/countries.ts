@@ -3,6 +3,7 @@
  * affichés dans « À proximité », le classement des courses et la salle d'attente.
  * Liste des nations de cyclisme et des pays d'origine les plus probables des joueurs.
  */
+import { tx } from './i18n.ts';
 export interface Country {
   code: string;
   fr: string;
@@ -61,5 +62,5 @@ export function flagEmoji(code: string | undefined): string {
 }
 
 export function countryName(code: string | undefined, lang: 'fr' | 'en'): string {
-  return COUNTRIES.find((c) => c.code === code)?.[lang] ?? '';
+  return tx(COUNTRIES.find((c) => c.code === code)?.[lang]) ?? '';
 }

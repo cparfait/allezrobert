@@ -14,7 +14,7 @@
  */
 import { findRoute } from '../game/direction.ts';
 import { formatFriendCode, FRIEND_INVITE_MAX, FRIENDS_POLL_S, isFriendCode, normalizeFriendCode, type FriendJoinInfo, type FriendRequestResult, type FriendSearchEntry, type FriendsOverview, type RouteData } from '@allezrobert/shared';
-import { getLang, strings } from '../i18n/index.ts';
+import { getLang, routeTitle, strings } from '../i18n/index.ts';
 import { apiBase } from './account.ts';
 import {
   badgeCount,
@@ -497,7 +497,7 @@ export class FriendsPanel {
   private routeName = (id: string): string | undefined => {
     const r = findRoute(this.hooks.routes, id);
     if (!r) return undefined;
-    return getLang() === 'en' && r.nameEn ? r.nameEn : r.name;
+    return routeTitle(r);
   };
 
   private dot(name: string, color: string, state?: string): string {

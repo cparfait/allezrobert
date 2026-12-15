@@ -1,7 +1,7 @@
 import { climbCategory, climbCategoryLabel, countryName, type AiEffortTag, type RoadGraphData, type RouteSegment, type RouteTrack } from '@allezrobert/shared';
 import { flagSvg } from '../ui/flagSvg.ts';
 import { cadenceLabel } from './riderLevel.ts';
-import { getLang, strings, t } from '../i18n/index.ts';
+import { ordinal, getLang, strings, t, tx } from '../i18n/index.ts';
 
 /** Textes du HUD (variables : gabarit `{n}` remplacé à l'appel). */
 const S = strings(
@@ -151,8 +151,8 @@ const S = strings(
     windTailShort: 'tail',
     windLeftShort: 'left',
     windRightShort: 'right',
-    windHead: 'head',
-    windTail: 'tail',
+    windHead: 'headwind',
+    windTail: 'tailwind',
     windLeft: 'from left',
     windRight: 'from right',
     calm: 'calm',
@@ -201,7 +201,7 @@ const S = strings(
   },
 );
 /** Séparateur décimal de la langue de l'interface (virgule en français, point en anglais). */
-const dec = (): string => (getLang() === 'fr' ? ',' : '.');
+const dec = (): string => (getLang() === 'fr' ? ',' : tx('.'));
 import { BASEMAP_ATTRIBUTION, basemapUrl } from '../ui/basemap.ts';
 import { GRAPHIC_STYLE, LOW_POLY } from '../engine/style.ts';
 import { ClimbPanel } from './climbPanel.ts';
@@ -285,8 +285,8 @@ function rankHtml(s: { riders: ReadonlyArray<{ me?: boolean; distM: number; ambi
   if (!me || field.length < 2) return '';
   const place = 1 + field.filter((r) => !r.me && r.distM > me.distM).length;
   const fr = getLang() === 'fr';
-  const ord = fr ? (place === 1 ? '1er' : `${place}e`) : `${place}${place % 10 === 1 && place !== 11 ? 'st' : place % 10 === 2 && place !== 12 ? 'nd' : place % 10 === 3 && place !== 13 ? 'rd' : 'th'}`;
-  return `<span class="rd-rank num" title="${fr ? 'Ta place' : 'Your position'}">${ord}<small> / ${field.length}</small></span>`;
+  const ord = fr ? (place === 1 ? '1er' : `${place}e`) : ordinal(place);
+  return `<span class="rd-rank num" title="${fr ? 'Ta place' : tx('Your position')}">${ord}<small> / ${field.length}</small></span>`;
 }
 
 /** Image du fond de carte et emprise qu'elle couvre (repère du monde, m). */
@@ -1187,6 +1187,8 @@ export class Hud {
 
   /** Annonce temporaire au centre ; `small` : discrète (passage d'un lacet) ; `relay` : aussi sur l'appli compagnon. */
   toast(text: string, small = false, relay = !small): void {
+    // L'espace avant les deux-points est une règle du français seulement.
+    if (getLang() !== 'fr') text = text.replace(/ : /g, ': ');
     if (relay) this.onToast?.(text);
     const d = document.createElement('div');
     d.className = small ? 'panel toast small' : 'panel toast';

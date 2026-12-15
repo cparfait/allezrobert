@@ -3,6 +3,7 @@
  * kilomètre, date), avec un filtre au choix (Maj+P : naturel, chaud, noir et blanc, rétro). La photo est enregistrée et
  * rejoint celles du sommet des côtes (bilan, image de partage, vidéo résumé).
  */
+import { tx } from '../i18n/index.ts';
 export type PhotoFilter = 'naturel' | 'chaud' | 'nb' | 'retro';
 export const PHOTO_FILTERS: readonly PhotoFilter[] = ['naturel', 'chaud', 'nb', 'retro'];
 const CSS: Record<PhotoFilter, string> = {
@@ -36,7 +37,7 @@ export function cyclePhotoFilter(lang: 'fr' | 'en'): string {
   } catch {
     /* réglage non gardé */
   }
-  return LABEL[next][lang];
+  return tx(LABEL[next][lang]);
 }
 
 export interface PhotoCaption {
@@ -71,8 +72,8 @@ export function framePhoto(view: HTMLCanvasElement, cap: PhotoCaption, filter = 
   g.fillText(`${cap.place} · ${cap.route}`, pad, y - fs * 0.35);
   g.font = `500 ${Math.round(fs * 0.75)}px Inter, "Segoe UI", system-ui, sans-serif`;
   g.fillStyle = '#5d6b6c';
-  const date = new Date().toLocaleDateString(cap.lang === 'fr' ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
-  g.fillText(`${cap.km.toFixed(1).replace('.', cap.lang === 'fr' ? ',' : '.')} km · ${date}`, pad, y + fs * 0.6);
+  const date = new Date().toLocaleDateString(cap.lang === 'fr' ? 'fr-FR' : tx('en-GB'), { day: 'numeric', month: 'long', year: 'numeric' });
+  g.fillText(`${cap.km.toFixed(1).replace('.', cap.lang === 'fr' ? ',' : tx('.'))} km · ${date}`, pad, y + fs * 0.6);
   g.textAlign = 'right';
   g.font = `800 ${fs}px Inter, "Segoe UI", system-ui, sans-serif`;
   g.fillStyle = '#e2604f';

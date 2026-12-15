@@ -1,6 +1,7 @@
 import type { FtpTestProtocol, WorkoutPosition } from '@allezrobert/physics';
 import { RAMP_FAIL_RATIO, RAMP_FAIL_S, type FtpTestEnd, type LiveFtpEstimate } from './workout.ts';
 import { coachMessageKey, numberKeys, wattsKeys, wkgKeys } from '../audio/coachLines.ts';
+import type { VoiceLang } from '../audio/voiceLang.ts';
 import { levelIndex, type FtpDecision } from '../ui/ftpTestReport.ts';
 
 /**
@@ -80,7 +81,7 @@ export class FtpCoach {
 
   constructor(
     readonly kind: FtpTestProtocol,
-    readonly lang: 'fr' | 'en',
+    readonly lang: VoiceLang,
   ) {
     this.ramp = kind === 'ramp' || kind === 'rampLite';
   }

@@ -7,6 +7,7 @@
  * temps de la sortie (POST /api/efforts) et relus des seuls amis (GET /api/friends/climbs). Entre deux
  * passages, l'allure est supposée constante (interpolation linéaire).
  */
+import { tx } from '../i18n/index.ts';
 import type * as THREE from 'three/webgpu';
 import { plausibleSplits, segmentSplitCount, SEGMENT_SPLIT_STEP_M, type AvatarLook, type FriendClimbEffort, type RouteSegment, type RouteTrack } from '@allezrobert/shared';
 import { ghostify } from './ghost.ts';
@@ -316,7 +317,7 @@ export class FriendClimb {
   }
 
   private label(a: Rival): string {
-    return `${a.seg.name} · ${this.fr ? 'contre' : 'vs'} ${a.effort.name}`;
+    return `${a.seg.name} · ${this.fr ? 'contre' : tx('vs')} ${a.effort.name}`;
   }
 
   private hideGhost(): void {
@@ -327,9 +328,9 @@ export class FriendClimb {
 
 /** Texte du sommet contre l'ami (toast). */
 export function friendClimbText(r: FriendClimbResult, fr: boolean): string {
-  const gap = Math.abs(r.deltaS).toFixed(1).replace('.', fr ? ',' : '.');
-  if (r.beaten) return fr ? `🏆 ${r.segName} : ${r.name} battu de ${gap} s` : `🏆 ${r.segName}: beat ${r.name} by ${gap} s`;
-  return fr ? `${r.segName} : ${r.name} garde ${gap} s d’avance` : `${r.segName}: ${r.name} stays ${gap} s ahead`;
+  const gap = Math.abs(r.deltaS).toFixed(1).replace('.', fr ? ',' : tx('.'));
+  if (r.beaten) return fr ? `🏆 ${r.segName} : ${r.name} battu de ${gap} s` : tx`🏆 ${r.segName}: beat ${r.name} by ${gap} s`;
+  return fr ? `${r.segName} : ${r.name} garde ${gap} s d’avance` : tx`${r.segName}: ${r.name} stays ${gap} s ahead`;
 }
 
 /** Meilleurs efforts des amis sur les montées de cet itinéraire ; [] sans compte, sans amis ou hors ligne. */

@@ -8,7 +8,7 @@ import { WORKOUT_LIBRARY, WORKOUT_TYPES, WORKOUT_TYPE_LABELS, type WorkoutType }
 import type { RideKind, RideFeedback } from '@allezrobert/shared';
 import { rideHistory } from '../data/history/instance.ts';
 import { loadSeries, totals, weeklyZones, type LocalRide } from '../data/history/index.ts';
-import { getLang, strings } from '../i18n/index.ts';
+import { getLang, strings, tx } from '../i18n/index.ts';
 import { apiBase } from './account.ts';
 import { showPastRide } from './summary.ts';
 import { accountRides, fetchAccountFit, sendToStravaIfAbsent, stravaLinkState, stravaPresence, type AccountRide } from './rideExports.ts';
@@ -226,7 +226,7 @@ const dateFmt = () => new Intl.DateTimeFormat(S('locale'), { day: 'numeric', mon
 /** Nom d'une séance de la bibliothèque, dans la langue du jeu. */
 function workoutLabel(r: LocalRide): string | null {
   const lib = r.workoutId ? WORKOUT_LIBRARY.find((w) => w.id === r.workoutId) : undefined;
-  return lib ? lib.name[getLang()] : (r.workoutName ?? null);
+  return lib ? tx(lib.name[getLang()]) : (r.workoutName ?? null);
 }
 
 type HistoryView = 'rides' | 'form' | 'records' | 'friends';
@@ -543,7 +543,7 @@ export class HistoryPanel {
     const ftpRows = [...ftp]
       .reverse()
       .slice(0, 8)
-      .map((f) => `<tr><td>${new Date(f.recordedAt).toLocaleDateString(S('locale'))}</td><td class="num">${f.ftpWatts} W</td><td class="muted">${FTP_SOURCE[f.source]?.[L ? 0 : 1] ?? f.source}</td></tr>`)
+      .map((f) => `<tr><td>${new Date(f.recordedAt).toLocaleDateString(S('locale'))}</td><td class="num">${f.ftpWatts} W</td><td class="muted">${tx(FTP_SOURCE[f.source]?.[L ? 0 : 1]) ?? f.source}</td></tr>`)
       .join('');
 
     const df = dateFmt();
@@ -551,11 +551,11 @@ export class HistoryPanel {
       .map((r) => {
         const wk = workoutLabel(r);
         const power = r.avgWatts ?? r.np;
-        const extra = [`${Math.round(r.elevationM)} m D+`, r.tss !== null ? `TSS ${Math.round(r.tss)}` : '', r.intensity !== null ? `IF ${nf(r.intensity, 2)}` : '', r.feedback ? FEEL[r.feedback][L ? 0 : 1] : ''].filter(Boolean).join(' · ');
+        const extra = [`${Math.round(r.elevationM)} m D+`, r.tss !== null ? `TSS ${Math.round(r.tss)}` : '', r.intensity !== null ? `IF ${nf(r.intensity, 2)}` : '', r.feedback ? tx(FEEL[r.feedback][L ? 0 : 1]) : ''].filter(Boolean).join(' · ');
         return `<div data-ride="${esc(r.clientId)}" class="hp-ride${this.selected.has(r.clientId) ? ' sel' : ''}" role="button" tabindex="0">
           <input type="checkbox" class="hp-check" data-sel="${esc(r.clientId)}" ${this.selected.has(r.clientId) ? 'checked' : ''} aria-label="${S('select')}"/>
           <div class="hp-ride-main"><b>${esc(r.name)}</b>
-            <span>${esc(df.format(r.startedAt))} · <span class="hp-kind hp-kind-${r.kind}">${KIND_LABEL[r.kind]?.[L ? 0 : 1] ?? r.kind}</span>${isType(r.trainingType) ? `<span class="hp-tt" title="${r.workoutId ? (S('workoutType')) : S('estimatedFromTimeIn')}"><i style="background:${TYPE_DOT[r.trainingType]}"></i>${WORKOUT_TYPE_LABELS[r.trainingType][getLang()]}</span>` : ''}${wk ? ` · ${esc(wk)}` : ''}</span>
+            <span>${esc(df.format(r.startedAt))} · <span class="hp-kind hp-kind-${r.kind}">${tx(KIND_LABEL[r.kind]?.[L ? 0 : 1]) ?? r.kind}</span>${isType(r.trainingType) ? `<span class="hp-tt" title="${r.workoutId ? (S('workoutType')) : S('estimatedFromTimeIn')}"><i style="background:${TYPE_DOT[r.trainingType]}"></i>${tx(WORKOUT_TYPE_LABELS[r.trainingType][getLang()])}</span>` : ''}${wk ? ` · ${esc(wk)}` : ''}</span>
             <small>${esc(extra)}</small></div>
           <div class="hp-ride-vals"><span><b>${nf(r.distanceM / 1000, 1)}</b> km</span><span><b>${hm(r.movingS)}</b></span><span><b>${power ? Math.round(power) : '—'}</b> W</span></div>
           <button class="hp-del" data-del="${esc(r.clientId)}" title="${S('deleteThisRide')}">${S('delete')}</button>
@@ -575,8 +575,8 @@ export class HistoryPanel {
     if (!views.some(([v]) => v === this.view)) this.view = 'rides';
     const body: Record<HistoryView, () => string> = {
       rides: () => `<section class="hp-card hp-rides"><header class="hp-rides-head">
-        <div class="hp-filters"><div class="hp-chips" role="group" aria-label="${S('rideKind')}">${kinds.map((k) => `<button class="hp-chip${k === this.kind ? ' on' : ''}" data-kind="${k}">${k ? KIND_LABEL[k][L ? 0 : 1] : S('all')}</button>`).join('')}</div>
-        <div class="hp-chips" role="group" aria-label="${S('trainingType')}">${(['', ...WORKOUT_TYPES] as Array<WorkoutType | ''>).map((t) => `<button class="hp-chip${t === this.ttype ? ' on' : ''}" data-ttype="${t}">${t ? `<i class="hp-chip-dot" style="background:${TYPE_DOT[t]}"></i>${WORKOUT_TYPE_LABELS[t][getLang()]}` : S('allTypes')}</button>`).join('')}</div></div>
+        <div class="hp-filters"><div class="hp-chips" role="group" aria-label="${S('rideKind')}">${kinds.map((k) => `<button class="hp-chip${k === this.kind ? ' on' : ''}" data-kind="${k}">${k ? tx(KIND_LABEL[k][L ? 0 : 1]) : S('all')}</button>`).join('')}</div>
+        <div class="hp-chips" role="group" aria-label="${S('trainingType')}">${(['', ...WORKOUT_TYPES] as Array<WorkoutType | ''>).map((t) => `<button class="hp-chip${t === this.ttype ? ' on' : ''}" data-ttype="${t}">${t ? `<i class="hp-chip-dot" style="background:${TYPE_DOT[t]}"></i>${tx(WORKOUT_TYPE_LABELS[t][getLang()])}` : S('allTypes')}</button>`).join('')}</div></div>
         <div class="hp-rides-side">${this.importHtml()}<span class="hp-count">${S(count > 1 ? 'ridesN' : 'rides1').replace('{n}', String(count))}</span>${this.selected.size ? `<button class="btn small hp-delsel" id="hp-delsel">${S('deleteSelected').replace('{n}', String(this.selected.size))}</button>` : ''}</div></header>
         <div class="hp-listhead"><label><input type="checkbox" class="hp-check" data-selall ${page.length && page.every((r) => this.selected.has(r.clientId)) ? 'checked' : ''}/> ${S('selectAll')}</label><span>${S('distanceTimeAveragePower')}</span></div>
         <div class="hp-scroll"><div class="hp-list">${rows || `<p class="hp-muted">${S('noRideForThese')}</p>`}</div></div>

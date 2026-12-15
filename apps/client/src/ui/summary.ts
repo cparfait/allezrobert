@@ -1,4 +1,4 @@
-import { getLang, strings } from '../i18n/index.ts';
+import { getLang, strings, tx } from '../i18n/index.ts';
 import type { RideSession } from '../game/ride.ts';
 import type { RaceReport } from '../game/raceReport.ts';
 import { raceReportHtml } from './raceReportCard.ts';
@@ -211,7 +211,7 @@ const S = strings(
   {
     dec: '.',
     vsLastTime: 'Vs last time',
-    on: 'on',
+    on: 'set on',
     locale: 'en-GB',
     firstTimeHere: 'first time here',
     time: 'Time',
@@ -323,7 +323,7 @@ export function showRideSummary(root: HTMLElement, d: SummaryData, a: SummaryAct
   ];
   // Deux familles : le parcours (distance, temps, allure) et l'effort (puissance, cœur, énergie).
   const course: Array<[string, string, string?]> = [
-    ['Distance', `${num(s.distanceM / 1000, 2)} km`],
+    [tx('Distance'), `${num(s.distanceM / 1000, 2)} km`],
     [S('time'), hms(s.movingS)],
     [S('climbing'), `${Math.round(s.elevationGainM)} m`],
     [S('avgSpeed'), `${num(s.avgSpeedKmh, 1)} km/h`, `max ${num(s.maxSpeedKmh, 1)}`],
@@ -344,7 +344,7 @@ export function showRideSummary(root: HTMLElement, d: SummaryData, a: SummaryAct
     ['TSS', `${Math.round(s.tss)}`],
     ['IF', num(s.ifactor, 2)],
     ...(s.avgHr ? ([[S('heartRate'), `${Math.round(s.avgHr)} bpm${s.maxHr ? ` (max ${Math.round(s.maxHr)})` : ''}`]] as Array<[string, string]>) : []),
-    ...(s.avgCadence ? ([['Cadence', `${Math.round(s.avgCadence)} tr/min`]] as Array<[string, string]>) : []),
+    ...(s.avgCadence ? ([[L ? 'Cadence' : tx('Cadence'), `${Math.round(s.avgCadence)} ${S('rpm')}`]] as Array<[string, string]>) : []),
     [S('energy'), `${Math.round(s.kcal)} kcal`],
     ...(vs !== null ? ([[vsTile[0], vsTile[1]]] as Array<[string, string]>) : []),
   ];
@@ -401,7 +401,7 @@ export function showRideSummary(root: HTMLElement, d: SummaryData, a: SummaryAct
               }</p></section>`
             : ''
         }
-        ${d.notes?.length ? `<section class="sum-card">${blockHead(IC.flag, L ? 'Allure' : 'Pace')}${d.notes.map((n) => `<p>${esc(n)}</p>`).join('')}</section>` : ''}
+        ${d.notes?.length ? `<section class="sum-card">${blockHead(IC.flag, L ? 'Allure' : tx('Pace'))}${d.notes.map((n) => `<p>${esc(n)}</p>`).join('')}</section>` : ''}
         ${
           d.trophies?.length
             ? `<section class="sum-card">${blockHead(IC.cup, S('trophies'))}${d.trophies
@@ -436,7 +436,7 @@ export function showRideSummary(root: HTMLElement, d: SummaryData, a: SummaryAct
         }
         ${
           a.onFeedback
-            ? `<section class="sum-card sum-feel">${blockHead(IC.feel, S('howDidItFeel'))}<div class="sum-feel-row">${FEELINGS.map(([id, f, e]) => `<button class="sum-btn" data-feel="${id}">${L ? f : e}</button>`).join('')}</div></section>`
+            ? `<section class="sum-card sum-feel">${blockHead(IC.feel, S('howDidItFeel'))}<div class="sum-feel-row">${FEELINGS.map(([id, f, e]) => `<button class="sum-btn" data-feel="${id}">${L ? f : tx(e)}</button>`).join('')}</div></section>`
             : ''
         }
         ${
@@ -447,7 +447,7 @@ export function showRideSummary(root: HTMLElement, d: SummaryData, a: SummaryAct
         <section class="sum-card sum-share">
           ${blockHead(IC.share, S('rideCard'))}
           <p class="sum-muted">${S('anImageToPost')}</p>
-          <div class="sum-share-btns" id="s-card-stats" role="group" aria-label="${L ? 'Chiffres sur la carte' : 'Numbers on the card'}">${CARD_STATS.map((k) => `<button type="button" class="sum-btn${cardStats.includes(k) ? ' on' : ''}" aria-pressed="${cardStats.includes(k)}" data-cstat="${k}" style="padding:4px 10px;font-size:13px;${cardStats.includes(k) ? 'background:#ffd23f;color:#1d1f22' : 'opacity:.7'}">${CARD_STAT_LABEL[k][L ? 'fr' : 'en']}</button>`).join('')}</div>
+          <div class="sum-share-btns" id="s-card-stats" role="group" aria-label="${L ? 'Chiffres sur la carte' : tx('Numbers on the card')}">${CARD_STATS.map((k) => `<button type="button" class="sum-btn${cardStats.includes(k) ? ' on' : ''}" aria-pressed="${cardStats.includes(k)}" data-cstat="${k}" style="padding:4px 10px;font-size:13px;${cardStats.includes(k) ? 'background:#ffd23f;color:#1d1f22' : 'opacity:.7'}">${tx(CARD_STAT_LABEL[k][L ? 'fr' : 'en'])}</button>`).join('')}</div>
           <div class="sum-share-btns"><button class="sum-btn" id="s-card">${S('save')}</button>${a.cardBlob ? `<button class="sum-btn" id="s-card-copy">${S('copy')}</button><button class="sum-btn" id="s-card-share" hidden>${S('share')}</button>` : ''}</div>
           <div class="sum-online" id="s-online"></div>
           <p class="sum-share-msg" id="s-share-msg" role="status"></p>
@@ -596,7 +596,7 @@ export function showPastRide(root: HTMLElement, r: HistoryRide, o: { massKg: num
   const n = (v: number | null | undefined) => (v === null || v === undefined ? null : v);
   const date = new Date(r.startedAt).toLocaleDateString(S('locale'), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   const tiles: Array<[string, string, string?]> = [
-    ['Distance', `${num(r.distanceM / 1000, 2)} km`],
+    [tx('Distance'), `${num(r.distanceM / 1000, 2)} km`],
     [S('time'), hms(r.movingS)],
     ['D+', `${Math.round(r.elevationM)} m`],
     [S('avgSpeed'), n(r.avgSpeedKmh) === null ? '—' : `${num(r.avgSpeedKmh as number, 1)} km/h`],
@@ -610,7 +610,7 @@ export function showPastRide(root: HTMLElement, r: HistoryRide, o: { massKg: num
   const feel = r.feedback ? FEELINGS.find((f) => f[0] === r.feedback) : undefined;
   root.innerHTML = `<div class="sum">
     <header class="sum-head">
-      <div><h1>${esc(r.name)}</h1><p>${esc(date)} · ${num(r.distanceM / 1000, 1)} km${r.workoutName ? ` · ${esc(r.workoutName)}` : ''}${feel ? ` · ${L ? feel[1] : feel[2]}` : ''}</p></div>
+      <div><h1>${esc(r.name)}</h1><p>${esc(date)} · ${num(r.distanceM / 1000, 1)} km${r.workoutName ? ` · ${esc(r.workoutName)}` : ''}${feel ? ` · ${L ? feel[1] : tx(feel[2])}` : ''}</p></div>
       <nav class="sum-actions"><button class="sum-btn accent ab-btn ab-go" id="s-close">${S('backToHistory')}</button></nav>
     </header>
     <main class="sum-main">

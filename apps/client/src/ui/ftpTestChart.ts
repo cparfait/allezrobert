@@ -3,6 +3,7 @@
  * d'après la FTP actuelle, effort libre du test 20 min en hachures, et pour la rampe la fin probable (le palier dont
  * 75 % égale la FTP actuelle). Les données viennent des protocoles du jeu (`ftpTestWorkout`).
  */
+import { tx } from '../i18n/index.ts';
 import { ftpTestWorkout, stepTargetWatts, type FtpTestProtocol } from '@allezrobert/physics';
 import './ftpTestChart.css';
 
@@ -111,22 +112,22 @@ export function ftpTestChartHtml(p: FtpTestProtocol, ftpWatts: number, fr: boole
     p === 'ftp20'
       ? fr
         ? `Durée totale ${fmtMin(prof.totalS)} · les 20 minutes libres (hachures) se font à ton allure ; la ligne en pointillés est ta FTP actuelle (${ftp} W).`
-        : `Total ${fmtMin(prof.totalS)} · the 20 free minutes (hatched) are at your own pace; the dashed line is your current FTP (${ftp} W).`
+        : tx`Total ${fmtMin(prof.totalS)} · the 20 free minutes (hatched) are at your own pace; the dashed line is your current FTP (${ftp} W).`
       : prof.probableEndS !== null
         ? fr
           ? `Avec ta FTP actuelle (${ftp} W), le test devrait s’arrêter vers ${fmtMin(prof.probableEndS)}, au palier de ${prof.probableStepW} W (75 % de ${prof.probableStepW} W ≈ ${ftp} W).`
-          : `With your current FTP (${ftp} W), the test should end around ${fmtMin(prof.probableEndS)}, at the ${prof.probableStepW} W step (75% of ${prof.probableStepW} W ≈ ${ftp} W).`
+          : tx`With your current FTP (${ftp} W), the test should end around ${fmtMin(prof.probableEndS)}, at the ${prof.probableStepW} W step (75% of ${prof.probableStepW} W ≈ ${ftp} W).`
         : fr
           ? `Ta FTP actuelle (${ftp} W) dépasse les paliers de ce protocole : choisis la rampe standard.`
-          : `Your current FTP (${ftp} W) is beyond this protocol's steps: choose the standard ramp.`;
+          : tx`Your current FTP (${ftp} W) is beyond this protocol's steps: choose the standard ramp.`;
   return `<figure class="ftpc">
     <div class="ftpc-box">
       <div class="ftpc-plot" aria-hidden="true">
         <svg class="ftpc-sil" viewBox="0 0 100 100" preserveAspectRatio="none"><defs><pattern id="ftpc-hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="rgba(154,165,177,.12)"/><line x1="0" y1="0" x2="0" y2="8" stroke="rgba(190,200,215,.5)" stroke-width="3"/></pattern></defs><polygon points="${sil.join(' ')}"/></svg>
         <span class="ftpc-bars">${bars.join('')}</span>
         <i class="ftpc-ftp" style="bottom:${ftpPct}%"><span>FTP ${ftp} W</span></i>
-        ${endPct === null ? '' : `<i class="ftpc-end" style="left:${endPct.toFixed(2)}%"><span class="${endPct > 70 ? 'l' : 'r'}">${fr ? 'fin probable' : 'likely end'}</span></i>`}
-        ${free ? `<span class="ftpc-free-lbl" style="left:${pct(free.t0 + free.d / 2, prof.shownS)}">${fr ? '20 min libres' : '20 free min'}</span>` : ''}
+        ${endPct === null ? '' : `<i class="ftpc-end" style="left:${endPct.toFixed(2)}%"><span class="${endPct > 70 ? 'l' : 'r'}">${fr ? 'fin probable' : tx('likely end')}</span></i>`}
+        ${free ? `<span class="ftpc-free-lbl" style="left:${pct(free.t0 + free.d / 2, prof.shownS)}">${fr ? '20 min libres' : tx('20 free min')}</span>` : ''}
       </div>
       <div class="ftpc-ticks">${ticks.join('')}</div>
     </div>

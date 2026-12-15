@@ -1,5 +1,5 @@
 import { BASE_PROFILES, FACE_SLIDERS, HAIR_STYLE_COUNT, decodeFace, lookSex, type AvatarLook, type FaceShape, type FaceSlider } from '@allezrobert/shared';
-import { getLang, strings } from '../i18n/index.ts';
+import { getLang, strings, tx } from '../i18n/index.ts';
 import './blocks.css';
 import './faceEditor.css';
 
@@ -157,22 +157,22 @@ export function faceEditorHtml(look: AvatarLook, tab: FaceTab, bareHead: boolean
           <label class="field">${S(male ? 'hairBeard' : 'hair')}<input id="fe-hair" type="color" value="${look.hair}" /></label>
         </div>
         <div class="field">${S('hairstyleHelmet')}<div class="fe-seg" id="fe-hairstyle">${HAIR_STYLES.map(
-          ([v, fr, en]) => `<button type="button" data-v="${v}" class="${(((look.hairStyle % HAIR_STYLE_COUNT) + HAIR_STYLE_COUNT) % HAIR_STYLE_COUNT) === v ? 'on' : ''}">${L ? fr : en}</button>`,
+          ([v, fr, en]) => `<button type="button" data-v="${v}" class="${(((look.hairStyle % HAIR_STYLE_COUNT) + HAIR_STYLE_COUNT) % HAIR_STYLE_COUNT) === v ? 'on' : ''}">${L ? fr : tx(en)}</button>`,
         ).join('')}</div></div>
         ${male ? rangeHtml('fe-beard', S('beard'), look.beard ?? 0, 0, 1) : ''}
         ${rangeHtml('fe-freckles', S('freckles'), look.freckles ?? 0, 0, 1)}
         ${male ? `<label class="fe-check"><input id="fe-moustache" type="checkbox" ${look.moustache ? 'checked' : ''} /> ${S('moustache')}</label>` : ''}`
       : FACE_SLIDERS.filter((s) => s.group === tab)
-          .map((s) => rangeHtml(`fe-s-${s.id}`, LABELS[s.id][L ? 0 : 1], sliderValue(s.id, shape), ONE_SIDED.has(s.id) ? 0 : -1, 1, s.id))
+          .map((s) => rangeHtml(`fe-s-${s.id}`, tx(LABELS[s.id][L ? 0 : 1]), sliderValue(s.id, shape), ONE_SIDED.has(s.id) ? 0 : -1, 1, s.id))
           .join('');
   // Sections à titres « gros blocs » (casse normale) ; actions en pied, boutons ab-btn (l'action principale de l'écran
   // reste celle du garage).
   return `<div class="fe">
     <h3 class="ab-section fe-title">${S('silhouette')}</h3>
     <div class="fe-seg fe-sex" role="radiogroup" aria-label="${S('silhouette')}">${(['male', 'female'] as const).map((x) => `<button type="button" data-fesex="${x}" role="radio" aria-checked="${sex === x}" class="${sex === x ? 'on' : ''}">${S(x === 'male' ? 'man' : 'woman')}</button>`).join('')}</div>
-    <div class="fe-profiles" title="${S('baseProfile')}">${BASE_PROFILES.filter((p) => (p.shape.sex ?? 0) < -0.5 !== male).map((p) => `<button type="button" data-feprofile="${p.id}" title="${esc(p.desc[L ? 'fr' : 'en'])}">${esc(p.name)}</button>`).join('')}</div>
+    <div class="fe-profiles" title="${S('baseProfile')}">${BASE_PROFILES.filter((p) => (p.shape.sex ?? 0) < -0.5 !== male).map((p) => `<button type="button" data-feprofile="${p.id}" title="${esc(tx(p.desc[L ? 'fr' : 'en']))}">${esc(p.name)}</button>`).join('')}</div>
     <h3 class="ab-section fe-title">${S('face')}</h3>
-    <div class="fe-tabs">${TABS.filter(([id]) => id !== 'skin').map(([id, fr, en]) => `<button type="button" data-fetab="${id}" class="${id === tab ? 'on' : ''}" aria-pressed="${id === tab}">${L ? fr : en}</button>`).join('')}</div>
+    <div class="fe-tabs">${TABS.filter(([id]) => id !== 'skin').map(([id, fr, en]) => `<button type="button" data-fetab="${id}" class="${id === tab ? 'on' : ''}" aria-pressed="${id === tab}">${L ? fr : tx(en)}</button>`).join('')}</div>
     <div class="fe-sliders">${sliders}</div>
     <details class="fe-photo"${photoOpen ? ' open' : ''}><summary>${S('photoTitle')}</summary>
       <p>${S('photoText')}</p>
@@ -206,7 +206,7 @@ export function characterTypeHtml(kind: 'skin' | 'hair' | 'beard', look: AvatarL
   if (kind === 'hair') {
     const cur = ((look.hairStyle % HAIR_STYLE_COUNT) + HAIR_STYLE_COUNT) % HAIR_STYLE_COUNT;
     return `${colorRow(S('colour'), 'hair', look.hair)}<div class="gr-vopt"><small>${S('hairstyle')}</small><div id="fe-hairstyle">${HAIR_STYLES.map(
-      ([v, fr, en]) => `<button type="button" data-v="${v}" class="gr-vchip ${cur === v ? 'on' : ''}" aria-pressed="${cur === v}">${L ? fr : en}</button>`,
+      ([v, fr, en]) => `<button type="button" data-v="${v}" class="gr-vchip ${cur === v ? 'on' : ''}" aria-pressed="${cur === v}">${L ? fr : tx(en)}</button>`,
     ).join('')}</div></div><p class="gr-note">${S('hairNote')}</p>`;
   }
   return `<div class="fe-sliders">${rangeHtml('fe-beard', S('beard'), look.beard ?? 0, 0, 1)}</div><div class="gr-vopt"><small>${S('moustache')}</small><div><label class="fe-check"><input id="fe-moustache" type="checkbox" ${look.moustache ? 'checked' : ''} /> ${S('withMoustache')}</label></div></div>`;

@@ -1,5 +1,6 @@
+import { getVoiceLang, keysLang } from '../audio/voiceLang.ts';
 import { applySink } from '../audio/devices.ts';
-import { getLang } from '../i18n/index.ts';
+import { getLang, tx } from '../i18n/index.ts';
 import { ONBOARDING_SCRIPT, plainText, spoken } from './script.ts';
 import { serverEndpoint } from '../game/multiplayer.ts';
 import { music } from '../audio/music.ts';
@@ -17,6 +18,23 @@ const bakedVoice = (): Promise<Record<string, string>> =>
   (baked ??= fetch('/voice/index.json')
     .then((r) => (r.ok ? (r.json() as Promise<Record<string, string>>) : {}))
     .catch(() => ({})));
+
+/** Autres langues (scripts/bake-voice-local.ts) : langue → « clé du script-numéro de la réplique » → fichier. */
+type Tutorial = Record<string, Record<string, string> | undefined>;
+let tutorial: Promise<Tutorial> | null = null;
+const tutorialUrl = (id: string, lang: string): Promise<string | null> =>
+  (tutorial ??= fetch('/voice/tutorial/tutorial.json')
+    .then((r): Promise<Tutorial> | Tutorial => (r.ok ? (r.json() as Promise<Tutorial>) : {}))
+    .catch((): Tutorial => ({}))).then((t) => {
+    const file = t[lang]?.[id];
+    return file ? `/voice/tutorial/${file}` : null;
+  });
+
+/** Audio d'une réplique dans la langue des voix ; null : voix du système. */
+function lineUrl(line: { fr: string; en: string }, id: string): Promise<string | null> {
+  const lang = getVoiceLang();
+  return lang === 'fr' || lang === 'en' ? cartesiaUrl(line[lang], lang) : tutorialUrl(id, lang).then((url) => url ?? cartesiaUrl(line.en, 'en'));
+}
 
 /** Voix de qualité (Cartesia) : fichier livré avec le jeu, sinon le serveur qui garde la clé ; null si indisponible. */
 export function cartesiaUrl(display: string, lang: 'fr' | 'en'): Promise<string | null> {
@@ -55,7 +73,7 @@ export class VoiceOver {
   }
 
   private voice(): SpeechSynthesisVoice | undefined {
-    const lang = getLang() === 'fr' ? 'fr' : 'en';
+    const lang = keysLang(getVoiceLang());
     const voices = speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith(lang));
     // Voix « naturelles » / en ligne d'abord (Edge, Chrome), sinon la première de la langue.
     return voices.find((v) => /natural|neural|online|google/i.test(v.name)) ?? voices[0];
@@ -75,16 +93,19 @@ export class VoiceOver {
     const lines = ONBOARDING_SCRIPT[key] ?? [];
     const g = this.gen;
     // Préchargement : toutes les répliques de la clé partent en synthèse tout de suite.
-    if (this.enabled) for (const line of lines) void cartesiaUrl(getLang() === 'fr' ? line.fr : line.en, getLang() === 'fr' ? 'fr' : 'en');
-    for (const line of lines) {
-      const text = getLang() === 'fr' ? line.fr : line.en;
-      this.queue = this.queue.then(() => (g === this.gen ? this.speak(text) : undefined));
-    }
+    if (this.enabled) lines.forEach((line, i) => void lineUrl(line, `${key}-${i}`));
+    lines.forEach((line, i) => {
+      this.queue = this.queue.then(() => (g === this.gen ? this.speak(line, `${key}-${i}`) : undefined));
+    });
     return this.queue;
   }
 
-  /** `text` peut contenir des balises Cartesia : envoyées à la synthèse, retirées de l'affichage. */
-  private speak(text: string): Promise<void> {
+  /**
+   * Sous-titre dans la langue des menus, voix dans la sienne. Le texte peut contenir des balises Cartesia : envoyées à
+   * la synthèse, retirées de l'affichage.
+   */
+  private speak(line: { fr: string; en: string }, id: string): Promise<void> {
+    const text = getLang() === 'fr' ? line.fr : tx(line.en);
     this.subtitle.textContent = plainText(text);
     this.subtitle.classList.remove('hidden');
     const hide = () => this.subtitle.classList.add('hidden');
@@ -102,7 +123,7 @@ export class VoiceOver {
     // Musique baissée dès la réplique demandée (le temps de télécharger l'audio compris).
     music.talkOver(true);
     const done = () => (hide(), music.talkOver(false));
-    return cartesiaUrl(text, getLang() === 'fr' ? 'fr' : 'en').then(
+    return lineUrl(line, id).then(
       (url) =>
         new Promise<void>((res) => {
           if (g !== this.gen) return res();
@@ -115,20 +136,20 @@ export class VoiceOver {
             void audio.play().catch(() => (done(), res()));
             return;
           }
-          this.speakSystem(text, done, res);
+          this.speakSystem(line[keysLang(getVoiceLang())], done, res);
         }),
     );
   }
 
   private current: HTMLAudioElement | null = null;
 
-  /** Repli : synthèse vocale du système (Web Speech API). */
+  /** Repli : synthèse vocale du système (Web Speech API), en français ou en anglais. */
   private speakSystem(text: string, hide: () => void, res: () => void): void {
     {
-      const u = new SpeechSynthesisUtterance(spoken(plainText(text), getLang() === 'fr' ? 'fr' : 'en'));
+      const u = new SpeechSynthesisUtterance(spoken(plainText(text), keysLang(getVoiceLang())));
       const v = this.voice();
       if (v) u.voice = v;
-      u.lang = getLang() === 'fr' ? 'fr-FR' : 'en-GB';
+      u.lang = getLang() === 'fr' ? 'fr-FR' : tx('en-GB');
       u.rate = 1.02;
       u.onend = () => (hide(), res());
       u.onerror = () => (hide(), res());

@@ -1,7 +1,8 @@
 /** Mise en forme des chiffres. */
-import { lang, S, type FieldId, type Metrics } from './state.ts';
+import { tx } from '@allezrobert/shared';
+import { lang, S, type FieldId, type Metrics, uiLang } from './state.ts';
 
-export const nf = (v: number, d = 0): string => v.toLocaleString(lang, { minimumFractionDigits: d, maximumFractionDigits: d });
+export const nf = (v: number, d = 0): string => v.toLocaleString(uiLang, { minimumFractionDigits: d, maximumFractionDigits: d });
 
 export function fmtTime(s: number): string {
   s = Math.max(0, Math.round(s));
@@ -57,7 +58,7 @@ export function field(id: FieldId, m: Metrics): { v: string; u: string; color?: 
     case 'speed':
       return { v: nf(m.speedKmh, 1), u: 'km/h' };
     case 'cadence':
-      return { v: nf(m.cadence), u: lang === 'fr' ? 'tr/min' : 'rpm' };
+      return { v: nf(m.cadence), u: lang === 'fr' ? 'tr/min' : tx('rpm') };
     case 'hr':
       return { v: m.hr !== undefined ? nf(m.hr) : '–', u: 'bpm' };
     case 'distance':

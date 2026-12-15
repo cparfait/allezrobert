@@ -1,5 +1,5 @@
 import './landmarkEditor.css';
-import { getLang } from '../i18n/index.ts';
+import { getLang, tx } from '../i18n/index.ts';
 import type { Landmark, Likeness, PhotoSession } from '../onboarding/likeness.ts';
 import { moveLandmark } from '../onboarding/likenessFit.ts';
 
@@ -68,11 +68,11 @@ export function editLandmarks(session: PhotoSession): Promise<Likeness | null> {
   const overlay = document.createElement('div');
   overlay.className = 'lme-modal';
   overlay.innerHTML = `<div class="lme-dialog" role="dialog" aria-modal="true">
-    <h2>${fr ? 'Ajuste les points de ton visage' : 'Adjust your face points'}</h2>
-    <p>${fr ? 'Glisse chaque point à sa place sur la photo (coins des yeux, bout du nez, coins de la bouche, menton, mâchoire). Chaque point se déplace seul. Ta photo reste sur cet appareil et est effacée à la fermeture.' : 'Drag each point to its place on the photo (eye corners, nose tip, mouth corners, chin, jaw). Each point moves on its own. Your photo stays on this device and is erased when you close this window.'}</p>
+    <h2>${fr ? 'Ajuste les points de ton visage' : tx('Adjust your face points')}</h2>
+    <p>${fr ? 'Glisse chaque point à sa place sur la photo (coins des yeux, bout du nez, coins de la bouche, menton, mâchoire). Chaque point se déplace seul. Ta photo reste sur cet appareil et est effacée à la fermeture.' : tx('Drag each point to its place on the photo (eye corners, nose tip, mouth corners, chin, jaw). Each point moves on its own. Your photo stays on this device and is erased when you close this window.')}</p>
     <div class="lme-stage" style="aspect-ratio:${pw} / ${ph};width:min(100%, calc(62vh * ${(pw / ph).toFixed(3)}))"><svg class="lme-svg" viewBox="0 0 ${pw} ${ph}"></svg></div>
-    <div class="lme-legend"><span style="--c:${COLORS.eyes}">${fr ? 'Yeux' : 'Eyes'}</span><span style="--c:${COLORS.brows}">${fr ? 'Sourcils' : 'Brows'}</span><span style="--c:${COLORS.nose}">${fr ? 'Nez' : 'Nose'}</span><span style="--c:${COLORS.mouth}">${fr ? 'Bouche' : 'Mouth'}</span><span style="--c:${COLORS.face}">${fr ? 'Visage' : 'Face'}</span></div>
-    <div class="lme-foot"><button class="btn" data-act="reset">${fr ? 'Revenir à la détection' : 'Back to detection'}</button><button class="btn" data-act="cancel">${fr ? 'Annuler' : 'Cancel'}</button><button class="btn primary" data-act="ok">${fr ? 'Valider' : 'Apply'}</button></div>
+    <div class="lme-legend"><span style="--c:${COLORS.eyes}">${fr ? 'Yeux' : tx('Eyes')}</span><span style="--c:${COLORS.brows}">${fr ? 'Sourcils' : tx('Brows')}</span><span style="--c:${COLORS.nose}">${fr ? 'Nez' : tx('Nose')}</span><span style="--c:${COLORS.mouth}">${fr ? 'Bouche' : tx('Mouth')}</span><span style="--c:${COLORS.face}">${fr ? 'Visage' : tx('Face')}</span></div>
+    <div class="lme-foot"><button class="btn" data-act="reset">${fr ? 'Revenir à la détection' : tx('Back to detection')}</button><button class="btn" data-act="cancel">${fr ? 'Annuler' : tx('Cancel')}</button><button class="btn primary" data-act="ok">${fr ? 'Valider' : tx('Apply')}</button></div>
   </div>`;
   const stage = overlay.querySelector('.lme-stage') as HTMLElement;
   stage.insertBefore(session.preview, stage.firstChild);
@@ -84,7 +84,7 @@ export function editLandmarks(session: PhotoSession): Promise<Likeness | null> {
     const lines = CONTOURS.map((c) => `<polyline class="lme-line" points="${c.map((i) => P(i).join(',')).join(' ')}"/>`).join('');
     const dots = HANDLES.map((h) => {
       const [x, y] = P(h.i);
-      return `<g class="lme-pt" data-i="${h.i}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><title>${fr ? h.fr : h.en}</title><circle class="lme-hit" r="16"/><circle class="lme-dot" r="5.5" fill="${COLORS[h.group]}"/></g>`;
+      return `<g class="lme-pt" data-i="${h.i}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><title>${fr ? h.fr : tx(h.en)}</title><circle class="lme-hit" r="16"/><circle class="lme-dot" r="5.5" fill="${COLORS[h.group]}"/></g>`;
     }).join('');
     svg.innerHTML = lines + dots;
   };

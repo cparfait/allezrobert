@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { getLang, t } from '../i18n/index.ts';
+import { getLang, t, tx } from '../i18n/index.ts';
 
 /** Touches physiques (e.code) : WASD en QWERTY = ZQSD en AZERTY, même position sur le clavier. */
 const MOVE: Record<string, [number, number, number]> = {
@@ -216,13 +216,13 @@ export class FreeFlyCamera {
     if (!this.hint) return;
     const fr = getLang() === 'fr';
     // Sans l'API de disposition : AZERTY supposé en français, QWERTY sinon.
-    const l = this.labels ?? (fr ? { KeyW: 'Z', KeyA: 'Q', KeyS: 'S', KeyD: 'D', KeyQ: 'A', KeyE: 'E' } : { KeyW: 'W', KeyA: 'A', KeyS: 'S', KeyD: 'D', KeyQ: 'Q', KeyE: 'E' });
+    const l = this.labels ?? (fr ? { KeyW: 'Z', KeyA: 'Q', KeyS: 'S', KeyD: 'D', KeyQ: 'A', KeyE: 'E' } : { KeyW: tx('W'), KeyA: tx('A'), KeyS: tx('S'), KeyD: tx('D'), KeyQ: tx('Q'), KeyE: tx('E') });
     const move = `${l.KeyW}${l.KeyA}${l.KeyS}${l.KeyD}`;
     const speed = `${Math.round(this.speed)} m/s`;
-    const modifier = this.shiftWheel ? (fr ? 'Maj + ' : 'Shift + ') : '';
+    const modifier = this.shiftWheel ? (fr ? 'Maj + ' : tx('Shift + ')) : '';
     const items = fr
       ? [`<kbd>${move}</kbd> / <kbd>←↑↓→</kbd> se déplacer`, `<kbd>${l.KeyQ}</kbd> <kbd>${l.KeyE}</kbd> descendre / monter`, '<kbd>Maj</kbd> rapide', '<kbd>clic maintenu</kbd> regarder', `<kbd>${modifier}molette</kbd> vitesse (${speed})`]
-      : [`<kbd>${move}</kbd> / <kbd>←↑↓→</kbd> move`, `<kbd>${l.KeyQ}</kbd> <kbd>${l.KeyE}</kbd> down / up`, '<kbd>Shift</kbd> fast', '<kbd>hold click</kbd> look', `<kbd>${modifier}wheel</kbd> speed (${speed})`];
+      : [tx`<kbd>${move}</kbd> / <kbd>←↑↓→</kbd> move`, tx`<kbd>${l.KeyQ}</kbd> <kbd>${l.KeyE}</kbd> down / up`, tx('<kbd>Shift</kbd> fast'), tx('<kbd>hold click</kbd> look'), tx`<kbd>${modifier}wheel</kbd> speed (${speed})`];
     if (this.exitHint) items.push(this.exitHint);
     this.hint.innerHTML = `<b>${t('freeCam')}</b>${items.map((i) => `<span>${i}</span>`).join('')}`;
   }

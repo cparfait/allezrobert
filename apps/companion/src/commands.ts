@@ -147,10 +147,6 @@ function act(name: string, mic: PhoneMic): void {
       if (S.file?.blob) void saveRideFile(S.file.name, S.file.blob);
       else if (!S.file) send({ kind: 'rideFile' });
       break;
-    case 'lang':
-      setLang(lang === 'fr' ? 'en' : 'fr');
-      render();
-      break;
     case 'mic':
       haptic(25);
       void mic.toggle();

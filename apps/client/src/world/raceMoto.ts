@@ -1,3 +1,4 @@
+import { tx } from '../i18n/index.ts';
 import * as THREE from 'three/webgpu';
 import type { RouteTrack } from '@allezrobert/shared';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -90,8 +91,8 @@ export function gapsLine(g: RaceGroups | null, speedMs: number, fr: boolean): st
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   };
   const parts: string[] = [];
-  if (g.aheadGapM !== null) parts.push(`${fr ? 'Devant' : 'Ahead'} +${fmt(g.aheadGapM)}`);
-  if (g.behindGapM !== null) parts.push(`${fr ? 'Derrière' : 'Behind'} −${fmt(g.behindGapM)}`);
+  if (g.aheadGapM !== null) parts.push(`${fr ? 'Devant' : tx('Ahead')} +${fmt(g.aheadGapM)}`);
+  if (g.behindGapM !== null) parts.push(`${fr ? 'Derrière' : tx('Behind')} −${fmt(g.behindGapM)}`);
   return parts.join(' · ') || null;
 }
 

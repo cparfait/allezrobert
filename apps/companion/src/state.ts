@@ -1,7 +1,7 @@
 /** État de l'appli, préférences gardées sur le téléphone, envoi des commandes au jeu. */
 import type { Room } from '@colyseus/sdk';
-import { PAIR_MSG, type PairRideSummary, type Climb, type ClimbAhead, type PairMusicItem, type PairPlaceItem, type PairPresence, type PairState, type PhoneCommand } from '@allezrobert/shared';
-import { detectLang, STRINGS, type Lang, type Strings } from './i18n.ts';
+import { PAIR_MSG, setCatalog, txAll, type UiLang, type PairRideSummary, type Climb, type ClimbAhead, type PairMusicItem, type PairPlaceItem, type PairPresence, type PairState, type PhoneCommand } from '@allezrobert/shared';
+import { CATALOGS, detectLang, STRINGS, type Lang, type Strings } from './i18n.ts';
 import { readTab, tabsFor, type Density, type Tab } from './logic.ts';
 import type { RouteGeo } from './map.ts';
 
@@ -13,13 +13,23 @@ export type PanelId = 'weather' | 'summary' | 'camera' | 'view' | 'fan' | 'sound
 export const DEFAULT_FIELDS: FieldId[] = ['power3s', 'speed', 'cadence', 'hr', 'time', 'distance', 'grade'];
 export const ALL_FIELDS = Object.keys(STRINGS.fr.fields) as FieldId[];
 
-export let lang: Lang = detectLang();
+/** Langue choisie, et langue des textes écrits dans le code ('en' hors du français, à passer par `tx`). */
+export let uiLang: UiLang = detectLang();
+export let lang: Lang = uiLang === 'fr' ? 'fr' : 'en';
 export let t: Strings = STRINGS[lang];
-export function setLang(l: Lang): void {
-  lang = l;
-  t = STRINGS[l];
+/** Change la langue ; attendre la promesse avant de réafficher (traductions à charger). */
+export async function setLang(l: UiLang): Promise<void> {
+  uiLang = l;
   localStorage.setItem('ar-lang', l);
   document.documentElement.lang = l;
+  const catalog = await CATALOGS[l]?.().then(
+    (m) => m.default,
+    () => null,
+  );
+  if (l !== uiLang) return;
+  setCatalog(catalog ?? null);
+  lang = l === 'fr' ? 'fr' : 'en';
+  t = lang === 'fr' ? STRINGS.fr : txAll(STRINGS.en);
 }
 
 function loadFields(): FieldId[] {

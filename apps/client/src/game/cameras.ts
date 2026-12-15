@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { CameraMode, PairCameraTune, RouteTrack } from '@allezrobert/shared';
 import { FreeFlyCamera } from './freecam.ts';
-import { getLang } from '../i18n/index.ts';
+import { getLang, tx } from '../i18n/index.ts';
 import { buzzOffset } from './roadBuzz.ts';
 import { LOW_POLY } from '../engine/style.ts';
 import { CameraBoom, keepInFrame, type Occlusion } from './chaseFraming.ts';
@@ -158,7 +158,7 @@ export class CameraRig {
     this.free = new FreeFlyCamera(camera, dom, groundAt, true);
     this.free.exitHint = getLang() === 'fr'
       ? '<kbd>molette</kbd> changer de vue · <kbd>1</kbd> poursuite'
-      : '<kbd>wheel</kbd> change view · <kbd>1</kbd> chase';
+      : tx('<kbd>wheel</kbd> change view · <kbd>1</kbd> chase');
     const { signal } = this.mouseEvents;
     dom.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 || !e.isPrimary || (this.mode !== 'chase' && this.mode !== 'photo')) return;

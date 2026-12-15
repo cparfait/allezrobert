@@ -2,6 +2,7 @@
  * Amis côté client, logique pure (sans DOM ni réseau, testée dans apps/client/test) :
  * lien d'ajout `/?ami=CODE`, tri par présence, libellés, pastille, réglages pour rejoindre.
  */
+import { tx, txAll } from '../i18n/index.ts';
 import {
   forwardRouteId,
   parseStartedRouteId,
@@ -57,11 +58,11 @@ export function badgeCount(o: Pick<FriendsOverview, 'incoming' | 'invites'> | nu
 export function modeLabel(mode: RideMode, lang: Lang): string {
   const fr: Record<RideMode, string> = { free: 'sortie libre', group: 'sortie de groupe', race: 'course', workout: 'entraînement', ftpTest: 'test FTP', challenge: 'défi KOM', open: 'monde ouvert' };
   const en: Record<RideMode, string> = { free: 'free ride', group: 'group ride', race: 'race', workout: 'workout', ftpTest: 'FTP test', challenge: 'KOM challenge', open: 'open world' };
-  return (lang === 'fr' ? fr : en)[mode] ?? mode;
+  return (lang === 'fr' ? fr : txAll(en))[mode] ?? mode;
 }
 
 export function ridersLabel(n: number, lang: Lang): string {
-  return lang === 'fr' ? `${n} coureur${n > 1 ? 's' : ''}` : `${n} rider${n > 1 ? 's' : ''}`;
+  return lang === 'fr' ? `${n} coureur${n > 1 ? 's' : ''}` : tx`${n} rider${n > 1 ? 's' : ''}`;
 }
 
 /**
@@ -70,9 +71,9 @@ export function ridersLabel(n: number, lang: Lang): string {
  * l'identifiant : nom local, sinon celui de la sortie).
  */
 export function presenceParts(p: FriendPresence, lang: Lang, routeName?: (id: string) => string | undefined): { state: string; where?: string } {
-  if (p.state === 'offline') return { state: lang === 'fr' ? 'Hors ligne' : 'Offline' };
-  if (p.state === 'online') return { state: lang === 'fr' ? 'En ligne · dans le menu' : 'Online · in the menu' };
-  const verb = p.withYou ? (lang === 'fr' ? 'Roule avec toi' : 'Riding with you') : lang === 'fr' ? 'Roule' : 'Riding';
+  if (p.state === 'offline') return { state: lang === 'fr' ? 'Hors ligne' : tx('Offline') };
+  if (p.state === 'online') return { state: lang === 'fr' ? 'En ligne · dans le menu' : tx('Online · in the menu') };
+  const verb = p.withYou ? (lang === 'fr' ? 'Roule avec toi' : tx('Riding with you')) : lang === 'fr' ? 'Roule' : tx('Riding');
   return { state: `${verb} · ${modeLabel(p.ride.mode, lang)} · ${ridersLabel(p.ride.riders, lang)}`, where: routeName?.(p.ride.routeId) ?? p.ride.name };
 }
 
@@ -87,8 +88,8 @@ export function presenceLabel(p: FriendPresence, lang: Lang, routeName?: (id: st
 /** Temps restant d'une invitation : « encore 24 min », « expire bientôt ». */
 export function remainingLabel(expiresAt: string, now: number, lang: Lang): string {
   const min = Math.floor((Date.parse(expiresAt) - now) / 60_000);
-  if (!Number.isFinite(min) || min < 1) return lang === 'fr' ? 'expire bientôt' : 'expires soon';
-  return lang === 'fr' ? `encore ${min} min` : `${min} min left`;
+  if (!Number.isFinite(min) || min < 1) return lang === 'fr' ? 'expire bientôt' : tx('expires soon');
+  return lang === 'fr' ? `encore ${min} min` : tx`${min} min left`;
 }
 
 /** Temps de segment : « 4:38 », « 1:02:03 ». */
@@ -172,6 +173,6 @@ export function friendErrorMessage(code: string | undefined, lang: Lang): string
     forbidden: 'You are not riding in this ride.',
     network: 'Server unreachable.',
   };
-  const table = lang === 'fr' ? fr : en;
-  return table[code ?? ''] ?? (lang === 'fr' ? 'Action impossible pour le moment.' : 'Could not do that right now.');
+  const table = lang === 'fr' ? fr : txAll(en);
+  return table[code ?? ''] ?? (lang === 'fr' ? 'Action impossible pour le moment.' : tx('Could not do that right now.'));
 }

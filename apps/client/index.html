@@ -118,18 +118,27 @@
       } catch {}
     </script>
     <script>
-      // Écran de chargement en anglais si la langue enregistrée (ar.lang) ou, à défaut, celle du navigateur n'est
-      // pas le français (même règle que src/i18n/index.ts) ; main.ts reprend les textes ensuite.
+      // Écran de chargement dans la langue enregistrée (ar.lang) ou, à défaut, celle du navigateur, sinon en anglais
+      // (même règle que src/i18n/index.ts) ; main.ts reprend les textes ensuite.
       try {
         let lang = null;
         try { lang = localStorage.getItem('ar.lang'); } catch {}
-        if (lang !== 'fr' && lang !== 'en') lang = (navigator.language || 'fr').startsWith('fr') ? 'fr' : 'en';
-        if (lang === 'en') {
-          document.documentElement.lang = 'en';
+        const texts = {
+          fr: null,
+          en: ['Riding together, each from home.', 'Loading the game…'],
+          es: ['Rodar juntos, cada uno en su casa.', 'Cargando el juego…'],
+          de: ['Zusammen fahren, jeder bei sich zu Hause.', 'Spiel wird geladen…'],
+          it: ['Pedalare insieme, ognuno a casa sua.', 'Caricamento del gioco…'],
+          pt: ['Pedalar juntos, cada um em sua casa.', 'A carregar o jogo…'],
+        };
+        if (!(lang in texts)) lang = (navigator.language || 'fr').slice(0, 2).toLowerCase();
+        if (!(lang in texts)) lang = 'en';
+        if (texts[lang]) {
+          document.documentElement.lang = lang;
           const tagline = document.querySelector('#splash p');
-          if (tagline) tagline.textContent = 'Riding together, each from home.';
+          if (tagline) tagline.textContent = texts[lang][0];
           const step = document.getElementById('splash-step');
-          if (step) step.textContent = 'Loading the game…';
+          if (step) step.textContent = texts[lang][1];
         }
       } catch {}
     </script>

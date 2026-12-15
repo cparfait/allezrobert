@@ -3,6 +3,7 @@
  * Sert à la fenêtre de l'app de bureau (overlayPage.ts) comme à la fenêtre Picture-in-Picture du web
  * (overlayHost.ts), qui n'a ni transparence ni verrou.
  */
+import { tx, txAll } from '../i18n/index.ts';
 import { HudReplica } from './hudReplica.ts';
 import { OVERLAY_ZONE_COLORS, climbAhead, fmt1, fmtClock, gradeColor, zoneColor, type OverlayLang, type OverlayProfile, type OverlayState, type OverlayWorkoutRow } from './overlayModel.ts';
 
@@ -18,7 +19,7 @@ const ALPHA_KEY = 'ar.overlay.alpha';
 
 const T = {
   fr: { target: 'Cible ERG', inTarget: '✓ dans la cible', up: (w: number) => `▲ monte de ${w} W`, down: (w: number) => `▼ baisse de ${w} W`, hr: 'FC', cad: 'Cadence', time: 'Temps', elapsed: 'écoulé', left: 'restant', done: 'parcourus', toGo: 'restants', lap: 'Tour', grade: 'Pente', wait: 'Aucune sortie en cours — lance une sortie dans le jeu', paused: 'Pause', stale: 'Le jeu n’est pas lancé ou ne répond plus', mode: 'Compacte / étendue', bg: 'Fond plus ou moins opaque', lock: 'Verrouiller : les clics passent à la vidéo', unlock: 'Déverrouiller', game: 'Revenir au jeu', close: 'Fermer l’overlay' },
-  en: { target: 'ERG target', inTarget: '✓ on target', up: (w: number) => `▲ up ${w} W`, down: (w: number) => `▼ down ${w} W`, hr: 'HR', cad: 'Cadence', time: 'Time', elapsed: 'elapsed', left: 'left', done: 'done', toGo: 'to go', lap: 'Lap', grade: 'Grade', wait: 'No ride in progress — start a ride in the game', paused: 'Paused', stale: 'The game is not responding', mode: 'Compact / extended', bg: 'Background opacity', lock: 'Lock: clicks go through to the video', unlock: 'Unlock', game: 'Back to the game', close: 'Close the overlay' },
+  en: { target: 'ERG target', inTarget: '✓ on target', up: (w: number) => tx`▲ up ${w} W`, down: (w: number) => tx`▼ down ${w} W`, hr: 'HR', cad: 'Cadence', time: 'Time', elapsed: 'elapsed', left: 'left', done: 'done', toGo: 'to go', lap: 'Lap', grade: 'Grade', wait: 'No ride in progress — start a ride in the game', paused: 'Paused', stale: 'The game is not responding', mode: 'Compact / extended', bg: 'Background opacity', lock: 'Lock: clicks go through to the video', unlock: 'Unlock', game: 'Back to the game', close: 'Close the overlay' },
 };
 
 const svg = (p: string, extra = ''): string => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"${extra}>${p}</svg>`;
@@ -96,7 +97,7 @@ export function targetDeviation(watts: number, target: number): { tone: 'ok' | '
 }
 
 function shell(lang: OverlayLang, pip: boolean): string {
-  const L = T[lang];
+  const L = txAll(T[lang]);
   const cell = (cls: string, icon: string, k: string) => `<div class="cell ${cls}"><div class="k">${icon}${k}</div><b class="v-${cls}">–</b></div>`;
   return `<div class="glass"></div>
     <div class="head" data-drag>
@@ -175,7 +176,7 @@ export class OverlayView {
       if (act === 'alpha') this.nextAlpha();
       else if (act) opts.onAction(act as OverlayAction);
     });
-    this.q('.v-title').textContent = this.lang === 'fr' ? 'Allez Robert !' : 'Allez Robert!';
+    this.q('.v-title').textContent = this.lang === 'fr' ? 'Allez Robert !' : tx('Allez Robert!');
   }
 
   /** Fond suivant (plus ou moins transparent), gardé pour la prochaine ouverture. */
@@ -239,13 +240,20 @@ export class OverlayView {
     // Rien d'ancien à l'écran : la fenêtre se vide et dit pourquoi.
     this.el.classList.toggle('stale', on);
     if (this.replica) this.replica.root.hidden = on || !this.el.classList.contains('hudmode');
-    this.q('.wait').textContent = on ? T[this.lang].stale : T[this.lang].wait;
+    this.q('.wait').textContent = on ? txAll(T[this.lang]).stale : txAll(T[this.lang]).wait;
+  }
+
+  /** Traductions changées : libellés refaits. */
+  relabel(): void {
+    this.el.innerHTML = shell(this.lang, this.opts.pip);
+    this.plotKey = '';
+    if (this.last) this.update(this.last);
   }
 
   update(s: OverlayState): void {
     this.last = s;
     if (s.profile) this.profile = s.profile;
-    const L = T[s.lang];
+    const L = txAll(T[s.lang]);
     if (s.lang !== this.lang) {
       this.lang = s.lang;
       this.el.innerHTML = shell(s.lang, this.opts.pip);
@@ -314,7 +322,7 @@ export class OverlayView {
     const plot = this.q('.plot');
     const p = this.profile;
     const w = s.workout;
-    const L = T[s.lang];
+    const L = txAll(T[s.lang]);
     if (w) {
       const rows = p?.workout;
       if (!rows?.length) return void (plot.innerHTML = '');

@@ -11,6 +11,7 @@
  * seul : carrefour, montée façon ClimbPro, séance, départ, pause.
  */
 import './style.css';
+import { isUiLang } from '@allezrobert/shared';
 import { rideOnMessage, type PairEvent, type PairRoute, type PairState } from '@allezrobert/shared';
 import { trackClimb } from './climb.ts';
 import { climbsOf } from './climbs.ts';
@@ -24,7 +25,7 @@ import { musicSearch, openPanel, placeSearch, renderPanel, touchPanel, updatePan
 import { PhoneMic, type PhoneMicError } from './phoneMic.ts';
 import { refresh, render, updateMic, useMic } from './shell.ts';
 import { rememberState, watchRemote } from './pages/remote.ts';
-import { curTab, haptic, isStale, lang, link, S, send, t } from './state.ts';
+import { curTab, haptic, isStale, lang, link, S, send, setLang, t, uiLang } from './state.ts';
 import { keepAwake, syncInstall, syncWake, watchInstall } from './wake.ts';
 
 const app = document.getElementById('app')!;
@@ -154,6 +155,11 @@ const handlers: LinkHandlers = {
 /* ───────────── Doigts et clavier ───────────── */
 
 app.addEventListener('click', (e) => {
+  const l = (e.target as HTMLElement).closest<HTMLElement>('[data-lang]')?.dataset.lang;
+  if (isUiLang(l)) {
+    void setLang(l).then(render);
+    return;
+  }
   const el = (e.target as HTMLElement).closest<HTMLElement>(TOUCHABLE);
   if (el && !(el as HTMLButtonElement).disabled) press(el, mic);
   touchPanel();
@@ -221,6 +227,7 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
 
 /* ───────────── Démarrage ───────────── */
 
+await setLang(uiLang);
 watchInstall();
 const demo = import.meta.env.DEV ? new URLSearchParams(location.search).get('demo') : null;
 if (demo !== null) {

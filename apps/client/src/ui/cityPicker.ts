@@ -1,3 +1,4 @@
+import { txAll } from '../i18n/index.ts';
 import { cityOf, loadCommunes, searchCommunes, type Commune, type PlayerCity } from '../game/communes.ts';
 import './cityPicker.css';
 
@@ -10,7 +11,7 @@ const esc = (value: string): string => value.replace(/[&<>"']/g, (char) => `&#${
 
 /** Champ « Ma ville » du profil : suggestions au fil de la saisie, clavier compris. */
 export function cityPickerHtml(city: PlayerCity | undefined, lang: 'fr' | 'en'): string {
-  const copy = TEXT[lang];
+  const copy = txAll(TEXT[lang]);
   return `<div class="cp" id="m-city-box">
     <input id="m-city" class="mm-input" type="text" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="m-city-list" aria-autocomplete="list"
       placeholder="${copy.placeholder}" value="${city ? esc(`${city.name} (${city.code})`) : ''}" />
@@ -24,7 +25,7 @@ export function bindCityPicker(root: HTMLElement, lang: 'fr' | 'en', current: ()
   const input = box?.querySelector<HTMLInputElement>('#m-city');
   const list = box?.querySelector<HTMLUListElement>('.cp-list');
   if (!box || !input || !list) return;
-  const copy = TEXT[lang];
+  const copy = txAll(TEXT[lang]);
   let found: Commune[] = [];
   let active = -1;
   let request = 0;

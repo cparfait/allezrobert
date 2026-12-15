@@ -4,6 +4,7 @@
  * mètres par rapport au joueur, si bien qu'un demi-tour ou une téléportation le ramène avec lui. Il attend quand la
  * sortie est en pause. (Idée reprise de Golden Hour Ride, MIT, Jamie Marsland.)
  */
+import { tx } from '../i18n/index.ts';
 import * as THREE from 'three/webgpu';
 import type { AvatarLook, RouteTrack } from '@allezrobert/shared';
 import { steadyStateSpeed, type RiderPhysicsParams } from '@allezrobert/physics';
@@ -83,11 +84,11 @@ export class Pacer {
   /** Bilan en fin de sortie : « Le meneur (200 W) termine 340 m devant toi ». */
   verdict(fr: boolean): string {
     const m = Math.round(Math.abs(this.gapM));
-    const who = fr ? `meneur${this.weekly ? ' de la semaine' : ''} (${this.watts} W)` : `${this.weekly ? 'weekly ' : ''}pacer (${this.watts} W)`;
-    if (m < 20) return fr ? `Tu termines avec le ${who}` : `You finish with the ${who}`;
-    const amount = m >= 1000 ? `${(m / 1000).toFixed(1).replace('.', fr ? ',' : '.')} km` : `${m} m`;
-    if (this.gapM > 0) return fr ? `Le ${who} termine ${amount} devant toi` : `The ${who} finishes ${amount} ahead of you`;
-    return fr ? `Tu termines ${amount} devant le ${who}` : `You finish ${amount} ahead of the ${who}`;
+    const who = fr ? `meneur${this.weekly ? ' de la semaine' : ''} (${this.watts} W)` : tx`${this.weekly ? tx('weekly ') : ''}pacer (${this.watts} W)`;
+    if (m < 20) return fr ? `Tu termines avec le ${who}` : tx`You finish with the ${who}`;
+    const amount = m >= 1000 ? `${(m / 1000).toFixed(1).replace('.', fr ? ',' : tx('.'))} km` : `${m} m`;
+    if (this.gapM > 0) return fr ? `Le ${who} termine ${amount} devant toi` : tx`The ${who} finishes ${amount} ahead of you`;
+    return fr ? `Tu termines ${amount} devant le ${who}` : tx`You finish ${amount} ahead of the ${who}`;
   }
 
   dispose(scene: THREE.Scene): void {

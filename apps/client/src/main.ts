@@ -48,6 +48,7 @@ import { showTourPanel } from './ui/tourPanel.ts';
 const PASS_THROUGH = new URLSearchParams(location.search).get('traverser') !== '0';
 import { separateRiders, type Body } from './game/collision.ts';
 import { WorkoutController, clampWorkoutIntensity, ftpTestProtocolOf, isFtpTestKind } from './game/workout.ts';
+import { workoutText } from './game/workoutText.ts';
 import { showFtpResult, type FtpResultInput } from './ui/ftpResult.ts';
 import { buildFtpReport, type FtpDecision } from './ui/ftpTestReport.ts';
 import { FtpCoach, COACH_PRELOAD } from './game/ftpCoach.ts';
@@ -68,7 +69,8 @@ import { overlayWorkout, powerTrace, routeProfile, workoutRows, type OverlayStat
 import { companionQr } from './ui/companionQr.ts';
 import { spotify } from './audio/spotify.ts';
 import { musicSource, noteSpotifyPlaying } from './audio/musicSource.ts';
-import { t, setLang, getLang, strings } from './i18n/index.ts';
+import { t, setLang, getLang, routeTitle, strings, tx, txAll } from './i18n/index.ts';
+import { getVoiceLang, setVoiceLang } from './audio/voiceLang.ts';
 import { loadSettings, saveSettings, type Settings } from './ui/settings.ts';
 import { MainMenu } from './ui/menu.ts';
 import { chooseRaceEquipment, invitedMode, onlineRace, type RaceEquipment } from './ui/raceEquipment.ts';
@@ -287,9 +289,9 @@ function setWaitProgress(el: HTMLElement, p: number): void {
 /** Étape en cours de la préparation d'une sortie, d'après l'avancement (voir `tileStage` : 0–0,55 terrain, 0,55–0,85 shaders, au-delà finitions). */
 function waitStage(p: number): string {
   const fr = getLang() === 'fr';
-  if (p < 0.55) return fr ? 'Chargement du terrain…' : 'Loading the terrain…';
-  if (p < 0.85) return fr ? 'Préparation des graphismes…' : 'Preparing the graphics…';
-  return fr ? 'Derniers réglages…' : 'Final touches…';
+  if (p < 0.55) return fr ? 'Chargement du terrain…' : tx('Loading the terrain…');
+  if (p < 0.85) return fr ? 'Préparation des graphismes…' : tx('Preparing the graphics…');
+  return fr ? 'Derniers réglages…' : tx('Final touches…');
 }
 
 /** Petites phrases qui défilent pendant l'attente (sortie). */
@@ -316,7 +318,7 @@ const WAIT_TIPS: Record<'fr' | 'en', string[]> = {
 function rotateTips(el: HTMLElement): void {
   const tip = el.querySelector<HTMLElement>('.world-wait-tip');
   if (!tip) return;
-  const list = WAIT_TIPS[getLang() === 'fr' ? 'fr' : 'en'];
+  const list = txAll(WAIT_TIPS[getLang() === 'fr' ? 'fr' : 'en']);
   let i = Math.floor(Math.random() * list.length);
   const show = () => {
     if (!el.isConnected) return clearInterval(timer);
@@ -336,7 +338,7 @@ const tileStage = (el: HTMLElement, from: number, to: number) => (done: number, 
 
 /** Écran opaque « Préparation de la sortie… » (cache le menu, puis le monde tant que la première image n'est pas prête). */
 function rideOverlay(): HTMLElement {
-  const el = worldOverlay(getLang() === 'fr' ? 'Préparation de la sortie…' : 'Preparing the ride…');
+  const el = worldOverlay(getLang() === 'fr' ? 'Préparation de la sortie…' : tx('Preparing the ride…'));
   // Même fond que l'écran de chargement du jeu (index.html, #splash) : lueur chaude sur fond sombre, sans bleu en plus.
   el.style.background = 'radial-gradient(ellipse at 70% 30%, rgba(255, 196, 92, 0.22), transparent 55%), linear-gradient(180deg, #1a2333 0%, #0a0e16 70%)';
   el.style.backdropFilter = 'none';
@@ -621,7 +623,8 @@ async function boot(): Promise<void> {
   const settings = loadSettings();
   // Premier lancement ou qualité jamais choisie à la main : préréglage selon la carte graphique.
   if (!localStorage.getItem('ar.quality') && !new URLSearchParams(location.search).has('quality')) settings.quality = await detectHardwareQuality();
-  setLang(settings.lang);
+  await setLang(settings.lang);
+  setVoiceLang(settings.voiceLang);
   // Vélo affiché au garage et sur l'image d'accueil : celui qui est équipé (sauvegardes anciennes).
   settings.look = { ...settings.look, bikeType: bikeSetupFor(loadProgress().equipped).tyre ?? 'road' };
   // Application de bureau en V3 : copie sur le disque de quoi rouler sans connexion (en tâche de fond).
@@ -967,7 +970,7 @@ async function boot(): Promise<void> {
   };
   const startExplore = async () => {
     if (exploring || !inMenu) return;
-    await withWorld(getLang() === 'fr' ? 'Chargement de la carte…' : 'Loading the map…');
+    await withWorld(getLang() === 'fr' ? 'Chargement de la carte…' : tx('Loading the map…'));
     menuVideo.stop();
     menu.hide();
     exploring = true;
@@ -979,7 +982,7 @@ async function boot(): Promise<void> {
     const cam = scene.engine.camera;
     cam.fov = cam.aspect > 2.5 ? 55 : 70;
     cam.updateProjectionMatrix();
-    explorer.exitHint = getLang() === 'fr' ? '<kbd>Échap</kbd> retour au menu' : '<kbd>Esc</kbd> back to menu';
+    explorer.exitHint = getLang() === 'fr' ? '<kbd>Échap</kbd> retour au menu' : tx('<kbd>Esc</kbd> back to menu');
     explorer.enable();
     window.addEventListener('keydown', onExploreKey);
   };
@@ -1085,7 +1088,7 @@ async function boot(): Promise<void> {
       build();
       return;
     }
-    if (!atelierWait) atelierWait = worldOverlay(getLang() === 'fr' ? 'Chargement du garage…' : 'Loading the garage…');
+    if (!atelierWait) atelierWait = worldOverlay(getLang() === 'fr' ? 'Chargement du garage…' : tx('Loading the garage…'));
     // Attend la fin de la préparation en coulisse (shaders compilés sans bloquer) : l'atelier ne se dessine pas
     // tant qu'elle compile (AtelierHost.tick), il resterait noir. compilePass borne déjà sa durée (45 s).
     void modelsReady
@@ -1176,7 +1179,7 @@ async function boot(): Promise<void> {
     poster.setView('poster', yaw);
     // Écran d'attente tant que le paysage n'est pas prêt : `worldReady` est une promesse déjà « vraie » pendant qu'elle court.
     if (worldDone) return renderPoster();
-    void withWorld(getLang() === 'fr' ? 'Chargement de l’accueil…' : 'Loading the home screen…').then(() => {
+    void withWorld(getLang() === 'fr' ? 'Chargement de l’accueil…' : tx('Loading the home screen…')).then(() => {
       if (!inMenu || exploring || garage) return;
       poster.setView('poster', yaw);
       renderPoster();
@@ -1241,7 +1244,7 @@ async function boot(): Promise<void> {
       return;
     }
     if (overlay) beginStartCheck(overlay, settings, extras, scene.engine, true);
-    await withWorld(getLang() === 'fr' ? 'Préparation de la sortie…' : 'Preparing the ride…');
+    await withWorld(getLang() === 'fr' ? 'Préparation de la sortie…' : tx('Preparing the ride…'));
     void startRide(scene, settings, devices.source(), extras, overlay);
   } else {
     // L'atelier est déjà préparé (écran de chargement) ; aucune zone : l'accueil est une vidéo,
@@ -1360,9 +1363,9 @@ function beginStartCheck(overlay: HTMLElement, s: Settings, extras: { inviteCode
 }
 
 function collisionVersionMessage(reason = COLLISION_VERSION_ERROR): string {
-  if (reason === COLLISION_PILOT_ERROR) return getLang() === 'fr' ? reason : 'This room requires experimental collisions on the pilot route.';
-  if (reason === COLLISION_PILOT_DISABLED) return getLang() === 'fr' ? reason : 'Experimental collisions are disabled on this server.';
-  return getLang() === 'fr' ? COLLISION_VERSION_ERROR : 'Obstacle data is missing or incompatible. Update the game and the map.';
+  if (reason === COLLISION_PILOT_ERROR) return getLang() === 'fr' ? reason : tx('This room requires experimental collisions on the pilot route.');
+  if (reason === COLLISION_PILOT_DISABLED) return getLang() === 'fr' ? reason : tx('Experimental collisions are disabled on this server.');
+  return getLang() === 'fr' ? COLLISION_VERSION_ERROR : tx('Obstacle data is missing or incompatible. Update the game and the map.');
 }
 
 /** Contre-la-montre balisés des mondes Poly (identifiant en « chrono- ») : en course, toujours en chrono (sauf format tour). */
@@ -1399,10 +1402,12 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
           source.open.graph,
           // Départ ailleurs qu'au point par défaut : choisi sur la carte du menu, ou ?x=…&z=… (repère monde, m).
           extras.openStart ?? (new URLSearchParams(location.search).has('x') ? { x: Number(new URLSearchParams(location.search).get('x')), z: Number(new URLSearchParams(location.search).get('z') ?? 0) } : source.open.start),
-          getLang() === 'fr' ? `Monde ouvert — ${source.name}` : `Open world — ${source.name}`,
+          getLang() === 'fr' ? `Monde ouvert — ${source.name}` : tx`Open world — ${source.name}`,
         )
       : null;
   const track = nav ? nav.track : scene.track;
+  // Nom affiché et enregistré du parcours : dans la langue des menus.
+  if (!nav && getLang() !== 'fr') Object.assign(track, { route: { ...track.route, name: routeTitle(track.route) } });
   // Monde ouvert : les abords (style jeu vidéo) suivent le tracé du navigateur.
   if (nav) world.setTrack(track);
   // Itinéraire fixe : petit panneau quand l'itinéraire tourne à un carrefour (pas dans les simples virages).
@@ -1537,7 +1542,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     ride.ergTarget = null;
     hud.setWorkout(null);
     window.removeEventListener('keydown', onWarmupKey);
-    hud.toast(getLang() === 'fr' ? 'Échauffé ! Départ, la route reprend la main.' : 'Warmed up! Off you go, the road takes over.');
+    hud.toast(getLang() === 'fr' ? 'Échauffé ! Départ, la route reprend la main.' : tx('Warmed up! Off you go, the road takes over.'));
   };
   // Sortie de groupe / course : le serveur fait rouler tout le monde (IA comprises).
   // Heure et météo de la sortie : réglages du coureur ; en groupe, celles de l'hôte (partagées).
@@ -1562,10 +1567,10 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
           real
             ? L
               ? `Météo du jour${city ? ` à ${city}` : ''} : nuages ${Math.round(real.clouds * 100)} %, vent ${Math.round(real.windMs * 3.6)} km/h`
-              : `Today's weather${city ? ` in ${city}` : ''}: clouds ${Math.round(real.clouds * 100)} %, wind ${Math.round(real.windMs * 3.6)} km/h`
+              : tx`Today's weather${city ? tx` in ${city}` : ''}: clouds ${Math.round(real.clouds * 100)} %, wind ${Math.round(real.windMs * 3.6)} km/h`
             : L
               ? 'Météo réelle indisponible : conditions réglées'
-              : 'Real weather unavailable: custom conditions',
+              : tx('Real weather unavailable: custom conditions'),
         ),
       700,
     );
@@ -1601,17 +1606,17 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
         if (mp.weather) rideWeather = mp.weather;
         const L = getLang() === 'fr';
         const here = mp.friendsHere.join(', ');
-        setTimeout(() => hud.toast(here ? (L ? `Tes amis sont là : ${here}` : `Your friends are here: ${here}`) : L ? 'Monde ouvert : tu roules avec les coureurs connectés' : 'Open world: you are riding with the riders online'), 600);
+        setTimeout(() => hud.toast(here ? (L ? `Tes amis sont là : ${here}` : tx`Your friends are here: ${here}`) : L ? 'Monde ouvert : tu roules avec les coureurs connectés' : tx('Open world: you are riding with the riders online')), 600);
       } else {
       const code = await mp.connect({ worldId: source.id, ...(extras.inviteCode ? { inviteCode: extras.inviteCode } : {}), mode: s.mode, guest: s.guest, aiRiders: s.aiRiders, aiLevel: s.aiLevel, ...(s.groupTargetKmh ? { targetKmh: s.groupTargetKmh } : {}), laps: s.raceLaps, trainerDifficulty: s.trainerDifficulty, name: s.name, weather: myWeather, ...networkEquipment, ...(s.equalEquipment !== undefined ? { equalEquipment: s.equalEquipment } : {}) });
       // Lien direct à envoyer (idée Tour du Pain) : copié dans le presse-papiers quand le navigateur le permet.
       const rideUrl = inDesktop ? rideShareUrl(code, `${DOWNLOADS_HOST}/`) : rideShareUrl(code);
       const copied = await navigator.clipboard?.writeText(rideUrl).then(() => true, () => false) ?? false;
-      setTimeout(() => hud.toast(getLang() === 'fr' ? `Code d’invitation : ${code} · lien${copied ? ' copié' : ''} : ${rideUrl}` : `Invite code: ${code} · link${copied ? ' copied' : ''}: ${rideUrl}`), 500);
+      setTimeout(() => hud.toast(getLang() === 'fr' ? `Code d’invitation : ${code} · lien${copied ? ' copié' : ''} : ${rideUrl}` : tx`Invite code: ${code} · link${copied ? tx(' copied') : ''}: ${rideUrl}`), 500);
       if (mp.weather) rideWeather = mp.weather;
       // « Partir et inviter » depuis l'onglet Amis : invitations envoyées une fois la salle créée.
       if (extras.inviteFriends?.length) {
-        void sendRideInvites(mp.net.roomId, extras.inviteFriends).then((n) => n && setTimeout(() => hud.toast(getLang() === 'fr' ? `Invitation envoyée à ${n} ami${n > 1 ? 's' : ''}` : `Invite sent to ${n} friend${n > 1 ? 's' : ''}`), 2500));
+        void sendRideInvites(mp.net.roomId, extras.inviteFriends).then((n) => n && setTimeout(() => hud.toast(getLang() === 'fr' ? `Invitation envoyée à ${n} ami${n > 1 ? 's' : ''}` : tx`Invite sent to ${n} friend${n > 1 ? 's' : ''}`), 2500));
       }
       }
       // En salle le serveur fait foi : la prédiction locale prend ses conditions (voir RideSession.serverPhysics).
@@ -1641,7 +1646,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
       // Rejoindre un ami impossible (il est parti, sa salle est pleine) : le message du serveur.
       const friendMsg = reason === COLLISION_VERSION_ERROR || reason === COLLISION_PILOT_ERROR || reason === COLLISION_PILOT_DISABLED
         ? collisionVersionMessage(reason) : extras.nearFriend && !login ? reason : '';
-      afterStart.push(friendMsg ? `${friendMsg.replace(/\.$/, '')}${L ? ' : sortie solo' : ': solo ride'}` : login ? (L ? 'Connecte-toi pour rouler en monde ouvert : sortie solo' : 'Sign in to ride in the open world: solo ride') : L ? 'Serveur injoignable : sortie solo' : 'Server unreachable: solo ride');
+      afterStart.push(friendMsg ? `${friendMsg.replace(/\.$/, '')}${L ? ' : sortie solo' : tx(': solo ride')}` : login ? (L ? 'Connecte-toi pour rouler en monde ouvert : sortie solo' : tx('Sign in to ride in the open world: solo ride')) : L ? 'Serveur injoignable : sortie solo' : tx('Server unreachable: solo ride'));
       if (mp?.net.welcome?.collisionPilot) await mp.net.leave();
       mp = null;
     }
@@ -1704,10 +1709,10 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
   if (tour) {
     const k = currentStage(tour) + 1;
     const L = getLang() === 'fr';
-    const kind = tourStageKind === 'tt' ? (L ? (k === 1 ? 'prologue contre-la-montre' : 'contre-la-montre') : 'time trial') : L ? 'course en ligne' : 'road stage';
+    const kind = tourStageKind === 'tt' ? (L ? (k === 1 ? 'prologue contre-la-montre' : 'contre-la-montre') : tx('time trial')) : L ? 'course en ligne' : tx('road stage');
     const leader = tour.results.length ? standingsOf(tour).gc[0]?.name : null;
     const t = tour;
-    setTimeout(() => hud.toast(`🏆 ${t.name} — ${L ? 'étape' : 'stage'} ${k}/${t.stages.length} : ${kind}${leader ? ` · 🟡 ${leader}` : ''}`), 4000);
+    setTimeout(() => hud.toast(`🏆 ${t.name} — ${L ? 'étape' : tx('stage')} ${k}/${t.stages.length} : ${kind}${leader ? ` · 🟡 ${leader}` : ''}`), 4000);
   }
   if (pilotCollision) peloton.enableBuildingCollisions(pilotCollision);
   const ghost = new Ghost(engine.scene, track, track.route.id, startD, withHeadgear({ ...s.look, heightCm: s.heightCm }, myGear, 1, { keepCap: true, bikeIndex: 0 }));
@@ -1725,7 +1730,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
       friendGhost = new FriendGhost(engine.scene, track, g, withHeadgear({ ...DEFAULT_LOOK, ...g.look }, gearKind, 1, { keepCap: true, bikeIndex: 1 }));
       friendGhost.setShown(s.showGhost !== false);
       const L = getLang() === 'fr';
-      hud.toast(`${L ? 'Fantôme de' : 'Ghost of'} ${g.name} · ${Math.floor(g.lapTimeS / 60)}:${String(Math.round(g.lapTimeS % 60)).padStart(2, '0')}`);
+      hud.toast(`${L ? 'Fantôme de' : tx('Ghost of')} ${g.name} · ${Math.floor(g.lapTimeS / 60)}:${String(Math.round(g.lapTimeS % 60)).padStart(2, '0')}`);
     });
   }
   // Montées contre un ami (idée Tour du Pain) : ses temps de passage tous les 200 m, fantôme et écart en direct.
@@ -1753,17 +1758,17 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
   peloton.shadowRiders = engine.quality.shadowRiders;
   // Matrices des coureurs mises à jour une fois par image, pas à chaque passe de rendu (hiddenMatrices.ts).
   setMatrixFrameClock(() => engine.renderer.info.frame);
-  peloton.onWait = (name) => name && hud.toast(getLang() === 'fr' ? `On attend ${name}` : `Waiting for ${name}`);
+  peloton.onWait = (name) => name && hud.toast(getLang() === 'fr' ? `On attend ${name}` : tx`Waiting for ${name}`);
   peloton.onFormation = (f, pref) => {
     const L = getLang() === 'fr';
-    const label = { single: L ? 'file indienne' : 'single file', double: L ? 'deux files tournantes' : 'double paceline', echelon: L ? 'bordure' : 'echelon' }[f];
-    hud.toast(`${L ? 'Peloton' : 'Group'} : ${label}${pref === 'auto' ? (L ? ' (auto)' : ' (auto)') : ''}`);
+    const label = { single: L ? 'file indienne' : tx('single file'), double: L ? 'deux files tournantes' : tx('double paceline'), echelon: L ? 'bordure' : tx('echelon') }[f];
+    hud.toast(`${L ? 'Peloton' : tx('Group')} : ${label}${pref === 'auto' ? (L ? ' (auto)' : tx(' (auto)')) : ''}`);
   };
   peloton.onEscortEnd = (name, why) => {
     const L = getLang() === 'fr';
-    hud.toast(why === 'cracked' ? (L ? `${name} est cramé, il ne peut plus rouler pour toi` : `${name} is cooked, can't pull any more`) : L ? `${name} a fini son relais pour toi` : `${name} is done pulling for you`);
+    hud.toast(why === 'cracked' ? (L ? `${name} est cramé, il ne peut plus rouler pour toi` : tx`${name} is cooked, can't pull any more`) : L ? `${name} a fini son relais pour toi` : tx`${name} is done pulling for you`);
   };
-  peloton.onUTurn = (name) => hud.toast(getLang() === 'fr' ? `${name} fait demi-tour pour revenir au groupe` : `${name} turns back to rejoin the group`);
+  peloton.onUTurn = (name) => hud.toast(getLang() === 'fr' ? `${name} fait demi-tour pour revenir au groupe` : tx`${name} turns back to rejoin the group`);
   // Source d'entrées après la ligne : mêmes capteurs, mais sans puissance ni pédalage.
   const coastInput: InputSource = Object.create(input, { read: { value: () => ({ ...input.read(), watts: 0, cadence: 0 }) } });
   const rig = new CameraRig(engine.camera, track, (x, z) => world.terrain.heightAt(x, z), engine.renderer.domElement);
@@ -1843,7 +1848,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     s.hudHidden = [...new Set([...(s.hudHidden ?? []), ...ids])];
     saveSettings(s);
     hud.setHidden(s.hudHidden);
-    hud.toast(getLang() === 'fr' ? 'Panneau masqué · Réglages › Interface pour le réafficher' : 'Panel hidden · Settings › Interface to show it again', true, false);
+    hud.toast(getLang() === 'fr' ? 'Panneau masqué · Réglages › Interface pour le réafficher' : tx('Panel hidden · Settings › Interface to show it again'), true, false);
   };
   /** Carte complète de la sortie (parcours libre ou itinéraire fixe), aussi ouverte et fermée depuis le compagnon. */
   let fullMap: { open(): void; close(): void; readonly isOpen: boolean } | null = null;
@@ -1879,14 +1884,14 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
         const e = nav.net.edge(sn.edge);
         const road = e.name || e.ref || '';
         const pl = near(sn.x, sn.z);
-        const name = pl && pl.d < 300 ? pl.name : road && pl ? `${road} (${L ? 'près de' : 'near'} ${pl.name})` : road || (pl ? `${L ? 'Près de' : 'Near'} ${pl.name}` : L ? 'Route' : 'Road');
+        const name = pl && pl.d < 300 ? pl.name : road && pl ? `${road} (${L ? 'près de' : tx('near')} ${pl.name})` : road || (pl ? `${L ? 'Près de' : tx('Near')} ${pl.name}` : L ? 'Route' : tx('Road'));
         return { x: sn.x, z: sn.z, name };
       },
       // « Ramène-moi à … » : Saint-Robert sur l'île, sinon le point de départ de la sortie.
-      home: source.id === 'ile-de-robert' ? { name: 'Saint-Robert', x: 300, z: -200 } : { name: L ? 'mon point de départ' : 'my start', ...(() => { const p = track.positionAt(0, 0); return { x: p.x, z: p.z }; })() },
+      home: source.id === 'ile-de-robert' ? { name: 'Saint-Robert', x: 300, z: -200 } : { name: L ? 'mon point de départ' : tx('my start'), ...(() => { const p = track.positionAt(0, 0); return { x: p.x, z: p.z }; })() },
       onGo: (p) => {
-        if (nav.goTo(p.x, p.z, p.name, ride.state.distM)) hud.toast(`${L ? 'Cap sur' : 'Heading to'} ${p.name} · ${(Math.max(0, (nav.destination?.d ?? 0) - ride.state.distM) / 1000).toFixed(1).replace('.', L ? ',' : '.')} km`);
-        else hud.toast(L ? 'Pas de route roulable jusque-là' : 'No rideable road to there');
+        if (nav.goTo(p.x, p.z, p.name, ride.state.distM)) hud.toast(`${L ? 'Cap sur' : tx('Heading to')} ${p.name} · ${(Math.max(0, (nav.destination?.d ?? 0) - ride.state.distM) / 1000).toFixed(1).replace('.', L ? ',' : tx('.'))} km`);
+        else hud.toast(L ? 'Pas de route roulable jusque-là' : tx('No rideable road to there'));
         hud.destination = nav.destination;
       },
       onRestart: (p) => {
@@ -1909,7 +1914,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     nav.onChange = () => (hud.destination = nav.destination);
     nav.onArrive = (name) => {
       hud.destination = null;
-      hud.toast(`🏁 ${L ? 'Arrivé' : 'Arrived'} : ${name}`);
+      hud.toast(`🏁 ${L ? 'Arrivé' : tx('Arrived')} : ${name}`);
     };
     const mapState = () => {
       const d = ride.state.distM;
@@ -2010,7 +2015,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     hud.ftp = ftp;
     saveSettings(s);
     void rideHistory.addFtp(ftp, workout.kind === 'ftp20' ? '20min' : 'ramp', ride.startT);
-    hud.toast(getLang() === 'fr' ? `Nouvelle FTP : ${ftp} W` : `New FTP: ${ftp} W`);
+    hud.toast(getLang() === 'fr' ? `Nouvelle FTP : ${ftp} W` : tx`New FTP: ${ftp} W`);
   };
   // « Rouler avec » (idée Tour du Pain) : seul sur la route, on reste à hauteur d'un coureur IA ou d'un cycliste
   // d'ambiance choisi dans « À proximité », quelle que soit sa puissance (en groupe, c'est le groupe soudé du serveur).
@@ -2026,14 +2031,14 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     const L = getLang() === 'fr';
     const tg = id ? alongTarget(id) : null;
     if (!id || !tg) {
-      if (along.state !== 'off') hud.toast(L ? 'Tu roules de nouveau seul' : 'Riding on your own again', true);
+      if (along.state !== 'off') hud.toast(L ? 'Tu roules de nouveau seul' : tx('Riding on your own again'), true);
       along.stop();
       hud.rideWithId = null;
       return;
     }
     along.start(id, tg.name);
     hud.rideWithId = id;
-    hud.toast(L ? `🔗 Tu roules avec ${tg.name}. Sous 30 W pendant 5 s, tu lâches.` : `🔗 Riding with ${tg.name}. Under 30 W for 5 s and you drop.`, true);
+    hud.toast(L ? `🔗 Tu roules avec ${tg.name}. Sous 30 W pendant 5 s, tu lâches.` : tx`🔗 Riding with ${tg.name}. Under 30 W for 5 s and you drop.`, true);
   };
   // Passer le bloc (idée Tour du Pain) : avec plus de 2 min restantes dans le bloc, un second appui dans les 4 s confirme.
   let skipAskedAt = 0;
@@ -2043,15 +2048,15 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     const left = workout.stepRemainingS;
     if (left > 120 && performance.now() - skipAskedAt > 4000) {
       skipAskedAt = performance.now();
-      hud.toast(L ? `Encore ${Math.ceil(left / 60)} min dans ce bloc : appuie encore pour le passer` : `${Math.ceil(left / 60)} min left in this block: press again to skip it`, true);
+      hud.toast(L ? `Encore ${Math.ceil(left / 60)} min dans ce bloc : appuie encore pour le passer` : tx`${Math.ceil(left / 60)} min left in this block: press again to skip it`, true);
       return;
     }
     skipAskedAt = 0;
-    if (workout.skipStep()) hud.toast(L ? '⏭ Bloc passé' : '⏭ Block skipped', true);
+    if (workout.skipStep()) hud.toast(L ? '⏭ Bloc passé' : tx('⏭ Block skipped'), true);
   };
   hud.onWorkoutSkip = skipWorkoutBlock;
   if (workout) {
-    workout.onMessage = (m) => hud.toast(m);
+    workout.onMessage = (m) => hud.toast(workoutText(m));
     // Un tour du FIT par étape de séance (Strava, Garmin, intervals.icu affichent les intervalles), comme un compteur.
     ride.workoutLaps = true;
     workout.onStepChange = (_i, rideElapsedS) => {
@@ -2063,18 +2068,18 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
       if (!w || !isFtpTestKind(w.kind)) {
         hud.toast(t('segmentDone'));
         // Séance du plan d'entraînement : la case de la semaine est cochée (game/trainingPlan.ts).
-        if (w?.kind === 'library' && s.workoutPreset && recordPlanWorkout(s.workoutPreset)) hud.toast(getLang() === 'fr' ? '📅 Séance du plan cochée' : '📅 Plan workout ticked');
+        if (w?.kind === 'library' && s.workoutPreset && recordPlanWorkout(s.workoutPreset)) hud.toast(getLang() === 'fr' ? '📅 Séance du plan cochée' : tx('📅 Plan workout ticked'));
         return;
       }
       const L = getLang() === 'fr';
       if (!ftp) {
-        hud.toast(L ? 'Effort trop court pour estimer ta FTP (au moins 3 paliers, ou les 20 minutes).' : 'Effort too short to estimate your FTP (at least 3 steps, or the full 20 minutes).');
+        hud.toast(L ? 'Effort trop court pour estimer ta FTP (au moins 3 paliers, ou les 20 minutes).' : tx('Effort too short to estimate your FTP (at least 3 steps, or the full 20 minutes).'));
         return;
       }
       // Résultat proposé, jamais imposé : le coureur garde la nouvelle FTP ou l'ancienne (ici ou sur le bilan).
       const live = w.liveEstimate();
       ftpOutcome.result = { oldFtp: ftpOutcome.oldFtp, newFtp: ftp, massKg: s.massKg, end, ...(live ? { basis: { kind: live.basis, watts: live.basisWatts } } : {}) };
-      hud.toast(L ? `FTP estimée : ${ftp} W` : `Estimated FTP: ${ftp} W`);
+      hud.toast(L ? `FTP estimée : ${ftp} W` : tx`Estimated FTP: ${ftp} W`);
       closeFtpResult = showFtpResult({ fr: L, ...ftpOutcome.result }, keepFtp);
     };
   }
@@ -2085,7 +2090,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     ghost.setShown(on);
     friendGhost?.setShown(on);
     friendClimb?.setShown(on);
-    if (say) hud.toast(getLang() === 'fr' ? (on ? 'Fantôme affiché' : 'Fantôme masqué') : on ? 'Ghost shown' : 'Ghost hidden', true);
+    if (say) hud.toast(getLang() === 'fr' ? (on ? 'Fantôme affiché' : 'Fantôme masqué') : on ? tx('Ghost shown') : tx('Ghost hidden'), true);
   };
   ghost.setShown(s.showGhost !== false);
   // Cible de tour (boucle en solo) et meneur d'allure (sortie libre en solo) : idées de Golden Hour Ride.
@@ -2104,14 +2109,14 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
       lapTarget = new LapTarget(lapTargetKind, table, track.length);
       lapTarget.begin(0, track.wrap(startD));
       const fr = getLang() === 'fr';
-      setTimeout(() => hud.toast(`${fr ? 'Cible' : 'Target'} : ${lapTargetName(lapTargetKind, fr)} · ${fmtLapTime((lapTarget as LapTarget).lapTimeS)}`, true), 5000);
+      setTimeout(() => hud.toast(`${fr ? 'Cible' : tx('Target')} : ${lapTargetName(lapTargetKind, fr)} · ${fmtLapTime((lapTarget as LapTarget).lapTimeS)}`, true), 5000);
     }
   }
   // Meneur de la semaine (choisi au menu pour ce parcours) : il passe avant celui des réglages.
   const weekWatts = s.mode === 'free' ? chosenWeekWatts(s.pacerWeek, source.id, track.route.id, s.ftpWatts) : 0;
   const pacerWatts = weekWatts || s.pacerWatts;
   const pacer = pacerWatts > 0 && !mp && !workout && !challenge && !tour ? new Pacer(engine.scene, track, pacerWatts, ride.params, withHeadgear({ ...DEFAULT_LOOK, jersey: '#ff9f1c', jerseyAccent: '#1d1f22', heightCm: 178 }, myGear, 1, { keepCap: true, bikeIndex: 2 }), weekWatts > 0) : null;
-  if (pacer && weekWatts) setTimeout(() => !disposed && hud.toast(getLang() === 'fr' ? `Meneur de la semaine : ${weekWatts} W, reste avec lui !` : `Pacer of the week: ${weekWatts} W, stay with them!`, true), 5000);
+  if (pacer && weekWatts) setTimeout(() => !disposed && hud.toast(getLang() === 'fr' ? `Meneur de la semaine : ${weekWatts} W, reste avec lui !` : tx`Pacer of the week: ${weekWatts} W, stay with them!`, true), 5000);
   let pacerPrevD = ride.state.distM;
   let lastRideSummary: PairRideSummary | null = null;
   const lensSun = new THREE.Vector3();
@@ -2147,7 +2152,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
   const coach =
     workout && isFtpTestKind(workout.kind) && s.ftpCoachVoice !== false
       ? (() => {
-          const lang = getLang() === 'fr' ? 'fr' : 'en';
+          const lang = getVoiceLang();
           const c = { logic: new FtpCoach(workout.kind, lang), voice: new CoachVoice(() => audio.audio.voiceOut(), lang) };
           c.voice.preload(COACH_PRELOAD);
           const w = workout;
@@ -2170,7 +2175,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
   ride.onSegmentStart = (seg) => {
     splitRec.start(seg, ride.elapsedS);
     const rival = along.used ? null : friendClimb?.start(seg, ride.elapsedS, ownSegBest(seg));
-    if (rival) hud.toast(`👥 ${getLang() === 'fr' ? 'Défi contre' : 'Racing'} ${rival.name} · ${Math.floor(rival.elapsedMs / 60000)}:${String(Math.round((rival.elapsedMs / 1000) % 60)).padStart(2, '0')}`);
+    if (rival) hud.toast(`👥 ${getLang() === 'fr' ? 'Défi contre' : tx('Racing')} ${rival.name} · ${Math.floor(rival.elapsedMs / 60000)}:${String(Math.round((rival.elapsedMs / 1000) % 60)).padStart(2, '0')}`);
     if (seg.kind === 'kom') {
       void announcer.say([Math.random() < 0.5 ? 'komStart' : 'komStart2']);
       // Maillot à pois de la semaine (classement hebdo du serveur, idée Tour du Pain) ; hors ligne : rien.
@@ -2226,12 +2231,12 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
         const before = workout.runner.intensity;
         workout.runner.intensity = clampWorkoutIntensity(before + (up ? 0.05 : -0.05));
         input.haptic?.(workout.runner.intensity === before ? 'limit' : 'shift');
-        hud.toast(`${fr ? 'Intensité de la séance' : 'Workout intensity'} ${Math.round(workout.runner.intensity * 100)} %`);
+        hud.toast(`${fr ? 'Intensité de la séance' : tx('Workout intensity')} ${Math.round(workout.runner.intensity * 100)} %`);
       } else if (!workout) {
         const before = ride.trainerDifficulty;
         const v = ride.adjustTrainerDifficulty(up ? 1 : -1);
         input.haptic?.(v === before ? 'limit' : 'shift');
-        hud.toast(`${fr ? 'Difficulté du home trainer' : 'Trainer difficulty'} ${Math.round(v * 100)} %`);
+        hud.toast(`${fr ? 'Difficulté du home trainer' : tx('Trainer difficulty')} ${Math.round(v * 100)} %`);
       }
     } else if (a === 'emote') {
       // Ride On au coureur le plus proche (30 m), en sortie à plusieurs.
@@ -2251,7 +2256,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
         net.rideOn(best);
         input.haptic?.('success');
         hud.toast(`👍 → ${net.roster.get(best)?.name ?? ''}`);
-      } else hud.toast(getLang() === 'fr' ? 'Personne à saluer à moins de 30 m' : 'Nobody within 30 m to give a Ride On');
+      } else hud.toast(getLang() === 'fr' ? 'Personne à saluer à moins de 30 m' : tx('Nobody within 30 m to give a Ride On'));
     }
     else if ((a === 'steerLeft' || a === 'steerRight') && nav && choosing()) nav.select(a === 'steerLeft' ? -1 : 1, ride.state.distM);
     else if (a === 'skipBlock') {
@@ -2343,9 +2348,9 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
       hud.setAlert(
         'net',
         state === 'reconnecting' || state === 'connecting'
-          ? L ? 'Connexion au groupe perdue : reconnexion…' : 'Lost connection to the group: reconnecting…'
+          ? L ? 'Connexion au groupe perdue : reconnexion…' : tx('Lost connection to the group: reconnecting…')
           : state === 'disconnected'
-            ? L ? 'Déconnecté du groupe' : 'Disconnected from the group'
+            ? L ? 'Déconnecté du groupe' : tx('Disconnected from the group')
             : null,
       );
     });
@@ -2356,12 +2361,12 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
       } else if (ev.kind === 'chat') hud.addChat(net.roster.get(ev.riderId)?.name ?? '?', ev.text);
       else if (ev.kind === 'rideOn' && ev.to === net.selfId) hud.toast(rideOnMessage(net.roster.get(ev.from)?.name ?? '', getLang()));
       // Amis : arrivée (jeu chargé, il est sur la route) et départ annoncés.
-      else if (ev.kind === 'join' && net.friendIds.has(ev.riderId)) hud.toast(getLang() === 'fr' ? `★ Ton ami ${ev.name} vient d'arriver` : `★ Your friend ${ev.name} just joined`);
+      else if (ev.kind === 'join' && net.friendIds.has(ev.riderId)) hud.toast(getLang() === 'fr' ? `★ Ton ami ${ev.name} vient d'arriver` : tx`★ Your friend ${ev.name} just joined`);
       else if (ev.kind === 'leave' && net.friendIds.has(ev.riderId)) {
         // Parti pendant le chargement : il n'avait pas été annoncé, son départ non plus.
         const r = net.roster.get(ev.riderId);
         const who = r && !r.loading ? r.name : '';
-        if (who) hud.toast(getLang() === 'fr' ? `Ton ami ${who} est parti` : `Your friend ${who} left`);
+        if (who) hud.toast(getLang() === 'fr' ? `Ton ami ${who} est parti` : tx`Your friend ${who} left`);
       }
       else if (ev.kind === 'results') {
         const top = ev.results.filter((r) => r.rank > 0).sort((a, b) => a.rank - b.rank);
@@ -2437,7 +2442,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
         }
       }
       if (left <= 0) {
-        el.innerHTML = `<div class="mp-countdown go">${getLang() === 'fr' ? 'Partez !' : 'Go!'}</div>`;
+        el.innerHTML = `<div class="mp-countdown go">${getLang() === 'fr' ? 'Partez !' : tx('Go!')}</div>`;
         beep(true);
         ride.paused = false;
         setTimeout(() => {
@@ -2558,7 +2563,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     const done = routeTimer.lap(ride.elapsedS);
     void announcer.say(['lap'], 'pa');
     const fr = getLang() === 'fr';
-    hud.toast(done ? `${t('lap')} ${lap - 1} · ${fmtLapTime(done.timeS)}${done.best ? (fr ? ' · meilleur tour' : ' · best lap') : ''}` : `${t('lap')} ${lap}`);
+    hud.toast(done ? `${t('lap')} ${lap - 1} · ${fmtLapTime(done.timeS)}${done.best ? (fr ? ' · meilleur tour' : tx(' · best lap')) : ''}` : `${t('lap')} ${lap}`);
     ghost.lap(ride.elapsedS, ride.state.distM);
     friendGhost?.lap(ride.elapsedS);
     lapPost?.lap();
@@ -2853,7 +2858,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
             }
           : {}),
         saved,
-        trophies: trophies.map((t) => ({ name: t.name[getLang()], description: t.description[getLang()], xp: t.xp })),
+        trophies: trophies.map((t) => ({ name: tx(t.name[getLang()]), description: tx(t.description[getLang()]), xp: t.xp })),
         ...(challengeResult ? { challenge: challengeResult } : {}),
         ...(pacer ? { notes: [pacer.verdict(L)] } : {}),
         ...(ftpTestRide && workout ? { ftpTest: ftpReportOf(workout) } : {}),
@@ -2866,11 +2871,11 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
                 levelUp: xp.levelUp,
                 detail:
                   done.workKJ > 0
-                    ? `${Math.round(1.2 * done.workKJ)} ${L ? 'effort' : 'effort'} (${Math.round(done.workKJ)} kJ) · ${Math.round((4 * done.distanceM) / 1000)} distance`
-                    : `${Math.round((20 * done.distanceM) / 1000)} ${L ? 'distance' : 'distance'} · ${Math.round(done.elevationM)} ${L ? 'dénivelé' : 'climbing'} · ${Math.round((2 * done.movingS) / 60)} ${L ? 'temps' : 'time'}`,
-                unlocked: xp.unlocked.map((u) => u.name[getLang()]),
+                    ? `${Math.round(1.2 * done.workKJ)} ${L ? 'effort' : tx('effort')} (${Math.round(done.workKJ)} kJ) · ${Math.round((4 * done.distanceM) / 1000)} ${tx('distance')}`
+                    : `${Math.round((20 * done.distanceM) / 1000)} ${L ? 'distance' : tx('distance')} · ${Math.round(done.elevationM)} ${L ? 'dénivelé' : tx('climbing')} · ${Math.round((2 * done.movingS) / 60)} ${L ? 'temps' : tx('time')}`,
+                unlocked: xp.unlocked.map((u) => tx(u.name[getLang()])),
                 credits: xp.credits,
-                won: xp.won.map((u) => u.name[getLang()]),
+                won: xp.won.map((u) => tx(u.name[getLang()])),
               },
             }
           : {}),
@@ -2935,7 +2940,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
       if (raceVoice) void announcer.say(['finish'], 'pa');
       const L = getLang() === 'fr';
       const t = `${Math.floor(r.timeS / 60)}:${String(Math.round(r.timeS % 60)).padStart(2, '0')}`;
-      hud.toast(!r.counted ? `🏁 ${t} · ${L ? 'simulé, non retenu' : 'simulated, not kept'}` : r.isRecord ? (r.previousS === null ? `🏁 ${t} · ${L ? 'premier record' : 'first record'}` : `🏆 ${L ? 'Record battu' : 'New record'} : ${t} (−${Math.round(r.previousS - r.timeS)} s)`) : `🏁 ${t} · ${L ? 'record' : 'best'} ${Math.floor((r.previousS as number) / 60)}:${String(Math.round((r.previousS as number) % 60)).padStart(2, '0')}`);
+      hud.toast(!r.counted ? `🏁 ${t} · ${L ? 'simulé, non retenu' : tx('simulated, not kept')}` : r.isRecord ? (r.previousS === null ? `🏁 ${t} · ${L ? 'premier record' : tx('first record')}` : `🏆 ${L ? 'Record battu' : tx('New record')} : ${t} (−${Math.round(r.previousS - r.timeS)} s)`) : `🏁 ${t} · ${L ? 'record' : tx('best')} ${Math.floor((r.previousS as number) / 60)}:${String(Math.round((r.previousS as number) % 60)).padStart(2, '0')}`);
       // Quelques secondes pour savourer, puis l'écran de fin.
       setTimeout(endChallenge, 4000);
     };
@@ -3035,7 +3040,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
       },
       ...(overlayAvailable() ? { overlay: { open: videoOverlay.isOpen, onToggle: () => void videoOverlay.toggle().then(() => pauseOpen && showPauseScreen(), () => undefined) } } : {}),
       ...(mp?.net.roomId ? { roomId: mp.net.roomId } : {}),
-      ...(room?.racing ? { finishLabel: getLang() === 'fr' ? 'Abandonner la course' : 'Abandon the race' } : {}),
+      ...(room?.racing ? { finishLabel: getLang() === 'fr' ? 'Abandonner la course' : tx('Abandon the race') } : {}),
     });
   };
   const togglePause = () => {
@@ -3063,11 +3068,11 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     if (disposed) return;
     if (sleepWatch.tick()) {
       input.wake?.();
-      hud.toast(getLang() === 'fr' ? 'Retour de veille : reconnexion des capteurs…' : 'Back from sleep: reconnecting sensors…', true);
+      hud.toast(getLang() === 'fr' ? 'Retour de veille : reconnexion des capteurs…' : tx('Back from sleep: reconnecting sensors…'), true);
     }
     const { alert, pause } = sensorWatch.tick(input.lostSensors?.() ?? [], !mp && !ride.paused);
     const zero = ride.paused ? null : zeroWatch.tick(ride.inputs);
-    hud.setAlert('sensor', alert ? alert[getLang()] : zero ? zero[getLang()] : null);
+    hud.setAlert('sensor', alert ? tx(alert[getLang()]) : zero ? tx(zero[getLang()]) : null);
     if (pause) togglePause();
   }, 1000);
   // Onglet revenu au premier plan après un long moment caché : mêmes relances (le navigateur a pu couper le Bluetooth).
@@ -3085,7 +3090,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     if (nav) {
       if (nav.uturn(ride.state.distM)) {
         ride.state.speedMs = Math.min(ride.state.speedMs, 3);
-        hud.toast(getLang() === 'fr' ? '↶ Demi-tour' : '↶ U-turn');
+        hud.toast(getLang() === 'fr' ? '↶ Demi-tour' : tx('↶ U-turn'));
       }
     } else if (mp?.isPublic) {
       // Monde ouvert : le serveur décide (délai entre deux demi-tours) ; le jeu suit dès qu'il confirme le nouveau sens.
@@ -3093,7 +3098,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     } else if (!mp && !workout) {
       ride.uturn();
       const L = getLang() === 'fr';
-      hud.toast(ride.dir < 0 ? (L ? '↶ Demi-tour : à contresens de l’itinéraire' : '↶ U-turn: riding the route backwards') : L ? '↷ Retour dans le sens de l’itinéraire' : '↷ Back on the route direction');
+      hud.toast(ride.dir < 0 ? (L ? '↶ Demi-tour : à contresens de l’itinéraire' : tx('↶ U-turn: riding the route backwards')) : L ? '↷ Retour dans le sens de l’itinéraire' : tx('↷ Back on the route direction'));
     }
   };
   /**
@@ -3112,7 +3117,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     let front = -Infinity;
     for (const r of peloton.riders) front = Math.max(front, r.state.distM);
     const line = talk.update(dt, ride.state.distM - front);
-    if (line) hud.toast(line[getLang()]);
+    if (line) hud.toast(tx(line[getLang()]));
     directeurTalk(dt);
   };
   /**
@@ -3155,7 +3160,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
         if (ttMark < 2) {
           const c = peloton.ttCheckpoint(ttMark, ride.elapsedS);
           const l = DirecteurSportif.checkpoint(c.deltaS, c.rival);
-          hud.toast(`⏱ ${l[getLang()]}`);
+          hud.toast(`⏱ ${tx(l[getLang()])}`);
           if (dsOn) directorVoice.say(l);
         } else {
           const res = peloton.ttResults(s.name, ride.elapsedS);
@@ -3164,7 +3169,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
           const L = getLang() === 'fr';
           const gap = best && !best.me ? Math.round(ride.elapsedS - best.t) : 0;
           const l = DirecteurSportif.ttFinish(rank, gap, Math.round((res[1]?.t ?? ride.elapsedS) - ride.elapsedS), best?.name);
-          hud.toast(`🏁 ${L ? l.fr : l.en}`);
+          hud.toast(`🏁 ${L ? l.fr : tx(l.en)}`);
           if (dsOn) directorVoice.say(l);
           onTimeTrialFinish?.(res);
           // Contre-la-montre seul (hors tour, dont l'étape est notée plus bas) : classement pour le bilan.
@@ -3211,7 +3216,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     });
     directorVoice.muted = audio.isMuted();
     for (const l of lines) {
-      hud.toast(`🎧 ${l[getLang()]}`);
+      hud.toast(`🎧 ${tx(l[getLang()])}`);
       directorVoice.say(l);
     }
   };
@@ -3219,40 +3224,40 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
   const changePace = (delta: number) => {
     if (!peloton.riders.length) return;
     peloton.paceFtpPct = Math.min(1.2, Math.max(0.5, (peloton.paceFtpPct ?? 0.75) + delta * 0.05));
-    hud.toast(`${getLang() === 'fr' ? 'Allure du groupe' : 'Group pace'} : ${Math.round(peloton.paceFtpPct * 100)} % FTP`);
+    hud.toast(`${getLang() === 'fr' ? 'Allure du groupe' : tx('Group pace')} : ${Math.round(peloton.paceFtpPct * 100)} % FTP`);
   };
   hud.onGroupPace = changePace;
   const slowDown = () => {
     if (!peloton.riders.length) return;
     peloton.slowDown();
-    hud.toast(getLang() === 'fr' ? '« Ralentissez ! »' : '“Ease up!”');
+    hud.toast(getLang() === 'fr' ? '« Ralentissez ! »' : tx('“Ease up!”'));
   };
   /** « Attendez-moi » : les équipiers devant moi me laissent revenir (90 s). */
   const waitMe = () => {
     if (!peloton.riders.length) return;
     peloton.waitForMe();
-    hud.toast(getLang() === 'fr' ? '« Attendez-moi ! »' : '“Wait for me!”');
+    hud.toast(getLang() === 'fr' ? '« Attendez-moi ! »' : tx('“Wait for me!”'));
   };
   /** « Attaque ! » : l'équipier le plus frais attaque (touche A, compagnon). */
   const teamAttack = () => {
     if (!peloton.riders.length) return;
     const name = peloton.orderAttack();
     const L = getLang() === 'fr';
-    hud.toast(name ? (L ? `« Vas-y ${name}, attaque ! »` : `“Go ${name}, attack!”`) : L ? 'Personne n’a assez de jus pour attaquer' : 'Nobody has the legs to attack');
+    hud.toast(name ? (L ? `« Vas-y ${name}, attaque ! »` : tx`“Go ${name}, attack!”`) : L ? 'Personne n’a assez de jus pour attaquer' : tx('Nobody has the legs to attack'));
   };
   /** « Roule pour moi » : l'équipier le plus frais vient rouler devant (touche E, compagnon). */
   const teamPull = () => {
     if (!peloton.riders.length) return;
     const name = peloton.orderPull();
     const L = getLang() === 'fr';
-    hud.toast(name ? (L ? `« ${name}, roule pour moi ! » — reste dans sa roue` : `“${name}, pull for me!” — stay on the wheel`) : L ? 'Aucun équipier assez frais pour rouler' : 'No teammate fresh enough to pull');
+    hud.toast(name ? (L ? `« ${name}, roule pour moi ! » — reste dans sa roue` : tx`“${name}, pull for me!” — stay on the wheel`) : L ? 'Aucun équipier assez frais pour rouler' : tx('No teammate fresh enough to pull'));
   };
   /** Forme du peloton : auto → file indienne → deux files → bordure. */
   const cycleFormation = () => {
     if (!peloton.riders.length) return;
     const pref = peloton.cycleFormation();
     const L = getLang() === 'fr';
-    hud.toast(`${L ? 'Forme demandée' : 'Formation'} : ${{ auto: 'auto', single: L ? 'file indienne' : 'single file', double: L ? 'deux files' : 'double paceline', echelon: L ? 'bordure' : 'echelon' }[pref]}`);
+    hud.toast(`${L ? 'Forme demandée' : tx('Formation')} : ${{ auto: 'auto', single: L ? 'file indienne' : tx('single file'), double: L ? 'deux files' : tx('double paceline'), echelon: L ? 'bordure' : tx('echelon') }[pref]}`);
   };
   /** Photo : rendu immédiat puis lecture du canvas (sans l'interface). */
   const photo = () => {
@@ -3307,7 +3312,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
       // Musique : B lecture / arrêt (Spotify s'il est connecté, sinon musique du jeu), N morceau suivant.
       case 'music':
         if (musicSource() === 'spotify') void spotify.toggleSmart().then((on) => hud.toast(on ? '♪ Spotify ▶' : '♪ Spotify ⏸'));
-        else hud.toast(music.toggle() ? (L ? '♪ Musique activée' : '♪ Music on') : L ? '♪ Musique coupée' : '♪ Music off');
+        else hud.toast(music.toggle() ? (L ? '♪ Musique activée' : tx('♪ Music on')) : L ? '♪ Musique coupée' : tx('♪ Music off'));
         return;
       case 'nextTrack':
         if (musicSource() === 'spotify') void spotify.next();
@@ -3347,8 +3352,8 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
         return;
       // O : overlay par-dessus une vidéo (app de bureau, ou Picture-in-Picture du navigateur).
       case 'overlay':
-        if (!overlayAvailable()) return hud.toast(L ? 'Overlay : app de bureau, Chrome ou Edge seulement' : 'Overlay: desktop app, Chrome or Edge only');
-        void videoOverlay.toggle().then((open) => hud.toast(open ? (L ? 'Overlay ouvert (O pour le fermer)' : 'Overlay open (O to close)') : L ? 'Overlay fermé' : 'Overlay closed'), () => hud.toast(L ? 'Overlay impossible à ouvrir' : 'Could not open the overlay'));
+        if (!overlayAvailable()) return hud.toast(L ? 'Overlay : app de bureau, Chrome ou Edge seulement' : tx('Overlay: desktop app, Chrome or Edge only'));
+        void videoOverlay.toggle().then((open) => hud.toast(open ? (L ? 'Overlay ouvert (O pour le fermer)' : tx('Overlay open (O to close)')) : L ? 'Overlay fermé' : tx('Overlay closed')), () => hud.toast(L ? 'Overlay impossible à ouvrir' : tx('Could not open the overlay')));
         return;
       case 'skipBlock':
         return skipWorkoutBlock();
@@ -3556,9 +3561,9 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
         const L = getLang() === 'fr';
         const n = along.targetName;
         hud.toast(
-          ev === 'dropped' ? (L ? `Lâché : pédale pour revenir avec ${n}` : `Dropped: pedal to get back with ${n}`)
-          : ev === 'rejoined' ? (L ? `🔗 De nouveau avec ${n}` : `🔗 Back with ${n}`)
-          : L ? 'Tu roules de nouveau seul' : 'Riding on your own again',
+          ev === 'dropped' ? (L ? `Lâché : pédale pour revenir avec ${n}` : tx`Dropped: pedal to get back with ${n}`)
+          : ev === 'rejoined' ? (L ? `🔗 De nouveau avec ${n}` : tx`🔗 Back with ${n}`)
+          : L ? 'Tu roules de nouveau seul' : tx('Riding on your own again'),
           true,
         );
         hud.rideWithId = along.targetId;
@@ -3572,7 +3577,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     if (!roadFeelWarned && roadFeelLevel(s.roadFeelPercent) === 'extreme' && input.roadFeelSupported?.()) {
       // Alerte une fois par sortie : intensité très forte réglée et trainer capable.
       roadFeelWarned = true;
-      hud.toast(`${ROAD_FEEL_TEXT[getLang() === 'fr' ? 'fr' : 'en'].title} ${clampRoadFeel(s.roadFeelPercent)} % · ${ROAD_FEEL_TEXT[getLang() === 'fr' ? 'fr' : 'en'].extreme}`);
+      hud.toast(`${txAll(ROAD_FEEL_TEXT[getLang() === 'fr' ? 'fr' : 'en']).title} ${clampRoadFeel(s.roadFeelPercent)} % · ${txAll(ROAD_FEEL_TEXT[getLang() === 'fr' ? 'fr' : 'en']).extreme}`);
     }
     lap('physique');
     // Jeu chargé : arrivée annoncée aux autres. Monde ouvert : à la première image où l'on roule (le serveur place alors
@@ -3609,7 +3614,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
           const sd = mp.selfDir();
           if (sd !== null && sd !== ride.dir) {
             ride.uturn();
-            hud.toast(ride.dir < 0 ? (getLang() === 'fr' ? '↶ Demi-tour' : '↶ U-turn') : getLang() === 'fr' ? '↷ Demi-tour : retour dans le sens initial' : '↷ U-turn: back the original way');
+            hud.toast(ride.dir < 0 ? (getLang() === 'fr' ? '↶ Demi-tour' : tx('↶ U-turn')) : getLang() === 'fr' ? '↷ Demi-tour : retour dans le sens initial' : tx('↷ U-turn: back the original way'));
           }
         }
         if (!pilotCollision) ride.state.distM += mp.reconcileLocal(ride.dir, ride.state.distM, dt);
@@ -3919,7 +3924,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
       hudAcc = 0;
       // Freinage automatique avant un virage serré : dit à l'écran (une fois par freinage), entendu au son des patins.
       if (ride.braking && !ride.paused) {
-        if (performance.now() - lastBrakeT > 5000) hud.toast(getLang() === 'fr' ? 'Virage serré : freinage' : 'Tight bend: braking', true, false);
+        if (performance.now() - lastBrakeT > 5000) hud.toast(getLang() === 'fr' ? 'Virage serré : freinage' : tx('Tight bend: braking'), true, false);
         lastBrakeT = performance.now();
       }
       // Habillage TV synchronisé avec la caméra « réalisation TV ».
@@ -4042,7 +4047,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
         // Test FTP : estimation en direct et cadence conseillée du palier.
         const est = workout.liveEstimate();
         const frL = getLang() === 'fr';
-        const cad = w.step?.cadenceLow && w.step.cadenceHigh ? `${w.step.cadenceLow}–${w.step.cadenceHigh} tr/min` : '';
+        const cad = w.step?.cadenceLow && w.step.cadenceHigh ? `${w.step.cadenceLow}–${w.step.cadenceHigh} ${frL ? 'tr/min' : tx('rpm')}` : '';
         const extra = isFtpTestKind(workout.kind)
           ? [est ? `${frL ? 'FTP estimée' : 'Est. FTP'} ${est.ftp} W` : '', !workout.ended ? cad : ''].filter(Boolean).join(' · ')
           : '';
@@ -4203,15 +4208,15 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     if (!nav) return;
     const L = getLang() === 'fr';
     const sn = snapToRoad(nav.net, x, z, 800);
-    if (sn && nav.goTo(sn.x, sn.z, name, ride.state.distM)) hud.toast(`${L ? 'Cap sur' : 'Heading to'} ${name} · ${(Math.max(0, (nav.destination?.d ?? 0) - ride.state.distM) / 1000).toFixed(1).replace('.', L ? ',' : '.')} km`);
-    else hud.toast(L ? 'Pas de route roulable jusque-là' : 'No rideable road to there');
+    if (sn && nav.goTo(sn.x, sn.z, name, ride.state.distM)) hud.toast(`${L ? 'Cap sur' : tx('Heading to')} ${name} · ${(Math.max(0, (nav.destination?.d ?? 0) - ride.state.distM) / 1000).toFixed(1).replace('.', L ? ',' : tx('.'))} km`);
+    else hud.toast(L ? 'Pas de route roulable jusque-là' : tx('No rideable road to there'));
     hud.destination = nav.destination;
   };
   sendPairRoute();
   if (nav) setInterval(sendPairRoute, 5000);
   let phones = companion.presence.phones;
   companion.listen(() => {
-    if (companion.presence.phones > phones) hud.toast(getLang() === 'fr' ? 'Appli compagnon connectée' : 'Companion app connected', true);
+    if (companion.presence.phones > phones) hud.toast(getLang() === 'fr' ? 'Appli compagnon connectée' : tx('Companion app connected'), true);
     // Téléphone parti : le micro de l'ordinateur reprend la main (touche V).
     if (!companion.presence.phones && phoneMic.linked) {
       phoneMic.linked = phoneMic.on = false;
@@ -4381,7 +4386,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
         saveSettings(s);
         const level = roadFeelLevel(s.roadFeelPercent);
         if (level !== before && (level === 'strong' || level === 'extreme')) {
-          const L = ROAD_FEEL_TEXT[getLang() === 'fr' ? 'fr' : 'en'];
+          const L = txAll(ROAD_FEEL_TEXT[getLang() === 'fr' ? 'fr' : 'en']);
           hud.toast(`${L.title} ${s.roadFeelPercent} % · ${L[level]}`);
         }
         break;

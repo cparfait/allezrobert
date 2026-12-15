@@ -20,7 +20,7 @@ import {
   type TuneEvent,
   type TuneItem,
 } from '@allezrobert/shared';
-import { getLang, strings } from '../i18n/index.ts';
+import { getLang, strings, tx } from '../i18n/index.ts';
 import { TROPHIES, earnedTrophies, trophyTotalKm } from '../game/trophies.ts';
 import { rideHistory } from '../data/history/instance.ts';
 import { loadProgress } from './garage.ts';
@@ -243,7 +243,7 @@ const S = strings(
     showTheRest: 'Show the rest',
     nothingInTheseCategories: 'Nothing in these categories at this level.',
     youAreHere: 'You are here',
-    next: 'Next',
+    next: 'Up next',
     milestone: 'Milestone',
     fromTheStart: 'From the start',
     rewards: 'rewards',
@@ -392,18 +392,18 @@ export class ProgressPage {
           : c.slot === 'glasses'
             ? this.glasses(c)
             : `<i class="pg-shape ${c.slot === 'helmet' && c.cap ? 'cap' : c.slot}" style="background:${this.host.cosmeticSwatch(c)}"></i>`;
-      const sub = [bike ? (brand || CATS[0]![L ? 1 : 2]) : CATS.find((x) => x[0] === c.slot)?.[L ? 1 : 2], bike?.year, c.effect?.[lang]].filter(Boolean).join(' · ');
+      const sub = [bike ? (brand || tx(CATS[0]![L ? 1 : 2])) : tx(CATS.find((x) => x[0] === c.slot)?.[L ? 1 : 2]), bike?.year, tx(c.effect?.[lang])].filter(Boolean).join(' · ');
       out.push({
         cat: c.slot as Cat,
         level: c.level,
         id: c.id,
-        name: c.name[lang],
+        name: tx(c.name[lang]),
         sub,
         thumb,
         state: !open ? 'lock' : on ? 'on' : 'open',
         stateText: !open ? `${S('level')} ${c.level}` : on ? S('equipped') : S('unlocked'),
         tune: false,
-        title: bike ? bike.desc[lang] : '',
+        title: bike ? tx(bike.desc[lang]) : '',
       });
     }
     for (const t of TUNE_ITEMS) {
@@ -419,14 +419,14 @@ export class ProgressPage {
         cat: kit ? 'kit' : 'tune',
         level: lvl,
         id: t.id,
-        name: t.name[lang],
-        sub: [kit ? (S('partSet').replace('{n}', String(t.pieces?.length ?? 0))) : t.slot ? TUNE_SLOT_LABEL[t.slot][L ? 0 : 1] : '', rar[lang]].filter(Boolean).join(' · '),
+        name: tx(t.name[lang]),
+        sub: [kit ? (S('partSet').replace('{n}', String(t.pieces?.length ?? 0))) : t.slot ? tx(TUNE_SLOT_LABEL[t.slot][L ? 0 : 1]) : '', tx(rar[lang])].filter(Boolean).join(' · '),
         thumb,
         rar: kit ? (t.badge ?? rar.color) : rar.color,
         state: owned ? (on ? 'on' : 'own') : open ? 'open' : 'lock',
         stateText: owned ? (on ? S('equipped') : kit ? S('complete') : S('owned')) : open ? (kit ? S('available') : `${COIN} ${int(t.price)}`) : `${S('level')} ${lvl}`,
         tune: true,
-        title: `${t.desc[lang]} — ${t.effect[lang]}`,
+        title: `${tx(t.desc[lang])} — ${tx(t.effect[lang])}`,
       });
     }
     return out;
@@ -514,8 +514,8 @@ export class ProgressPage {
     if (d.tune) {
       const t = TUNE_ITEMS.find((x) => x.id === d.id);
       if (t) {
-        desc = t.desc[lang];
-        effect = t.effect[lang];
+        desc = tx(t.desc[lang]);
+        effect = tx(t.effect[lang]);
         if (t.brand) rows.push([S('brand'), t.brand]);
         perf(t.perf);
         if (t.bonus?.flat !== undefined) rows.push([S('flatGain'), `+${t.bonus.flat} %`]);
@@ -527,8 +527,8 @@ export class ProgressPage {
       const c = COSMETICS.find((x) => x.id === d.id);
       if (c) {
         const bike = c.slot === 'bike' ? bikeById(c.id) : undefined;
-        desc = bike ? bike.desc[lang] : '';
-        effect = c.effect?.[lang] ?? '';
+        desc = bike ? tx(bike.desc[lang]) : '';
+        effect = tx(c.effect?.[lang]) ?? '';
         if (bike) {
           const brand = BIKE_BRANDS.find((b) => b.id === bike.brand)?.name;
           if (brand) rows.push([S('brand'), brand]);
@@ -538,7 +538,7 @@ export class ProgressPage {
         perf(c.physics);
       }
     }
-    if (d.v3) rows.push([S('category'), esc(CATS.find(([c]) => c === r.cat)?.[L ? 1 : 2] ?? r.cat)]);
+    if (d.v3) rows.push([S('category'), esc(tx(CATS.find(([c]) => c === r.cat)?.[L ? 1 : 2]) ?? r.cat)]);
     rows.push([S('unlock'), `${S('level2')} ${r.level}`]);
     const body = rows.map(([k, v]) => `<div class="pg-d-row"><span>${esc(k)}</span><b>${v}</b></div>`).join('');
     return `<div class="pg-modal" data-pgclose><div class="pg-detail ${r.state}" role="dialog" aria-label="${esc(r.name)}" ${r.rar ? `style="--rar:${r.rar}"` : ''}>
@@ -577,7 +577,7 @@ export class ProgressPage {
         <div class="pg-xpline"><b>${int(xp)} XP</b>${max ? '' : `<span>${fill(S('bXpBTo'), { a: int(left), b: level + 1 })}, ${S('about')} ${kmFor(left).replace('≈ ', '')} ${S('onTheFlat')}</span>`}</div>
         <div class="pg-xpbar"><i style="width:${pct(prog)}"></i><span>${int(cur)}</span><span>${max ? '' : int(next)}</span></div>
         <div class="pg-rules"><span>${S('earningXp')}</span><em>1,2 XP / kJ</em><em>4 XP / km</em><em class="dim">${S('withoutPower')}</em><em>${ICON.trophy} ${S('trophies')} +100 → +600</em><em class="dim">${S('max')} ${int(MAX_XP_PER_RIDE)} XP / ${S('ride')}</em></div>
-        <p class="mm-hint">${fr() ? 'Chaque mode rapporte de l’XP. Les niveaux et les achats débloquent le matériel pour les courses en ligne.' : 'Earn XP in every mode. Levels and purchases unlock equipment for online races.'}</p>
+        <p class="mm-hint">${fr() ? 'Chaque mode rapporte de l’XP. Les niveaux et les achats débloquent le matériel pour les courses en ligne.' : tx('Earn XP in every mode. Levels and purchases unlock equipment for online races.')}</p>
       </div>
       <div class="pg-tiles">
         ${tile(`${earned.size}<i>/${TROPHIES.length}</i>`, S('trophies2'), ICON.trophy)}
@@ -606,7 +606,7 @@ export class ProgressPage {
       const open = list.filter((r) => r.state !== 'lock').length;
       return `<button class="pg-chip ${on ? 'on' : ''}" data-pgcat="${c}" aria-pressed="${on}">${label}<i>${open}/${list.length}</i></button>`;
     };
-    const filters = `<div class="pg-filters">${chip('', S('all'), all)}${CATS.map(([c, f, e]) => chip(c, L ? f : e, all.filter((r) => r.cat === c))).join('')}</div>`;
+    const filters = `<div class="pg-filters">${chip('', S('all'), all)}${CATS.map(([c, f, e]) => chip(c, L ? f : tx(e), all.filter((r) => r.cat === c))).join('')}</div>`;
 
     // À la une : le prochain niveau et ce qu'il apporte.
     let spot = '';
@@ -679,10 +679,10 @@ export class ProgressPage {
     };
     const xpWon = TROPHIES.filter((t) => earned.has(t.id)).reduce((a, t) => a + t.xp, 0);
     const xpAll = TROPHIES.reduce((a, t) => a + t.xp, 0);
-    const fams = [...new Set(TROPHIES.map((t) => TROPHY_FAMILY[t.id]?.[L ? 0 : 1] ?? ''))];
+    const fams = [...new Set(TROPHIES.map((t) => tx(TROPHY_FAMILY[t.id]?.[L ? 0 : 1]) ?? ''))];
     const trophies = fams
       .map((fam) => {
-        const list = TROPHIES.filter((t) => (TROPHY_FAMILY[t.id]?.[L ? 0 : 1] ?? '') === fam);
+        const list = TROPHIES.filter((t) => (tx(TROPHY_FAMILY[t.id]?.[L ? 0 : 1]) ?? '') === fam);
         return `<div class="pg-tfam"><h5 class="pg-fam-t">${esc(fam)} <i>${list.filter((t) => earned.has(t.id)).length}/${list.length}</i></h5><div class="pg-trophies">${list
           .map((t) => {
             const won = earned.has(t.id);
@@ -690,9 +690,9 @@ export class ProgressPage {
             const tr = tier(t.xp);
             return `<article class="ab-tile pg-trophy ${won ? 'won is-ok' : ''} ${tr}">
             <span class="pg-ico">${medal(t.id, t.xp, won)}</span>
-            <b class="ab-name">${esc(t.name[lang])}</b>
-            <span class="ab-detail">${esc(t.description[lang])}</span>
-            <span class="ab-tag pg-xp ${tr}" title="${TIER_LABEL[tr][L ? 0 : 1]}">+${t.xp} XP</span>
+            <b class="ab-name">${esc(tx(t.name[lang]))}</b>
+            <span class="ab-detail">${esc(tx(t.description[lang]))}</span>
+            <span class="ab-tag pg-xp ${tr}" title="${tx(TIER_LABEL[tr][L ? 0 : 1])}">+${t.xp} XP</span>
             ${won ? '' : pr ? `<div class="pg-prog">${bar(pr[0] / pr[1], esc(pr[2]))}</div>` : ''}
             <span class="ab-state"><i></i>${won ? (S('earned')) : pr && pr[0] > 0 ? (S('inProgress')) : S('toDo')}</span></article>`;
           })
@@ -722,10 +722,10 @@ export class ProgressPage {
         const won = p.events.includes(ev) || p.owned.includes(t.id);
         const pr = evProg[ev];
         const rar = RARITY_LABEL[t.rarity];
-        return `<button class="pg-ch ${won ? 'won' : ''}" data-pgtune="${t.id}" style="--rar:${rar.color}" title="${esc(`${t.desc[lang]} — ${t.effect[lang]}`)}">
-          <span class="pg-ch-goal">${ICON.trophy}<b>${esc(TUNE_EVENT_LABEL[ev][lang])}</b></span>
+        return `<button class="pg-ch ${won ? 'won' : ''}" data-pgtune="${t.id}" style="--rar:${rar.color}" title="${esc(`${tx(t.desc[lang])} — ${tx(t.effect[lang])}`)}">
+          <span class="pg-ch-goal">${ICON.trophy}<b>${esc(tx(TUNE_EVENT_LABEL[ev][lang]))}</b></span>
           ${won ? `<span class="ab-state is-ok"><i></i>${S('earned')}</span>` : pr ? `${bar(pr[0] / pr[1], esc(pr[2]))}<span class="ab-state"><i></i>${pr[0] > 0 ? (S('inProgress')) : S('toDo')}</span>` : `<span class="ab-state"><i></i>${S('winItInA')}</span>`}
-          <span class="pg-ch-rw"><i class="pg-tune" style="background:${tuneSwatch(t)}"></i><span><small>${S('reward2')} · <em>${rar[lang]}</em></small><b>${esc(t.name[lang])}</b><small>${t.slot ? TUNE_SLOT_LABEL[t.slot][L ? 0 : 1] : ''} · ${esc(t.effect[lang])}</small></span></span>
+          <span class="pg-ch-rw"><i class="pg-tune" style="background:${tuneSwatch(t)}"></i><span><small>${S('reward2')} · <em>${tx(rar[lang])}</em></small><b>${esc(tx(t.name[lang]))}</b><small>${t.slot ? tx(TUNE_SLOT_LABEL[t.slot][L ? 0 : 1]) : ''} · ${esc(tx(t.effect[lang]))}</small></span></span>
         </button>`;
       })
       .join('');
@@ -740,8 +740,8 @@ export class ProgressPage {
         const build = applyTuneLook(bikeOfLook({ ...this.host.look(), tune: [] }), k.pieces ?? []);
         return `<button class="pg-kit ${kp.complete ? 'won' : ''} ${locked ? 'lock' : ''}" data-pgtune="${k.id}" style="--rar:${k.badge ?? RARITY_LABEL[k.rarity].color}">
           <span class="pg-kit-img">${bikeThumb(build, k.id)}</span>
-          <b>${esc(k.name[lang])}</b>
-          <small>${S('title')} « ${esc(k.title?.[lang] ?? '')} »</small>
+          <b>${esc(tx(k.name[lang]))}</b>
+          <small>${S('title')} « ${esc(tx(k.title?.[lang]) ?? '')} »</small>
           ${bar(kp.have / Math.max(1, kp.total), `${kp.have}/${kp.total} ${S('parts2')}${locked ? ` · ${S('level2')} ${lvl}` : ''}`, kp.complete)}
         </button>`;
       })
@@ -752,7 +752,7 @@ export class ProgressPage {
       const list = rewards.filter((r) => r.cat === c);
       const open = list.filter((r) => r.state !== 'lock').length;
       const own = c === 'tune' || c === 'kit' ? list.filter((r) => r.state === 'own' || r.state === 'on').length : null;
-      return `<div class="pg-coll"><b>${L ? f : e}</b>${bar(open / Math.max(1, list.length), `${open}/${list.length} ${S('unlocked2')}${own !== null ? ` · ${own} ${c === 'kit' ? (S('complete2')) : S('owned2')}` : ''}`)}</div>`;
+      return `<div class="pg-coll"><b>${L ? f : tx(e)}</b>${bar(open / Math.max(1, list.length), `${open}/${list.length} ${S('unlocked2')}${own !== null ? ` · ${own} ${c === 'kit' ? (S('complete2')) : S('owned2')}` : ''}`)}</div>`;
     }).join('');
 
     return `<h3 class="pg-sec">${S('trophies2')} <i>${earned.size}/${TROPHIES.length}</i><small>${int(xpWon)} / ${int(xpAll)} XP ${S('earned2')}</small></h3>

@@ -1,6 +1,6 @@
 import { SequencePlayer } from '@allezrobert/sequences';
 import type { RouteData, RouteTrack } from '@allezrobert/shared';
-import { getLang } from '../i18n/index.ts';
+import { getLang, routeTitle } from '../i18n/index.ts';
 import type { SegmentResult } from './ride.ts';
 import type { Season } from '../world/environment.ts';
 import { recordZone } from './challenge.ts';
@@ -91,7 +91,7 @@ export class RideSequences {
         .play(
           'intro',
           {
-            route_name: getLang() === 'en' && r.nameEn ? r.nameEn : r.name,
+            route_name: routeTitle(r),
             distance_km: Math.round(r.lengthM / 100) / 10,
             elevation_m: Math.round(r.elevationGainM),
             riders: opts.riders,

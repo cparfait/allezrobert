@@ -1,9 +1,10 @@
+import { setVoiceLang } from '../audio/voiceLang.ts';
 import { withLikeness } from '../ui/faceEditorLogic.ts';
 import { enhanceSelects } from '../ui/dropdown.ts';
 import { COUNTRIES, DEFAULT_LOOK, lookSex, withSex, type AvatarLook } from '@allezrobert/shared';
 import '../ui/blocks.css';
 import './onboarding.css';
-import { getLang, setLang, strings, t } from '../i18n/index.ts';
+import { LANG_NAMES, UI_LANGS, getLang, getUiLang, setLang, strings, t, tx } from '../i18n/index.ts';
 import type { DevicePanel } from '../ui/menu.ts';
 import { saveSettings, type Settings } from '../ui/settings.ts';
 import { VoiceOver } from './voice.ts';
@@ -132,7 +133,7 @@ const S = strings(
     back: 'Back',
     later: 'Later',
     startFtp: 'Start the FTP test',
-    finish: 'Finish',
+    finish: 'Done',
     next: 'Next',
     tutorial: 'Tutorial',
     welcomeSub: 'A few minutes to set up your gear, profile and avatar.',
@@ -443,8 +444,8 @@ export class Onboarding {
         title = S('tutorial');
         sub = S('welcomeSub');
         body = `<h3 class="ab-section">${S('language')}</h3>
-          <div class="ab-grid ab-grid-2 ob-langs">${(['fr', 'en'] as const)
-            .map((l) => `<button type="button" class="ab-tile ab-plain ${fr === (l === 'fr') ? 'is-on' : ''}" data-lang="${l}" aria-pressed="${fr === (l === 'fr')}"><span class="ab-name">${l === 'fr' ? 'Français' : 'English'}</span></button>`)
+          <div class="ab-grid ob-langs">${UI_LANGS
+            .map((l) => `<button type="button" class="ab-tile ab-plain ${l === getUiLang() ? 'is-on' : ''}" data-lang="${l}" lang="${l}" aria-pressed="${l === getUiLang()}"><span class="ab-name">${LANG_NAMES[l]}</span></button>`)
             .join('')}</div>`;
         break;
       }
@@ -462,8 +463,8 @@ export class Onboarding {
           <label class="field">${t('name')}<input id="o-name" value="${this.s.name.replace(/"/g, '&quot;')}"/></label>
           <label class="field">${S('iAm')}<div class="row">${(['male', 'female'] as const).map((x) => `<button type="button" class="ab-btn ob-pick ${lookSex(this.s.look) === x ? 'is-on' : ''}" data-sex="${x}" aria-pressed="${lookSex(this.s.look) === x}">${x === 'male' ? S('man') : S('woman')}</button>`).join('')}</div></label>
           <label class="field">${S('nationality')}<select id="o-nation"><option value="" ${this.s.look.nationality ? '' : 'selected'}>${S('chooseCountry')}</option>${[...COUNTRIES]
-            .sort((a, b) => a[fr ? 'fr' : 'en'].localeCompare(b[fr ? 'fr' : 'en'], fr ? 'fr' : 'en'))
-            .map((c) => `<option value="${c.code}" data-flag="${c.code}" ${this.s.look.nationality === c.code ? 'selected' : ''}>${c[fr ? 'fr' : 'en']}</option>`)
+            .sort((a, b) => tx(a[fr ? 'fr' : 'en']).localeCompare(tx(b[fr ? 'fr' : 'en']), fr ? 'fr' : tx('en-GB')))
+            .map((c) => `<option value="${c.code}" data-flag="${c.code}" ${this.s.look.nationality === c.code ? 'selected' : ''}>${tx(c[fr ? 'fr' : 'en'])}</option>`)
             .join('')}</select></label>
           <label class="field">${t('weight')}<input id="o-mass" type="number" min="30" max="200" step="0.5" value="${this.s.massKg}"/></label>
           <label class="field">${t('height')}<input id="o-height" type="number" min="120" max="220" value="${this.s.heightCm}"/></label>
@@ -625,8 +626,10 @@ export class Onboarding {
     this.root.querySelectorAll<HTMLButtonElement>('[data-lang]').forEach((b) =>
       b.addEventListener('click', () => {
         this.s.lang = b.dataset.lang as Settings['lang'];
-        setLang(this.s.lang);
-        this.go('welcome');
+        // Les voix suivent la langue choisie ici ; les Réglages permettent d'en prendre une autre.
+        this.s.voiceLang = 'auto';
+        setVoiceLang('auto');
+        void setLang(this.s.lang).then(() => this.go('welcome'));
       }),
     );
     this.root.querySelectorAll<HTMLButtonElement>('[data-gstyle]').forEach((b) =>

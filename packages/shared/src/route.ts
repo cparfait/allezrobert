@@ -3,6 +3,7 @@
  * x = est, z = sud (repère Three.js, y vers le haut), origine = point de référence du monde
  * (Lambert-93 décalé, voir tools/terrain). `d` = distance curviligne depuis le départ.
  */
+import { tx } from './i18n.ts';
 export interface RoutePoint {
   x: number;
   y: number; // altitude lissée (m)
@@ -39,8 +40,8 @@ export function climbCategory(seg: Pick<RouteSegment, 'startM' | 'endM' | 'avgGr
 
 /** Libellé court : « HC », « 1re cat. »… (`fr`) ou « HC », « Cat. 1 »… */
 export function climbCategoryLabel(cat: ClimbCategory, fr = true): string {
-  if (cat === 0) return fr ? 'Hors catégorie' : 'Beyond category';
-  return fr ? `${cat === 1 ? '1re' : `${cat}e`} catégorie` : `Cat. ${cat}`;
+  if (cat === 0) return fr ? 'Hors catégorie' : tx('Beyond category');
+  return fr ? `${cat === 1 ? '1re' : `${cat}e`} catégorie` : tx`Cat. ${cat}`;
 }
 
 /** Points du classement de la montagne selon la catégorie, du 1er au dernier à marquer. */

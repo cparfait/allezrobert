@@ -1,6 +1,6 @@
 import { FREEWHEELS } from '../audio/freewheels.ts';
 import { BUSES, BUS_LABELS, getMix, setMix, type Bus } from '../audio/mix.ts';
-import { getLang, strings } from '../i18n/index.ts';
+import { getLang, strings, tx } from '../i18n/index.ts';
 import { askMicAccess, canChooseOutput, getAudioDevices, listAudioDevices, onDevicesChanged, setAudioDevices } from '../audio/devices.ts';
 import { music } from '../audio/music.ts';
 import { musicSource } from '../audio/musicSource.ts';
@@ -48,17 +48,17 @@ export function renderSoundSettings(el: Element | null): void {
   if (!el) return;
   const m = getMix();
   const lang = getLang();
-  const label = (k: Bus | 'master') => BUS_LABELS[k][lang];
+  const label = (k: Bus | 'master') => tx(BUS_LABELS[k][lang]);
   const pct = (v: number) => `${Math.round(v * 100)} %`;
   const slider = (k: Bus | 'master') =>
-    `<label class="field snd-slider" title="${BUS_LABELS[k].hint[lang]}"><span class="snd-l"><b>${label(k)}</b><span data-v="${k}">${pct(m[k])}</span></span><small>${BUS_LABELS[k].hint[lang]}</small><input data-k="${k}" type="range" min="0" max="1" step="0.05" value="${m[k]}" /></label>`;
+    `<label class="field snd-slider" title="${tx(BUS_LABELS[k].hint[lang])}"><span class="snd-l"><b>${label(k)}</b><span data-v="${k}">${pct(m[k])}</span></span><small>${tx(BUS_LABELS[k].hint[lang])}</small><input data-k="${k}" type="range" min="0" max="1" step="0.05" value="${m[k]}" /></label>`;
   el.innerHTML = `<div class="grid3 snd-grid">${(['master', ...BUSES] as const).map(slider).join('')}</div>
     <label class="field snd-check"><input id="snd-breath" type="checkbox" ${m.breathOn ? 'checked' : ''} style="width:auto" />
       ${S('hearMyBreathingWhen')}</label>`;
   el.insertAdjacentHTML(
     'beforeend',
     `<label class="field snd-free">${S('freewheel')}<select id="snd-freewheel">${FREEWHEELS.map(
-      (f) => `<option value="${f.id}" ${f.id === m.freewheel ? 'selected' : ''}>${f.label[lang]}</option>`,
+      (f) => `<option value="${f.id}" ${f.id === m.freewheel ? 'selected' : ''}>${tx(f.label[lang])}</option>`,
     ).join('')}</select></label>`,
   );
   el.querySelector<HTMLSelectElement>('#snd-freewheel')?.addEventListener('change', (e) => setMix({ freewheel: (e.target as HTMLSelectElement).value }));

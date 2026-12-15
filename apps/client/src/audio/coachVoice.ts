@@ -1,5 +1,6 @@
 import type { CoachLine } from '../game/ftpCoach.ts';
 import { music } from './music.ts';
+import { bankOf, loneHundred, type VoiceLang } from './voiceLang.ts';
 
 /**
  * Voix du coach (test FTP) : morceaux enregistrés livrés avec le jeu (public/voice/coach, voir coachLines.ts),
@@ -73,7 +74,7 @@ export class CoachVoice {
   /** `banks` : banques lues dans l'ordre, la première qui a la clé la donne (le directeur sportif lit « ds » puis « coach »). */
   constructor(
     private readonly out: () => Out | null,
-    private readonly lang: 'fr' | 'en',
+    private readonly lang: VoiceLang,
     private readonly banks: readonly string[] = ['coach'],
   ) {
     for (const b of banks) void loadTable(b);
@@ -82,7 +83,21 @@ export class CoachVoice {
   /** Toutes ces clés sont-elles enregistrées ? (Sinon l'appelant dit la phrase autrement.) */
   async has(keys: readonly string[]): Promise<boolean> {
     const ts = await Promise.all(this.banks.map(loadTable));
-    return keys.every((k) => ts.some((t) => t[this.lang]?.[k]));
+    return keys.every((k) => ts.some((t) => this.bank(t)?.[k]));
+  }
+
+  /**
+   * Morceaux de la langue des voix. Langue sans enregistrement : le coach parle anglais ; le directeur sportif passe à
+   * la voix du système, qui dit la phrase traduite (directorVoice.ts).
+   */
+  private bank(t: Table): Record<string, string> | undefined {
+    return this.banks.includes('ds') ? t[this.lang] : bankOf(t, this.lang);
+  }
+
+  /** Les clés telles que la langue les dit (« cent » tout seul : voir `loneHundred`). */
+  private async spokenKeys(keys: readonly string[]): Promise<string[]> {
+    const ts = await Promise.all(this.banks.map(loadTable));
+    return loneHundred(keys, (k) => ts.some((t) => this.bank(t)?.[k]));
   }
 
   /** Décode des morceaux à l'avance (alertes dites sans délai). */
@@ -96,7 +111,7 @@ export class CoachVoice {
     for (const l of lines) {
       if (!l.keys.length) continue;
       const q: Queued = { keys: l.keys, urgent: !!l.urgent, deadline: now + (l.ttlS ?? 12) * 1000 };
-      this.preload(l.keys);
+      void this.spokenKeys(l.keys).then((ks) => this.preload(ks));
       if (q.urgent) {
         // Devant les phrases ordinaires, derrière les autres urgences.
         const at = this.queue.findIndex((x) => !x.urgent);
@@ -120,8 +135,8 @@ export class CoachVoice {
     let p = this.buffers.get(key);
     if (!p) {
       p = Promise.all(this.banks.map(loadTable)).then(async (ts) => {
-        const i = ts.findIndex((t) => t[this.lang]?.[key]);
-        const file = i < 0 ? undefined : ts[i]?.[this.lang]?.[key];
+        const i = ts.findIndex((t) => this.bank(t)?.[key]);
+        const file = i < 0 ? undefined : this.bank(ts[i] ?? {})?.[key];
         const o = this.out();
         if (!file || !o) return null;
         try {
@@ -148,7 +163,7 @@ export class CoachVoice {
       if (performance.now() > q.deadline) continue;
       const o = this.out();
       if (!o) continue;
-      const bufs = (await Promise.all(q.keys.map((k) => this.buffer(k)))).filter((b): b is AudioBuffer => !!b);
+      const bufs = (await Promise.all((await this.spokenKeys(q.keys)).map((k) => this.buffer(k)))).filter((b): b is AudioBuffer => !!b);
       if (this.stopped) break;
       // Une urgence arrivée pendant le chargement passe d'abord ; cette phrase revient ensuite.
       if (!q.urgent && this.queue[0]?.urgent) {

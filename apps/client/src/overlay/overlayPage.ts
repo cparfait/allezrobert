@@ -5,6 +5,7 @@
  */
 import '../hud/hud.css';
 import './overlay.css';
+import { getLang, langReady, reloadLang } from '../i18n/index.ts';
 import { inDesktop, invoke, listen } from '../platform/desktop.ts';
 import type { OverlayState } from './overlayModel.ts';
 import { OVERLAY_SIZE, OverlayView, type OverlayAction } from './overlayView.ts';
@@ -13,9 +14,13 @@ const COMPACT_KEY = 'ar.overlay.compact';
 /** Sans nouvelles du jeu depuis ce délai (ms), l'overlay le dit. */
 const STALE_MS = 3000;
 
+await langReady;
+// Langue changée dans la fenêtre du jeu : même stockage.
+window.addEventListener('storage', (e) => e.key === 'ar.lang' && void reloadLang().then(() => view.relabel()));
+
 const view = new OverlayView(document.body, {
   pip: false,
-  lang: navigator.language.toLowerCase().startsWith('fr') ? 'fr' : 'en',
+  lang: getLang(),
   compact: localStorage.getItem(COMPACT_KEY) === '1',
   onAction,
   onNeedHud,

@@ -293,3 +293,8 @@ footer { padding: 2.5rem var(--pad) 3rem; border-top: 1px solid var(--ligne); di
 .btn:hover .ico { transform: none; }
 .btn .beta { margin-left: 0; }
 .btn:not(.ghost) .beta { background: var(--bitume); color: var(--jaune); }
+
+/* Choix de la langue (lang.js). */
+.lang-pick { height: 2.4rem; padding: 0 .7rem; border-radius: 12px; border: 1px solid var(--ligne); background: var(--bitume-2); color: var(--craie); font: inherit; font-size: .92rem; font-weight: 700; cursor: pointer; }
+.lang-pick:focus-visible { outline: 2px solid var(--jaune); outline-offset: 2px; }
+@media (max-width: 1240px) { .lang-pick { margin-left: auto; } .top nav + .lang-pick { margin-left: 0; } }

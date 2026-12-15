@@ -4,6 +4,7 @@
  * XP d'une sortie (invités exclus) : 20 × km + 1 × m de D+ + 2 × minutes en mouvement,
  * plafonnée à 4 000 XP par sortie. Niveau L atteint à 250 × L × (L − 1) XP ; maximum 50.
  */
+import { tx } from './i18n.ts';
 import catalogJson from './cosmetics.json' with { type: 'json' };
 import { DEFAULT_BIKE, type BikeSetup } from './rider.ts';
 import { BIKES, bikeById, migrateBikeId, type BikeType } from './bikes.ts';
@@ -201,19 +202,25 @@ function bikePhysics(id: string, type: BikeType): CosmeticPhysics | undefined {
 /** Libellé de l'effet (garage) : masse et traînée. */
 function effectText(ph: CosmeticPhysics): { fr: string; en: string } {
   const fr: string[] = [];
-  const en: string[] = [];
+  // L'anglais et ses traductions s'écrivent à la lecture : la langue n'est pas encore chargée ici.
+  const en: Array<() => string> = [];
   const sign = (v: number) => (v > 0 ? '+' : '−');
   if (ph.massKg) {
     const v = Math.abs(ph.massKg);
     fr.push(`${sign(ph.massKg)}${String(v).replace('.', ',')} kg`);
-    en.push(`${sign(ph.massKg)}${v} kg`);
+    en.push(() => `${sign(ph.massKg as number)}${String(v).replace('.', tx('.'))} kg`);
   }
   if (ph.cdaFactor && ph.cdaFactor !== 1) {
     const pct = Math.round(Math.abs(ph.cdaFactor - 1) * 1000) / 10;
     fr.push(`${sign(ph.cdaFactor - 1)}${String(pct).replace('.', ',')} % de traînée`);
-    en.push(`${sign(ph.cdaFactor - 1)}${pct}% drag`);
+    en.push(() => tx`${sign((ph.cdaFactor as number) - 1)}${String(pct).replace('.', tx('.'))}% drag`);
   }
-  return { fr: fr.join(', '), en: en.join(', ') };
+  return {
+    fr: fr.join(', '),
+    get en() {
+      return en.map((f) => f()).join(', ');
+    },
+  };
 }
 
 export function bikeSetupFor(equipped: Readonly<Record<string, string | undefined>>, base: BikeSetup = DEFAULT_BIKE): BikeSetup {

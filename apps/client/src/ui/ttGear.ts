@@ -5,7 +5,7 @@
  */
 import './blocks.css';
 import './rideRecovery.css';
-import { getLang } from '../i18n/index.ts';
+import { getLang, tx } from '../i18n/index.ts';
 import type { TtMissing } from '../game/headgear.ts';
 
 /** `cancel` : Échap, retour au menu sans partir. */
@@ -36,9 +36,9 @@ export function takeTtKeep(): boolean {
 
 /** Phrase de ce qui manque (pure, testée) ; `null` : inconnu (Bêta). */
 export function ttGearText(missing: TtMissing | null, fr: boolean): string {
-  if (!missing) return fr ? 'Pense à ton matériel aéro : vélo, roues et casque de chrono.' : 'Check your aero gear: time trial bike, wheels and helmet.';
-  const parts = [...(missing.bike ? [fr ? 'de vélo de chrono (roues aéro comprises)' : 'time trial bike (aero wheels included)'] : []), ...(missing.helmet ? [fr ? 'de casque chrono' : 'aero helmet'] : [])];
-  return fr ? `Tu n’as pas ${parts.join(' ni ')}.` : `You have no ${parts.join(' or ')}.`;
+  if (!missing) return fr ? 'Pense à ton matériel aéro : vélo, roues et casque de chrono.' : tx('Check your aero gear: time trial bike, wheels and helmet.');
+  const parts = [...(missing.bike ? [fr ? 'de vélo de chrono (roues aéro comprises)' : tx('time trial bike (aero wheels included)')] : []), ...(missing.helmet ? [fr ? 'de casque chrono' : tx('aero helmet')] : [])];
+  return fr ? `Tu n’as pas ${parts.join(' ni ')}.` : tx`You have no ${parts.join(' or ')}.`;
 }
 
 export function askTtGear(missing: TtMissing | null): Promise<TtChoice> {
@@ -49,10 +49,10 @@ export function askTtGear(missing: TtMissing | null): Promise<TtChoice> {
   root.setAttribute('aria-modal', 'true');
   root.setAttribute('aria-labelledby', 'tt-gear-title');
   const btn = (k: TtChoice, label: string, go = false) => `<button type="button" class="ab-btn${go ? ' ab-go' : ''}" data-tt="${k}">${label}</button>`;
-  const garage = fr ? 'Choisir au garage' : 'Choose in the garage';
+  const garage = fr ? 'Choisir au garage' : tx('Choose in the garage');
   root.innerHTML = `<div class="rr-card">
-    <header><h2 class="ab-title" id="tt-gear-title">${fr ? 'Contre-la-montre' : 'Time trial'}</h2><p class="ab-sub">${ttGearText(missing, fr)}</p></header>
-    <footer class="ab-foot"><div class="ab-btns">${btn('keep', fr ? 'Partir comme ça' : 'Ride as is')}${missing ? btn('garage', garage) + btn('auto', fr ? 'M’équiper pour cette sortie' : 'Equip me for this ride', true) : btn('garage', garage, true)}</div></footer>
+    <header><h2 class="ab-title" id="tt-gear-title">${fr ? 'Contre-la-montre' : tx('Time trial')}</h2><p class="ab-sub">${ttGearText(missing, fr)}</p></header>
+    <footer class="ab-foot"><div class="ab-btns">${btn('keep', fr ? 'Partir comme ça' : tx('Ride as is'))}${missing ? btn('garage', garage) + btn('auto', fr ? 'M’équiper pour cette sortie' : tx('Equip me for this ride'), true) : btn('garage', garage, true)}</div></footer>
   </div>`;
   document.body.appendChild(root);
   root.querySelector<HTMLButtonElement>('.ab-go')?.focus();

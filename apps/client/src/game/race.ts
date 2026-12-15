@@ -3,6 +3,7 @@
  * classement en direct à partir des positions interpolées et des arrivées annoncées par le
  * serveur, informations de course du coureur, mise en forme des écarts et des états.
  */
+import { tx, txAll } from '../i18n/index.ts';
 import type { RaceStatus, RideResult } from '@allezrobert/shared';
 
 export interface LiveRider {
@@ -130,13 +131,13 @@ export function formatGap(ms: number): string {
 export function statusLabel(status: RaceStatus, lang: 'fr' | 'en'): string {
   const fr: Record<RaceStatus, string> = { finished: 'arrivé', racing: 'en course', otl: 'hors délai', dnf: 'abandon', dq: 'hors course', unranked: 'non classé' };
   const en: Record<RaceStatus, string> = { finished: 'finished', racing: 'racing', otl: 'outside time', dnf: 'DNF', dq: 'DSQ', unranked: 'unranked' };
-  return (lang === 'fr' ? fr : en)[status];
+  return (lang === 'fr' ? fr : txAll(en))[status];
 }
 
 /** Compte à rebours : « 10 » … « 1 », puis « Partez ! » pendant 1,5 s, puis rien. */
 export function countdownLabel(msLeft: number, lang: 'fr' | 'en'): string | null {
   if (msLeft > 0) return String(Math.ceil(msLeft / 1000));
-  if (msLeft > -1500) return lang === 'fr' ? 'Partez !' : 'Go!';
+  if (msLeft > -1500) return lang === 'fr' ? 'Partez !' : tx('Go!');
   return null;
 }
 

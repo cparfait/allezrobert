@@ -1,0 +1,111 @@
+import { RAMP_CADENCE } from '@allezrobert/physics';
+import type { VoiceLocale } from './types.ts';
+
+const ONES = ['zero', 'uno', 'due', 'tre', 'quattro', 'cinque', 'sei', 'sette', 'otto', 'nove', 'dieci', 'undici', 'dodici', 'tredici', 'quattordici', 'quindici', 'sedici', 'diciassette', 'diciotto', 'diciannove'];
+const TENS = ['', '', 'venti', 'trenta', 'quaranta', 'cinquanta', 'sessanta', 'settanta', 'ottanta', 'novanta'];
+
+export const it: VoiceLocale = {
+  voice: 'it_IT-derek',
+  spoken: [['Allez Robert', 'Allé Robèr']],
+  number(n, unit) {
+    if (n === 1 && unit) return 'un';
+    if (n < 20) return ONES[n] as string;
+    const u = n % 10;
+    const t = TENS[Math.floor(n / 10)] as string;
+    if (u === 0) return t;
+    if (u === 1 || u === 8) return `${t.slice(0, -1)}${ONES[u]}`;
+    return `${t}${u === 3 ? 'tré' : ONES[u]}`;
+  },
+  hundred: (h) => (h === 1 ? 'cento' : `${ONES[h]}cento`),
+  announcer: {
+    minute: 'minuto', minutes: 'minuti', seconde: 'secondo', secondes: 'secondi', et: 'e', virgule: 'virgola',
+    komStart: 'Inizia la salita, il cronometro è partito!',
+    komStart2: 'Comincia la salita, tocca a te!',
+    sprintStart: 'Sprint lanciato, a tutta!',
+    sprintStart2: 'È lo sprint, dai tutto quello che hai!',
+    summit: 'Vetta!', sprintLine: 'Traguardo!', time: 'Il tuo tempo:',
+    newRecord: 'Nuovo record! Bravo!',
+    firstTime: 'Primo passaggio: il tuo tempo diventa il tuo fantasma.',
+    recordBy: 'Record migliorato di', missedBy: 'Sei a', missedTail: 'dal record.',
+    ahead: 'In anticipo sul tuo record di', behind: 'In ritardo sul tuo record di',
+    halfway: 'Metà percorso!', lastKm: 'Ultimo chilometro!',
+    welcome: 'Signore e signori, benvenuti alla partenza!',
+    onTheLine: 'I corridori sono sulla linea.',
+    three: 'Tre!', two: 'Due!', one: 'Uno!', go: 'Via!',
+    finish: 'Ed ecco l’arrivo! Bravo, che corsa!',
+    lap: 'Nuovo giro, non si molla!',
+    sumGreat: 'Bravo, bella uscita!', sumDistance: 'Hai percorso', kilometres: 'chilometri', sumSpeed: 'a una media di', kmh: 'chilometri all’ora.',
+    sumRecords: 'E hai battuto dei record di potenza!',
+    sumLevelUp: 'Livello superiore, complimenti!',
+    sumTrophy: 'Nuovo trofeo sbloccato!',
+    sumFirstTime: 'Prima volta su questo percorso.',
+    sumFaster: 'Più veloce dell’ultima volta, stai migliorando!',
+    sumSlower: 'Un po’ più lento dell’ultima volta, andrà meglio la prossima.',
+    sumKom: 'Bella salita, tempo registrato.',
+    sumRest: 'Ricordati di recuperare bene. Alla prossima!',
+    allez: 'Forza!', allezRobert: 'Forza Robert!', vasy: 'Vai, vai!', courage: 'Coraggio!', allez3: 'Dai, dai, dai!', bravo: 'Bravo!', plusVite: 'Più veloce!', danseuse: 'In piedi sui pedali!',
+  },
+  coach: {
+    palier: 'Gradino', watts: 'watt', virgule: 'virgola', wattsPerKilo: 'watt per chilo.', that: 'cioè',
+    warmupTen: 'Dieci secondi e comincia il primo gradino.',
+    firstEstimate: 'Prima stima della tua FTP:', risesEachStep: 'Sale a ogni gradino che tieni.', estimatedFtp: 'FTP stimata:',
+    belowTarget: 'Sei sotto l’obiettivo: rilancia! Altrimenti il test si ferma tra dieci secondi.',
+    fiveSeconds: 'Cinque secondi!', backOn: 'Bene, hai ripreso il ritmo!',
+    ten0: 'Dieci secondi, tieni duro.', ten1: 'Ancora dieci secondi.', ten2: 'Tieni fino alla fine del minuto!',
+    cadenceLow: `Cadenza bassa: punta tra ${RAMP_CADENCE.low} e ${RAMP_CADENCE.high} pedalate al minuto, alleggerisce le gambe.`,
+    int0: 'Prima accelerazione: tre volte venti secondi, sempre più forte, per svegliare le gambe.',
+    int1: 'Seconda accelerazione.', int2: 'Terza e ultima accelerazione.',
+    easy5: 'Cinque minuti facili per recuperare.', ftp20Ten: 'Dieci secondi ai venti minuti.',
+    avgExplain: 'La tua FTP è il novantacinque per cento della tua media sui venti minuti. Per ora, la tua media:',
+    average: 'Media:', thusFtp: 'quindi una FTP di', fadingTo: 'Stai calando: torna verso',
+    strongStart: 'Parti forte: tieni qualcosa per il finale.',
+    twentyDone: 'I venti minuti sono fatti, bravo! Media:',
+    easyTenResult: 'Pedala tranquillo per dieci minuti: il risultato appare alla fine.',
+    tooShortRamp: 'Fine del test. Lo sforzo è troppo breve per stimare la tua FTP: bisogna tenere almeno tre gradini.',
+    tooShort20: 'Fine del test. Servono tutti i venti minuti per stimare la tua FTP.',
+    endHeld: 'Fine del test: hai tenuto', stepsDot: 'gradini.', bestMinute: 'Il tuo miglior minuto:', testDone: 'Test finito!',
+    sameFtp: 'È uguale alla tua vecchia FTP.', moreWatts: 'watt in più della tua vecchia FTP, bravo!', lessWatts: 'watt in meno di prima: capita una giornata no.',
+    reportIntro: 'Ecco il riepilogo del tuo test FTP.',
+    noFtpReport: 'Questa volta nessuna FTP stimata: lo sforzo era troppo breve. La tua FTP non cambia.',
+    level0: 'È un livello principiante: migliorerai in fretta.', level1: 'È un livello amatoriale.', level2: 'È un livello sportivo.', level3: 'È un buon livello.', level4: 'È un livello molto buono.', level5: 'È un livello eccellente.', level6: 'È un livello da élite!',
+    decidedNew: 'Nuova FTP salvata: le tue zone e i tuoi allenamenti sono aggiornati.', decidedOld: 'Va bene, tieni la tua vecchia FTP.',
+    nextTest: 'Rifai il test tra sei settimane per seguire i tuoi progressi.',
+    chooseRamp: 'Scegli sullo schermo se tenerla e pedala tranquillo per recuperare.', choose20: 'Scegli sullo schermo se tenerla.',
+  },
+  ds: {
+    atk0: 'Attacco di', atk1: 'esce dal gruppo!', atk2: 'Movimento davanti:', atk2b: 'accelera.', atk3m: 'ci prova!', atk3f: 'ci prova!', atkAnon: 'Attacco davanti!',
+    far0: 'Non rispondere a tutto.', far1m: 'Lascialo andare, tornerà.', far1f: 'Lasciala andare, tornerà.', far2: 'Tieni delle energie per il finale.',
+    near0: 'Niente panico, si ricuce.', near1: 'Resta a ruota.', near2m: 'Se hai le gambe, prendi la sua ruota.', near2f: 'Se hai le gambe, prendi la sua ruota.',
+    crackM: 'è saltato, non ne ha più.', crackF: 'è saltata, non ne ha più.', crackAnon: 'Un corridore è saltato davanti, non ne ha più.',
+    final200: 'Duecento metri, a tutta fino alla linea!', lastKm: 'Ultimo chilometro, dai tutto quello che resta!',
+    away: 'Sei in fuga!', awayTail: 'di vantaggio. Non voltarti, pedala!', youHave: 'Hai', onGroup: 'sul gruppo.',
+    dropped: 'Hai perso le ruote, tieni duro, rientra!',
+    overA: 'Attenzione, stai esagerando,', overB: 'watt. Calma,', overC: 'watt bastano per ora.', underA: 'Puoi dare di più, punta a', wattsDot: 'watt.',
+    perfect: 'Perfetto,', onTarget: 'watt, resta sul tuo obiettivo.', ttLow: 'Resta basso e respira.',
+    cpFirst: 'Primo tempo di riferimento all’intermedio.', cpFast: 'Hai il miglior tempo,', aheadOn: 'di vantaggio su', aheadDot: 'di vantaggio.', keepGoing: 'Continua così!',
+    behindOn: 'di ritardo su', behindDot: 'di ritardo.', pushOn: 'Bisogna spingere!',
+    win: 'Vittoria! Miglior tempo,', youFinish: 'Chiudi al posto numero', at: 'a', of: 'da', ofWinner: 'dal vincitore.',
+    secondes: 'secondi', seconde: 'secondo', uneSeconde: 'un secondo', k1: 'mille',
+  },
+  tutorial: {
+    welcome: [
+      'Benvenuto in Allez Robert! Un omaggio a Robert Chassat, un appassionato di ciclismo che ha trasmesso la sua passione a tutti quelli che hanno pedalato con lui, e a Robert Marchand, primatista dell’ora a centocinque anni. Qui si pedala insieme, ognuno a casa propria!',
+      'In pochi minuti sistemiamo la tua attrezzatura, poi il tuo profilo e il tuo avatar, e via per la prima uscita!',
+    ],
+    style: ['Dove vuoi pedalare? Sulle vere strade di Francia, con una vista realistica, o sull’Isola di Robert, un mondo da videogioco pensato per la bici: strada, gravel, mountain bike e mare? Scegli quello che ti piace, puoi cambiare quando vuoi nelle impostazioni.'],
+    profile: ['Il tuo peso e la tua altezza servono alla fisica: in salita ogni chilo conta! La FTP è la potenza che riesci a tenere per circa un’ora. Non la conosci? Nessun problema, il test FTP la calcolerà per te.'],
+    avatar: ['Tocca a te: scegli la carnagione, i capelli, o nessuno se preferisci, e qualche colore per maglia, casco e bici. Pedalando sbloccherai molte altre divise!'],
+    devices: ['Passiamo ai sensori! Puoi collegare il tuo rullo, i pedali o il misuratore di potenza, una fascia cardio, un sensore di cadenza e i comandi del cambio. Sveglia i tuoi dispositivi pedalando un po’, poi abbinali.'],
+    assioma: ['Pedali Assioma: accettano una sola connessione Bluetooth, quindi chiudi le altre app. E attiva la modalità combinata sinistra più destra nell’app Favero, altrimenti la potenza di un solo pedale verrebbe raddoppiata.'],
+    gears: ['Le marce sono gestite dal gioco, sul tuo rullo. Se cambi marcia sulla tua bici vera, indica quanti pignoni ha la tua cassetta, così il gioco si adatta, e il tuo modello di Di2 se ne hai uno.'],
+    companion: ['Il tuo telefono può diventare il tuo telecomando: cambia marcia e scegli la strada agli incroci. Inquadra il codice con la fotocamera, senza creare un account.'],
+    ftp: ['Il test FTP è una rampa: parti da cento watt e la potenza sale di venti watt ogni minuto. Mantieni una cadenza regolare, tra ottantacinque e novantacinque pedalate al minuto. Quando non riesci più a tenere il gradino, fermati: la tua FTP è calcolata dal tuo miglior minuto e regola le tue zone e i tuoi allenamenti. Riposati bene, accendi un ventilatore e tieni una borraccia a portata di mano. Tutto pronto?'],
+    finish: ['Buon divertimento, da solo o con gli amici. Buone pedalate!'],
+    ride: ['Si parte! Pedala al tuo ritmo: la pendenza della strada si sente nel rullo.'],
+    firstShift: ['Ben fatto, hai appena cambiato marcia! In salita usa un rapporto più leggero per mantenere una buona cadenza.'],
+    firstClimb: ['Ed ecco una salita! Resta seduto, sciolto, e guarda il profilo in basso sullo schermo per dosare lo sforzo.'],
+    segment: ['Entri in un segmento cronometrato! Il tuo tempo sarà confrontato con quello dei tuoi amici. A tutta!'],
+    draft: ['Un piccolo trucco: riparati dietro un altro corridore. La scia ti fa risparmiare fino a un terzo dello sforzo!'],
+    done: ['Tutto pronto! Alla fine di ogni uscita, scarica il tuo file FIT o invialo a Strava e intervals punto icu. Allez Robert!'],
+  },
+};

@@ -1,4 +1,6 @@
-/** Textes de l'appli compagnon (français par défaut, anglais). */
+/** Textes de l'appli compagnon : FR et EN ici, les autres langues dans locales/. */
+import { closestLang, isUiLang, tx, type Catalog, type UiLang } from '@allezrobert/shared';
+
 export type Lang = 'fr' | 'en';
 
 const fr = {
@@ -78,6 +80,7 @@ const fr = {
   setStop: 'À régler à l’arrêt',
   setFields: 'Compteur',
   setDensityNames: { 3: '3 géants', 5: '5 gros', 7: '7 moyens' } as Record<number, string>,
+  language: 'Langue',
   setPhone: 'Téléphone',
   roadOff: 'Coupé',
   setMore: 'Le reste',
@@ -317,7 +320,7 @@ const en: typeof fr = {
   quickTitle: 'Quick message',
   quickBtn: 'Message',
   writeBtn: 'Write',
-  rideOnTo: (n) => `Ride On to ${n}`,
+  rideOnTo: (n) => tx`Ride On to ${n}`,
   rideOnTitle: 'Send a Ride On',
   rideOnSent: 'Ride On sent',
   sent: 'Sent',
@@ -332,6 +335,7 @@ const en: typeof fr = {
   setStop: 'Best set while stopped',
   setFields: 'Computer',
   setDensityNames: { 3: '3 huge', 5: '5 large', 7: '7 medium' },
+  language: 'Language',
   setPhone: 'Phone',
   roadOff: 'Off',
   setMore: 'More',
@@ -342,7 +346,7 @@ const en: typeof fr = {
   climbSoon: 'Starts in',
   now: 'Now',
   climbSegFor: 'for',
-  climbDist: (d) => `Climb in ${d}`,
+  climbDist: (d) => tx`Climb in ${d}`,
   lockedShort: 'Locked in',
   toGo: 'To go',
   roadConfirm: 'Very strong: tap again to confirm',
@@ -372,7 +376,7 @@ const en: typeof fr = {
   resetFields: 'Default fields',
   climb: 'Next 3 km',
   target: 'Target',
-  next: 'Next',
+  next: 'Up next',
   shiftUp: 'Gear +',
   shiftDown: 'Gear −',
   gear: 'Gear',
@@ -392,8 +396,8 @@ const en: typeof fr = {
   viewLower: 'Lower',
   viewTiltDown: 'Look down',
   viewTiltUp: 'Look up',
-  viewDown: 'down',
-  viewUp: 'up',
+  viewDown: 'bottom',
+  viewUp: 'top',
   viewOrigin: 'default',
   viewReset: 'Default',
   soundNames: { ambience: 'Ambience', wind: 'Wind', bike: 'Bike', breath: 'Breathing', crowd: 'Crowd', traffic: 'Traffic', voice: 'Voice' },
@@ -419,8 +423,8 @@ const en: typeof fr = {
   formation: 'Group formation',
   paceDown: 'Pace −',
   paceUp: 'Pace +',
-  climbOf: (i, n) => (n > 1 ? `Climb ${i}/${n}` : 'Climb'),
-  climbIn: (d) => `starts in ${d}`,
+  climbOf: (i, n) => (n > 1 ? tx`Climb ${i}/${n}` : tx('Climb')),
+  climbIn: (d) => tx`starts in ${d}`,
   climbLeft: 'To go',
   climbGainLeft: 'Ascent left',
   climbNow: 'Climb in progress',
@@ -452,7 +456,7 @@ const en: typeof fr = {
   musicFailed: 'Spotify search is unavailable right now.',
   musicNotConnected: 'Connect Spotify in the game to search for music.',
   musicNeedSpotify: 'Link your Spotify account in the game first: the “Spotify” button at the top of the menu, or Settings › Music › Connect Spotify.',
-  musicTrack: 'Track',
+  musicTrack: 'Song',
   musicPlaylist: 'Playlist',
   destSearch: 'Town, village or road…',
   destSearchGo: 'Search',
@@ -484,7 +488,7 @@ const en: typeof fr = {
   rmStart: 'Swipe or tap to start',
   rmHint: 'Swipe · centre = select',
   rmBack: 'Back',
-  rmOk: 'Select',
+  rmOk: 'OK',
   rmTab: 'Tab',
   rmScroll: 'Scroll',
   rmTutoAgain: 'Replay the remote tutorial',
@@ -512,8 +516,15 @@ const en: typeof fr = {
 export const STRINGS = { fr, en };
 export type Strings = typeof fr;
 
-export function detectLang(): Lang {
+export function detectLang(): UiLang {
   const saved = localStorage.getItem('ar-lang');
-  if (saved === 'fr' || saved === 'en') return saved;
-  return navigator.language.toLowerCase().startsWith('fr') ? 'fr' : 'en';
+  return isUiLang(saved) ? saved : closestLang(navigator.language);
 }
+
+/** Traductions des autres langues (texte anglais → traduction), écrites par apps/client/scripts/i18n.ts. */
+export const CATALOGS: Partial<Record<UiLang, () => Promise<{ default: Catalog }>>> = {
+  es: () => import('./locales/es.json'),
+  de: () => import('./locales/de.json'),
+  it: () => import('./locales/it.json'),
+  pt: () => import('./locales/pt.json'),
+};

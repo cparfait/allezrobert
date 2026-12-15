@@ -1,7 +1,7 @@
 import './blocks.css';
 import './tourMenu.css';
 import type { RouteData } from '@allezrobert/shared';
-import { getLang } from '../i18n/index.ts';
+import { getLang, routeTitle, tx } from '../i18n/index.ts';
 import { currentStage, standings, tourDone, tourLeaders, type Tour } from '../game/stageRace.ts';
 import type { TourOptions, TourStage } from '../game/tourPlan.ts';
 
@@ -40,7 +40,7 @@ export interface TourMenuModel {
 export const TOUR_RIDERS_MIN = 3;
 export const TOUR_RIDERS_MAX = 40;
 
-const km = (m: number): string => (m / 1000).toFixed(1).replace('.', getLang() === 'fr' ? ',' : '.');
+const km = (m: number): string => (m / 1000).toFixed(1).replace('.', getLang() === 'fr' ? ',' : tx('.'));
 
 /** Tour entamé : au moins une étape courue, et pas fini. */
 export const tourOngoing = (t: Tour | null): t is Tour => !!t && t.results.length > 0 && !tourDone(t);
@@ -48,13 +48,13 @@ export const tourOngoing = (t: Tour | null): t is Tour => !!t && t.results.lengt
 /** Texte du bouton de départ. */
 export function tourGoLabel(t: Tour | null): string {
   const fr = getLang() === 'fr';
-  return tourOngoing(t) ? `${fr ? 'Étape' : 'Stage'} ${currentStage(t) + 1}` : fr ? 'Étape 1' : 'Stage 1';
+  return tourOngoing(t) ? `${fr ? 'Étape' : tx('Stage')} ${currentStage(t) + 1}` : fr ? 'Étape 1' : tx('Stage 1');
 }
 
 function kindLabel(st: TourStage, i: number): string {
   const fr = getLang() === 'fr';
-  if (st.kind === 'road') return fr ? 'En ligne' : 'Road stage';
-  return i === 0 && st.lengthM < 12_000 ? (fr ? 'Prologue' : 'Prologue') : fr ? 'Contre-la-montre' : 'Time trial';
+  if (st.kind === 'road') return fr ? 'En ligne' : tx('Road stage');
+  return i === 0 && st.lengthM < 12_000 ? (fr ? 'Prologue' : tx('Prologue')) : fr ? 'Contre-la-montre' : tx('Time trial');
 }
 
 const stageClass = (st: TourStage, i: number, done: number): string => `${st.kind}${i % 2 ? ' odd' : ''}${i < done ? ' done' : i === done ? ' now' : ''}`;
@@ -135,9 +135,9 @@ function stageList(stages: readonly TourStage[], tour: Tour | null): string {
     const res = tour?.results[i];
     const rank = res ? res.order.indexOf('me') + 1 : 0;
     const winner = res ? (tour?.riders.find((r) => r.id === res.order[0])?.name ?? '') : '';
-    const what = `${kindLabel(st, i)} · ${km(st.lengthM)} km · ${st.gainM} m D+${st.laps > 1 ? ` · ${st.laps} ${fr ? 'tours' : 'laps'}` : ''}`;
-    const state = res ? (rank === 1 ? (fr ? '1er, victoire' : '1st, win') : fr ? `${rank}e · vainqueur ${winner}` : `${rank} · won by ${winner}`) : tour && i === done ? (fr ? 'À courir' : 'Next') : '';
-    return `<li class="${res ? 'done' : tour && i === done ? 'now' : ''}${st.kind === 'tt' ? ' tt' : ''}"><i>${res ? '✓' : i + 1}</i><div><b>${esc(fr ? st.name : st.nameEn)}</b><small>${esc(what)}</small></div>${state ? `<em>${esc(state)}</em>` : ''}</li>`;
+    const what = `${kindLabel(st, i)} · ${km(st.lengthM)} km · ${st.gainM} m D+${st.laps > 1 ? ` · ${st.laps} ${fr ? 'tours' : tx('laps')}` : ''}`;
+    const state = res ? (rank === 1 ? (fr ? '1er, victoire' : tx('1st, win')) : fr ? `${rank}e · vainqueur ${winner}` : tx`${rank} · won by ${winner}`) : tour && i === done ? (fr ? 'À courir' : tx('Next')) : '';
+    return `<li class="${res ? 'done' : tour && i === done ? 'now' : ''}${st.kind === 'tt' ? ' tt' : ''}"><i>${res ? '✓' : i + 1}</i><div><b>${esc(routeTitle(st))}</b><small>${esc(what)}</small></div>${state ? `<em>${esc(state)}</em>` : ''}</li>`;
   });
   return `<ol class="tm-stages">${rows.join('')}</ol>`;
 }
@@ -152,18 +152,18 @@ function ongoingHtml(m: TourMenuModel, t: Tour): string {
   const myRank = st.gc.findIndex((r) => r.me) + 1;
   const gap = Math.round((st.gc[myRank - 1]?.value ?? 0) - (st.gc[0]?.value ?? 0));
   const mine = tourLeaders(t).me;
-  const jersey = mine ? { gc: fr ? 'maillot jaune' : 'yellow jersey', points: fr ? 'maillot vert' : 'green jersey', kom: fr ? 'maillot à pois' : 'polka-dot jersey' }[mine] : '';
-  const overall = myRank === 1 ? (fr ? 'Tu mènes le général' : 'You lead overall') : fr ? `Tu es ${myRank}e du général, à ${Math.floor(gap / 60)}:${String(gap % 60).padStart(2, '0')} de ${st.gc[0]?.name ?? ''}` : `You are ${myRank} overall, ${Math.floor(gap / 60)}:${String(gap % 60).padStart(2, '0')} behind ${st.gc[0]?.name ?? ''}`;
+  const jersey = mine ? { gc: fr ? 'maillot jaune' : tx('yellow jersey'), points: fr ? 'maillot vert' : tx('green jersey'), kom: fr ? 'maillot à pois' : tx('polka-dot jersey') }[mine] : '';
+  const overall = myRank === 1 ? (fr ? 'Tu mènes le général' : tx('You lead overall')) : fr ? `Tu es ${myRank}e du général, à ${Math.floor(gap / 60)}:${String(gap % 60).padStart(2, '0')} de ${st.gc[0]?.name ?? ''}` : tx`You are ${myRank} overall, ${Math.floor(gap / 60)}:${String(gap % 60).padStart(2, '0')} behind ${st.gc[0]?.name ?? ''}`;
   return `<div class="mm-card tm">
     <h3 class="mm-card-t tm-t">${esc(t.name)}</h3>
-    <p class="mm-card-d">${fr ? `Étape ${k + 1} sur ${t.stages.length}` : `Stage ${k + 1} of ${t.stages.length}`} · ${totals(t.stages)} · ${t.aiCount} ${fr ? 'coureurs IA' : 'AI riders'}</p>
+    <p class="mm-card-d">${fr ? `Étape ${k + 1} sur ${t.stages.length}` : tx`Stage ${k + 1} of ${t.stages.length}`} · ${totals(t.stages)} · ${t.aiCount} ${fr ? 'coureurs IA' : tx('AI riders')}</p>
     <p class="tm-rank">${esc(overall)}${jersey ? ` · ${esc(jersey)}` : ''}</p>
     ${tourPicture(m, t.stages, k)}
     ${stageList(t.stages, t)}
     ${
       m.abandonAsk
-        ? `<div class="tm-ask"><b>${fr ? 'Abandonner ce tour ? Les étapes courues sont perdues.' : 'Abandon this race? Ridden stages are lost.'}</b><div class="tm-btns"><button type="button" class="ab-btn" id="m-tourkeep">${fr ? 'Continuer le tour' : 'Keep racing'}</button><button type="button" class="ab-btn tm-danger" id="m-tourabandon">${fr ? 'Abandonner' : 'Abandon'}</button></div></div>`
-        : `<div class="tm-btns"><button type="button" class="ab-btn" id="m-tourstandings">${fr ? 'Classements' : 'Standings'}</button><button type="button" class="ab-btn" id="m-tourask">${fr ? 'Abandonner le tour' : 'Abandon the race'}</button></div>`
+        ? `<div class="tm-ask"><b>${fr ? 'Abandonner ce tour ? Les étapes courues sont perdues.' : tx('Abandon this race? Ridden stages are lost.')}</b><div class="tm-btns"><button type="button" class="ab-btn" id="m-tourkeep">${fr ? 'Continuer le tour' : tx('Keep racing')}</button><button type="button" class="ab-btn tm-danger" id="m-tourabandon">${fr ? 'Abandonner' : tx('Abandon')}</button></div></div>`
+        : `<div class="tm-btns"><button type="button" class="ab-btn" id="m-tourstandings">${fr ? 'Classements' : tx('Standings')}</button><button type="button" class="ab-btn" id="m-tourask">${fr ? 'Abandonner le tour' : tx('Abandon the tour')}</button></div>`
     }
   </div>`;
 }
@@ -181,59 +181,59 @@ function newHtml(m: TourMenuModel): string {
   const plan = m.plan;
   return `<div class="mm-card tm">
     <h3 class="mm-card-t tm-t">${esc(m.name)}</h3>
-    <p class="mm-card-d">${plan?.length ? `${plan.length} ${fr ? 'étapes' : 'stages'} · ${totals(plan)}` : fr ? 'Une étape quand tu veux, le tour est gardé.' : 'One stage whenever you like, the race is saved.'}</p>
-    ${last ? `<p class="tm-rank">${fr ? `Dernier tour : ${lastRank === 1 ? 'victoire' : `${lastRank}e`} au général` : `Last race: ${lastRank === 1 ? 'overall win' : `${lastRank} overall`}`} <button type="button" class="mm-link" id="m-tourstandings">${fr ? 'Classements' : 'Standings'}</button></p>` : ''}
+    <p class="mm-card-d">${plan?.length ? `${plan.length} ${fr ? 'étapes' : tx('stages')} · ${totals(plan)}` : fr ? 'Une étape quand tu veux, le tour est gardé.' : tx('One stage whenever you like, the race is saved.')}</p>
+    ${last ? `<p class="tm-rank">${fr ? `Dernier tour : ${lastRank === 1 ? 'victoire' : `${lastRank}e`} au général` : tx`Last race: ${lastRank === 1 ? tx('overall win') : tx`${lastRank} overall`}`} <button type="button" class="mm-link" id="m-tourstandings">${fr ? 'Classements' : tx('Standings')}</button></p>` : ''}
     ${
       m.loopM > 0
         ? opt(
-            fr ? 'Tracé' : 'Course',
+            fr ? 'Tracé' : tx('Course'),
             loop
               ? fr
                 ? 'La grande boucle découpée, chaque étape repart de l’arrivée de la veille.'
-                : 'The big loop cut up, each stage starts where the last one finished.'
+                : tx('The big loop cut up, each stage starts where the last one finished.')
               : fr
                 ? 'Des étapes d’une ville à l’autre, jamais de boucle, avec une étape de montagne.'
-                : 'Stages from town to town, never a loop, with a mountain stage.',
+                : tx('Stages from town to town, never a loop, with a mountain stage.'),
             m.seg('m-tourtrack', loop ? 'loop' : 'cities', [
-              ['cities', fr ? 'Ville à ville' : 'Town to town'],
-              ['loop', fr ? 'Boucle complète' : 'Full loop'],
+              ['cities', fr ? 'Ville à ville' : tx('Town to town')],
+              ['loop', fr ? 'Boucle complète' : tx('Full loop')],
             ]),
           )
         : ''
     }
-    ${opt(fr ? 'Nombre d’étapes' : 'Number of stages', loop ? (fr ? `${km(m.loopM)} km à partager.` : `${km(m.loopM)} km to share out.`) : fr ? 'De 2 à 7.' : 'From 2 to 7.', m.stepper('m-tourstages', 2, 7, o.stages), false)}
+    ${opt(fr ? 'Nombre d’étapes' : tx('Number of stages'), loop ? (fr ? `${km(m.loopM)} km à partager.` : tx`${km(m.loopM)} km to share out.`) : fr ? 'De 2 à 7.' : tx('From 2 to 7.'), m.stepper('m-tourstages', 2, 7, o.stages), false)}
     ${
       loop
         ? ''
         : opt(
-            fr ? 'Longueur des étapes' : 'Stage length',
-            fixed ? (fr ? 'Les boucles sont répétées pour l’atteindre.' : 'Loops are repeated to reach it.') : fr ? 'Au plus près, selon les villes et la taille de la zone.' : 'As close as towns and the area allow.',
+            fr ? 'Longueur des étapes' : tx('Stage length'),
+            fixed ? (fr ? 'Les boucles sont répétées pour l’atteindre.' : tx('Loops are repeated to reach it.')) : fr ? 'Au plus près, selon les villes et la taille de la zone.' : tx('As close as towns and the area allow.'),
             m.seg('m-tourlength', o.length, [
-              ['short', fr ? 'Courte 12 km' : 'Short 12 km'],
-              ['medium', fr ? 'Moyenne 22 km' : 'Medium 22 km'],
-              ['long', fr ? 'Longue 40 km' : 'Long 40 km'],
+              ['short', fr ? 'Courte 12 km' : tx('Short 12 km')],
+              ['medium', fr ? 'Moyenne 22 km' : tx('Medium 22 km')],
+              ['long', fr ? 'Longue 40 km' : tx('Long 40 km')],
             ]),
           )
     }
     ${opt(
-      fr ? 'Contre-la-montre' : 'Time trials',
-      fr ? 'Départs toutes les 30 s, tu pars en dernier, sans aspiration.' : 'Starts every 30 s, you go last, no drafting.',
+      fr ? 'Contre-la-montre' : tx('Time trials'),
+      fr ? 'Départs toutes les 30 s, tu pars en dernier, sans aspiration.' : tx('Starts every 30 s, you go last, no drafting.'),
       m.seg('m-tourtt', o.tt, [
-        ['none', fr ? 'Aucun' : 'None'],
+        ['none', fr ? 'Aucun' : tx('None')],
         ['prologue', 'Prologue'],
-        ['two', fr ? 'Prologue et chrono' : 'Prologue and TT'],
+        ['two', fr ? 'Prologue et chrono' : tx('Prologue and TT')],
       ]),
     )}
-    ${opt(fr ? 'Coureurs IA' : 'AI riders', fr ? 'Quatre équipes, les mêmes coureurs jusqu’au bout.' : 'Four teams, the same riders to the end.', m.stepper('m-tourriders', TOUR_RIDERS_MIN, TOUR_RIDERS_MAX, m.riders), false)}
-    ${opt(fr ? 'Niveau des IA' : 'AI level', fr ? 'Leur puissance, en part de ta FTP.' : 'Their power, as a share of your FTP.', m.aiLevelSeg())}
+    ${opt(fr ? 'Coureurs IA' : tx('AI riders'), fr ? 'Quatre équipes, les mêmes coureurs jusqu’au bout.' : tx('Four teams, the same riders to the end.'), m.stepper('m-tourriders', TOUR_RIDERS_MIN, TOUR_RIDERS_MAX, m.riders), false)}
+    ${opt(fr ? 'Niveau des IA' : tx('AI level'), fr ? 'Leur puissance, en part de ta FTP.' : tx('Their power, as a share of your FTP.'), m.aiLevelSeg())}
     ${
       plan === null
-        ? `<p class="tm-wait">${fr ? 'Étapes en préparation…' : 'Preparing the stages…'}</p>`
+        ? `<p class="tm-wait">${fr ? 'Étapes en préparation…' : tx('Preparing the stages…')}</p>`
         : plan.length
-          ? `<div class="tm-plan"><div class="tm-plan-h"><h4>${fr ? 'Les étapes' : 'Stages'}</h4>${loop || fixed ? '' : `<button type="button" class="ab-btn ab-chip" id="m-tourseed">${fr ? 'Autre tracé' : 'Another course'}</button>`}</div>${tourPicture(m, plan, -1)}${stageList(plan, null)}</div>`
-          : `<p class="tm-wait">${fr ? 'Aucun parcours de route dans cette zone.' : 'No road route in this area.'}</p>`
+          ? `<div class="tm-plan"><div class="tm-plan-h"><h4>${fr ? 'Les étapes' : tx('Stages')}</h4>${loop || fixed ? '' : `<button type="button" class="ab-btn ab-chip" id="m-tourseed">${fr ? 'Autre tracé' : tx('Another course')}</button>`}</div>${tourPicture(m, plan, -1)}${stageList(plan, null)}</div>`
+          : `<p class="tm-wait">${fr ? 'Aucun parcours de route dans cette zone.' : tx('No road route in this area.')}</p>`
     }
-    ${m.roadBike ? '' : `<p class="tm-wait">${fr ? 'Le tour se court sur route : prends un vélo de route au garage.' : 'The race is on roads: pick a road bike in the garage.'}</p>`}
+    ${m.roadBike ? '' : `<p class="tm-wait">${fr ? 'Le tour se court sur route : prends un vélo de route au garage.' : tx('The race is on roads: pick a road bike in the garage.')}</p>`}
   </div>`;
 }
 

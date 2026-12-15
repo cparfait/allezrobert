@@ -3,7 +3,7 @@ import type { ExperimentalAdapters, TacxRoadSurface } from '@allezrobert/protoco
 import { ROAD_FEEL, ROAD_FEEL_TEXT, clampRoadFeel, roadFeelLevel } from '@allezrobert/shared';
 import { loadSettings } from './settings.ts';
 import type { HardwareApi } from '../game/devices.ts';
-import { getLang, strings } from '../i18n/index.ts';
+import { getLang, strings, tx, txAll } from '../i18n/index.ts';
 import { CHECK_ROLES, startCheckModel, type CheckDevice, type CheckRole, type CheckState } from './startCheck.ts';
 import type { DeviceLive } from './menu.ts';
 import './blocks.css';
@@ -250,7 +250,7 @@ const HX_EN: { readonly [K in keyof typeof HX_FR]: string } = {
     keyboardOrGamepadUnranked: 'Keyboard or gamepad, unranked.',
     bluetoothASensorTalks: 'Bluetooth: a sensor talks to one app at a time. Close the others (phone, head unit, other software).',
 };
-const hxOf = (fr: boolean) => (k: keyof typeof HX_FR): string => (fr ? HX_FR : HX_EN)[k];
+const hxOf = (fr: boolean) => (k: keyof typeof HX_FR): string => (fr ? HX_FR : txAll(HX_EN))[k];
 /** Gabarit à plusieurs variables : `fill(S('k'), { a: 1, b: 'x' })` remplace {a} et {b}. */
 const fill = (s: string, v: Record<string, unknown>): string => s.replace(/\{(\w+)\}/g, (_, k: string) => String(v[k]));
 
@@ -312,7 +312,7 @@ const roadTest = {
 
 function roadName(surface: TacxRoadSurface): string {
   const r = ROAD_SURFACES.find(([k]) => k === surface);
-  return r ? (fr() ? r[1] : r[2]) : S('off');
+  return r ? (fr() ? r[1] : tx(r[2])) : S('off');
 }
 
 /** Lance un motif (ou l'enchaînement) et programme la suite ; 'off' arrête l'essai. */
@@ -335,7 +335,7 @@ function runRoadTest(api: HardwareApi, surface: TacxRoadSurface, sequence: boole
 
 function roadTestBody(api: HardwareApi): string {
   if (roadTest.percent < 0) roadTest.percent = clampRoadFeel(loadSettings().roadFeelPercent) || ROAD_FEEL.defaultPercent;
-  const T = ROAD_FEEL_TEXT[getLang()];
+  const T = txAll(ROAD_FEEL_TEXT[getLang()]);
   const ok = api.roadFeelSupported();
   const level = roadFeelLevel(roadTest.percent);
   const running = roadTest.surface !== 'off';
@@ -349,7 +349,7 @@ function roadTestBody(api: HardwareApi): string {
     <p class="hw-hint">${S('theNeoOnlyVibrates')}</p>
     <div class="hw-grid"><label class="field">${S('testIntensity')} <span id="hw-roadv">${roadTest.percent} %</span><input id="hw-roadpct" type="range" min="5" max="${ROAD_FEEL.maxPercent}" step="5" value="${roadTest.percent}"/></label></div>
     <p class="${level === 'extreme' ? 'hw-msg error' : level === 'strong' ? 'hw-warn' : 'hw-hint'}" id="hw-roadmsg">${esc(T[level])}</p>
-    <div class="hw-row">${ROAD_SURFACES.map(([k, f, e]) => `<button class="btn small ${roadTest.surface === k ? 'primary' : ''}" data-roadtest="${k}" ${ok ? '' : 'disabled'}>${fr() ? f : e}</button>`).join('')}</div>
+    <div class="hw-row">${ROAD_SURFACES.map(([k, f, e]) => `<button class="btn small ${roadTest.surface === k ? 'primary' : ''}" data-roadtest="${k}" ${ok ? '' : 'disabled'}>${fr() ? f : tx(e)}</button>`).join('')}</div>
     <div class="hw-row"><button class="btn small" id="hw-roadseq" ${ok ? '' : 'disabled'}>${fill(S('playAllSurfacesS'), { a: ROAD_SURFACES.length, b: ROAD_SEQ_STEP_S })}</button><button class="btn small" id="hw-roadstop" ${ok && running ? '' : 'disabled'}>${S('stop')}</button></div>
     <p class="hw-hint">${S('rideIntensitySettingsTrainer').replace('{n}', String(ROAD_FEEL.maxPercent))}</p>`;
 }
@@ -419,7 +419,7 @@ export function renderHardwarePanel(el: HTMLElement, api: HardwareApi): void {
   const calib = `<p class="hw-msg ${cal?.status ?? ''}">${esc(calibrationText(api))}</p>
     <button class="btn small primary" id="hw-cal" ${api.calibrationSupport() !== 'supported' || busy ? 'disabled' : ''}>${S('startSpinDown')}</button>`;
 
-  const fan = `<div class="mm-seg" id="hw-fanmode">${FAN_MODES.map(([m, f, e]) => `<button data-mode="${m}" class="${p.fan.mode === m ? 'on' : ''}">${fr() ? f : e}</button>`).join('')}</div>
+  const fan = `<div class="mm-seg" id="hw-fanmode">${FAN_MODES.map(([m, f, e]) => `<button data-mode="${m}" class="${p.fan.mode === m ? 'on' : ''}">${fr() ? f : tx(e)}</button>`).join('')}</div>
     <div class="hw-grid">
       <label class="field">${S('manual')} <span>${p.fan.manualPercent} %</span><input id="hw-fanpct" type="range" min="0" max="100" step="25" value="${p.fan.manualPercent}"/></label>
       <label class="field">${S('t100At')} (km/h)<input id="hw-fanfull" type="number" min="15" max="80" value="${p.fan.speedForFullKmh ?? 48}"/></label>
@@ -456,7 +456,7 @@ export function renderHardwarePanel(el: HTMLElement, api: HardwareApi): void {
     : `<p class="hw-hint">${S('antUsbAndDirect')}</p>`;
 
   const diag = `<table class="hw-table"><thead><tr><th>${S('device')}</th><th>${S('link')}</th><th>${S('state')}</th><th>Firmware</th><th>${S('battery')}</th><th>RSSI</th><th></th></tr></thead><tbody>
-    ${devices.length ? devices.map((d) => `<tr><td>${esc(d.name)}${d.model ? ` <small>${esc(d.model)}</small>` : ''}</td><td>${esc(d.transport)}</td><td class="st-${d.state}">${esc(fr() ? STATE_FR[d.state] ?? d.state : d.state)}</td><td>${esc(d.firmware ?? '—')}</td><td>${d.battery !== undefined ? `${d.battery} %` : '—'}</td><td>${d.rssi ?? '—'}</td><td>${d.state !== 'connected' ? `<button class="mm-link" data-reco="${esc(d.id)}">${S('reconnect')}</button>` : ''}</td></tr>`).join('') : `<tr><td colspan="7">${S('noDevice')}</td></tr>`}
+    ${devices.length ? devices.map((d) => `<tr><td>${esc(d.name)}${d.model ? ` <small>${esc(d.model)}</small>` : ''}</td><td>${esc(d.transport)}</td><td class="st-${d.state}">${esc(fr() ? STATE_FR[d.state] ?? d.state : tx(d.state))}</td><td>${esc(d.firmware ?? '—')}</td><td>${d.battery !== undefined ? `${d.battery} %` : '—'}</td><td>${d.rssi ?? '—'}</td><td>${d.state !== 'connected' ? `<button class="mm-link" data-reco="${esc(d.id)}">${S('reconnect')}</button>` : ''}</td></tr>`).join('') : `<tr><td colspan="7">${S('noDevice')}</td></tr>`}
     </tbody></table>
     <div class="hw-row"><button class="btn small" id="hw-copy">${Date.now() - copiedAt < 2500 ? S('copied') : S('copyHardwareLog')}</button><span class="hw-hint">${S('pasteItInYour')}</span></div>
     <pre class="hw-log">${esc(api.log().split('\n').slice(-12).join('\n'))}</pre>`;
@@ -514,12 +514,12 @@ export function renderHardwarePanel(el: HTMLElement, api: HardwareApi): void {
     const msg = q('#hw-roadmsg');
     if (msg) {
       msg.className = lvl === 'extreme' ? 'hw-msg error' : lvl === 'strong' ? 'hw-warn' : 'hw-hint';
-      msg.textContent = ROAD_FEEL_TEXT[getLang()][lvl];
+      msg.textContent = txAll(ROAD_FEEL_TEXT[getLang()])[lvl];
     }
   });
   q<HTMLInputElement>('#hw-roadpct')?.addEventListener('change', () => {
     if (roadFeelLevel(roadTest.percent) === 'extreme' && !roadTest.confirmed) {
-      if (confirm(ROAD_FEEL_TEXT[getLang()].confirm)) roadTest.confirmed = true;
+      if (confirm(txAll(ROAD_FEEL_TEXT[getLang()]).confirm)) roadTest.confirmed = true;
       else roadTest.percent = ROAD_FEEL.extremePercent - 5;
     }
     // Essai en cours : la nouvelle intensité part tout de suite.
@@ -649,7 +649,7 @@ export function deviceTilesHtml(o: DeviceTilesInput): string {
   const F = lang === 'fr';
   const HX = hxOf(F);
   // Onglet Capteurs : le simulateur se branchera au départ ; ses blocs disent déjà « Simulé ».
-  const model = startCheckModel({ devices: o.devices, live: o.live, simulatorOn: o.simulatorOn, loaded: true, simulatorPlanned: F ? 'Simulateur (au départ)' : 'Simulator (at the start)' });
+  const model = startCheckModel({ devices: o.devices, live: o.live, simulatorOn: o.simulatorOn, loaded: true, simulatorPlanned: F ? 'Simulateur (au départ)' : tx('Simulator (at the start)') });
   const tiles = CHECK_ROLES.map((role) => {
     const tile = model.tiles.find((x) => x.role === role);
     if (!tile) return '';
@@ -666,7 +666,7 @@ export function deviceTilesHtml(o: DeviceTilesInput): string {
               }${d.simulated ? '' : ` <button type="button" class="mm-link" data-forget="${esc(d.id)}">${HX('forget')}</button>`}</span>`,
           )
           .join('')
-      : `<span class="hw-dev">${esc(tile.device ? `${tile.device}${via}` : ROLE_HINT[lang][role])}</span>`;
+      : `<span class="hw-dev">${esc(tile.device ? `${tile.device}${via}` : txAll(ROLE_HINT[lang])[role])}</span>`;
     const road = role === 'trainer' && o.roadFeel && tile.state === 'live' ? `<button type="button" class="mm-link" data-roadtest-open>${HX('testRoadFeel')}</button>` : '';
     // Le home trainer montre ses watts quand c'est lui la source de puissance, comme sur l'écran de départ.
     const kind = role === 'shifter' && !o.cassette ? undefined : role === 'trainer' ? (o.live?.powerFrom === 'trainer' ? 'watts' : undefined) : LIVE_KIND[role];
@@ -683,10 +683,10 @@ export function deviceTilesHtml(o: DeviceTilesInput): string {
     return `<div class="ab-tile hw-tile ${STATE_CLASS[tile.state]}" data-role="${role}">
       <span class="ab-tag">${tag}</span>
       <span class="ab-ico" aria-hidden="true">${o.icons?.[role] ?? ''}</span>
-      <span class="ab-name">${ROLE_NAME[lang][role]}</span>
+      <span class="ab-name">${txAll(ROLE_NAME[lang])[role]}</span>
       <span class="ab-detail">${lines}${road}</span>
       <span class="ab-val">${value}</span>
-      <span class="ab-state"><i></i>${STATE_WORD[lang][tile.state]}</span>
+      <span class="ab-state"><i></i>${txAll(STATE_WORD[lang])[tile.state]}</span>
       <button type="button" class="ab-act${quiet ? ' quiet' : ''}" data-pair="${role}"${title ? ` title="${esc(title)}"` : ''}>${own ? (HX('change')) : HX('pair')}</button>
     </div>`;
   }).join('');

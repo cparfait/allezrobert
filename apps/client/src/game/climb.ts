@@ -1,3 +1,4 @@
+import { tx } from '../i18n/index.ts';
 import type { RouteHairpin } from '@allezrobert/shared';
 
 /*
@@ -30,12 +31,12 @@ export function hairpinAltitude(h: RouteHairpin): number {
 
 /** Entier avec séparateur de milliers (espace fine insécable en français : « 1 155 » ; « 1,155 » en anglais). */
 export function thousands(v: number, fr: boolean): string {
-  return String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, fr ? ' ' : ',');
+  return String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, fr ? ' ' : tx(','));
 }
 
 /** Annonce du HUD au passage d'un lacet numéroté : « Virage 7 · 1 390 m ». */
 export function hairpinToast(h: RouteHairpin, fr: boolean): string {
-  return `${fr ? 'Virage' : 'Hairpin'} ${h.number ?? ''} · ${thousands(hairpinAltitude(h), fr)} m`;
+  return `${fr ? 'Virage' : tx('Hairpin')} ${h.number ?? ''} · ${thousands(hairpinAltitude(h), fr)} m`;
 }
 
 /**

@@ -3,6 +3,7 @@
  * La fenêtre de l'app de bureau (overlay.html, `overlay:state`) et la fenêtre Picture-in-Picture du web
  * reçoivent le même `OverlayState`.
  */
+import { tx } from '../i18n/index.ts';
 import type { WorkoutPosition, WorkoutStep } from '@allezrobert/physics';
 import type { HudFrame, HudInit } from './hudMirror.ts';
 
@@ -97,7 +98,7 @@ export function fmtClock(s: number): string {
 /** Nombre à une décimale, virgule en français. */
 export function fmt1(v: number, lang: OverlayLang): string {
   const s = (Math.round(v * 10) / 10).toFixed(1);
-  return lang === 'fr' ? s.replace('.', ',') : s;
+  return s.replace('.', lang === 'fr' ? ',' : tx('.'));
 }
 
 const STEP_LABELS: Record<WorkoutStep['kind'], [string, string]> = {
@@ -113,7 +114,7 @@ const STEP_LABELS: Record<WorkoutStep['kind'], [string, string]> = {
 
 /** Nom court d'une étape, avec le numéro de répétition (« Effort 2/5 »). */
 export function stepName(st: WorkoutStep, lang: OverlayLang): string {
-  const base = STEP_LABELS[st.kind]?.[lang === 'fr' ? 0 : 1] ?? '';
+  const base = tx(STEP_LABELS[st.kind]?.[lang === 'fr' ? 0 : 1]) ?? '';
   return st.repeatIndex !== undefined && st.repeatCount ? `${base} ${st.repeatIndex + 1}/${st.repeatCount}` : base;
 }
 
@@ -143,13 +144,13 @@ export function overlayWorkout(w: OverlayWorkoutInput, lang: OverlayLang): Overl
   const st = p.step;
   const next = w.steps[p.stepIndex + 1];
   const fr = lang === 'fr';
-  let stepLabel = st ? stepName(st, lang) : fr ? 'Séance terminée' : 'Workout done';
+  let stepLabel = st ? stepName(st, lang) : fr ? 'Séance terminée' : tx('Workout done');
   if (st && p.targetWatts !== null && w.ftp > 0) stepLabel += ` · ${Math.round((p.targetWatts / w.ftp) * 100)} % FTP`;
   let nextLabel: string | null = null;
   if (next) {
     const nw = stepWatts(next, w.ftp, w.intensity);
-    nextLabel = `${fr ? 'Ensuite' : 'Next'} : ${stepName(next, lang).toLowerCase()}${nw !== null ? ` · ${nw} W` : ''} · ${fmtClock(next.durationS)}`;
-  } else if (st) nextLabel = fr ? 'Dernière étape' : 'Last step';
+    nextLabel = `${fr ? 'Ensuite' : tx('Up next')} : ${stepName(next, lang).toLowerCase()}${nw !== null ? ` · ${nw} W` : ''} · ${fmtClock(next.durationS)}`;
+  } else if (st) nextLabel = fr ? 'Dernière étape' : tx('Last step');
   return {
     name: w.name,
     targetWatts: p.targetWatts === null ? null : Math.round(p.targetWatts),

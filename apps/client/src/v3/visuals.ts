@@ -14,7 +14,7 @@ import { AERO_COAST_FULL, AERO_SPEED, AERO_SPEED_OUT, HARD_EFFORT } from '../rid
 import { recoverV3Access, v3Resource } from '../engine/v3Access.ts';
 import { REAL_V3 } from '../engine/style.ts';
 import { type Rgb, shiftHue } from './swatch.ts';
-import { getLang, strings } from '../i18n/index.ts';
+import { getLang, strings, tx } from '../i18n/index.ts';
 import { ComputerScreen, type ComputerData } from '../rider/computerScreen.ts';
 import { familyScene, loadBikeFamily, loneWheel } from '../rider/bikes.ts';
 import { frameEngraving } from './frameEngraving.ts';
@@ -161,12 +161,12 @@ const S = strings(
     zipLong: 'Long',
     zipThreeQuarter: '¾ length',
     pocketsEmpty: 'Empty',
-    pocketsFew: 'Light',
+    pocketsFew: 'A few items',
     pocketsMedium: 'Medium',
     pocketsFilled: 'Loaded',
-    pocketsFull: 'Full',
-    closed: 'Closed',
-    open: 'Open',
+    pocketsFull: 'Stuffed',
+    closed: 'Zipped',
+    open: 'Unzipped',
     hairChestnut: 'Chestnut',
     hairBlond: 'Blond',
     hairRed: 'Red',
@@ -1088,8 +1088,8 @@ export async function getV3Colors(id: string): Promise<{ colors: V3Color[] }> {
   const finishes = (await getBikeLiveries())[id];
   if (finishes?.colors.length) {
     const fr = getLang() === 'fr';
-    return { colors: [{ name: fr ? 'D’origine' : 'Original', livery: 'stock' }, ...finishes.colors.map((livery, i) => ({
-      name: `${fr ? 'Coloris' : 'Colourway'} ${i + 2}`, livery,
+    return { colors: [{ name: fr ? 'D’origine' : tx('Original'), livery: 'stock' }, ...finishes.colors.map((livery, i) => ({
+      name: `${fr ? 'Coloris' : tx('Colourway')} ${i + 2}`, livery,
     }))] };
   }
   const path = bikePath({ bike: id, color: 0 });

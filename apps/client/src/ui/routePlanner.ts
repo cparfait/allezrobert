@@ -8,7 +8,7 @@
  */
 import { frenchOf, isPavedEdge, itineraryRoute, joinItineraries, planItinerary, RoadNet, snapToRoad, type Itinerary, type RoadGraphData, type RoadSnap, type RouteData, type WorldPlace } from '@allezrobert/shared';
 import { BASEMAP_ATTRIBUTION, basemapImage } from './basemap.ts';
-import { getLang, strings } from '../i18n/index.ts';
+import { getLang, strings, tx } from '../i18n/index.ts';
 import './blocks.css';
 import './routePlanner.css';
 
@@ -74,7 +74,7 @@ const S = strings(
     free: 'Free ride',
     aria: 'Route on the map',
     road: 'road',
-    track: 'track',
+    track: 'path',
     homeLegend: 'default start',
     titleStart: 'Your start',
     titleRoute: 'Your route',
@@ -287,7 +287,7 @@ export class RoutePlanner {
     const e = this.net?.edge(s.edge);
     const road = e?.name || e?.ref || '';
     const place = this.nearPlace(s.x, s.z)?.name;
-    const near = place ? S('near').replace('{p}', fr() ? frenchOf(place) : place) : '';
+    const near = place ? S('near').replace('{p}', fr() ? frenchOf(place) : tx(place)) : '';
     if (road && near) return `${road}, ${near}`;
     if (near) return near;
     return road || S('unnamed');
@@ -557,7 +557,7 @@ export class RoutePlanner {
     const b = this.points[this.points.length - 1] as RoadSnap;
     const pa = this.nearPlace(a.x, a.z, 2500)?.name;
     const pb = this.nearPlace(b.x, b.z, 2500)?.name;
-    const name = this.closed ? (pa ? [`Boucle au départ ${frenchOf(pa)}`, `Loop from ${pa}`] : ['Ma boucle', 'My loop']) : pa && pb && pa !== pb ? [`${frenchOf(pa).replace(/^./, (c) => c.toUpperCase())} ${frenchTo(pb)}`, `From ${pa} to ${pb}`] : ['Mon itinéraire', 'My route'];
+    const name = this.closed ? (pa ? [`Boucle au départ ${frenchOf(pa)}`, tx`Loop from ${pa}`] : ['Ma boucle', tx('My loop')]) : pa && pb && pa !== pb ? [`${frenchOf(pa).replace(/^./, (c) => c.toUpperCase())} ${frenchTo(pb)}`, tx`From ${pa} to ${pb}`] : ['Mon itinéraire', tx('My route')];
     this.result = itineraryRoute(this.net, joinItineraries(this.legs), {
       id: `${ITINERARY_PREFIX}${Date.now().toString(36)}`,
       name: name[0] as string,

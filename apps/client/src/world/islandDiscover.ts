@@ -3,6 +3,7 @@
  * s'affiche, la liste est gardée dans le navigateur (ar.islandFound pour l'île, une clé par monde : polyWorlds.ts).
  * L'écran du monde en montre le compte.
  */
+import { tx } from '../i18n/index.ts';
 export interface IslandPlace {
   id: string;
   name: { fr: string; en: string };
@@ -80,7 +81,7 @@ export class IslandDiscovery {
     const el = document.createElement('div');
     el.className = 'island-medal';
     const fr = this.lang === 'fr';
-    el.innerHTML = `<span class="island-medal-badge" aria-hidden="true">★</span><span><small>${fr ? 'Lieu découvert' : 'Place discovered'} · ${this.found.size}/${this.places.length}</small><b>${p.name[this.lang]}</b></span>`;
+    el.innerHTML = `<span class="island-medal-badge" aria-hidden="true">★</span><span><small>${fr ? 'Lieu découvert' : tx('Place discovered')} · ${this.found.size}/${this.places.length}</small><b>${tx(p.name[this.lang])}</b></span>`;
     el.style.cssText = 'position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:60;display:flex;gap:12px;align-items:center;padding:12px 20px 12px 14px;border-radius:14px;background:rgba(16,32,35,.92);color:#f0f2e6;font:600 15px/1.25 Inter,Segoe UI,system-ui,sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.35);pointer-events:none;transition:opacity .6s';
     const badge = el.querySelector<HTMLElement>('.island-medal-badge');
     if (badge) badge.style.cssText = 'display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:#ffd76d;color:#3a2a10;font-size:22px';

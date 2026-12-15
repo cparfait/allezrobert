@@ -24,7 +24,8 @@ import { formatBytes, inTauri, installPack, installedPacks, loadCatalogue, packS
 import { fillStoragePanel, storagePanelHtml } from './desktopUi.ts';
 import { inDesktop, quitApp } from '../platform/desktop.ts';
 import { compositeId, neighbourZones, PARIS_CITY_ZONES } from '../world/composite.ts';
-import { t, setLang, getLang, strings, type I18nKey } from '../i18n/index.ts';
+import { t, setLang, getLang, strings, LANG_NAMES, UI_LANGS, type I18nKey, routeTitle, tx, txAll } from '../i18n/index.ts';
+import { setVoiceLang } from '../audio/voiceLang.ts';
 import type { Settings } from './settings.ts';
 import { nowHour, saveSettings, seasonOfDate } from './settings.ts';
 import { dropTour, loadTour, newTour, nextStage, saveTour, type Tour, type TourStage } from '../game/stageRace.ts';
@@ -45,7 +46,6 @@ import { OpenWorldPanel } from './openWorld.ts';
 import { renderCompanionSettings } from './companionQr.ts';
 import { HUD_BLOCKS } from '../hud/hud.ts';
 import { overlay as videoOverlay, overlayAvailable } from '../overlay/overlayHost.ts';
-import { renderExpertSettings } from './expertZones.ts';
 import { loadProgress, equipItem, equipPlainBike, SLOT_LABEL } from './garage.ts';
 import { roadEffectHtml } from './roadEffect.ts';
 import { AtelierPanel, COIN } from './atelierPanel.ts';
@@ -646,7 +646,7 @@ const S = strings(
     removeEveryDownloadedArea: 'Remove every downloaded area from this device?',
     side: 'Side',
     front: 'Front',
-    back: 'Back',
+    back: 'Rear view',
     bike: 'Bike',
     dragToRotate: 'Drag to rotate',
     backToProgress: 'Back to progress',
@@ -749,7 +749,7 @@ const S = strings(
     playSpotifyInThe: 'Play Spotify in the game',
     playHere: 'Play here',
     reconnectOnceToAllow: 'Reconnect once to allow in-game playback',
-    playHere2: 'Play here',
+    playHere2: 'Play on this device',
     musicOff: 'Music off',
     musicOnOffB: 'Music on / off (B)',
     nextTrackN: 'Next track (N)',
@@ -883,6 +883,8 @@ const SET = strings(
     stand: 'Danseuse au-delà de',
     standHelp: 'Auto : le coureur se lève en sprint, en côte et en force.',
     music: 'Musique',
+    voiceLang: 'Langue des voix',
+    voiceLangHelp: 'Speaker, coach, directeur sportif et tutoriel. Auto : comme les menus.',
     tutorial: 'Tutoriel',
     tutorialHelp: 'La présentation du premier lancement.',
     tutorialAgain: 'Revoir le tutoriel',
@@ -935,7 +937,7 @@ const SET = strings(
     fpsCap: 'Frames per second',
     fpsScreen: 'Screen',
     aspect: 'Picture format',
-    aspectFull: 'Full',
+    aspectFull: 'Full screen',
     maxRes: 'Resolution',
     hudMine: 'My data',
     hudRoute: 'Route and conditions',
@@ -946,7 +948,7 @@ const SET = strings(
     overlayOpen: 'Open the overlay',
     overlayClose: 'Close the overlay',
     overlayNone: 'Not available here: use the desktop app, or Chrome or Edge on a computer.',
-    overlayTest: 'Test',
+    overlayTest: 'Try it',
     overlayTestHelp: 'Plays a simulated workout in the overlay for 1 min 30.',
     nextRide: 'Applies from the next ride.',
     shown: 'Shown during the ride',
@@ -974,6 +976,8 @@ const SET = strings(
     stand: 'Stand up above',
     standHelp: 'Auto: the rider stands in sprints, climbs and low-cadence efforts.',
     music: 'Music',
+    voiceLang: 'Voice language',
+    voiceLangHelp: 'Announcer, coach, sports director and tutorial. Auto: same as the menus.',
     tutorial: 'Tutorial',
     tutorialHelp: 'The first-launch walkthrough.',
     tutorialAgain: 'Watch the tutorial again',
@@ -1126,7 +1130,7 @@ function roadFeelValue(percent: number, L: boolean): string {
 
 /** Ressenti route : message sous le curseur, en alerte à partir du seuil « fort » (id m-roadfeelmsg). */
 function roadFeelMessage(percent: number, L: boolean): string {
-  const T = ROAD_FEEL_TEXT[getLang()];
+  const T = txAll(ROAD_FEEL_TEXT[getLang()]);
   const level = roadFeelLevel(percent);
   const cls = level === 'extreme' ? 'warning mm-roadfeel-extreme' : level === 'strong' ? 'warning' : 'mm-hint';
   return `<p id="m-roadfeelmsg" class="${cls}">${esc(T[level])} ${esc(T.unsupported)}</p>`;
@@ -1300,16 +1304,16 @@ function workoutCard(w: (typeof WORKOUT_LIBRARY)[number], on: boolean, opens?: s
   const dur = fmtWkDur(total);
   const ftpPct = ((1 / PMAX) * 100).toFixed(1);
   // Pastilles : le type, puis les zones de travail distinctes qui s'en distinguent (sauf sweet spot).
-  const typeLabel = WORKOUT_TYPE_LABELS[w.type][lang];
+  const typeLabel = tx(WORKOUT_TYPE_LABELS[w.type][lang]);
   const pills = [`<span class="mm-wk-type">${typeLabel}</span>`];
   if (w.type !== 'sweetspot') {
     const seen = new Set<number>();
     for (const st of steps) {
       if (st.kind !== 'intervalOn' && st.kind !== 'steady') continue;
       const zi = zoneIdx((powerOf(st, st.powerStart) + powerOf(st, st.powerEnd)) / 2);
-      if (zi < 2 || seen.has(zi) || ZONE_NAMES[zi]![lang] === typeLabel) continue;
+      if (zi < 2 || seen.has(zi) || tx(ZONE_NAMES[zi]![lang]) === typeLabel) continue;
       seen.add(zi);
-      pills.push(`<span class="mm-wk-zone" style="--c:${ZONE_COLORS[zi]}">${ZONE_NAMES[zi]![lang]}</span>`);
+      pills.push(`<span class="mm-wk-zone" style="--c:${ZONE_COLORS[zi]}">${tx(ZONE_NAMES[zi]![lang])}</span>`);
       if (pills.length >= 3) break;
     }
   }
@@ -1320,7 +1324,7 @@ function workoutCard(w: (typeof WORKOUT_LIBRARY)[number], on: boolean, opens?: s
   return `<button class="mm-wk${on ? ' on' : ''}" ${opens ? `data-picker="${opens}"` : `data-preset="${w.id}"`} style="--wk:${TYPE_COLORS[w.type]}">
     <span class="mm-wk-top"><span class="mm-wk-dur"><svg class="mm-wk-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>${dur}</span><span class="mm-wk-pills">${pills.join('')}</span>${favHtml}</span>
     <span class="mm-wk-graph" aria-hidden="true"><svg class="mm-wk-sil" viewBox="0 0 100 100" preserveAspectRatio="none"><polygon points="${silPts}"/></svg><span class="mm-wk-bars">${bars.join('')}</span><i class="mm-wk-ftp" style="bottom:${ftpPct}%"><span>FTP</span></i></span>
-    <span class="mm-wk-foot"><b>${esc(w.name[lang])}</b><span class="mm-wk-stat"><small>TSS</small>${tss}</span><span class="mm-wk-stat"><small>IF</small>${dec(ifv, 2)}</span>${on && !opens ? `<span class="mm-wk-chosen">✓ ${S('selected')}</span>` : ''}</span>
+    <span class="mm-wk-foot"><b>${esc(tx(w.name[lang]))}</b><span class="mm-wk-stat"><small>TSS</small>${tss}</span><span class="mm-wk-stat"><small>IF</small>${dec(ifv, 2)}</span>${on && !opens ? `<span class="mm-wk-chosen">✓ ${S('selected')}</span>` : ''}</span>
   </button>`;
 }
 
@@ -1377,7 +1381,7 @@ const BIKE_FILTERS: Array<[BikeFilter, string, string]> = [
 ];
 const BIKE_TYPE: Record<BikeType, [string, string]> = {
   aero: ['Aéro', 'Aero'],
-  climbing: ['Grimpeur', 'Climbing'],
+  climbing: ['Grimpeur', 'Climber'],
   tt: ['Chrono', 'Time trial'],
   classic: ['Classique', 'Classic'],
   track: ['Piste', 'Track'],
@@ -1387,7 +1391,7 @@ const BIKE_TYPE_ORDER: BikeType[] = ['aero', 'climbing', 'classic', 'tt', 'track
 
 /** Équipe (saison 2026 : plusieurs équipes roulent le même modèle) ou collection d'un vélo. */
 function bikeFrom(group: string, lang: 'fr' | 'en'): string | undefined {
-  return BIKE_TEAMS.find((t) => t.id === group)?.name ?? BIKE_GROUPS.find((g) => g.id === group)?.name[lang];
+  return BIKE_TEAMS.find((t) => t.id === group)?.name ?? tx(BIKE_GROUPS.find((g) => g.id === group)?.name[lang]);
 }
 
 /** Marque d'un vélo (nom affiché), pour classer la liste. */
@@ -1864,7 +1868,7 @@ export class MainMenu {
   /** Nom d'une zone (catalogue du jeu, sinon carte de France). */
   private zoneLabel(id: string): string {
     const lang = getLang();
-    return WORLD_LIST.find((x) => x.id === id)?.name[lang] ?? ZONE_SPOTS.find((x) => x.id === id)?.name[lang] ?? id;
+    return tx(WORLD_LIST.find((x) => x.id === id)?.name[lang]) ?? tx(ZONE_SPOTS.find((x) => x.id === id)?.name[lang]) ?? id;
   }
 
   /** Graphe routier de la zone arrivé (chargé à la demande) : la carte du planificateur est redessinée. */
@@ -2125,7 +2129,7 @@ export class MainMenu {
   openSettingsSection(id: string): void {
     this.settingsOpen.add(id);
     // Anciennes rubriques repliables : chacune a rejoint une catégorie.
-    const cat: Record<string, string> = { graphics: 'image', hud: 'interface', weather: 'ride', trainer: 'ride', music: 'sound', sound: 'sound', companion: 'companion', zones: 'zones', lang: 'general', expert: 'expert' };
+    const cat: Record<string, string> = { graphics: 'image', hud: 'interface', weather: 'ride', trainer: 'ride', music: 'sound', sound: 'sound', companion: 'companion', zones: 'zones', lang: 'general' };
     this.settingsCat = cat[id] ?? id;
   }
 
@@ -2230,11 +2234,11 @@ export class MainMenu {
     // le détail (heure, ciel, vent) n'apparaît qu'en personnalisé.
     const allReal = s.realTime && s.realWeather;
     const skyName: Record<string, [string, string]> = { sun: ['soleil', 'sunny'], cloudy: ['nuageux', 'cloudy'], rain: ['pluie', 'rain'], fog: ['brouillard', 'fog'] };
-    const skyLabel = sky && skyName[sky] ? (skyName[sky] as [string, string])[L ? 0 : 1] : S('customSky');
+    const skyLabel = sky && skyName[sky] ? tx((skyName[sky] as [string, string])[L ? 0 : 1]) : S('customSky');
     const summary = allReal
       ? L
         ? `Heure actuelle (${this.hourLabel(nowHour())}) et météo du moment autour du départ.`
-        : `Current time (${this.hourLabel(nowHour())}) and today’s weather around the start.`
+        : tx`Current time (${this.hourLabel(nowHour())}) and today’s weather around the start.`
       : `${S('startAt')} ${this.hourLabel(s.realTime ? nowHour() : s.hour)} · ${s.realWeather ? (S('todaySWeather')) : skyLabel}`;
     // Personnalisé : la carte se réduit à sa ligne de résumé (bouton « ˄ / ˅ », choix gardé).
     const folded = !allReal && this.wxFolded;
@@ -2290,7 +2294,7 @@ export class MainMenu {
     return this.seg(
       'm-ailevel',
       String(cur[0]),
-      levels.map(([v, f, e]) => [String(v), `${L ? f : e} ${Math.round(v * 100)} %`]),
+      levels.map(([v, f, e]) => [String(v), `${L ? f : tx(e)} ${Math.round(v * 100)} %`]),
     );
   }
 
@@ -2320,8 +2324,8 @@ export class MainMenu {
 
   private tourName(): string {
     const pw = polyWorld(this.worldId);
-    if (pw) return pw.tour[fr() ? 'fr' : 'en'];
-    return `${fr() ? 'Tour' : 'Stage race'} · ${this.zoneLabel(this.worldId)}`;
+    if (pw) return tx(pw.tour[fr() ? 'fr' : 'en']);
+    return `${fr() ? 'Tour' : tx('Stage race')} · ${this.zoneLabel(this.worldId)}`;
   }
 
   /** Étapes de ville en ville déjà calculées (dernier réglage demandé) ; `stages` nul : zone sans assez de villes. */
@@ -2386,7 +2390,7 @@ export class MainMenu {
       stepper: (id, min, max, v) => this.stepper(id, min, max, v),
       aiLevelSeg: () => this.aiLevelSeg(),
       riders: this.tourRiders(),
-    })}${GRAPHIC_STYLE === 'lowpoly' || tourOngoing(tour) ? '' : `<button class="ab-btn mm-change" data-picker="zones">${fr() ? 'Changer de zone' : 'Change area'}</button>`}`;
+    })}${GRAPHIC_STYLE === 'lowpoly' || tourOngoing(tour) ? '' : `<button class="ab-btn mm-change" data-picker="zones">${fr() ? 'Changer de zone' : tx('Change area')}</button>`}`;
   }
 
   /** Étape à courir : celle du tour en cours, ou la première d'un nouveau tour, créé ici. */
@@ -2463,7 +2467,7 @@ export class MainMenu {
   }
 
   private routeName(r: RouteData): string {
-    return getLang() === 'en' && r.nameEn ? r.nameEn : r.name;
+    return routeTitle(r);
   }
 
   /** 9,25 → « 9 h 15 ». */
@@ -2483,7 +2487,7 @@ export class MainMenu {
   private hourLabel(h: number): string {
     const hh = Math.floor(h);
     const mm = Math.round((h - hh) * 60);
-    return `${hh} h ${String(mm).padStart(2, '0')}`;
+    return `${hh}${getLang() === 'fr' ? ' h ' : ':'}${String(mm).padStart(2, '0')}`;
   }
 
   private km(m: number): string {
@@ -2509,12 +2513,12 @@ export class MainMenu {
           ['challenge', 'challenge', 'Bats ton record sur une montée : départ lancé, fantôme de ton meilleur temps, écart en direct.'],
         ]
       : [
-          ['free', 'free', 'Ride on your own, at your own pace.'],
-          ['group', 'group', 'Ride together: the group stays as one.'],
-          ['race', 'race', 'Online race, results at the finish.'],
-          ['workout', 'workout', 'Structured session in ERG mode: built-in workouts or a .zwo, .erg, .mrc file.'],
-          ['ftpTest', 'ftpTest', 'FTP test: ramp, gentle ramp or 20 minutes, to estimate your FTP.'],
-          ['challenge', 'challenge', 'Beat your record on a climb: flying start, ghost of your best time, live gap.'],
+          ['free', 'free', tx('Ride on your own, at your own pace.')],
+          ['group', 'group', tx('Ride together: the group stays as one.')],
+          ['race', 'race', tx('Online race, results at the finish.')],
+          ['workout', 'workout', tx('Structured session in ERG mode: built-in workouts or a .zwo, .erg, .mrc file.')],
+          ['ftpTest', 'ftpTest', tx('FTP test: ramp, gentle ramp or 20 minutes, to estimate your FTP.')],
+          ['challenge', 'challenge', tx('Beat your record on a climb: flying start, ghost of your best time, live gap.')],
         ];
   }
 
@@ -2632,7 +2636,6 @@ export class MainMenu {
     renderStravaLink(this.root.querySelector('#m-strava-link'), !!this.account);
     renderStravaLink(this.root.querySelector('#m-strava-profile'), !!this.account, 'row');
     this.renderZonesSettings();
-    renderExpertSettings(this.root.querySelector('#m-expert-settings'));
     // Rubriques repliables des Réglages : on retient celles qui sont ouvertes (l'écran est redessiné à chaque changement).
     // Catégories des Réglages : une seule visible, sans redessiner l'écran.
     for (const b of this.root.querySelectorAll<HTMLElement>('[data-setcat]')) {
@@ -2707,7 +2710,7 @@ export class MainMenu {
     const r = this.routes.find((x) => x.id === s.routeId) ?? (this.routeAsked.has(s.routeId) ? undefined : this.routes[0]);
     // Roulage libre (choisi dans la fenêtre de la zone) : une sortie libre.
     const shown = s.mode === 'open' ? 'free' : s.mode;
-    const line = MODE_LINES[getLang()];
+    const line = txAll(MODE_LINES[getLang()]);
     return `<section class="mm-panel mm-left">
       <header class="mm-head"><h2 class="ab-title">${S('whatDoYouWant')}</h2></header>
       <div class="mm-modes">${this.modes()
@@ -2723,7 +2726,7 @@ export class MainMenu {
       ${this.weatherHtml()}
       ${
         s.mode === 'race'
-          ? `<div class="mm-card"><div class="mm-opt mm-opt-first mm-opt-col"><div class="mm-opt-l"><b>${S('raceFormat')}</b><small>${S(s.raceFormat === 'tour' ? 'raceFormatTour' : 'raceFormatHint')}</small></div>${this.seg('m-raceformat', s.raceFormat ?? 'road', [['road', S('formatRoad')], ['tt', S('formatTt')], ['tour', S('formatTour')]])}</div>${!s.raceFormat || s.raceFormat === 'road' ? `<div class="mm-opt mm-opt-col"><div class="mm-opt-l"><b>${fr() ? 'Adversaires' : 'Opponents'}</b><small>${fr() ? 'XP dans les deux modes. Matériel débloqué requis entre joueurs.' : 'Earn XP in either mode. Unlocked gear required against players.'}</small></div>${this.seg('m-race-opponents', s.raceSolo ? 'ai' : 'online', [['online', fr() ? 'Joueurs en ligne' : 'Online players'], ['ai', fr() ? 'IA uniquement' : 'AI only']])}</div>` : ''}</div>`
+          ? `<div class="mm-card"><div class="mm-opt mm-opt-first mm-opt-col"><div class="mm-opt-l"><b>${S('raceFormat')}</b><small>${S(s.raceFormat === 'tour' ? 'raceFormatTour' : 'raceFormatHint')}</small></div>${this.seg('m-raceformat', s.raceFormat ?? 'road', [['road', S('formatRoad')], ['tt', S('formatTt')], ['tour', S('formatTour')]])}</div>${!s.raceFormat || s.raceFormat === 'road' ? `<div class="mm-opt mm-opt-col"><div class="mm-opt-l"><b>${fr() ? 'Adversaires' : tx('Opponents')}</b><small>${fr() ? 'XP dans les deux modes. Matériel débloqué requis entre joueurs.' : tx('Earn XP in either mode. Unlocked gear required against players.')}</small></div>${this.seg('m-race-opponents', s.raceSolo ? 'ai' : 'online', [['online', fr() ? 'Joueurs en ligne' : tx('Online players')], ['ai', fr() ? 'IA uniquement' : tx('AI only')]])}</div>` : ''}</div>`
           : ''
       }
       ${
@@ -2786,7 +2789,7 @@ export class MainMenu {
   private nationHtml(): string {
     const cur = COUNTRIES.find((c) => c.code === this.s.look.nationality);
     const item = (code: string, label: string) => `<button type="button" role="option" class="mm-dd-opt${code === (cur?.code ?? '') ? ' on' : ''}" data-nation="${code}">${code ? flagSvg(code, 15) : '<i class="mm-dd-none"></i>'}<span>${esc(label)}</span></button>`;
-    return `<div class="mm-dd" id="m-nation"><button type="button" class="mm-dd-btn" aria-haspopup="listbox">${cur ? flagSvg(cur.code, 15) : '<i class="mm-dd-none"></i>'}<span>${esc(cur ? cur[getLang()] : S('chooseMyCountry'))}</span><em>▾</em></button><div class="mm-dd-list" role="listbox" hidden>${item('', S('none'))}${COUNTRIES.map((c) => item(c.code, c[getLang()])).join('')}</div></div>`;
+    return `<div class="mm-dd" id="m-nation"><button type="button" class="mm-dd-btn" aria-haspopup="listbox">${cur ? flagSvg(cur.code, 15) : '<i class="mm-dd-none"></i>'}<span>${esc(cur ? tx(cur[getLang()]) : S('chooseMyCountry'))}</span><em>▾</em></button><div class="mm-dd-list" role="listbox" hidden>${item('', S('none'))}${COUNTRIES.map((c) => item(c.code, tx(c[getLang()]))).join('')}</div></div>`;
   }
 
   /** Lecteur au-dessus du titre (onglet Rouler, écran large) ; sinon dans la barre du haut (petits écrans, autres onglets). */
@@ -2860,10 +2863,10 @@ export class MainMenu {
             ['Résultat', 'FTP = 75 % de ta meilleure minute, estimée en direct. Tu choisis à la fin de la garder ou non.'],
           ]
         : [
-            ['Warm-up', `${warm} in ERG mode: the trainer sets the power.`],
-            ['Steps', `${start} W then +${inc} W every minute. Stay seated, steady cadence (70–100 rpm).`],
-            ['To the end', `The test stops by itself when you can no longer hold the step for 15 s (often ${dur}).`],
-            ['Result', 'FTP = 75% of your best minute, estimated live. At the end you choose whether to keep it.'],
+            [tx('Warm-up'), tx`${warm} in ERG mode: the trainer sets the power.`],
+            [tx('Steps'), tx`${start} W then +${inc} W every minute. Stay seated, steady cadence (70–100 rpm).`],
+            [tx('To the end'), tx`The test stops by itself when you can no longer hold the step for 15 s (often ${dur}).`],
+            [tx('Result'), tx('FTP = 75% of your best minute, estimated live. At the end you choose whether to keep it.')],
           ];
     const steps =
       p === 'ftp20'
@@ -2875,10 +2878,10 @@ export class MainMenu {
               ['Résultat', 'FTP = 95 % de ta moyenne sur 20 min. Tu choisis à la fin de la garder ou non.'],
             ]
           : [
-              ['Warm-up', '20 progressive minutes, three 20 s efforts, 5 min hard, 10 min easy.'],
-              ['20 minutes', 'Free effort at the most you can hold: start carefully, finish strong. Live average shown.'],
-              ['Cool-down', '10 easy minutes. Total about 1 h 10.'],
-              ['Result', 'FTP = 95% of your 20-minute average. At the end you choose whether to keep it.'],
+              [tx('Warm-up'), tx('20 progressive minutes, three 20 s efforts, 5 min hard, 10 min easy.')],
+              [tx('20 minutes'), tx('Free effort at the most you can hold: start carefully, finish strong. Live average shown.')],
+              [tx('Cool-down'), tx('10 easy minutes. Total about 1 h 10.')],
+              [tx('Result'), tx('FTP = 95% of your 20-minute average. At the end you choose whether to keep it.')],
             ]
         : p === 'rampLite'
           ? ramp(S('t8MinFrom50'), 50, 10, S('t1530Min'))
@@ -2892,14 +2895,14 @@ export class MainMenu {
       p === 'ftp20'
         ? L
           ? 'Le plus précis si tu sais doser un effort long ; le plus éprouvant.'
-          : 'Most accurate if you can pace a long effort; the hardest.'
+          : tx('Most accurate if you can pace a long effort; the hardest.')
         : p === 'rampLite'
           ? L
             ? 'Pour débuter ou pour les coureurs légers : la puissance monte plus doucement.'
-            : 'For beginners or lighter riders: power rises more gently.'
+            : tx('For beginners or lighter riders: power rises more gently.')
           : L
             ? 'Court et sans calcul d’allure : le plus simple pour la plupart des coureurs.'
-            : 'Short and no pacing needed: the simplest for most riders.';
+            : tx('Short and no pacing needed: the simplest for most riders.');
     return `<div class="mm-card mm-ftptest">
       <div class="mm-opt mm-opt-col mm-opt-first"><div class="mm-opt-l"><b>${S('protocol')}</b><small>${who}</small></div>${this.seg('m-ftpproto', p, opts)}</div>
       ${ftpTestChartHtml(p, this.s.ftpWatts, L)}
@@ -2927,7 +2930,7 @@ export class MainMenu {
     const L = fr();
     const lang = getLang();
     const w = WORLD_LIST.find((x) => x.id === this.worldId);
-    const zone = w ? w.name[lang] : (ZONE_SPOTS.find((x) => x.id === this.worldId)?.name[lang] ?? this.worldId);
+    const zone = w ? tx(w.name[lang]) : (tx(ZONE_SPOTS.find((x) => x.id === this.worldId)?.name[lang]) ?? this.worldId);
     const free = this.s.mode === 'open';
     const drawn = this.drawnChoice;
     const route = free ? null : (drawn ?? r ?? null);
@@ -2937,7 +2940,7 @@ export class MainMenu {
       : free
         ? L
           ? 'Choisis ta route à chaque carrefour'
-          : 'Pick your road at each junction'
+          : tx('Pick your road at each junction')
         : '';
     // Entraînement : pas de carte (la séance compte, pas le paysage) ; sinon seulement après un choix.
     const map = this.openWorld && this.selMap && this.s.mode !== 'workout' ? this.planner.preview(route, free ? this.freeStart : null) : '';
@@ -2988,7 +2991,7 @@ export class MainMenu {
       const w = WORLD_LIST.find((x) => x.id === this.worldId);
       return `<div class="mm-modal mm-picker-modal" data-picker-close>
       <div class="mm-dialog mm-picker" role="dialog" aria-modal="true">
-        <header><h2>${esc(w ? w.name[getLang()] : this.worldId)}</h2><span class="rp-head-links"><button class="mm-link" data-picker="zone">← ${S('areaChoices')}</button></span><button class="mm-x" data-picker-close aria-label="${S('close')}">×</button></header>
+        <header><h2>${esc(w ? tx(w.name[getLang()]) : this.worldId)}</h2><span class="rp-head-links"><button class="mm-link" data-picker="zone">← ${S('areaChoices')}</button></span><button class="mm-x" data-picker-close aria-label="${S('close')}">×</button></header>
         ${this.planner.html((r) => this.routeCard(r))}
       </div></div>`;
     }
@@ -3028,7 +3031,7 @@ export class MainMenu {
         ${this.onExplore ? `<button id="m-explore" class="mm-explore">${ICON.explore}<span><b>${S('exploreTheMap')}</b><small>${S('freeCameraNoRiding')}</small></span></button>` : ''}`;
     return `<div class="mm-modal mm-picker-modal" data-picker-close>
       <div class="mm-dialog mm-picker pk" role="dialog" aria-modal="true">
-        <header><div class="pk-head"><h2 class="ab-title">${S('routes')}${w ? ` · ${esc(w.name[getLang()])}` : ''}</h2><p class="ab-sub">${S('oneClickSelectsThe')}</p></div><span class="rp-head-links"><button class="mm-link" data-picker="zone">← ${S('areaChoices')}</button></span><button class="mm-x" data-picker-close aria-label="${S('close')}">×</button></header>
+        <header><div class="pk-head"><h2 class="ab-title">${S('routes')}${w ? ` · ${esc(tx(w.name[getLang()]))}` : ''}</h2><p class="ab-sub">${S('oneClickSelectsThe')}</p></div><span class="rp-head-links"><button class="mm-link" data-picker="zone">← ${S('areaChoices')}</button></span><button class="mm-x" data-picker-close aria-label="${S('close')}">×</button></header>
         ${list}
       </div></div>`;
   }
@@ -3207,7 +3210,7 @@ export class MainMenu {
               <span class="kr-num"><b>${this.km(c.lengthM)}</b><small>km</small></span>
               <span class="kr-num"><b>${dec(c.grade)}</b><small>%</small></span>
               <span class="kr-best">${c.rec ? `<b>${fmt(c.rec.timeS)}</b><small>${date}</small>` : `<small>${S('noRecordYet')}</small>`}</span>
-              <span class="ab-act${on ? ' quiet' : ''}">${on ? (S('selected')) : S('challenge')}</span>
+              <span class="ab-act${on ? ' quiet' : ''}">${on ? (S('selected')) : getLang() === 'fr' ? 'Défier' : tx('Race it')}</span>
             </button>`;
           })
           .join('')
@@ -3272,8 +3275,8 @@ export class MainMenu {
       const z = this.zones.find((c) => c.id === spot.id);
       const available = this.zones.length ? !!z : !!w;
       const n = z ? routesForBike(z.routes, bikeSetupFor(loadProgress().equipped).tyre).length : 0;
-      const info = [n ? count(n, 'route1', 'routeN') : '', spot.open ? (S('openWorld')) : '', w ? w.hint[lang] : ''].filter(Boolean).join(' · ');
-            return { id: spot.id, name: w ? w.name[lang] : spot.name[lang], region: spot.region[lang], x: spot.x, y: spot.y, available, current: spot.id === this.worldId, info, ...(z?.l93 ? { rect: z.l93 } : {}), ...(spot.image ? { image: spot.image } : {}) };
+      const info = [n ? count(n, 'route1', 'routeN') : '', spot.open ? (S('openWorld')) : '', w ? tx(w.hint[lang]) : ''].filter(Boolean).join(' · ');
+            return { id: spot.id, name: w ? tx(w.name[lang]) : tx(spot.name[lang]), region: tx(spot.region[lang]), x: spot.x, y: spot.y, available, current: spot.id === this.worldId, info, ...(z?.l93 ? { rect: z.l93 } : {}), ...(spot.image ? { image: spot.image } : {}) };
     });
   }
 
@@ -3360,8 +3363,8 @@ export class MainMenu {
         : `<button class="zc-choice ab-tile" data-zc="${id}">${tileBody(icon, title, text)}</button>`;
     const pack = this.packAction(this.worldId);
     // Région, puis la description de la zone (sans répéter la région si elle y figure déjà).
-    const hint = w?.hint[lang] ?? '';
-    const region = spot?.region[lang] ?? '';
+    const hint = tx(w?.hint[lang]) ?? '';
+    const region = tx(spot?.region[lang]) ?? '';
     const zoneSub = [hint.includes(region) ? '' : region, hint].filter(Boolean).join(' · ');
     // zones voisines (qui touchent ou chevauchent celle-ci) : chargées avec elle pour le libre et le dessin
     const showParis = this.openWorld && this.worldId === PARIS_CITY_ZONES[0];
@@ -3373,12 +3376,12 @@ export class MainMenu {
     const parisHtml = showParis
       ? `<div class="zc-near"><div><b>${S('allOfParis')}</b><span>${L
           ? 'Les 20 arrondissements et les bois de Boulogne et de Vincennes. Pour le parcours libre et le tracé sur la carte.'
-          : 'All 20 arrondissements plus the Bois de Boulogne and Bois de Vincennes. For free rides and drawn routes.'}</span></div>
+          : tx('All 20 arrondissements plus the Bois de Boulogne and Bois de Vincennes. For free rides and drawn routes.')}</span></div>
           <button class="zc-near-chip${parisLoaded ? ' on' : ''}" id="m-all-paris"${parisLoaded || this.loadingZone ? ' disabled' : ''}>${parisLoaded
             ? (S('allOfParisLoaded'))
             : (S('loadAllOfParis'))}</button></div>`
       : '';
-    const zoneName = (id: string) => WORLD_LIST.find((x) => x.id === id)?.name[lang] ?? ZONE_SPOTS.find((x) => x.id === id)?.name[lang] ?? id;
+    const zoneName = (id: string) => tx(WORLD_LIST.find((x) => x.id === id)?.name[lang]) ?? tx(ZONE_SPOTS.find((x) => x.id === id)?.name[lang]) ?? id;
     const nearHtml = near.length
       ? `<div class="zc-near"><div><b>${S('neighbouringAreas')}</b><span>${
           this.loadingZone ? `${S('loading2')}` : S('addThemToRide')
@@ -3400,7 +3403,7 @@ export class MainMenu {
     const packSt = this.zonePackState(this.worldId);
     return `<div class="mm-modal mm-picker-modal" data-picker-close>
       <div class="mm-dialog mm-picker pk" role="dialog" aria-modal="true">
-        <header class="zc-head"><div class="pk-head"><h2 class="ab-title">${esc(w ? w.name[lang] : (spot?.name[lang] ?? this.worldId))}</h2><p class="ab-sub">${esc(zoneSub)}</p></div><button class="mm-x" data-picker-close aria-label="${S('close')}">×</button></header>
+        <header class="zc-head"><div class="pk-head"><h2 class="ab-title">${esc(w ? tx(w.name[lang]) : (tx(spot?.name[lang]) ?? this.worldId))}</h2><p class="ab-sub">${esc(zoneSub)}</p></div><button class="mm-x" data-picker-close aria-label="${S('close')}">×</button></header>
         ${kom ? koms : choices}
         ${kom ? '' : parisHtml + nearHtml}
         <div class="zc-pack ab-foot"><button class="mm-link zc-back" data-picker="zones">← ${S('mapOfFrance')}</button><span class="ab-state ${packSt.cls}"><i></i>${S('offlineMaps')} : ${esc(packSt.text)}</span>${pack && !/mm-pack ok/.test(pack) ? pack : ''}</div>
@@ -3463,7 +3466,7 @@ export class MainMenu {
       box.innerHTML = `<p class="mm-hint">${S('zoneCatalogueUnavailableOffline')}</p>`;
       return;
     }
-    const nameOf = (id: string) => WORLD_LIST.find((x) => x.id === id)?.name[lang] ?? ZONE_SPOTS.find((x) => x.id === id)?.name[lang] ?? id;
+    const nameOf = (id: string) => tx(WORLD_LIST.find((x) => x.id === id)?.name[lang]) ?? tx(ZONE_SPOTS.find((x) => x.id === id)?.name[lang]) ?? id;
     const sizeOf = (z: (typeof zones)[number]) => formatBytes(z.pack?.gzBytes ?? z.pack?.bytes ?? 0, L);
     const rows = zones
       .map((z) => {
@@ -3626,7 +3629,7 @@ export class MainMenu {
   private garageHtml(): string {
     if (this.garageSlot === 'atelier') {
       const xp = loadProgress().xp;
-      const nav = V3_RIDERS ? `<div class="gr-subs"><button class="gr-sub" data-slot="jersey">‹ ${fr() ? 'Équipement' : 'Equipment'}</button>${this.fromProgress ? `<button class="gr-sub" data-grback>${S('backToProgress')}</button>` : ''}</div>` : this.garageNav();
+      const nav = V3_RIDERS ? `<div class="gr-subs"><button class="gr-sub" data-slot="jersey">‹ ${fr() ? 'Équipement' : tx('Equipment')}</button>${this.fromProgress ? `<button class="gr-sub" data-grback>${S('backToProgress')}</button>` : ''}</div>` : this.garageNav();
       return this.atelier.html(this.garageHeader(levelProgress(xp), xp), nav);
     }
     const lang = getLang();
@@ -3643,7 +3646,7 @@ export class MainMenu {
     ];
     const camera = `<div class="mm-dragzone" id="m-dragzone"></div>
       <div class="mm-views">${views.map(([v, label]) => `<button class="mm-view ${v === this.view ? 'on' : ''}" data-view="${v}">${label}</button>`).join('')}
-        <span class="mm-drag">${ICON.rotate} ${getLang() === 'fr' ? 'Glisser pour tourner · Clic droit pour déplacer · Molette pour zoomer' : 'Drag to orbit · Right-drag to pan · Scroll to zoom'}</span></div>`;
+        <span class="mm-drag">${ICON.rotate} ${getLang() === 'fr' ? 'Glisser pour tourner · Clic droit pour déplacer · Molette pour zoomer' : tx('Drag to orbit · Right-drag to pan · Scroll to zoom')}</span></div>`;
     const reopen = `<button class="gr-reopen ab-btn" data-gr="open" ${this.grFolded ? '' : 'hidden'}>‹ ${MX('menu')}</button>`;
     // Venu d'une fiche de la page Progression : retour direct à la frise, au même endroit.
     const back = this.fromProgress ? `<button class="gr-back ab-btn" data-grback>‹ ${S('backToProgress')}</button>` : '';
@@ -3680,7 +3683,7 @@ export class MainMenu {
           <h3 class="mm-presets-title ab-section">${S('kitPresets')}</h3>
           <div class="mm-items mm-kits">${OUTFITS.map(
             (o) =>
-              `<button class="mm-item" data-outfit="${o.id}"><i style="background:linear-gradient(90deg, ${o.look.jersey} 0 50%, ${o.look.jerseyAccent} 50% 100%)"></i><b>${esc(o.name[lang])}</b><span>${esc(o.hint[lang])}</span></button>`,
+              `<button class="mm-item" data-outfit="${o.id}"><i style="background:linear-gradient(90deg, ${o.look.jersey} 0 50%, ${o.look.jerseyAccent} 50% 100%)"></i><b>${esc(tx(o.name[lang]))}</b><span>${esc(tx(o.hint[lang]))}</span></button>`,
           ).join('')}
           </div>`
         : this.garageSlot === 'shorts' || this.garageSlot === 'gloves' || this.garageSlot === 'shoes'
@@ -3716,7 +3719,7 @@ export class MainMenu {
   private garageNav(): string {
     const lang = getLang();
     const cur = this.garageSlot;
-    const slotLabel = (sl: CosmeticSlot) => SLOT_LABEL[sl][lang];
+    const slotLabel = (sl: CosmeticSlot) => tx(SLOT_LABEL[sl][lang]);
     const groups: Array<{ label: string; icon: string; first: GarageSlot; subs: Array<[GarageSlot, string]> }> = [
       { label: S('outfit'), icon: ICON.gTenue, first: 'jersey', subs: [['jersey', slotLabel('jersey')], ['shorts', S('shorts')], ['helmet', slotLabel('helmet')], ['glasses', slotLabel('glasses')], ['gloves', S('gloves')], ['socks', slotLabel('socks')], ['shoes', S('shoes')]] },
       { label: S('bike'), icon: ICON.gBike, first: 'bike', subs: [['bike', S('pickMyBike')], ['atelier', `${ICON.gWrench} ${S('partsWorkshop')}`], ['trainer', S('homeTrainer')]] },
@@ -3730,7 +3733,7 @@ export class MainMenu {
       // Rien d'équipé au catalogue : la couleur portée (réglages du coureur) et « Par défaut ».
       const look = this.s.look;
       const base: Partial<Record<GarageSlot, string>> = { jersey: look.jersey, helmet: look.helmet, socks: look.socks ?? '#f2f2f2', glasses: '#1a1d24' };
-      return `<button class="gr-slot ${id === cur ? 'on' : ''}" data-slot="${id}" aria-pressed="${id === cur}" title="${esc(item ? item.name[lang] : S('default'))}"><i>${SLOT_PICTO[id] ?? ''}</i><small>${label}</small></button>`;
+      return `<button class="gr-slot ${id === cur ? 'on' : ''}" data-slot="${id}" aria-pressed="${id === cur}" title="${esc(item ? tx(item.name[lang]) : S('default'))}"><i>${SLOT_PICTO[id] ?? ''}</i><small>${label}</small></button>`;
     };
     const subs = active.label === (S('outfit')) || active.label === (S('character'))
       ? `<div class="gr-slots" style="--n:${active.subs.length}">${active.subs.map(tile).join('')}</div><div class="gr-typename">${esc(active.subs.find(([id]) => id === cur)?.[1] ?? '')}${active.label === (S('character')) ? `<button class="gr-dice" id="gr-dice" title="${S('randomCharacterFaceSkin')}" aria-label="${S('randomCharacter')}">${ICON.dice}</button>` : ''}</div>`
@@ -3750,11 +3753,11 @@ export class MainMenu {
     if (SLOT_PICTO[c.slot as GarageSlot]) {
       const bg = swatch(c);
       const stateTxt = prev ? `${S('preview')} · ${S('lvl')} ${c.level}` : locked ? `${S('level')} ${c.level} · ${MX('levelsToGo').replace('{n}', String(c.level - level))}` : on ? (S('equipped')) : S('unlocked');
-      return `<button class="gr-chip ${on ? 'on' : ''} ${locked ? 'locked' : ''} ${prev ? 'preview' : ''}" data-item="${c.id}" data-cap-name="${esc(c.name[lang])}" data-cap-effect="${esc(c.effect?.[lang] ?? '')}" data-cap-state="${esc(stateTxt)}" aria-label="${esc(c.name[lang])} — ${esc(stateTxt)}" style="background:${bg};color:${pictoInk(bg)}">${locked ? `<u>${ICON.pLock}</u>` : on ? '<u class="ok">✓</u>' : ''}</button>`;
+      return `<button class="gr-chip ${on ? 'on' : ''} ${locked ? 'locked' : ''} ${prev ? 'preview' : ''}" data-item="${c.id}" data-cap-name="${esc(tx(c.name[lang]))}" data-cap-effect="${esc(tx(c.effect?.[lang]) ?? '')}" data-cap-state="${esc(stateTxt)}" aria-label="${esc(tx(c.name[lang]))} — ${esc(stateTxt)}" style="background:${bg};color:${pictoInk(bg)}">${locked ? `<u>${ICON.pLock}</u>` : on ? '<u class="ok">✓</u>' : ''}</button>`;
     }
     return `<button class="mm-item ${on ? 'on' : ''} ${locked ? 'locked' : ''} ${prev ? 'preview' : ''}" data-item="${c.id}" title="${locked ? (S('clickToTryIt')) : ''}">
                 <i style="background:${swatch(c)}"></i>
-                <span class="mm-it-txt"><b>${esc(c.name[lang])}</b>${c.effect ? `<em class="mm-effect">${esc(c.effect[lang])}</em>` : ''}
+                <span class="mm-it-txt"><b>${esc(tx(c.name[lang]))}</b>${c.effect ? `<em class="mm-effect">${esc(tx(c.effect[lang]))}</em>` : ''}
                 <span class="mm-it-state st-${prev ? 'preview' : locked ? 'locked' : on ? 'on' : 'free'}">${prev ? `${S('preview')} · ${S('lvl')} ${c.level}` : locked ? `${S('level')} ${c.level} · ${MX('levelsToGo').replace('{n}', String(c.level - level))}` : on ? (S('equipped')) : S('unlocked')}</span></span></button>`;
   }
 
@@ -3814,7 +3817,7 @@ export class MainMenu {
       .filter((g) => g.items.length)
       .map(
         (g) =>
-          `${g.k.id || packs.length > 1 ? `<h3 class="mm-presets-title ab-section mm-pack">${esc(g.k.name[lang])} <span>${g.items.length}</span></h3>` : ''}<div class="mm-items">${g.items.map((c) => this.itemHtml(c, level, equipped)).join('')}</div>`,
+          `${g.k.id || packs.length > 1 ? `<h3 class="mm-presets-title ab-section mm-pack">${esc(tx(g.k.name[lang]))} <span>${g.items.length}</span></h3>` : ''}<div class="mm-items">${g.items.map((c) => this.itemHtml(c, level, equipped)).join('')}</div>`,
       )
       .join('');
   }
@@ -3966,9 +3969,9 @@ export class MainMenu {
     return `${this.bikeFocusHtml(equippedId)}
       ${this.bottlesToggle(equippedId)}
       <div class="mm-bikefilter" role="radiogroup">${BIKE_FILTERS.map(
-        ([id, fr_, en]) => `<button class="${id === this.bikeFilter ? 'on' : ''}" data-bikefilter="${id}" role="radio" aria-checked="${id === this.bikeFilter}">${L ? fr_ : en}</button>`,
+        ([id, fr_, en]) => `<button class="${id === this.bikeFilter ? 'on' : ''}" data-bikefilter="${id}" role="radio" aria-checked="${id === this.bikeFilter}">${L ? fr_ : tx(en)}</button>`,
       ).join('')}</div>
-      ${types.length > 1 ? `<div class="mm-biketypes" role="radiogroup">${chip('all', S('all'), all.length)}${types.map((ty) => chip(ty, BIKE_TYPE[ty][L ? 0 : 1], all.filter((c) => bikeById(c.id)?.type === ty).length)).join('')}</div>` : ''}
+      ${types.length > 1 ? `<div class="mm-biketypes" role="radiogroup">${chip('all', S('all'), all.length)}${types.map((ty) => chip(ty, tx(BIKE_TYPE[ty][L ? 0 : 1]), all.filter((c) => bikeById(c.id)?.type === ty).length)).join('')}</div>` : ''}
       <div class="mm-bikelist">
         ${open.length || plain ? `<h4 class="mm-bl-head">${S('available')}<span>${open.length + (plain ? 1 : 0)}</span></h4>${plain ? this.plainBikeHtml() : ''}${this.bikeRowsByBrand(open, row)}` : ''}
         ${locked.length ? `<h4 class="mm-bl-head">${S('unlockByRiding')}<span>${locked.length}</span></h4>${this.bikeRowsByBrand(locked, row)}` : ''}
@@ -3999,12 +4002,12 @@ export class MainMenu {
     const on = equippedId === c.id;
     const prev = [...this.previews.values()].includes(c.id);
     const from = bike ? bikeFrom(bike.group, lang) : undefined;
-    const sub = bike ? `${BIKE_TYPE[bike.type][L ? 0 : 1]}${from ? ` · ${from}` : ''}` : '';
+    const sub = bike ? `${tx(BIKE_TYPE[bike.type][L ? 0 : 1])}${from ? ` · ${from}` : ''}` : '';
     const state = prev ? `👁 ${S('preview')}` : locked ? `🔒 ${S('lvl')} ${c.level}` : on ? `✓ ${S('equipped')}` : '';
-    return `<button class="mm-bike ${on ? 'on' : ''} ${locked ? 'locked' : ''} ${prev ? 'preview' : ''}" data-item="${c.id}" title="${esc([bike?.desc[lang] ?? '', locked ? (S('clickToTryIt')) : ''].filter(Boolean).join(' — '))}">
+    return `<button class="mm-bike ${on ? 'on' : ''} ${locked ? 'locked' : ''} ${prev ? 'preview' : ''}" data-item="${c.id}" title="${esc([tx(bike?.desc[lang]) ?? '', locked ? (S('clickToTryIt')) : ''].filter(Boolean).join(' — '))}">
       ${bikeThumbHtml(c.id, 'mm-bikeicon', c.colors?.length ? c.colors : [c.color ?? '#7a8594'])}
-      <span class="mm-bike-txt"><b>${esc(c.name[lang])}</b><small>${esc(sub)}</small></span>
-      <span class="mm-bike-side">${c.effect ? `<em>${esc(c.effect[lang])}</em>` : ''}${state ? `<span class="mm-bike-state">${state}</span>` : ''}</span>
+      <span class="mm-bike-txt"><b>${esc(tx(c.name[lang]))}</b><small>${esc(sub)}</small></span>
+      <span class="mm-bike-side">${c.effect ? `<em>${esc(tx(c.effect[lang]))}</em>` : ''}${state ? `<span class="mm-bike-state">${state}</span>` : ''}</span>
     </button>`;
   }
 
@@ -4029,13 +4032,13 @@ export class MainMenu {
     }
     const bike = bikeById(c.id);
     const from = bike ? bikeFrom(bike.group, lang) : undefined;
-    const tags = [bike ? BIKE_TYPE[bike.type][L ? 0 : 1] : '', from ?? '', bike?.year ? String(bike.year) : ''].filter(Boolean);
+    const tags = [bike ? tx(BIKE_TYPE[bike.type][L ? 0 : 1]) : '', from ?? '', bike?.year ? String(bike.year) : ''].filter(Boolean);
     return `<div class="mm-bikefocus ${previewed ? 'preview' : ''}">${bikeThumbHtml(c.id, 'mm-bikeicon big', c.colors?.length ? c.colors : [c.color ?? '#7a8594'])}
       <div class="mm-bf-txt">
         <small>${previewed ? MX('previewUnlocks').replace('{n}', String(c.level)) : S('yourBike')}</small>
-        <b>${esc(c.name[lang])}</b>
-        <span class="mm-bf-tags">${tags.map((x) => `<em>${esc(x)}</em>`).join('')}${c.effect ? `<em class="fx">${esc(c.effect[lang])}</em>` : ''}</span>
-        ${bike ? `<p>${esc(bike.desc[lang])}</p>` : ''}
+        <b>${esc(tx(c.name[lang]))}</b>
+        <span class="mm-bf-tags">${tags.map((x) => `<em>${esc(x)}</em>`).join('')}${c.effect ? `<em class="fx">${esc(tx(c.effect[lang]))}</em>` : ''}</span>
+        ${bike ? `<p>${esc(tx(bike.desc[lang]))}</p>` : ''}
         ${previewed ? `<button class="mm-link" data-unpreview>${S('backToMyBike')}</button>` : ''}
       </div></div>`;
   }
@@ -4072,7 +4075,7 @@ export class MainMenu {
         ${row(t('name'), '', `<input id="m-name" class="mm-input" value="${esc(s.name)}" />`, 'm-name').replace('class="mm-opt"', 'class="mm-opt mm-opt-first"')}
         ${row(S('iAm'), '', `<div class="row">${(['male', 'female'] as const).map((x) => `<button class="btn small ${lookSex(s.look) === x ? 'primary' : ''}" data-sex="${x}">${x === 'male' ? (S('aMan')) : S('aWoman')}</button>`).join('')}</div>`)}
         ${row(S('nationality'), S('yourFlagNextTo'), this.nationHtml())}
-        ${row(getLang() === 'fr' ? 'Ma ville' : 'My town', getLang() === 'fr' ? 'Donne la météo du jour sur l’île de Robert (Paris sinon).' : 'Gives today’s weather on Robert’s Island (Paris otherwise).', cityPickerHtml(s.city, getLang()), 'm-city')}
+        ${row(getLang() === 'fr' ? 'Ma ville' : tx('My town'), getLang() === 'fr' ? 'Donne la météo du jour sur l’île de Robert (Paris sinon).' : tx('Gives today’s weather on Robert’s Island (Paris otherwise).'), cityPickerHtml(s.city, getLang()), 'm-city')}
         ${row(t('weight'), S('countsOnTheClimbs'), this.stepper('m-mass', 30, 200, s.massKg, 0.5), 'm-mass')}
         ${row(t('height'), S('countsForYourDrag'), this.stepper('m-height', 120, 220, s.heightCm), 'm-height')}
         ${row(t('ftp'), S('setsWorkoutsAndZones'), this.stepper('m-ftp', 50, 600, s.ftpWatts), 'm-ftp')}
@@ -4133,7 +4136,7 @@ export class MainMenu {
     const opt = (label: string, help: string, control: string, col = false) => this.setOpt(label, help, control, col);
     const range = (id: string, min: number, max: number, step: number, value: number) => `<input class="set-range" id="${id}" type="range" min="${min}" max="${max}" step="${step}" value="${value}" />`;
     const val = (id: string, text: string) => ` <span class="set-val" id="${id}">${text}</span>`;
-    const RF = ROAD_FEEL_TEXT[getLang()];
+    const RF = txAll(ROAD_FEEL_TEXT[getLang()]);
     return `
       ${opt(`${t('difficulty')}${val('m-diffv', `${Math.round(s.trainerDifficulty * 100)} %`)}`, SET('diffHelp'), range('m-diff', 0, 1, 0.05, s.trainerDifficulty))}
       ${opt(SET('drive'), SET('driveHelp'), this.seg('m-drive', s.drivetrain, [['cog', SET('virtual')], ['cassette', SET('cassette')]]), true)}
@@ -4227,7 +4230,7 @@ export class MainMenu {
     if (strays.length) (groups[0] as [string, string[]])[1].push(...strays);
     const check = (id: string): string => {
       const b = HUD_BLOCKS.find((x) => x.id === id);
-      return b ? `<label class="mm-check"><input type="checkbox" data-hudblock="${b.id}" ${hidden.has(b.id) ? '' : 'checked'}/> ${L ? b.fr : b.en}</label>` : '';
+      return b ? `<label class="mm-check"><input type="checkbox" data-hudblock="${b.id}" ${hidden.has(b.id) ? '' : 'checked'}/> ${L ? b.fr : tx(b.en)}</label>` : '';
     };
     const overlayCtl = overlayAvailable()
       ? `<div class="mm-ovl-btns"><button type="button" class="ab-btn" id="m-overlay">${videoOverlay.isOpen ? SET('overlayClose') : SET('overlayOpen')}</button><button type="button" class="ab-btn" id="m-overlay-test" title="${SET('overlayTestHelp')}">${SET('overlayTest')}</button></div>`
@@ -4258,8 +4261,9 @@ export class MainMenu {
 
     const general = `
       ${grid(`
-      ${tile(3, t('language'), '', this.seg('m-lang', s.lang, [['fr', 'Français'], ['en', 'English']]))}
-      ${tile(3, SET('tutorial'), SET('tutorialHelp'), `<button type="button" class="ab-btn" id="m-tuto">${SET('tutorialAgain')}</button>`)}
+      ${tile(6, t('language'), '', this.seg('m-lang', s.lang, UI_LANGS.map((l): [string, string] => [l, LANG_NAMES[l]])))}
+      ${tile(6, SET('voiceLang'), SET('voiceLangHelp'), this.seg('m-voicelang', s.voiceLang, [['auto', 'Auto'], ...UI_LANGS.map((l): [string, string] => [l, LANG_NAMES[l]])]))}
+      ${tile(6, SET('tutorial'), SET('tutorialHelp'), `<button type="button" class="ab-btn" id="m-tuto">${SET('tutorialAgain')}</button>`)}
       ${tile(6, 'Strava', SET('stravaHelp'), `${this.seg('m-strava', s.skipStrava ? 'skip' : 'send', [['skip', SET('stravaSkip')], ['send', SET('stravaSend')]])}<div id="m-strava-link"></div>`)}
       ${
         // Compte connecté : portabilité (export JSON) et droit à l'effacement (confirmation en tapant SUPPRIMER).
@@ -4285,7 +4289,6 @@ export class MainMenu {
       ['companion', SET('catCompanion'), ico('<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>'), '<div id="m-companion-settings"></div>'],
       ['zones', SET('catZones'), ico('<path d="M12 4v10M8 10l4 4 4-4M5 19h14"/>'), '<div id="m-zones-settings"></div>'],
       ['general', SET('catGeneral'), ico('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'), general],
-      ['expert', 'Expert', ico('<path d="M4 20l5-1 10-10-4-4L5 15l-1 5z"/><path d="M13 7l4 4"/>'), '<div id="m-expert-settings"></div>'],
     ];
     const cur = cats.some(([id]) => id === this.settingsCat) ? this.settingsCat : 'image';
     // Toutes les catégories restent dans la page (le branchement des réglages les trouve) ; une seule est visible.
@@ -4583,7 +4586,7 @@ export class MainMenu {
       ? ''
       : L
         ? 'Astuce : l’application Windows télécharge les zones plus vite et les garde sur ton ordinateur. <a href="/#telecharger" target="_blank" rel="noopener" style="color:#ffd23f">Télécharger l’application</a>'
-        : 'Tip: the Windows app downloads areas faster and keeps them on your computer. <a href="/#telecharger" target="_blank" rel="noopener" style="color:#ffd23f">Get the app</a>';
+        : tx('Tip: the Windows app downloads areas faster and keeps them on your computer. <a href="/#telecharger" target="_blank" rel="noopener" style="color:#ffd23f">Get the app</a>');
     el.innerHTML = `<div class="world-wait-box"><div class="world-wait-bar"><i style="animation:none;width:0%"></i></div><span></span><small class="world-wait-tip">${tip}</small><button class="btn small" style="margin-top:14px">${S('cancel')}</button></div>`;
     document.body.appendChild(el);
     const bar = el.querySelector<HTMLElement>('.world-wait-bar i') as HTMLElement;
@@ -4945,7 +4948,7 @@ export class MainMenu {
         if (id === this.worldId || this.loadingZone || !isPolyWorld(id)) return;
         this.routesAfterWorld = true;
         this.picker = 'zone';
-        this.loadingZone = polyWorld(id)?.title[getLang() === 'en' ? 'en' : 'fr'] ?? id;
+        this.loadingZone = tx(polyWorld(id)?.title[getLang() === 'en' ? 'en' : 'fr']) ?? id;
         const status = this.root.querySelector('[data-ia-status]');
         if (status) status.textContent = `${S('loading')} ${this.loadingZone}…`;
         this.onWorld?.(id);
@@ -5794,9 +5797,13 @@ export class MainMenu {
     range('m-inertia', 'inertia', 'm-inertiav', (v) => `${Math.round(v * 100)} %`);
     on<HTMLSelectElement>('m-lang', 'change', (el) => {
       s.lang = el.value as Settings['lang'];
-      setLang(s.lang);
       changed();
-      this.render();
+      void setLang(s.lang).then(() => this.render());
+    });
+    on<HTMLSelectElement>('m-voicelang', 'change', (el) => {
+      s.voiceLang = el.value as Settings['voiceLang'];
+      setVoiceLang(s.voiceLang);
+      changed();
     });
     on<HTMLSelectElement>('m-drive', 'change', (el) => {
       s.drivetrain = el.value as Settings['drivetrain'];
@@ -5934,7 +5941,7 @@ export class MainMenu {
     });
     on<HTMLInputElement>('m-roadfeel', 'change', (el) => {
       const extreme = roadFeelLevel(s.roadFeelPercent) === 'extreme';
-      if (extreme && !roadFeelConfirmed && !confirm(ROAD_FEEL_TEXT[getLang()].confirm)) {
+      if (extreme && !roadFeelConfirmed && !confirm(txAll(ROAD_FEEL_TEXT[getLang()]).confirm)) {
         s.roadFeelPercent = ROAD_FEEL.extremePercent - 5;
         el.value = String(s.roadFeelPercent);
         el.dispatchEvent(new Event('input', { bubbles: true }));

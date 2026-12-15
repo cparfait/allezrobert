@@ -3,6 +3,7 @@
  * Plan IGN quand l'emprise est connue, et coureurs en ligne placés par leur distance sur le parcours.
  * Repère : x est, z sud (nord en haut) ; Plan IGN : E = origine.x + x, N = origine.y − z.
  */
+import { tx } from '../i18n/index.ts';
 import type { PublicDot } from '@allezrobert/shared';
 import { basemapImage } from './basemap.ts';
 
@@ -82,7 +83,7 @@ export function dotsSvg(input: MapInput, dots: PublicDot[], b: Bounds, fr = true
   return ordered
     .map((dot) => {
       const p = pointAtDistance(input.polyline, dot.d, input.lengthM, input.loop);
-      const way = dot.dir === -1 ? (fr ? 'à contresens' : 'riding backwards') : fr ? 'dans le sens du parcours' : 'riding forwards';
+      const way = dot.dir === -1 ? (fr ? 'à contresens' : tx('riding backwards')) : fr ? 'dans le sens du parcours' : tx('riding forwards');
       if (dot.friend) {
         const label = dot.name ? `<text x="${(p.x + r * 1.8).toFixed(1)}" y="${(p.z + r * 0.5).toFixed(1)}" class="ow-label" font-size="${(r * 2.4).toFixed(1)}">${esc(dot.name)}</text>` : '';
         return `<g class="ow-dot friend"><circle cx="${p.x.toFixed(1)}" cy="${p.z.toFixed(1)}" r="${(r * 1.5).toFixed(1)}"><title>${esc(dot.name ?? '')} · ${way}</title></circle>${label}</g>`;
@@ -101,11 +102,11 @@ export function mapSvg(input: MapInput, dots: PublicDot[], fr = true): { svg: st
   const base = o ? basemapImage({ minE: o.x + b.minX, minN: o.y - b.maxZ, maxE: o.x + b.maxX, maxN: o.y - b.minZ }, { x: b.minX, y: b.minZ, w, h }, 900) : '';
   const start = pointAtDistance(input.polyline, 0, input.lengthM, input.loop);
   const r = dotRadius(b);
-  const svg = `<svg class="ow-svg" viewBox="${b.minX.toFixed(1)} ${b.minZ.toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)}" role="img" aria-label="${fr ? 'Carte du parcours et des coureurs en ligne' : 'Map of the route and riders online'}" preserveAspectRatio="xMidYMid meet">
+  const svg = `<svg class="ow-svg" viewBox="${b.minX.toFixed(1)} ${b.minZ.toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)}" role="img" aria-label="${fr ? 'Carte du parcours et des coureurs en ligne' : tx('Map of the route and riders online')}" preserveAspectRatio="xMidYMid meet">
     ${base}
     <path class="ow-track-halo" d="${trackPath(input.polyline, input.loop)}" fill="none" vector-effect="non-scaling-stroke" />
     <path class="ow-track" d="${trackPath(input.polyline, input.loop)}" fill="none" vector-effect="non-scaling-stroke" />
-    <rect class="ow-start" x="${(start.x - r * 0.9).toFixed(1)}" y="${(start.z - r * 0.9).toFixed(1)}" width="${(r * 1.8).toFixed(1)}" height="${(r * 1.8).toFixed(1)}"><title>${fr ? 'Départ' : 'Start'}</title></rect>
+    <rect class="ow-start" x="${(start.x - r * 0.9).toFixed(1)}" y="${(start.z - r * 0.9).toFixed(1)}" width="${(r * 1.8).toFixed(1)}" height="${(r * 1.8).toFixed(1)}"><title>${fr ? 'Départ' : tx('Start')}</title></rect>
     <g id="ow-dots">${dotsSvg(input, dots, b, fr)}</g>
   </svg>`;
   return { svg, bounds: b };

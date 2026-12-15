@@ -50,7 +50,9 @@ async function tts(text: string, lang: 'fr' | 'en'): Promise<Buffer> {
 }
 
 const root = resolve(import.meta.dirname, '../public/voice/coach');
-const index: Record<string, Record<string, string>> = {};
+// Table existante gardée : les autres langues viennent de scripts/bake-voice-local.ts.
+const tableFile = resolve(root, 'coach.json');
+const index: Record<string, Record<string, string>> = existsSync(tableFile) ? (JSON.parse(readFileSync(tableFile, 'utf8')) as Record<string, Record<string, string>>) : {};
 let made = 0;
 for (const lang of ['fr', 'en'] as const) {
   mkdirSync(resolve(root, lang), { recursive: true });
@@ -66,5 +68,5 @@ for (const lang of ['fr', 'en'] as const) {
   const keep = new Set(Object.values(table));
   for (const f of readdirSync(resolve(root, lang))) if (!keep.has(`${lang}/${f}`)) rmSync(resolve(root, lang, f));
 }
-writeFileSync(resolve(root, 'coach.json'), `${JSON.stringify(index, null, 1)}\n`);
+writeFileSync(tableFile, `${JSON.stringify(index, null, 1)}\n`);
 console.log(`${made} phrase(s) synthétisée(s), ${Object.values(index).reduce((n, t) => n + Object.keys(t).length, 0)} dans public/voice/coach/`);

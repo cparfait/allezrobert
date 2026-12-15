@@ -32,6 +32,8 @@ export interface SharedAssets {
 export interface AssembleOptions {
   variables?: Record<string, string | number | boolean>;
   lang?: Lang;
+  /** Formats de la langue des menus quand elle n'est ni le français ni l'anglais pur (cf. localizedStrings). */
+  i18n?: unknown;
 }
 
 /** Échappe un contenu de <script> / <style> inline. */
@@ -62,7 +64,7 @@ export function assembleComposition(html: string, assets: SharedAssets, options:
   };
   const scripts: Record<string, string> = {
     'gsap.min.js': assets.gsapJs,
-    'strings.js': `window.__AR_STRINGS = ${jsonForScript(assets.strings)};`,
+    'strings.js': `window.__AR_STRINGS = ${jsonForScript(assets.strings)};${options.i18n ? ` window.__AR_I18N = ${jsonForScript(options.i18n)};` : ''}`,
     'ar-seq.js': assets.arSeqJs,
   };
 

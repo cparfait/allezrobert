@@ -5,7 +5,7 @@
  * d'erreur, rien (null) : l'annonce est simplement sautée.
  */
 import { rankRouteId } from '@allezrobert/shared';
-import { getLang, type Lang } from '../i18n/index.ts';
+import { getLang, type Lang, tx } from '../i18n/index.ts';
 
 /** Porteur du maillot à pois de la semaine sur une montée. */
 export interface KomWeekLeader {
@@ -67,6 +67,6 @@ function clock(s: number): string {
 /** Annonce courte au départ de la montée : « ⛰ Maillot à pois de la semaine : Lucie, 4:32 ». */
 export function komWeekToast(leader: KomWeekLeader, lang: Lang = getLang()): string {
   const t = clock(leader.timeS);
-  if (leader.me) return lang === 'fr' ? `⛰ Tu portes le maillot à pois cette semaine (${t})` : `⛰ You wear the polka-dot jersey this week (${t})`;
-  return lang === 'fr' ? `⛰ Maillot à pois de la semaine : ${leader.name}, ${t}` : `⛰ Polka-dot jersey of the week: ${leader.name}, ${t}`;
+  if (leader.me) return lang === 'fr' ? `⛰ Tu portes le maillot à pois cette semaine (${t})` : tx`⛰ You wear the polka-dot jersey this week (${t})`;
+  return lang === 'fr' ? `⛰ Maillot à pois de la semaine : ${leader.name}, ${t}` : tx`⛰ Polka-dot jersey of the week: ${leader.name}, ${t}`;
 }

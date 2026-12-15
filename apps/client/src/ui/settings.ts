@@ -2,7 +2,8 @@ import type { PlayerCity } from '../game/communes.ts';
 import { DEFAULT_LOOK, ROAD_FEEL, migrateBikeId, type AvatarLook, type RideMode } from '@allezrobert/shared';
 import type { QualityLevel } from '../engine/quality.ts';
 import type { Season } from '../world/environment.ts';
-import type { Lang } from '../i18n/index.ts';
+import { getUiLang, type UiLang } from '../i18n/index.ts';
+import type { VoiceLangChoice } from '../audio/voiceLang.ts';
 
 /** Réglages persistés localement (le profil est aussi synchronisé avec le serveur une fois connecté). */
 export interface Settings {
@@ -20,7 +21,9 @@ export interface Settings {
   rain: number;
   fog: number;
   windMs: number;
-  lang: Lang;
+  lang: UiLang;
+  /** Langue des voix enregistrées ('auto' : comme les menus). */
+  voiceLang: VoiceLangChoice;
   trainerDifficulty: number;
   routeId: string;
   /** Parcours roulé dans l'autre sens (classements et records à part). */
@@ -122,6 +125,7 @@ export const DEFAULT_SETTINGS: Settings = {
   fog: 0,
   windMs: 3,
   lang: 'fr',
+  voiceLang: 'auto',
   trainerDifficulty: 0.5,
   routeId: '',
   reverse: false,
@@ -198,7 +202,8 @@ export function loadSettings(): Settings {
   } catch {
     // Réglages corrompus : on repart des valeurs par défaut.
   }
-  return migrateBike({ ...DEFAULT_SETTINGS, hour: nowHour(), season: seasonOfDate() });
+  // Premier lancement : langue du navigateur, si le jeu la parle.
+  return migrateBike({ ...DEFAULT_SETTINGS, lang: getUiLang(), hour: nowHour(), season: seasonOfDate() });
 }
 
 /**

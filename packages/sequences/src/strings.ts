@@ -6,6 +6,7 @@
  * l'assembleur navigateur (src/assemble.ts) l'injecte directement dans le document du lecteur.
  * Côté composition, `AR.t('cle')` lit la langue de la variable `lang`.
  */
+import { tx, txAll } from '@allezrobert/shared';
 export const STRINGS = {
   fr: {
     // Saisons
@@ -136,7 +137,19 @@ export type Lang = keyof typeof STRINGS;
 export type StringKey = keyof (typeof STRINGS)['fr'];
 export const LANGS: readonly Lang[] = ['fr', 'en'];
 
+/**
+ * Textes et formats à injecter dans une composition jouée dans le jeu : la table anglaise est traduite dans la
+ * langue des menus (espagnol, allemand…). En français ou en anglais, rien ne change.
+ */
+export function localizedStrings(): { strings: typeof STRINGS | { fr: unknown; en: unknown }; i18n: { locale: string; dec: string; ordinal: string[] } } {
+  return {
+    strings: { fr: STRINGS.fr, en: txAll(STRINGS.en) },
+    // Rangs 1, 2, 3 puis les suivants (« {0} » = le nombre) ; « {0}th » reste anglais, formé dans ar-seq.js.
+    i18n: { locale: tx('en-GB'), dec: tx('.'), ordinal: [tx('1st'), tx('2nd'), tx('3rd'), tx('{0}th')] },
+  };
+}
+
 /** Traduction côté TypeScript (mêmes clés que `AR.t` dans les compositions). */
 export function t(lang: Lang, key: StringKey): string {
-  return STRINGS[lang][key] ?? STRINGS.fr[key];
+  return txAll(STRINGS[lang])[key] ?? STRINGS.fr[key];
 }

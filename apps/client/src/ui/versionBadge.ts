@@ -4,7 +4,7 @@
  * La version vient de `version.json`, écrit à la construction (vite.config.ts) ; en développement il n'existe pas et
  * rien n'est vérifié.
  */
-import { getLang } from '../i18n/index.ts';
+import { getLang, tx } from '../i18n/index.ts';
 import { inDesktop } from '../platform/desktop.ts';
 import { showUpdateDialog, updateDialogOpen, type UpdateDialog } from './updateDialog.ts';
 
@@ -31,7 +31,7 @@ let newer: string | null = null;
 export function versionLineHtml(): string {
   const fr = getLang() === 'fr';
   const now = `Version ${APP_VERSION}`;
-  return newer === null ? now : `${now} <button type="button" class="ab-btn ab-chip" onclick="location.reload()">${fr ? 'Mettre à jour' : 'Update'}</button>`;
+  return newer === null ? now : `${now} <button type="button" class="ab-btn ab-chip" onclick="location.reload()">${fr ? 'Mettre à jour' : tx('Update')}</button>`;
 }
 
 /** Cherche les nouvelles versions du site ; `riding()` dit si une sortie est en cours (aucun message alors). */
@@ -55,11 +55,11 @@ export function initVersionBadge(riding: () => boolean): void {
     const fr = getLang() === 'fr';
     dialog = showUpdateDialog(
       {
-        title: fr ? 'Nouvelle version disponible' : 'New version available',
+        title: fr ? 'Nouvelle version disponible' : tx('New version available'),
         version: newer === APP_VERSION ? newer : `${APP_VERSION} → ${newer}`,
-        sub: fr ? 'La page se recharge, rien à installer.' : 'The page reloads, nothing to install.',
-        go: fr ? 'Mettre à jour' : 'Update',
-        later: fr ? 'Plus tard' : 'Later',
+        sub: fr ? 'La page se recharge, rien à installer.' : tx('The page reloads, nothing to install.'),
+        go: fr ? 'Mettre à jour' : tx('Update'),
+        later: fr ? 'Plus tard' : tx('Later'),
       },
       {
         go: () => location.reload(),

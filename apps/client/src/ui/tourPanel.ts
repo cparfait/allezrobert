@@ -1,6 +1,6 @@
 import './blocks.css';
 import './tourPanel.css';
-import { getLang } from '../i18n/index.ts';
+import { getLang, routeTitle, tx } from '../i18n/index.ts';
 import { fmtTime, nextStage, standings, tourDone, type StageResult, type Tour } from '../game/stageRace.ts';
 
 /**
@@ -44,34 +44,34 @@ export function showTourPanel(tour: Tour, stage: StageResult): Promise<void> {
   const tm0 = st.teams[0]?.value ?? 0;
   const teamRows = st.teams.map((tm, i) => `<tr class="${tm.mine ? 'me' : ''}"><td class="num">${i + 1}</td><td>${esc(tm.team)}</td><td class="num">${i === 0 ? fmtTime(tm.value) : fmtTime(tm.value - tm0, true)}</td></tr>`).join('');
   const tabs: Array<[string, string, string]> = [
-    ['stage', fr ? 'Étape' : 'Stage', stageRows],
-    ['gc', `${jerseySvg(JERSEY.gc)}${fr ? 'Général' : 'General'}`, gcRows],
-    ['points', `${jerseySvg(JERSEY.points)}${fr ? 'Points' : 'Points'}`, ptRows],
-    ['kom', `${jerseySvg(JERSEY.kom, true)}${fr ? 'Montagne' : 'Mountains'}`, komRows],
-    ['teams', fr ? 'Équipes' : 'Teams', teamRows],
+    ['stage', fr ? 'Étape' : tx('Stage'), stageRows],
+    ['gc', `${jerseySvg(JERSEY.gc)}${fr ? 'Général' : tx('General')}`, gcRows],
+    ['points', `${jerseySvg(JERSEY.points)}${fr ? 'Points' : tx('Points')}`, ptRows],
+    ['kom', `${jerseySvg(JERSEY.kom, true)}${fr ? 'Montagne' : tx('Mountains')}`, komRows],
+    ['teams', fr ? 'Équipes' : tx('Teams'), teamRows],
   ];
   const leaders = [
-    [JERSEY.gc, false, fr ? 'Maillot jaune' : 'Yellow jersey', st.gc[0]],
-    [JERSEY.points, false, fr ? 'Maillot vert' : 'Green jersey', st.points[0]],
-    [JERSEY.kom, true, fr ? 'Maillot à pois' : 'Polka-dot jersey', st.kom[0]?.value ? st.kom[0] : undefined],
+    [JERSEY.gc, false, fr ? 'Maillot jaune' : tx('Yellow jersey'), st.gc[0]],
+    [JERSEY.points, false, fr ? 'Maillot vert' : tx('Green jersey'), st.points[0]],
+    [JERSEY.kom, true, fr ? 'Maillot à pois' : tx('Polka-dot jersey'), st.kom[0]?.value ? st.kom[0] : undefined],
   ] as const;
   const leadersHtml = `<div class="tp-leaders">${leaders
     .map(([c, dots, label, r]) => `<div class="ab-tile ab-plain tp-lead${r?.me ? ' me' : ''}">${jerseySvg(c, dots)}<div><small>${label}</small><b>${r ? esc(r.name) : '—'}</b></div></div>`)
     .join('')}</div>`;
   const next = nextStage(tour);
-  const nextHtml = next ? `${fr ? 'Étape suivante' : 'Next stage'} : ${esc(fr ? next.name : next.nameEn)}, ${(next.lengthM / 1000).toFixed(1).replace('.', fr ? ',' : '.')} km${next.kind === 'tt' ? (fr ? ' (contre-la-montre)' : ' (time trial)') : ''}. ${fr ? 'Aujourd’hui ou un autre jour.' : 'Today or another day.'}` : '';
+  const nextHtml = next ? `${fr ? 'Étape suivante' : tx('Next stage')} : ${esc(routeTitle(next))}, ${(next.lengthM / 1000).toFixed(1).replace('.', fr ? ',' : tx('.'))} km${next.kind === 'tt' ? (fr ? ' (contre-la-montre)' : tx(' (time trial)')) : ''}. ${fr ? 'Aujourd’hui ou un autre jour.' : tx('Today or another day.')}` : '';
   const root = document.createElement('div');
   root.className = 'tp-overlay';
   const myStage = stage.order.indexOf('me') + 1;
   const myGc = st.gc.findIndex((r) => r.me) + 1;
   root.innerHTML = `<div class="tp-card">
-    <h1 class="ab-title">${esc(tour.name)} — ${final ? (fr ? 'classement final' : 'final standings') : `${fr ? 'étape' : 'stage'} ${n}/${tour.stages.length}`}</h1>
-    <p class="ab-sub">${stage.kind === 'tt' ? (fr ? 'Contre-la-montre' : 'Time trial') : fr ? 'Course en ligne' : 'Road stage'} · ${esc(stage.route)} · ${fr ? `tu es ${nth(myStage)} de l’étape, ${nth(myGc)} au général` : `you are ${myStage} on the stage, ${myGc} overall`}</p>
+    <h1 class="ab-title">${esc(tour.name)} — ${final ? (fr ? 'classement final' : tx('final standings')) : `${fr ? 'étape' : tx('stage')} ${n}/${tour.stages.length}`}</h1>
+    <p class="ab-sub">${stage.kind === 'tt' ? (fr ? 'Contre-la-montre' : tx('Time trial')) : fr ? 'Course en ligne' : tx('Road stage')} · ${esc(stage.route)} · ${fr ? `tu es ${nth(myStage)} de l’étape, ${nth(myGc)} au général` : tx`you are ${myStage} on the stage, ${myGc} overall`}</p>
     ${podiumHtml}
     ${leadersHtml}
     <div class="tp-tabs" role="tablist">${tabs.map(([id, label], i) => `<button type="button" role="tab" class="tp-tab${i === (final ? 1 : 0) ? ' on' : ''}" data-tab="${id}">${label}</button>`).join('')}</div>
     ${tabs.map(([id, , rows], i) => `<div class="tp-pane" data-pane="${id}"${i === (final ? 1 : 0) ? '' : ' hidden'}><table class="tp-table">${rows}</table></div>`).join('')}
-    <div class="ab-foot"><span class="ab-sub">${final ? (fr ? 'Tour terminé : règle le prochain dans l’onglet Rouler.' : 'Race finished: set up the next one in the Ride tab.') : nextHtml}</span><div class="ab-btns"><button type="button" class="ab-btn ab-go" data-close>${fr ? 'Continuer' : 'Continue'}</button></div></div>
+    <div class="ab-foot"><span class="ab-sub">${final ? (fr ? 'Tour terminé : règle le prochain dans l’onglet Rouler.' : tx('Race finished: set up the next one in the Ride tab.')) : nextHtml}</span><div class="ab-btns"><button type="button" class="ab-btn ab-go" data-close>${fr ? 'Continuer' : tx('Continue')}</button></div></div>
   </div>`;
   document.body.appendChild(root);
   root.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) =>

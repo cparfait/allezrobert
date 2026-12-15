@@ -2,6 +2,7 @@
  * Écran de fin du test FTP : ancienne et nouvelle FTP, écart, W/kg, et le choix du coureur
  * (« Garder la nouvelle » ou « Garder l'ancienne »). Rien n'est enregistré sans ce choix.
  */
+import { tx, txAll } from '../i18n/index.ts';
 import './blocks.css';
 import type { FtpTestEnd } from '../game/workout.ts';
 
@@ -29,7 +30,7 @@ export interface FtpResultView {
   keepOld: string;
 }
 
-const num = (v: number, d: number, fr: boolean) => v.toFixed(d).replace('.', fr ? ',' : '.');
+const num = (v: number, d: number, fr: boolean) => v.toFixed(d).replace('.', fr ? ',' : tx('.'));
 
 /**
  * Textes de l'écran. La langue vient de l'entrée (`fr`), pas de la langue du jeu : l'écran et ses tests
@@ -73,7 +74,7 @@ const EN: { readonly [K in keyof typeof FR]: string } = {
   method: 'Method: {basis}',
   nothingSaved: 'Nothing is saved until you choose.',
 };
-export const ftpResultText = (fr: boolean): { readonly [K in keyof typeof FR]: string } => (fr ? FR : EN);
+export const ftpResultText = (fr: boolean): { readonly [K in keyof typeof FR]: string } => (fr ? FR : txAll(EN));
 
 /** Textes de l'écran (sans DOM, pour les tests). */
 export function ftpResultView(i: FtpResultInput): FtpResultView {

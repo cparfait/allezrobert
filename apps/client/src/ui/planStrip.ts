@@ -20,7 +20,7 @@ import {
   type WorkoutType,
 } from '@allezrobert/physics';
 import type { ActivePlan } from '../game/trainingPlan.ts';
-import { strings } from '../i18n/index.ts';
+import { strings, tx, txAll } from '../i18n/index.ts';
 import './planStrip.css';
 
 const S = strings(
@@ -61,7 +61,7 @@ const S = strings(
     start: 'Start this plan',
     today: 'Today’s workout',
     rest: 'Rest day',
-    next: 'Next',
+    next: 'Up next',
     done: 'Done ✓',
     choose: 'Choose',
     week: 'Week {n}/{t}',
@@ -108,16 +108,16 @@ function programHtml(plan: (typeof TRAINING_PLANS)[number], ctx: PlanStripCtx): 
   const lang = ctx.fr ? 'fr' : 'en';
   const resolved = resolvePlan(plan, WORKOUT_LIBRARY);
   // En-tête : les jours, et la croix qui replie le programme au-dessus de la colonne des totaux.
-  const head = `<span></span>${DAYS[lang].map((d) => `<em>${d}</em>`).join('')}<button type="button" class="ps-prog-x" data-plan-prog aria-label="${S('hideProg')}" title="${S('hideProg')}">×</button>`;
+  const head = `<span></span>${txAll(DAYS[lang]).map((d) => `<em>${d}</em>`).join('')}<button type="button" class="ps-prog-x" data-plan-prog aria-label="${S('hideProg')}" title="${S('hideProg')}">×</button>`;
   const rows = Array.from({ length: plan.weeks }, (_, week) => {
     const slots = resolved.filter((x) => x.week === week);
     const byDay = new Map(slots.map((x) => [x.weekday, x]));
-    const cells = DAYS[lang]
+    const cells = txAll(DAYS[lang])
       .map((_, d) => {
         const x = byDay.get(d);
         // Case cliquable : la séance réellement prévue par le plan s'ouvre dans la fiche (double clic : la choisir).
         return x
-          ? `<button type="button" class="ps-pd${x.workoutId === ctx.selected ? ' is-on' : ''}" data-wksel="${esc(x.workoutId)}" style="--wk:${ctx.typeColors[x.type]}" title="${esc(workout(x.workoutId)?.name[lang] ?? '')} · ${hm(x.minutes)}"><b>${esc(ctx.typeLabels[x.type][lang])}</b><i>${x.minutes}′</i></button>`
+          ? `<button type="button" class="ps-pd${x.workoutId === ctx.selected ? ' is-on' : ''}" data-wksel="${esc(x.workoutId)}" style="--wk:${ctx.typeColors[x.type]}" title="${esc(tx(workout(x.workoutId)?.name[lang]) ?? '')} · ${hm(x.minutes)}"><b>${esc(tx(ctx.typeLabels[x.type][lang]))}</b><i>${x.minutes}′</i></button>`
           : '<span class="ps-pd rest"></span>';
       })
       .join('');
@@ -133,9 +133,9 @@ function riderHtml(ctx: PlanStripCtx): string {
   const r = ctx.rider;
   if (!r) return '';
   const bars = r.scores
-    .map((s) => `<span class="ps-bar${s.durationS === r.weakest ? ' weak' : ''}${s.durationS === r.strongest ? ' strong' : ''}" title="${esc(DUR_LABEL[s.durationS]![lang])} · ${s.watts} W · ${String(s.wkg).replace('.', ctx.fr ? ',' : '.')} W/kg${s.fromFtp ? ` ${S('fromFtp')}` : ''}"><i style="height:${Math.round(12 + s.score * 88)}%"></i><em>${s.durationS < 60 ? `${s.durationS}s` : `${s.durationS / 60}′`}</em></span>`)
+    .map((s) => `<span class="ps-bar${s.durationS === r.weakest ? ' weak' : ''}${s.durationS === r.strongest ? ' strong' : ''}" title="${esc(tx(DUR_LABEL[s.durationS]![lang]))} · ${s.watts} W · ${String(s.wkg).replace('.', ctx.fr ? ',' : tx('.'))} W/kg${s.fromFtp ? ` ${S('fromFtp')}` : ''}"><i style="height:${Math.round(12 + s.score * 88)}%"></i><em>${s.durationS < 60 ? `${s.durationS}s` : `${s.durationS / 60}′`}</em></span>`)
     .join('');
-  return `<div class="ps-rider"><div class="ps-rider-h"><small>${S('riderType')}</small><b>${RIDER_TYPE_LABELS[r.type][lang]}</b></div><div class="ps-bars" aria-hidden="true">${bars}</div></div>`;
+  return `<div class="ps-rider"><div class="ps-rider-h"><small>${S('riderType')}</small><b>${tx(RIDER_TYPE_LABELS[r.type][lang])}</b></div><div class="ps-bars" aria-hidden="true">${bars}</div></div>`;
 }
 
 export function planStripHtml(ctx: PlanStripCtx): string {
@@ -145,31 +145,31 @@ export function planStripHtml(ctx: PlanStripCtx): string {
     const rec = recommendedPlan(ctx.rider?.focus);
     // Plan regardé : celui choisi dans la liste, sinon le plan conseillé.
     const shown = TRAINING_PLANS.find((p) => p.id === ctx.pick) ?? rec;
-    const options = TRAINING_PLANS.map((p) => `<option value="${p.id}"${p.id === shown.id ? ' selected' : ''}>${esc(p.name[lang])}</option>`).join('');
+    const options = TRAINING_PLANS.map((p) => `<option value="${p.id}"${p.id === shown.id ? ' selected' : ''}>${esc(tx(p.name[lang]))}</option>`).join('');
     return `<section class="ps ps-slim${ctx.rider ? ' has-rider' : ''}${ctx.open ? ' is-open' : ''}" aria-label="${S('myPlan')}">
       ${riderHtml(ctx)}
-      <div class="ps-main"><small>${S(shown.id === rec.id ? 'suggested' : 'picked')}</small><b>${esc(shown.name[lang])}</b><p class="ps-note${ctx.open ? '' : ' ps-clamp'}">${esc(shown.description[lang])}</p></div>
+      <div class="ps-main"><small>${S(shown.id === rec.id ? 'suggested' : 'picked')}</small><b>${esc(tx(shown.name[lang]))}</b><p class="ps-note${ctx.open ? '' : ' ps-clamp'}">${esc(tx(shown.description[lang]))}</p></div>
       <div class="ps-act"><label class="ps-pick"><span class="sr">${S('another')}</span><select id="plan-pick" aria-label="${S('another')}">${options}</select></label>
         <button type="button" class="ab-btn" data-plan-start>${S('start')}</button></div>
       ${ctx.open ? programHtml(shown, ctx) : ''}
     </section>`;
   }
   const t = a.today;
-  const nm = (id: string) => esc(workout(id)?.name[lang] ?? id);
+  const nm = (id: string) => esc(tx(workout(id)?.name[lang]) ?? id);
   let main: string;
-  if (t.finished) main = `<small>${esc(a.plan.name[lang])}</small><b>${S('finished')}</b>`;
+  if (t.finished) main = `<small>${esc(tx(a.plan.name[lang]))}</small><b>${S('finished')}</b>`;
   else if (t.today) {
     const id = t.today.workoutId;
     const isCur = id === ctx.current;
-    main = `<small>${S('today')} · ${esc(a.plan.name[lang])}</small><b style="--wk:${ctx.typeColors[t.today.type]}" class="ps-wk">${nm(id)}</b>
-      <p class="ps-note">${ctx.typeLabels[t.today.type][lang]} · ${t.today.minutes} min${t.todayDone ? ` · ${S('done')}` : ''}</p>
+    main = `<small>${S('today')} · ${esc(tx(a.plan.name[lang]))}</small><b style="--wk:${ctx.typeColors[t.today.type]}" class="ps-wk">${nm(id)}</b>
+      <p class="ps-note">${tx(ctx.typeLabels[t.today.type][lang])} · ${t.today.minutes} min${t.todayDone ? ` · ${S('done')}` : ''}</p>
       ${t.todayDone ? '' : `<button type="button" class="ab-btn ab-go ps-go${isCur ? ' is-cur' : ''}" data-preset="${esc(id)}">${S('choose')}</button>`}`;
   } else {
     const n = t.next;
-    main = `<small>${esc(a.plan.name[lang])}</small><b>${S('rest')}</b>${n ? `<p class="ps-note">${S('next')} : ${DAYS[lang][n.weekday] ?? ''} · ${nm(n.workoutId)} · ${n.minutes} min</p>` : ''}`;
+    main = `<small>${esc(tx(a.plan.name[lang]))}</small><b>${S('rest')}</b>${n ? `<p class="ps-note">${S('next')} : ${txAll(DAYS[lang])[n.weekday] ?? ''} · ${nm(n.workoutId)} · ${n.minutes} min</p>` : ''}`;
   }
   const byDay = new Map(t.weekSlots.map((s) => [s.weekday, s]));
-  const days = DAYS[lang]
+  const days = txAll(DAYS[lang])
     .map((label, i) => {
       const s = byDay.get(i);
       if (!s) return `<span class="ps-day rest"><em>${label}</em><i>·</i></span>`;
@@ -195,9 +195,9 @@ export function planReminderHtml(fr: boolean, a: ActivePlan | null, ctx: { worko
   if (!a) return '';
   const lang = fr ? 'fr' : 'en';
   const t = a.today;
-  const head = `<span class="ps-rem-h">📅 ${esc(a.plan.name[lang])} · ${S('week').replace('{n}', String(Math.min(t.week + 1, a.plan.weeks))).replace('{t}', String(a.plan.weeks))}</span>`;
-  const nm = (id: string) => esc(workout(id)?.name[lang] ?? id);
-  const next = t.next ? `${S('next')} : ${DAYS[lang][t.next.weekday] ?? ''} · ${nm(t.next.workoutId)}` : '';
+  const head = `<span class="ps-rem-h">📅 ${esc(tx(a.plan.name[lang]))} · ${S('week').replace('{n}', String(Math.min(t.week + 1, a.plan.weeks))).replace('{t}', String(a.plan.weeks))}</span>`;
+  const nm = (id: string) => esc(tx(workout(id)?.name[lang]) ?? id);
+  const next = t.next ? `${S('next')} : ${txAll(DAYS[lang])[t.next.weekday] ?? ''} · ${nm(t.next.workoutId)}` : '';
   let body: string;
   let action = '';
   if (t.finished) body = S('finished');

@@ -8,7 +8,7 @@
  *   watts à la FTP du joueur) ; en pied, l'intensité des cibles (80–120 %) et le bouton jaune « Choisir cette séance ».
  */
 import type { LibraryWorkout, WorkoutStep, WorkoutType } from '@allezrobert/physics';
-import { strings } from '../i18n/index.ts';
+import { strings, tx, txAll } from '../i18n/index.ts';
 import './blocks.css';
 import './workoutStudio.css';
 
@@ -71,12 +71,12 @@ const S = strings(
     chosen: '✓ Chosen',
     chooseThisWorkout: 'Choose this workout',
     family: 'Family',
-    length: 'Length',
+    length: 'Duration',
     name: 'Name',
     searchWorkouts: 'Search workouts…',
     sortBy: 'Sort by',
     allOut: 'all out',
-    steps: 'Steps',
+    steps: 'Structure',
     families: 'Workout families',
     chosenShort: '✓ Chosen',
     recoveryAt: 'recovery {d} at {p}',
@@ -297,13 +297,13 @@ function plotHtml(steps: WorkoutStep[], total: number, k: number, zoneColor: (f:
 function pillsHtml(w: LibraryWorkout, p: Profile, ctx: StudioCtx, zoneIndex: (f: number) => number, withFamily: boolean): string {
   const lang = ctx.fr ? 'fr' : 'en';
   const famColor = ctx.typeColors[w.type];
-  const famLabel = ctx.typeLabels[w.type][lang];
+  const famLabel = tx(ctx.typeLabels[w.type][lang]);
   const zones = new Set<number>();
   for (const st of p.steps) if (!isEasy(st)) zones.add(zoneIndex((powerOf(st, st.powerStart, ctx.intensity) + powerOf(st, st.powerEnd, ctx.intensity)) / 2));
-  const extra = w.type === 'sweetspot' ? [] : [...zones].filter((z) => z >= 2 && ZONE_ORDER[z] !== famColor && ZONE_LABELS[lang][z] !== famLabel).slice(0, 2);
+  const extra = w.type === 'sweetspot' ? [] : [...zones].filter((z) => z >= 2 && ZONE_ORDER[z] !== famColor && txAll(ZONE_LABELS[lang])[z] !== famLabel).slice(0, 2);
   return [
     withFamily ? `<span class="ws-pill" style="--c:${famColor}">${esc(famLabel)}</span>` : '',
-    ...extra.map((z) => `<span class="ws-pill" style="--c:${ZONE_ORDER[z]}">${ZONE_LABELS[lang][z]}</span>`),
+    ...extra.map((z) => `<span class="ws-pill" style="--c:${ZONE_ORDER[z]}">${txAll(ZONE_LABELS[lang])[z]}</span>`),
   ].join('');
 }
 
@@ -360,7 +360,7 @@ export function workoutStudioHtml(ctx: StudioCtx): string {
   // Familles, de la plus facile à la plus dure : une pastille de couleur et le nombre de séances.
   const chip = (f: WorkoutType | 'mine' | '', label: string, color: string) =>
     `<button type="button" class="ws-chip${f === filter ? ' on' : ''}" data-wkfilter="${f}" aria-pressed="${f === filter}" style="--c:${color}">${f === 'mine' ? '<span aria-hidden="true">★</span>' : '<i></i>'}${esc(label)}<small>${count(f)}</small></button>`;
-  const chips = chip('', S('all'), '#ffd23f') + ctx.types.map((t) => chip(t, ctx.typeLabels[t][lang], ctx.typeColors[t])).join('') + chip('mine', S('mine'), '#ffd23f');
+  const chips = chip('', S('all'), '#ffd23f') + ctx.types.map((t) => chip(t, tx(ctx.typeLabels[t][lang]), ctx.typeColors[t])).join('') + chip('mine', S('mine'), '#ffd23f');
 
   const grouped = !filter && ctx.sort === 'type';
   // La pastille de famille n'apparaît que si la liste mélange les familles sans les ranger par section.
@@ -376,7 +376,7 @@ export function workoutStudioHtml(ctx: StudioCtx): string {
     return `<div class="ws-card${selected?.id === w.id ? ' is-on' : ''}" role="button" tabindex="0" data-wksel="${esc(w.id)}" style="--wk:${ctx.typeColors[w.type]}">
       <div class="ws-card-top"><span class="ws-dur">${CLOCK}${dur(p.total)}</span><span class="ws-pills">${cur ? `<span class="ws-chosen">${S('chosenShort')}</span>` : ''}${pillsHtml(w, p, ctx, zoneIndex, showFam)}</span><span class="ws-star${fav ? ' on' : ''}" data-fav="${esc(w.id)}" role="button" tabindex="0" aria-pressed="${fav}" title="${S(fav ? 'unfav' : 'fav')}">${fav ? '★' : '☆'}</span></div>
       ${plotHtml(p.steps, p.total, k, ctx.zoneColor, CARD_PX_PER_FTP)}
-      <div class="ws-card-foot"><b>${esc(w.name[lang])}</b><span class="ws-stat"><small>TSS</small>${p.tss}</span><span class="ws-stat"><small>IF</small>${p.ifv.toFixed(2).replace('.', S('decimal'))}</span></div>
+      <div class="ws-card-foot"><b>${esc(tx(w.name[lang]))}</b><span class="ws-stat"><small>TSS</small>${p.tss}</span><span class="ws-stat"><small>IF</small>${p.ifv.toFixed(2).replace('.', S('decimal'))}</span></div>
     </div>`;
   };
   const empty = narrowed
@@ -389,11 +389,11 @@ export function workoutStudioHtml(ctx: StudioCtx): string {
       : ctx.types
           .map((t) => {
             const items = visible.filter((w) => w.type === t);
-            return items.length ? `<h4 class="ws-sec" style="--c:${ctx.typeColors[t]}"><i></i>${ctx.typeLabels[t][lang]}<small>${items.length}</small></h4>${items.map(card).join('')}` : '';
+            return items.length ? `<h4 class="ws-sec" style="--c:${ctx.typeColors[t]}"><i></i>${tx(ctx.typeLabels[t][lang])}<small>${items.length}</small></h4>${items.map(card).join('')}` : '';
           })
           .join('');
 
-  const durs = WORKOUT_DUR_FILTERS.map((d) => `<button type="button" class="ws-seg${d.id === ctx.dur ? ' on' : ''}" data-wkdur="${d.id}" aria-pressed="${d.id === ctx.dur}">${d[lang]}</button>`).join('');
+  const durs = WORKOUT_DUR_FILTERS.map((d) => `<button type="button" class="ws-seg${d.id === ctx.dur ? ' on' : ''}" data-wkdur="${d.id}" aria-pressed="${d.id === ctx.dur}">${tx(d[lang])}</button>`).join('');
   const tools = `<div class="ws-tools">
       <div class="ws-tools-row ws-chips" role="group" aria-label="${S('families')}">${chips}</div>
       <div class="ws-tools-row">
@@ -425,8 +425,8 @@ function detailFiche(w: LibraryWorkout | undefined, ctx: StudioCtx, zoneIndex: (
   return `<div class="ws-fiche-scroll">
       <div class="ws-fiche-head">
         <span class="ws-pills">${pillsHtml(w, p, ctx, zoneIndex, true)}</span>
-        <h3 class="ws-fiche-title">${esc(w.name[lang])}</h3>
-        <p class="ws-fiche-desc">${esc(w.description[lang])}</p>
+        <h3 class="ws-fiche-title">${esc(tx(w.name[lang]))}</h3>
+        <p class="ws-fiche-desc">${esc(tx(w.description[lang]))}</p>
       </div>
       ${plotHtml(p.steps, p.total, k, ctx.zoneColor)}
       <div class="ws-vals">

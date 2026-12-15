@@ -1,5 +1,5 @@
 import './desktopUi.css';
-import { getLang } from '../i18n/index.ts';
+import { getLang, tx } from '../i18n/index.ts';
 import { inDesktop, invoke, listen, revealPath } from '../platform/desktop.ts';
 import { formatBytes } from '../world/packs.ts';
 import { showUpdateDialog } from './updateDialog.ts';
@@ -26,7 +26,7 @@ function notice(html: string, ms: number): HTMLElement {
 /** Après l'enregistrement d'une sortie ou d'une capture : où est le fichier, et un bouton pour l'ouvrir. */
 export function exportSaved(path: string): void {
   const L = fr();
-  const el = notice(`<span>${L ? 'Enregistré' : 'Saved'} : <code>${esc(path)}</code></span><button class="btn small">${L ? 'Afficher' : 'Show'}</button>`, 8000);
+  const el = notice(`<span>${L ? 'Enregistré' : tx('Saved')} : <code>${esc(path)}</code></span><button class="btn small">${L ? 'Afficher' : tx('Show')}</button>`, 8000);
   el.querySelector('button')?.addEventListener('click', () => revealPath(path));
 }
 
@@ -55,22 +55,22 @@ export async function offerDesktopUpdate(): Promise<void> {
   await new Promise<void>((resolve) => {
     showUpdateDialog(
       {
-        title: L ? 'Nouvelle version disponible' : 'New version available',
+        title: L ? 'Nouvelle version disponible' : tx('New version available'),
         version: `${info.current} → ${info.version}`,
-        go: L ? 'Installer et redémarrer' : 'Install and restart',
-        later: L ? 'Plus tard' : 'Later',
+        go: L ? 'Installer et redémarrer' : tx('Install and restart'),
+        later: L ? 'Plus tard' : tx('Later'),
       },
       {
         later: resolve,
         go: (d) => {
-          d.busy(L ? 'Téléchargement de la mise à jour…' : 'Downloading the update…', 0);
+          d.busy(L ? 'Téléchargement de la mise à jour…' : tx('Downloading the update…'), 0);
           void listen<{ done: number; total?: number }>('update://progress', (p) => {
             const pct = p.total ? Math.floor((p.done / p.total) * 100) : undefined;
-            d.busy(`${L ? 'Téléchargement' : 'Downloading'} ${pct === undefined ? formatBytes(p.done, L) : `${pct} %`}`, pct);
+            d.busy(`${L ? 'Téléchargement' : tx('Downloading')} ${pct === undefined ? formatBytes(p.done, L) : `${pct} %`}`, pct);
           }).then((off) =>
             invoke('update_install').catch((err) => {
               off();
-              d.failed(`${L ? 'Mise à jour impossible' : 'Update failed'} : ${String(err)}`);
+              d.failed(`${L ? 'Mise à jour impossible' : tx('Update failed')} : ${String(err)}`);
             }),
           );
         },
@@ -108,9 +108,9 @@ export async function fillStoragePanel(root: HTMLElement, onMoved: () => void): 
   }
   const L = fr();
   const size = (b: number | undefined) => (b === undefined ? '?' : formatBytes(b, L));
-  el.innerHTML = `<div class="zs-store-head"><b>${L ? 'Dossier des données' : 'Data folder'}</b><code title="${esc(info.dataDir)}">${esc(info.dataDir)}</code></div>
-    <div class="zs-store-space">${L ? 'Zones' : 'Areas'} <b>${size(info.worldsBytes)}</b> · ${L ? 'ressources du jeu' : 'game resources'} <b>${size(info.mediaBytes)}</b> · ${L ? 'libre sur ce disque' : 'free on this disk'} <b>${size(info.freeBytes)}</b></div>
-    <div class="zs-store-act"><button class="btn small" data-zs-open>${L ? 'Ouvrir le dossier' : 'Open folder'}</button><button class="btn small" data-zs-move>${L ? 'Changer de dossier…' : 'Change folder…'}</button></div>`;
+  el.innerHTML = `<div class="zs-store-head"><b>${L ? 'Dossier des données' : tx('Data folder')}</b><code title="${esc(info.dataDir)}">${esc(info.dataDir)}</code></div>
+    <div class="zs-store-space">${L ? 'Zones' : tx('Areas')} <b>${size(info.worldsBytes)}</b> · ${L ? 'ressources du jeu' : tx('game resources')} <b>${size(info.mediaBytes)}</b> · ${L ? 'libre sur ce disque' : tx('free on this disk')} <b>${size(info.freeBytes)}</b></div>
+    <div class="zs-store-act"><button class="btn small" data-zs-open>${L ? 'Ouvrir le dossier' : tx('Open folder')}</button><button class="btn small" data-zs-move>${L ? 'Changer de dossier…' : tx('Change folder…')}</button></div>`;
   el.querySelector('[data-zs-open]')?.addEventListener('click', () => void invoke('storage_open_dir').catch(() => undefined));
   el.querySelector('[data-zs-move]')?.addEventListener('click', () => void moveData(el, info, onMoved));
 }
@@ -120,17 +120,17 @@ async function moveData(el: HTMLElement, info: StorageInfo, onMoved: () => void)
   const target = await invoke<string | null>('storage_pick_dir').catch(() => null);
   if (!target || target === info.dataDir) return;
   const amount = formatBytes(info.worldsBytes + info.mediaBytes, L);
-  if (!confirm(L ? `Déplacer les zones et les ressources du jeu (${amount}) vers ${target} ?` : `Move areas and game resources (${amount}) to ${target}?`)) return;
+  if (!confirm(L ? `Déplacer les zones et les ressources du jeu (${amount}) vers ${target} ?` : tx`Move areas and game resources (${amount}) to ${target}?`)) return;
   el.querySelectorAll('button').forEach((b) => (b.disabled = true));
   const space = el.querySelector('.zs-store-space') as HTMLElement;
-  space.textContent = L ? 'Déplacement…' : 'Moving…';
+  space.textContent = L ? 'Déplacement…' : tx('Moving…');
   const off = await listen<{ done: number; total: number }>('storage://progress', (p) => {
-    space.textContent = `${L ? 'Déplacement' : 'Moving'} ${Math.floor((p.done / Math.max(p.total, 1)) * 100)} %`;
+    space.textContent = `${L ? 'Déplacement' : tx('Moving')} ${Math.floor((p.done / Math.max(p.total, 1)) * 100)} %`;
   });
   try {
     await invoke<string>('storage_move', { target });
   } catch (err) {
-    alert(`${L ? 'Déplacement impossible' : 'Move failed'} : ${String(err)}`);
+    alert(`${L ? 'Déplacement impossible' : tx('Move failed')} : ${String(err)}`);
   } finally {
     off();
   }

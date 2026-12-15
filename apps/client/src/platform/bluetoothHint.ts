@@ -2,7 +2,7 @@
  * Message quand le navigateur n'a pas le Bluetooth (idée Tour du Pain) : sur iPhone et iPad, Safari et Chrome n'y ont
  * pas accès, mais l'appli gratuite Bluefy (navigateur avec Web Bluetooth) le permet ; sur Mac, Safari non plus.
  */
-import { getLang, t } from '../i18n/index.ts';
+import { getLang, t, tx } from '../i18n/index.ts';
 
 export type BluetoothPlatform = 'ios' | 'macSafari' | 'other';
 
@@ -22,8 +22,8 @@ export function noBluetoothHint(p: BluetoothPlatform = bluetoothPlatform()): str
   if (p === 'ios')
     return fr
       ? 'Sur iPhone et iPad, Safari et Chrome n’ont pas accès au Bluetooth. Ouvre Allez Robert dans l’appli gratuite Bluefy (App Store) pour connecter ton home trainer.'
-      : 'On iPhone and iPad, Safari and Chrome have no Bluetooth access. Open Allez Robert in the free Bluefy app (App Store) to connect your trainer.';
+      : tx('On iPhone and iPad, Safari and Chrome have no Bluetooth access. Open Allez Robert in the free Bluefy app (App Store) to connect your trainer.');
   if (p === 'macSafari')
-    return fr ? 'Safari n’a pas accès au Bluetooth : utilise Chrome ou Edge, ou l’application Mac.' : 'Safari has no Bluetooth access: use Chrome or Edge, or the Mac app.';
+    return fr ? 'Safari n’a pas accès au Bluetooth : utilise Chrome ou Edge, ou l’application Mac.' : tx('Safari has no Bluetooth access: use Chrome or Edge, or the Mac app.');
   return t('noWebBluetooth');
 }

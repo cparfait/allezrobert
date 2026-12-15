@@ -8,7 +8,7 @@
 import type { PairNavAction, PairState } from '@allezrobert/shared';
 import { $, esc, setText } from '../dom.ts';
 import { PAD_HOLD, padSwipe, padTap, splitAdjust, TUTO_STEPS, tutoMatches } from '../remoteLogic.ts';
-import { haptic, lang, send, t } from '../state.ts';
+import { haptic, uiLang, send, t } from '../state.ts';
 
 const TUTO_KEY = 'ar-cmp-remote-tuto';
 
@@ -18,7 +18,7 @@ let tutoMsg: { ok: boolean; text: string } | null = null;
 
 const arrow = (d: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
 
-export const remoteKey = (): string => `${lang}`;
+export const remoteKey = (): string => uiLang;
 
 export function remoteHtml(): string {
   return `<section class="rm" data-noswipe>

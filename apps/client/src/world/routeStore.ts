@@ -5,6 +5,7 @@ import { forwardRouteId, parseStartedRouteId, type RouteBike, type RouteData } f
 export interface WorldRouteRef {
   id: string;
   name: string;
+  nameEn?: string;
   lengthM: number;
   elevationGainM: number;
   loop: boolean;

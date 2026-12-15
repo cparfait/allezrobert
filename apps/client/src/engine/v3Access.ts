@@ -1,3 +1,4 @@
+import { tx } from '../i18n/index.ts';
 import { inDesktop, invoke } from '../platform/desktop.ts';
 
 const desktopOrigin = inDesktop && !import.meta.env?.DEV
@@ -47,13 +48,13 @@ export function requestV3Access(): Promise<boolean> {
   dialog.setAttribute('aria-labelledby', 'v3-access-title');
   dialog.innerHTML = `
     <form method="dialog">
-      <h2 id="v3-access-title">${fr ? 'Accès au style Beta' : 'Access to style Beta'}</h2>
-      <label>${fr ? 'Code d’accès' : 'Access code'}
+      <h2 id="v3-access-title">${fr ? 'Accès au style Beta' : tx('Access to style Beta')}</h2>
+      <label>${fr ? 'Code d’accès' : tx('Access code')}
         <input type="password" inputmode="numeric" autocomplete="off" required autofocus />
       </label>
       <p role="status"></p>
-      <button type="button">${fr ? 'Annuler' : 'Cancel'}</button>
-      <button type="submit">${fr ? 'Activer Beta' : 'Enable Beta'}</button>
+      <button type="button">${fr ? 'Annuler' : tx('Cancel')}</button>
+      <button type="submit">${fr ? 'Activer Beta' : tx('Enable Beta')}</button>
     </form>`;
   const form = dialog.querySelector('form')!;
   const input = form.querySelector('input')!;
@@ -72,12 +73,12 @@ export function requestV3Access(): Promise<boolean> {
         return;
       }
       status.textContent = result === 429
-        ? fr ? 'Trop de tentatives. Réessaie dans une minute.' : 'Too many attempts. Try again in a minute.'
+        ? fr ? 'Trop de tentatives. Réessaie dans une minute.' : tx('Too many attempts. Try again in a minute.')
         : result === 403
-          ? fr ? 'Code incorrect.' : 'Incorrect code.'
-          : fr ? 'Le service V3 est inaccessible.' : 'The V3 service is unreachable.';
+          ? fr ? 'Code incorrect.' : tx('Incorrect code.')
+          : fr ? 'Le service V3 est inaccessible.' : tx('The V3 service is unreachable.');
     } catch {
-      status.textContent = fr ? 'Le service Beta est inaccessible.' : 'The Beta service is unreachable.';
+      status.textContent = fr ? 'Le service Beta est inaccessible.' : tx('The Beta service is unreachable.');
     } finally {
       submit.disabled = false;
       input.value = '';

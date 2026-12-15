@@ -11,7 +11,7 @@
  * correspondent plus à aucune réplique sont supprimés.
  */
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ONBOARDING_SCRIPT, spoken } from '../src/onboarding/script.ts';
 import { announcerLines } from '../src/audio/announcerLines.ts';
@@ -49,7 +49,9 @@ async function tts(text: string, lang: 'fr' | 'en'): Promise<Buffer> {
 // Voix de course (temps, records, speaker, cris du public) : public/voice/announcer/<langue>/<clé>-<empreinte>.mp3,
 // table announcer.json (langue → clé → fichier).
 const annRoot = resolve(root, 'announcer');
-const annIndex: Record<string, Record<string, string>> = {};
+// Table existante gardée : les autres langues viennent de scripts/bake-voice-local.ts.
+const annFile = resolve(annRoot, 'announcer.json');
+const annIndex: Record<string, Record<string, string>> = existsSync(annFile) ? (JSON.parse(readFileSync(annFile, 'utf8')) as Record<string, Record<string, string>>) : {};
 for (const lang of ['fr', 'en'] as const) {
   mkdirSync(resolve(annRoot, lang), { recursive: true });
   annIndex[lang] = {};
@@ -63,7 +65,7 @@ for (const lang of ['fr', 'en'] as const) {
   const keep = new Set(Object.values(annIndex[lang] as Record<string, string>));
   for (const f of readdirSync(resolve(annRoot, lang))) if (!keep.has(`${lang}/${f}`)) rmSync(resolve(annRoot, lang, f));
 }
-writeFileSync(resolve(annRoot, 'announcer.json'), `${JSON.stringify(annIndex, null, 1)}
+writeFileSync(annFile, `${JSON.stringify(annIndex, null, 1)}
 `);
 
 const kept = new Set(Object.values(index));

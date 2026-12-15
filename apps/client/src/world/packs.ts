@@ -1,3 +1,4 @@
+import { tx } from '../i18n/index.ts';
 import type { WorldCatalogue, WorldPackManifest } from '@allezrobert/shared';
 import { DOWNLOADS_HOST, inDesktop, invoke, listen } from '../platform/desktop.ts';
 import { GRAPHIC_STYLE } from '../engine/style.ts';
@@ -412,6 +413,6 @@ export function openGraphReady(source: { open?: OpenWorld }): Promise<boolean> {
 /** Taille lisible (« 11 Mo », « 1,2 Go »). */
 export function formatBytes(b: number, fr: boolean): string {
   const mo = b / 1e6;
-  const s = mo >= 1000 ? `${(mo / 1000).toFixed(1)} ${fr ? 'Go' : 'GB'}` : `${mo < 10 ? mo.toFixed(1) : Math.round(mo)} ${fr ? 'Mo' : 'MB'}`;
-  return fr ? s.replace('.', ',') : s;
+  const s = mo >= 1000 ? `${(mo / 1000).toFixed(1)} ${fr ? 'Go' : tx('GB')}` : `${mo < 10 ? mo.toFixed(1) : Math.round(mo)} ${fr ? 'Mo' : tx('MB')}`;
+  return s.replace('.', fr ? ',' : tx('.'));
 }

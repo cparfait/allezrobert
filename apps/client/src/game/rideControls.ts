@@ -4,6 +4,7 @@
  * Ces fonctions décident ; main.ts exécute (caméra, HUD, pause…).
  */
 
+import { tx } from '../i18n/index.ts';
 import type { NavDir } from '../ui/focusNav.ts';
 
 // --- Clavier ----------------------------------------------------------------------------------------------------
@@ -170,7 +171,7 @@ export class SensorLossWatch {
     }
     this.lostS++;
     const names = lost.join(', ');
-    const alert = { fr: `${names} : signal perdu, reconnexion…`, en: `${names}: signal lost, reconnecting…` };
+    const alert = { fr: `${names} : signal perdu, reconnexion…`, en: tx`${names}: signal lost, reconnecting…` };
     if (this.lostS >= this.pauseAfterS && !this.autoPaused && canPause) {
       this.autoPaused = true;
       return { alert, pause: true };

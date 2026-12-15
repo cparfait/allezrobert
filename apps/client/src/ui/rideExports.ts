@@ -3,6 +3,7 @@
  * essai d'un envoi échoué (`POST /activities/:id/upload`). Sert au bilan de fin de sortie, juste après l'envoi du
  * FIT, et à la page d'une sortie passée de l'historique.
  */
+import { tx } from '../i18n/index.ts';
 import { apiBase } from './account.ts';
 import { exportView } from './rideOutcome.ts';
 
@@ -76,19 +77,19 @@ export async function renderRideExports(box: HTMLElement, activityId: string, fr
     box.innerHTML = TARGETS.map(([t, label]) => {
       const v = exportView(status[t], linked[t], fr);
       const waiting = settling && linked[t] && !status[t];
-      const word = waiting ? (fr ? 'Envoi…' : 'Sending…') : v.word;
+      const word = waiting ? (fr ? 'Envoi…' : tx('Sending…')) : v.word;
       return `<div class="rx-row"><b>${label}</b><span class="ab-state is-${waiting ? 'info' : v.tone}"><i></i>${word}${v.detail ? ` · ${v.detail}` : ''}</span>${v.retry && !waiting ? `<button type="button" class="ab-btn ab-chip" data-rx="${t}">${v.retryLabel}</button>` : ''}</div>`;
     }).join('');
     box.querySelectorAll<HTMLButtonElement>('[data-rx]').forEach((b) =>
       b.addEventListener('click', async () => {
         b.disabled = true;
-        b.textContent = fr ? 'Envoi…' : 'Sending…';
+        b.textContent = fr ? 'Envoi…' : tx('Sending…');
         // 200 : envoyée ; 409 : service non relié ; 502 : le service a refusé. Dans tous les cas l'état relu fait foi.
         await api(`/activities/${encodeURIComponent(activityId)}/upload`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ target: b.dataset.rx }) }).catch(() => null);
         tries = 0;
         if (!(await load())) {
           b.disabled = false;
-          b.textContent = fr ? 'Réessayer' : 'Try again';
+          b.textContent = fr ? 'Réessayer' : tx('Try again');
         }
       }),
     );

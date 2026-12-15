@@ -6,7 +6,7 @@ import { v3Shown } from './catalogAdmin.ts';
 import { css, shiftHue, type Rgb } from './swatch.ts';
 import { needsPhoto } from './thumbnails.ts';
 import { v3Resource } from '../engine/v3Access.ts';
-import { getLang, strings } from '../i18n/index.ts';
+import { getLang, strings, tx } from '../i18n/index.ts';
 import { REAL_V3 } from '../engine/style.ts';
 
 /** Textes du vestiaire Beta ; `{n}`, `{slot}`… : valeurs remplacées à l'appel (voir `fill`). */
@@ -626,7 +626,7 @@ export function addWardrobe(head: HTMLElement, parent: HTMLElement, settings: ()
   /** « Niveau 12 · dans 11 niv. » : article pas encore gagné. */
   function lockText(item: V3Gear): string {
     const level = gearLevel(item, items);
-    return getLang() === 'fr' ? `Course en ligne au niveau ${level}` : `Online races at level ${level}`;
+    return getLang() === 'fr' ? `Course en ligne au niveau ${level}` : tx`Online races at level ${level}`;
   }
   function equip(item: V3Gear, index: number, value?: number) {
     const equipment = settings();

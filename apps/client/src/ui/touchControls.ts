@@ -4,7 +4,7 @@
  * tactile (pointeur « coarse », ou ?touch=1).
  */
 import './touchControls.css';
-import { getLang } from '../i18n/index.ts';
+import { getLang, tx } from '../i18n/index.ts';
 
 export const isTouchDevice = (): boolean => {
   try {
@@ -26,13 +26,13 @@ export class TouchControls {
     this.el.className = 'tc';
     this.el.innerHTML = `
       <div class="tc-group tc-left">
-        <button class="tc-btn tc-hold" data-key="ArrowLeft" aria-label="${fr ? 'À gauche' : 'Left'}">◀</button>
-        <button class="tc-btn tc-hold" data-key="ArrowRight" aria-label="${fr ? 'À droite' : 'Right'}">▶</button>
+        <button class="tc-btn tc-hold" data-key="ArrowLeft" aria-label="${fr ? 'À gauche' : tx('Left')}">◀</button>
+        <button class="tc-btn tc-hold" data-key="ArrowRight" aria-label="${fr ? 'À droite' : tx('Right')}">▶</button>
       </div>
       <div class="tc-group tc-right">
-        <button class="tc-btn" data-key="ArrowDown" aria-label="${fr ? 'Rapport plus petit' : 'Easier gear'}">−</button>
-        <button class="tc-btn" data-key="ArrowUp" aria-label="${fr ? 'Rapport plus grand' : 'Harder gear'}">+</button>
-        <button class="tc-btn tc-small" data-key="c" aria-label="${fr ? 'Changer de caméra' : 'Change camera'}">🎥</button>
+        <button class="tc-btn" data-key="ArrowDown" aria-label="${fr ? 'Rapport plus petit' : tx('Easier gear')}">−</button>
+        <button class="tc-btn" data-key="ArrowUp" aria-label="${fr ? 'Rapport plus grand' : tx('Harder gear')}">+</button>
+        <button class="tc-btn tc-small" data-key="c" aria-label="${fr ? 'Changer de caméra' : tx('Change camera')}">🎥</button>
         <button class="tc-btn tc-small" data-key=" " aria-label="Pause">⏸</button>
       </div>`;
     parent.appendChild(this.el);
