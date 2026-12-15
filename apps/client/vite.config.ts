@@ -183,7 +183,9 @@ export default defineConfig(({ command, mode }) => {
   return {
     define: { __AR_V3_PROTECTED__: JSON.stringify(!!code || productionV3), __AR_VERSION__: JSON.stringify(AR_VERSION), __AR_BUILD__: JSON.stringify(command === 'build' ? AR_BUILD : 'dev') },
     plugins: [versionFile(), screenshots(), excludeWorldTiles(), installerDiet(), lanAddress(), v3Access(code), v3Assets()],
-    server: { port: 5173, strictPort: true, host: true, hmr },
+    // Mondes non surveillés : près de 100 000 fichiers, leur surveillance bloquait toutes les lectures du serveur.
+    // Zone ou tuiles ajoutées pendant qu'il tourne : le relancer.
+    server: { port: 5173, strictPort: true, host: true, hmr, watch: { ignored: ['**/public/worlds/**'] } },
     // Pages : le jeu, l'overlay par-dessus une vidéo (src/overlay) et l'administration ; les applications de bureau
     // n'embarquent pas l'administration.
     // Cartes de source : servies publiquement sinon (≈ 8 Mo) et lues par personne ; AR_SOURCEMAP=1 pour analyser le poids des lots.
