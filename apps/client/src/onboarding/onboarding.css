@@ -20,7 +20,10 @@
 .onboarding.ob-blocks .warning.ob-info { background: rgba(59, 130, 246, 0.12); border-color: rgba(59, 130, 246, 0.35); color: #bfdbfe; }
 
 /* Accueil : langue, voix off, compte. */
-.ob-langs .ab-tile { padding: 14px 18px; text-align: center; }
+.onboarding.ob-blocks .ob-langs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.ob-langs .ab-tile { padding: 14px 8px; text-align: center; }
+@media (max-width: 760px) { .onboarding.ob-blocks .ob-langs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ob-langs .ob-flag { display: flex; justify-content: center; margin-bottom: 6px; }
 .ob-infos .ab-tile { padding: 14px 16px 12px; }
 .ob-infos .ab-detail { font-size: 14px; }
 

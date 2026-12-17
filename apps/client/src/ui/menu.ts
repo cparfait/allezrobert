@@ -24,7 +24,7 @@ import { formatBytes, inTauri, installPack, installedPacks, loadCatalogue, packS
 import { fillStoragePanel, storagePanelHtml } from './desktopUi.ts';
 import { inDesktop, quitApp } from '../platform/desktop.ts';
 import { compositeId, neighbourZones, PARIS_CITY_ZONES } from '../world/composite.ts';
-import { t, setLang, getLang, strings, LANG_NAMES, UI_LANGS, type I18nKey, routeTitle, tx, txAll } from '../i18n/index.ts';
+import { t, setLang, getLang, strings, LANG_FLAGS, LANG_NAMES, UI_LANGS, type I18nKey, routeTitle, tx, txAll } from '../i18n/index.ts';
 import { setVoiceLang } from '../audio/voiceLang.ts';
 import type { Settings } from './settings.ts';
 import { nowHour, saveSettings, seasonOfDate } from './settings.ts';
@@ -2404,9 +2404,10 @@ export class MainMenu {
     return stages[0];
   }
 
-  private seg(id: string, current: string, opts: Array<[string, string]>): string {
+  /** Boutons segmentés : [valeur, texte, icône HTML facultative]. */
+  private seg(id: string, current: string, opts: Array<[string, string, string?]>): string {
     return `<div class="mm-seg" id="${id}" data-value="${esc(current)}" role="radiogroup">${opts
-      .map(([v, label]) => `<button type="button" role="radio" aria-checked="${v === current}" class="${v === current ? 'on' : ''}" data-v="${esc(v)}">${esc(label)}</button>`)
+      .map(([v, label, icon]) => `<button type="button" role="radio" aria-checked="${v === current}" class="${v === current ? 'on' : ''}" data-v="${esc(v)}">${icon ? `<span class="seg-icon" aria-hidden="true">${icon}</span>` : ''}${esc(label)}</button>`)
       .join('')}</div>`;
   }
 
@@ -4259,10 +4260,11 @@ export class MainMenu {
 
     const sound = `${grid(tile(6, SET('music'), '', '<div id="m-music-settings" class="mm-musicset"></div>'))}<div id="m-sound-settings"></div>`;
 
+    const langs = UI_LANGS.map((l): [string, string, string] => [l, LANG_NAMES[l], flagSvg(LANG_FLAGS[l], 20)]);
     const general = `
       ${grid(`
-      ${tile(6, t('language'), '', this.seg('m-lang', s.lang, UI_LANGS.map((l): [string, string] => [l, LANG_NAMES[l]])))}
-      ${tile(6, SET('voiceLang'), SET('voiceLangHelp'), this.seg('m-voicelang', s.voiceLang, [['auto', 'Auto'], ...UI_LANGS.map((l): [string, string] => [l, LANG_NAMES[l]])]))}
+      ${tile(6, t('language'), '', this.seg('m-lang', s.lang, langs))}
+      ${tile(6, SET('voiceLang'), SET('voiceLangHelp'), this.seg('m-voicelang', s.voiceLang, [['auto', 'Auto'], ...langs]))}
       ${tile(6, SET('tutorial'), SET('tutorialHelp'), `<button type="button" class="ab-btn" id="m-tuto">${SET('tutorialAgain')}</button>`)}
       ${tile(6, 'Strava', SET('stravaHelp'), `${this.seg('m-strava', s.skipStrava ? 'skip' : 'send', [['skip', SET('stravaSkip')], ['send', SET('stravaSend')]])}<div id="m-strava-link"></div>`)}
       ${

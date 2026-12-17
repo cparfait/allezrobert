@@ -74,5 +74,24 @@
   "segment-0": "pt/segment-0-acc425615a.mp3",
   "draft-0": "pt/draft-0-a933498003.mp3",
   "done-0": "pt/done-0-ee5cd7e2fc.mp3"
+ },
+ "nl": {
+  "welcome-0": "nl/welcome-0-897f782334.mp3",
+  "welcome-1": "nl/welcome-1-c7d383f2c3.mp3",
+  "style-0": "nl/style-0-d0662a537a.mp3",
+  "profile-0": "nl/profile-0-af46e1fc04.mp3",
+  "avatar-0": "nl/avatar-0-80e7495c6b.mp3",
+  "devices-0": "nl/devices-0-12c908977b.mp3",
+  "assioma-0": "nl/assioma-0-63349d2f44.mp3",
+  "gears-0": "nl/gears-0-e34da1f7ae.mp3",
+  "companion-0": "nl/companion-0-cbdcf4d9f2.mp3",
+  "ftp-0": "nl/ftp-0-66f318f280.mp3",
+  "finish-0": "nl/finish-0-d495d46b70.mp3",
+  "ride-0": "nl/ride-0-c2f9ae764d.mp3",
+  "firstShift-0": "nl/firstShift-0-6b2dae94cb.mp3",
+  "firstClimb-0": "nl/firstClimb-0-b04416c625.mp3",
+  "segment-0": "nl/segment-0-aca55385bb.mp3",
+  "draft-0": "nl/draft-0-c1e4fca8d5.mp3",
+  "done-0": "nl/done-0-957e136f76.mp3"
  }
 }

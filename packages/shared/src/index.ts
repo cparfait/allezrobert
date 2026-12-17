@@ -27,6 +27,7 @@ export * from './heights.ts';
 export * from './climbs.ts';
 export * from './archetypes.ts';
 export * from './countries.ts';
+export * from './flagSvg.ts';
 export * from './aiNames.ts';
 export * from './rideOn.ts';
 export * from './history.ts';

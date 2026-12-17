@@ -4,9 +4,10 @@ import { enhanceSelects } from '../ui/dropdown.ts';
 import { COUNTRIES, DEFAULT_LOOK, lookSex, withSex, type AvatarLook } from '@allezrobert/shared';
 import '../ui/blocks.css';
 import './onboarding.css';
-import { LANG_NAMES, UI_LANGS, getLang, getUiLang, setLang, strings, t, tx } from '../i18n/index.ts';
+import { LANG_FLAGS, LANG_NAMES, UI_LANGS, getLang, getUiLang, setLang, strings, t, tx } from '../i18n/index.ts';
 import type { DevicePanel } from '../ui/menu.ts';
 import { saveSettings, type Settings } from '../ui/settings.ts';
+import { flagSvg } from '../ui/flagSvg.ts';
 import { VoiceOver } from './voice.ts';
 import { renderCompanionSettings } from '../ui/companionQr.ts';
 import { GRAPHIC_STYLE, STYLE_KEY, setGraphicStyle, type GraphicStyle } from '../engine/style.ts';
@@ -445,7 +446,7 @@ export class Onboarding {
         sub = S('welcomeSub');
         body = `<h3 class="ab-section">${S('language')}</h3>
           <div class="ab-grid ob-langs">${UI_LANGS
-            .map((l) => `<button type="button" class="ab-tile ab-plain ${l === getUiLang() ? 'is-on' : ''}" data-lang="${l}" lang="${l}" aria-pressed="${l === getUiLang()}"><span class="ab-name">${LANG_NAMES[l]}</span></button>`)
+            .map((l) => `<button type="button" class="ab-tile ab-plain ${l === getUiLang() ? 'is-on' : ''}" data-lang="${l}" lang="${l}" aria-pressed="${l === getUiLang()}"><span class="ob-flag" aria-hidden="true">${flagSvg(LANG_FLAGS[l], 24)}</span><span class="ab-name">${LANG_NAMES[l]}</span></button>`)
             .join('')}</div>`;
         break;
       }

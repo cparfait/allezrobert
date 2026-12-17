@@ -3,10 +3,12 @@
  * d'un catalogue « texte anglais → traduction » (apps/client/src/i18n/locales/<langue>.json), consulté par `tx`. Un
  * texte sans traduction reste en anglais.
  */
-export const UI_LANGS = ['fr', 'en', 'es', 'de', 'it', 'pt'] as const;
+export const UI_LANGS = ['fr', 'en', 'es', 'de', 'it', 'pt', 'nl'] as const;
 export type UiLang = (typeof UI_LANGS)[number];
 /** Nom de chaque langue, dans cette langue. */
-export const LANG_NAMES: Record<UiLang, string> = { fr: 'Français', en: 'English', es: 'Español', de: 'Deutsch', it: 'Italiano', pt: 'Português' };
+export const LANG_NAMES: Record<UiLang, string> = { fr: 'Français', en: 'English', es: 'Español', de: 'Deutsch', it: 'Italiano', pt: 'Português', nl: 'Nederlands' };
+/** Drapeau montré à côté de chaque langue (code pays de `flagSvg`). */
+export const LANG_FLAGS: Record<UiLang, string> = { fr: 'FR', en: 'GB', es: 'ES', de: 'DE', it: 'IT', pt: 'PT', nl: 'NL' };
 
 export type Catalog = Readonly<Record<string, string>>;
 

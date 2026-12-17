@@ -3,7 +3,7 @@
  * son, écran, message tout prêt, Ride On (grosses touches, retour automatique au bout de 20 s sans appui). À l'arrêt :
  * réglages, chat écrit, recherche de musique ou de destination.
  */
-import { CAMERA_TUNE, PAIR_WEATHERS, type PairWeather, PAIR_FAN_MODES, PAIR_SOUND_BUSES, ROAD_FEEL, ROAD_FEEL_SURFACE_LABEL, ROAD_FEEL_TEXT, roadFeelLevel, type CameraMode, type PairFanMode, type PairSoundBus, tx, txAll, LANG_NAMES, UI_LANGS } from '@allezrobert/shared';
+import { CAMERA_TUNE, PAIR_WEATHERS, type PairWeather, PAIR_FAN_MODES, PAIR_SOUND_BUSES, ROAD_FEEL, ROAD_FEEL_SURFACE_LABEL, ROAD_FEEL_TEXT, roadFeelLevel, type CameraMode, type PairFanMode, type PairSoundBus, tx, txAll, LANG_FLAGS, LANG_NAMES, flagSvg, UI_LANGS } from '@allezrobert/shared';
 import { $, esc, setHtml, setText } from './dom.ts';
 import { icon, tile, type IconId } from './icons.ts';
 import type { Density } from './logic.ts';
@@ -167,7 +167,7 @@ function settingsHtml(): string {
 
 /** Choix de la langue : chaque langue par son nom (réglages et écran d'appairage). */
 export function langButtons(): string {
-  return UI_LANGS.map((l) => `<button type="button" class="opt ${l === uiLang ? 'on' : ''}" data-lang="${l}" lang="${l}" aria-pressed="${l === uiLang}">${LANG_NAMES[l]}</button>`).join('');
+  return UI_LANGS.map((l) => `<button type="button" class="opt ${l === uiLang ? 'on' : ''}" data-lang="${l}" lang="${l}" aria-pressed="${l === uiLang}"><span class="flag" aria-hidden="true">${flagSvg(LANG_FLAGS[l], 18)}</span>${LANG_NAMES[l]}</button>`).join('');
 }
 
 /** Met à jour le panneau ouvert, sans remplacer les touches. */

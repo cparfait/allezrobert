@@ -15,10 +15,11 @@ import { ONBOARDING_SCRIPT } from '../src/onboarding/script.ts';
 import { de } from './voice-locales/de.ts';
 import { es } from './voice-locales/es.ts';
 import { it } from './voice-locales/it.ts';
+import { nl } from './voice-locales/nl.ts';
 import { pt } from './voice-locales/pt.ts';
 import { collectTexts } from './i18n-extract.ts';
 
-const LANGS = ['es', 'de', 'it', 'pt'] as const;
+const LANGS = ['es', 'de', 'it', 'pt', 'nl'] as const;
 const repo = resolve(import.meta.dirname, '../../..');
 const file = (l: string) => resolve(import.meta.dirname, `../src/i18n/locales/${l}.json`);
 const read = (f: string): Record<string, string> => (existsSync(f) ? (JSON.parse(readFileSync(f, 'utf8')) as Record<string, string>) : {});
@@ -32,7 +33,7 @@ const save = (f: string, all: Record<string, string>, kept: string[]) => writeFi
 if (args[0] === '--ajouter') {
   const dir = resolve(args[1] ?? out);
   const numbered = JSON.parse(readFileSync(resolve(out, 'textes.json'), 'utf8')) as string[];
-  const voices = { es, de, it, pt };
+  const voices = { es, de, it, pt, nl };
   for (const l of LANGS) {
     const all = { ...read(file(l)) };
     // Sous-titres du tutoriel : ceux que dit la voix.

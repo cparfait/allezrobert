@@ -52,6 +52,9 @@
 .mm-settings :is(#m-aspect, #m-uiaspect) [data-v='full']::before { border-style: solid; background: currentColor; }
 .mm-settings [data-v='21:9']::before { width: 33px !important; }
 .mm-settings [data-v='32:9']::before { width: 50px !important; }
+/* Langues : le drapeau au-dessus du nom. */
+.mm-settings .set-tile :is(#m-lang, #m-voicelang) button { flex-direction: column; gap: 6px; min-height: 66px; font-size: 15px; }
+.mm-settings .seg-icon { display: inline-flex; }
 
 /* Choix en images du jeu. */
 .mm-settings .set-pics { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 14px; margin: 0; padding: 4px 0 0; border: 0; background: none; }
@@ -150,7 +153,8 @@
   .mm-settings .set-pics span { padding: 0 10px; font-size: 15px; }
   .mm-settings .set-tile .mm-seg { gap: 6px; }
   .mm-settings .set-tile .mm-seg button { font-size: 14px; }
-  .mm-settings .set-tile :is(#m-pacer, #m-laptarget) { flex-wrap: wrap; }
+  .mm-settings .set-tile :is(#m-pacer, #m-laptarget, #m-lang, #m-voicelang) { flex-wrap: wrap; }
+  .mm-settings .set-tile :is(#m-lang, #m-voicelang) button { flex: 1 0 22%; }
   .mm-settings .set-tile #m-pacer button { flex: 1 0 22%; }
   .mm-settings .set-tile #m-laptarget button { flex: 1 0 30%; }
 }

@@ -21,7 +21,7 @@ describe('langue des voix', () => {
   });
 
   it('prend le découpage anglais des phrases hors du français', () => {
-    expect(VOICE_LANGS.map(keysLang)).toEqual(['fr', 'en', 'en', 'en', 'en', 'en']);
+    expect(VOICE_LANGS.map(keysLang)).toEqual(['fr', 'en', 'en', 'en', 'en', 'en', 'en']);
   });
 
   it('prend la banque anglaise quand la langue n’est pas enregistrée', () => {

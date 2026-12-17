@@ -527,4 +527,5 @@ export const CATALOGS: Partial<Record<UiLang, () => Promise<{ default: Catalog }
   de: () => import('./locales/de.json'),
   it: () => import('./locales/it.json'),
   pt: () => import('./locales/pt.json'),
+  nl: () => import('./locales/nl.json'),
 };

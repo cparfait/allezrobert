@@ -9,7 +9,7 @@
 import { closestLang, isUiLang, setCatalog, tx, txAll, txRoute, type Catalog, type UiLang } from '@allezrobert/shared';
 
 export { tx, txAll };
-export { LANG_NAMES, UI_LANGS, type UiLang } from '@allezrobert/shared';
+export { LANG_FLAGS, LANG_NAMES, UI_LANGS, type UiLang } from '@allezrobert/shared';
 
 /** Langue des textes écrits dans le code : l'anglais sert de base aux langues des catalogues. */
 export type Lang = 'fr' | 'en';
@@ -215,6 +215,7 @@ const CATALOGS: Partial<Record<UiLang, () => Promise<{ default: Catalog }>>> = {
   de: () => import('./locales/de.json'),
   it: () => import('./locales/it.json'),
   pt: () => import('./locales/pt.json'),
+  nl: () => import('./locales/nl.json'),
 };
 
 let uiLang: UiLang = initialLang();

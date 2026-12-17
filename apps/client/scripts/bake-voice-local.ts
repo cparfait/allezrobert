@@ -28,10 +28,11 @@ import { ONBOARDING_SCRIPT } from '../src/onboarding/script.ts';
 import { de } from './voice-locales/de.ts';
 import { es } from './voice-locales/es.ts';
 import { it } from './voice-locales/it.ts';
+import { nl } from './voice-locales/nl.ts';
 import { pt } from './voice-locales/pt.ts';
 import type { VoiceLocale } from './voice-locales/types.ts';
 
-const LOCALES: Record<string, VoiceLocale> = { es, de, it, pt };
+const LOCALES: Record<string, VoiceLocale> = { es, de, it, nl, pt };
 const python = process.env.PIPER_PYTHON ?? '~/piper-train/venv/bin/python';
 /** Exports d'entraînement, pas le dossier de l'application : elle le vide et le remplit à sa guise. */
 const voices = process.env.PIPER_VOICES ?? '';
