@@ -72,6 +72,8 @@ import type { WorldRouteRef } from '../world/routeStore.ts';
 import { bindCityPicker, cityPickerHtml } from './cityPicker.ts';
 import { bindStartPicker, loadRouteBoards, routeDetailHtml } from './routeDetail.ts';
 import { findRoute, canMoveStart, canReverse, reversedOf, routeKey, snapStartM, startedOf } from '../game/direction.ts';
+import { isTrackEventKind, type TrackEventKind } from '../game/trackRace.ts';
+import { isVerriereRoute, VERRIERE_ROUTE, VERRIERE_WORLD } from '../world/lands/verriereTrack.ts';
 import { ZONE_SPOTS } from '../world/zoneMap.ts';
 
 // Vignettes des mondes imaginaires (à côté de la carte de France) : chargées dès le menu, prêtes à l'ouverture.
@@ -1899,6 +1901,14 @@ export class MainMenu {
       saveSettings(this.s);
       this.pendingKom = null;
     }
+    // Format « Vélodrome » choisi depuis un autre monde : le vélodrome est pris.
+    if (this.trackPending && worldId === VERRIERE_WORLD && routes.some((r) => r.id === VERRIERE_ROUTE)) {
+      this.s.routeId = VERRIERE_ROUTE;
+      this.s.reverse = false;
+      this.s.startM = 0;
+      saveSettings(this.s);
+    }
+    this.trackPending = false;
     this.checkRoute();
     if (this.routesAfterWorld && this.picker === 'zones') this.picker = 'zone';
     // Autre zone : le parcours dessiné et le départ du libre de l'ancienne ne valent plus.
@@ -2305,6 +2315,62 @@ export class MainMenu {
 
   private tourMode(): boolean {
     return this.s.mode === 'race' && this.s.raceFormat === 'tour';
+  }
+
+  /** Course contre les IA au vélodrome de la Verrière : épreuve de piste choisie (game/trackRace.ts), ou null. */
+  private trackKind(r: { id: string } | undefined): TrackEventKind | null {
+    const s = this.s;
+    if (!r || !isVerriereRoute(r.id) || s.mode !== 'race' || !s.raceSolo || (s.raceFormat ?? 'road') !== 'road') return null;
+    return isTrackEventKind(s.trackEvent) ? s.trackEvent : null;
+  }
+
+  /** Format « Vélodrome » (monde Poly) : course contre les IA sur le vélodrome de la Verrière. */
+  private trackFormat(r: { id: string } | undefined): boolean {
+    const s = this.s;
+    return GRAPHIC_STYLE === 'lowpoly' && s.mode === 'race' && (s.raceFormat ?? 'road') === 'road' && (this.trackPending || (!!r && isVerriereRoute(r.id)));
+  }
+
+  /** Format « Vélodrome » choisi depuis un autre monde : le vélodrome est pris dès que son monde est chargé. */
+  private trackPending = false;
+  /** Parcours choisi avant le format « Vélodrome », repris en revenant à « En ligne ». */
+  private beforeTrackRoute = '';
+
+  /** Élimination et keirin : tours imposés par l'épreuve (pas de choix du nombre de tours). */
+  private fixedTrackLaps(r: { id: string } | undefined): boolean {
+    const k = this.trackKind(r);
+    return k === 'elimination' || k === 'keirin';
+  }
+
+  private trackEventHtml(r: { id: string } | undefined): string {
+    const s = this.s;
+    if (!r || !isVerriereRoute(r.id) || s.mode !== 'race' || (s.raceFormat ?? 'road') !== 'road') return '';
+    const L = fr();
+    const k = this.trackKind(r);
+    const hint: Record<TrackEventKind | 'none', string> = L
+      ? {
+          none: 'Course classique : le premier après les tours gagne.',
+          scratch: 'Une seule arrivée. Un tour pris au peloton classe devant.',
+          elimination: 'Toutes les deux lignes, le dernier sort. Reste devant !',
+          points: 'Sprint tous les 5 tours (5-3-2-1), doublé à l’arrivée. Un tour pris : +20.',
+          tempo: 'Dès le 5e tour, 1 point au premier sur la ligne à chaque tour.',
+          keirin: '6 coureurs derrière la derny jusqu’à 2,5 tours de la fin, puis sprint.',
+        }
+      : {
+          none: tx('Classic race: first after the laps wins.'),
+          scratch: tx('One finish. Lapping the bunch ranks you ahead.'),
+          elimination: tx('Every two laps the last rider is out. Stay ahead!'),
+          points: tx('Sprint every 5 laps (5-3-2-1), double at the finish. Lap gained: +20.'),
+          tempo: tx('From lap 5, 1 point to the first over the line each lap.'),
+          keirin: tx('6 riders behind the derny until 2.5 laps to go, then sprint.'),
+        };
+    return `<div class="mm-opt mm-opt-col"><div class="mm-opt-l"><b>${L ? 'Épreuve de piste' : tx('Track event')}</b><small>${esc(hint[k ?? 'none'])}</small></div>${this.seg('m-trackevent', s.raceSolo ? (k ?? 'none') : 'none', [
+      ['none', L ? 'Classique' : tx('Classic')],
+      ['scratch', 'Scratch'],
+      ['elimination', L ? 'Élimination' : tx('Elimination')],
+      ['points', L ? 'Points' : tx('Points')],
+      ['tempo', 'Tempo'],
+      ['keirin', 'Keirin'],
+    ])}</div>`;
   }
 
   private tourOptions(): TourOptions {
@@ -2727,7 +2793,7 @@ export class MainMenu {
       ${this.weatherHtml()}
       ${
         s.mode === 'race'
-          ? `<div class="mm-card"><div class="mm-opt mm-opt-first mm-opt-col"><div class="mm-opt-l"><b>${S('raceFormat')}</b><small>${S(s.raceFormat === 'tour' ? 'raceFormatTour' : 'raceFormatHint')}</small></div>${this.seg('m-raceformat', s.raceFormat ?? 'road', [['road', S('formatRoad')], ['tt', S('formatTt')], ['tour', S('formatTour')]])}</div>${!s.raceFormat || s.raceFormat === 'road' ? `<div class="mm-opt mm-opt-col"><div class="mm-opt-l"><b>${fr() ? 'Adversaires' : tx('Opponents')}</b><small>${fr() ? 'XP dans les deux modes. Matériel débloqué requis entre joueurs.' : tx('Earn XP in either mode. Unlocked gear required against players.')}</small></div>${this.seg('m-race-opponents', s.raceSolo ? 'ai' : 'online', [['online', fr() ? 'Joueurs en ligne' : tx('Online players')], ['ai', fr() ? 'IA uniquement' : tx('AI only')]])}</div>` : ''}</div>`
+          ? `<div class="mm-card"><div class="mm-opt mm-opt-first mm-opt-col"><div class="mm-opt-l"><b>${S('raceFormat')}</b><small>${this.trackFormat(r) ? esc(fr() ? 'Vélodrome de la Verrière : scratch, élimination, points, tempo ou keirin contre les IA.' : tx('Verrière velodrome: scratch, elimination, points, tempo or keirin against the AI.')) : S(s.raceFormat === 'tour' ? 'raceFormatTour' : 'raceFormatHint')}</small></div>${this.seg('m-raceformat', this.trackFormat(r) ? 'track' : s.raceFormat ?? 'road', [['road', S('formatRoad')], ['tt', S('formatTt')], ['tour', S('formatTour')], ...(GRAPHIC_STYLE === 'lowpoly' ? [['track', fr() ? 'Vélodrome' : tx('Velodrome')] as [string, string]] : [])])}</div>${(!s.raceFormat || s.raceFormat === 'road') && !this.trackFormat(r) ? `<div class="mm-opt mm-opt-col"><div class="mm-opt-l"><b>${fr() ? 'Adversaires' : tx('Opponents')}</b><small>${fr() ? 'XP dans les deux modes. Matériel débloqué requis entre joueurs.' : tx('Earn XP in either mode. Unlocked gear required against players.')}</small></div>${this.seg('m-race-opponents', s.raceSolo ? 'ai' : 'online', [['online', fr() ? 'Joueurs en ligne' : tx('Online players')], ['ai', fr() ? 'IA uniquement' : tx('AI only')]])}</div>` : ''}</div>`
           : ''
       }
       ${
@@ -2735,8 +2801,9 @@ export class MainMenu {
           ? this.tourHtml()
           : s.mode === 'race' && (s.raceSolo || s.raceFormat === 'tt')
           ? `<div class="mm-card mm-groupopts">
-              ${r?.loop && s.raceFormat !== 'tt' ? `<div class="mm-opt"><div class="mm-opt-l"><b>${S('laps')}</b></div>${this.stepper('m-laps', 1, 20, s.raceLaps)}</div>` : ''}
-              <div class="mm-opt"><div class="mm-opt-l"><b>${S('aiRiders')}</b><small>${S('eachHasItsOwn')}</small></div>${this.stepper('m-ai', 0, 40, s.aiRiders)}</div>
+              ${this.trackEventHtml(r)}
+              ${r?.loop && s.raceFormat !== 'tt' && !this.fixedTrackLaps(r) ? `<div class="mm-opt"><div class="mm-opt-l"><b>${S('laps')}</b></div>${this.stepper('m-laps', 1, 20, s.raceLaps)}</div>` : ''}
+              ${this.trackKind(r) === 'keirin' ? '' : `<div class="mm-opt"><div class="mm-opt-l"><b>${S('aiRiders')}</b><small>${S('eachHasItsOwn')}</small></div>${this.stepper('m-ai', 0, 40, s.aiRiders)}</div>`}
               <div class="mm-opt mm-opt-col"><div class="mm-opt-l"><b>${S('aiLevel')}</b><small>${S('theirPowerAsA')}</small></div>${this.aiLevelSeg()}</div>
             </div>`
           : s.mode === 'group' || s.mode === 'race'
@@ -5832,12 +5899,38 @@ export class MainMenu {
       changed();
     });
     on<HTMLSelectElement>('m-raceformat', 'change', (el) => {
+      const wasTrack = isVerriereRoute(s.routeId);
       s.raceFormat = el.value === 'tt' || el.value === 'tour' ? el.value : 'road';
+      if (el.value === 'track') {
+        // Vélodrome : contre les IA, une épreuve de piste (scratch par défaut), sur la Verrière.
+        s.raceSolo = true;
+        if (!isTrackEventKind(s.trackEvent)) s.trackEvent = 'scratch';
+        if (!wasTrack) this.beforeTrackRoute = s.routeId;
+        if (this.worldId === VERRIERE_WORLD) {
+          s.routeId = VERRIERE_ROUTE;
+          s.reverse = false;
+          s.startM = 0;
+        } else if (this.onWorld && !this.loadingZone) {
+          this.trackPending = true;
+          this.loadingZone = tx(polyWorld(VERRIERE_WORLD)?.title[getLang() === 'en' ? 'en' : 'fr']) ?? VERRIERE_WORLD;
+          this.onWorld(VERRIERE_WORLD);
+        }
+      } else if (wasTrack) {
+        // Retour à un autre format : le parcours d'avant (sinon le premier du monde).
+        this.trackPending = false;
+        s.routeId = this.beforeTrackRoute && this.routes.some((x) => x.id === this.beforeTrackRoute) ? this.beforeTrackRoute : (this.routes.find((x) => !isVerriereRoute(x.id))?.id ?? s.routeId);
+        s.startM = 0;
+      }
       changed();
       this.render();
     });
     on<HTMLSelectElement>('m-race-opponents', 'change', (el) => {
       s.raceSolo = el.value === 'ai';
+      changed();
+      this.render();
+    });
+    on<HTMLSelectElement>('m-trackevent', 'change', (el) => {
+      s.trackEvent = isTrackEventKind(el.value) ? el.value : 'none';
       changed();
       this.render();
     });

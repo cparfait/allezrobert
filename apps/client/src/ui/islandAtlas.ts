@@ -4,6 +4,7 @@ import type { WorldRouteRef, WorldRoutes } from '../world/routeStore.ts';
 import { foundPlaces } from '../world/islandDiscover.ts';
 import { POLY_WORLDS, type PolyWorld } from '../world/polyWorlds.ts';
 import { paceWatts, type PacerWeek } from '../game/pacerWeek.ts';
+import { isVerriereRoute } from '../world/lands/verriereTrack.ts';
 import './islandAtlas.css';
 
 const ISLAND_BOUNDS = { minX: -19000, minZ: -13000, width: 38000, height: 26000 };
@@ -43,6 +44,8 @@ function routeTag(route: WorldRouteRef, lang: AtlasOptions['lang'], world: PolyW
   // Classiques de l'île et contre-la-montre balisés : leur étiquette passe avant celle du vélo.
   if (CLASSICS.has(route.id)) return `${copy.classic}${route.bike ? ` · ${route.bike === 'mtb' ? 'VTT' : 'Gravel'}` : ''}`;
   if (CHRONOS.has(route.id)) return copy.chrono;
+  // Vélodrome : c'est là que se courent les épreuves de piste (format « Vélodrome » de la course).
+  if (isVerriereRoute(route.id)) return lang === 'fr' ? 'Piste · épreuves' : tx('Track · events');
   if (route.id.startsWith('decouverte-')) return copy.discovery;
   if (route.id.endsWith('-de-nuit')) return copy.night;
   if (route.bike) return route.bike === 'mtb' ? (lang === 'fr' ? 'VTT' : tx('MTB')) : 'Gravel';
@@ -178,7 +181,7 @@ export class IslandAtlas {
       const name = lang === 'fr' ? p.label : tx(p.labelEn);
       const at = `left:${(mapX(p.x, bounds) * 100).toFixed(2)}%;top:${(mapZ(p.z, bounds) * 100).toFixed(2)}%`;
       const id = bike === 'road' ? p.route : p[bike];
-      if (id && available.has(id)) return `<button type="button" class="ia-marker" style="${at}" data-ia-choice="${id}" aria-pressed="false"><span>${name}</span></button>`;
+      if (id && available.has(id)) return `<button type="button" class="ia-marker${isVerriereRoute(id) ? ' ia-marker-track' : ''}" style="${at}" data-ia-choice="${id}" aria-pressed="false"><span>${name}</span></button>`;
       return `<span class="ia-marker ia-marker-static" style="${at}"><span>${name}</span></span>`;
     }).join('');
     const rows = sorted.map((r) => `<button type="button" class="ia-route" data-ia-choice="${esc(r.id)}" data-ia-row aria-pressed="${r.id === this.activeId}">

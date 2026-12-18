@@ -26,6 +26,10 @@ import { FreeFlyCamera } from './game/freecam.ts';
 import { RideSession } from './game/ride.ts';
 import { KeyboardControls, onFocusLost, type InputSource } from './game/inputs.ts';
 import { LEADER_COLORS, Peloton, ttPowerW, type RaceTeams } from './game/peloton.ts';
+import { isTrackEventKind, KEIRIN_RIDERS, trackLaps } from './game/trackRace.ts';
+import { TrackEvent } from './game/trackEvent.ts';
+import { TrackLanes } from './game/trackLanes.ts';
+import { isVerriereRoute } from './world/lands/verriereTrack.ts';
 import { LEADER_V3_JERSEY } from './game/v3Crowd.ts';
 import { nearFadeProxies, releaseNearFade, updateNearFade } from './game/nearFade.ts';
 import { riderLightWarmup } from './game/riderLight.ts';
@@ -217,6 +221,12 @@ async function loadScene(settings: Settings): Promise<Scene3D> {
   // fichier introuvable : l'itinéraire principal de la zone.
   const wanted = params.get('route') ?? routeKey(settings);
   const route = (await routeForKey(source, wanted)) ?? (await firstRoute(source));
+  // Parcours donné dans l'adresse (?route=) : c'est aussi celui que le menu affiche et choisit.
+  if (params.get('route') === route.id && settings.routeId !== route.id) {
+    settings.routeId = route.id;
+    settings.reverse = false;
+    settings.startM = 0;
+  }
   const track = new RouteTrack(route);
   const world = new World(engine.scene, source, route, track, q, {
     hour: Number(params.get('hour') ?? settings.hour),
@@ -1478,7 +1488,9 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
   const tourBefore = extras.publicRoom || nav ? null : tourToRide(s, source.id, track.route.id);
   const tourJerseys = tourBefore ? tourLeaders(tourBefore) : {};
   // Réglages de la course : ceux du tour (coureurs, niveau, tours de boucle de l'étape), sinon ceux du menu.
-  const raceLaps = tourBefore ? (nextStage(tourBefore)?.laps ?? 1) : s.raceLaps;
+  let raceLaps = tourBefore ? (nextStage(tourBefore)?.laps ?? 1) : s.raceLaps;
+  /** Épreuve de piste au vélodrome de la Verrière (game/trackEvent.ts) : course contre les IA seulement. */
+  const trackKind = !tourBefore && !extras.publicRoom && !nav && s.mode === 'race' && s.raceSolo && (s.raceFormat ?? 'road') === 'road' && isVerriereRoute(track.route.id) && isTrackEventKind(s.trackEvent) ? s.trackEvent : null;
   const raceAiLevel = tourBefore?.aiLevel ?? s.aiLevel ?? 1;
   const myLead = tourJerseys.me;
   // Couvre-chef et vélo selon la sortie (game/headgear.ts) : casque toujours ; en course, casque obligatoire ; en
@@ -1670,7 +1682,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
   // Équipiers IA : en sortie libre, le nombre choisi dans Réglages › Sortie (0 par défaut, chaque IA coûte des images par
   // seconde) ; en repli d'une sortie de groupe / course (serveur injoignable), celui de la sortie. Séance, test FTP, défi,
   // monde ouvert et multijoueur : pas d'IA locale.
-  const wantedAi = s.mode === 'free' ? (s.soloAiRiders ?? 0) : (tourBefore?.aiCount ?? s.aiRiders);
+  const wantedAi = s.mode === 'free' ? (s.soloAiRiders ?? 0) : trackKind === 'keirin' ? KEIRIN_RIDERS - 1 : (tourBefore?.aiCount ?? s.aiRiders);
   const aiCount = workout || mp || challenge || (s.mode !== 'free' && s.mode !== 'group' && s.mode !== 'race') ? 0 : Math.min(Math.max(wantedAi, 0), engine.quality.aiRidersMax);
   // Course : les IA sont réparties en équipes ; la mienne porte mon maillot (Réel, Poly et V3).
   const myV3Jersey = readV3Equipment();
@@ -1690,9 +1702,11 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
   }
   const tourStageKind: StageKind | null = tour ? (nextStage(tour)?.kind ?? 'road') : null;
   const timeTrial = ((s.mode === 'race' && (s.raceFormat === 'tt' || (s.raceFormat !== 'tour' && TT_ROUTES.has(track.route.id)))) || tourStageKind === 'tt') && aiCount > 0;
+  // Épreuve de piste : tours imposés par l'épreuve (élimination selon le nombre de coureurs, keirin, sprints des points).
+  if (trackKind && aiCount > 0) raceLaps = trackLaps(trackKind, raceLaps, aiCount + 1);
   const raceLengthM = track.route.loop ? raceLaps * track.length : Math.max(500, track.length - startD);
   /** Moto chrono (world/raceMoto.ts) : seulement en course avec des IA, pas en contre-la-montre (?moto=0 pour l'enlever). */
-  const raceMoto = s.mode === 'race' && aiCount > 0 && !timeTrial && new URLSearchParams(location.search).get('moto') !== '0' ? new RaceMoto(engine.scene, track) : null;
+  const raceMoto = s.mode === 'race' && aiCount > 0 && !timeTrial && !trackKind && new URLSearchParams(location.search).get('moto') !== '0' ? new RaceMoto(engine.scene, track) : null;
   /** La moto passe de temps en temps ; les écarts restent affichés discrètement tant que la course est cassée. */
   const motoSchedule = new MotoSchedule();
   /** Écarts à l'écran : en course, contre-la-montre compris (seul affichage des écarts en chrono, sans moto). */
@@ -1702,6 +1716,11 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
   if (timeTrial) peloton.setTimeTrial(startD, raceLengthM, 30);
   // Course locale : tout le monde sur la grille, sur la largeur de la route.
   else if (s.mode === 'race' && aiCount > 0) ride.lateral = peloton.placeOnGrid(startD);
+  /** Vélodrome : place sur la largeur de la piste commandée depuis le compagnon (page Piste). */
+  const trackLanes = isVerriereRoute(track.route.id) && !nav ? new TrackLanes(ride) : null;
+  const trackEvent = trackKind && aiCount > 0 && !mp
+    ? new TrackEvent({ kind: trackKind, laps: raceLaps, scene: engine.scene, track, peloton, startD, me: { name: s.name, nationality: s.look.nationality }, fr: getLang() === 'fr', toast: (text) => hud.toast(text), bellOut: () => (audio.isMuted() ? null : audio.audio.voiceOut()) })
+    : null;
   /** Contre-la-montre : rampe de départ et compte à rebours de 10 s (?ramp=0 pour s'en passer). */
   const startRamp = timeTrial && params.get('ramp') !== '0' ? new StartRamp(engine.scene, track, startD, ride.lateral) : null;
   if (tour) peloton.setRaceLog(startD, raceLengthM);
@@ -2564,7 +2583,8 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
   };
   ride.onLap = (lap) => {
     const done = routeTimer.lap(ride.elapsedS);
-    void announcer.say(['lap'], 'pa');
+    // Vélodrome : un tour toutes les 20 s, le speaker ne l'annonce pas.
+    if (!isVerriereRoute(track.route.id)) void announcer.say(['lap'], 'pa');
     const fr = getLang() === 'fr';
     hud.toast(done ? `${t('lap')} ${lap - 1} · ${fmtLapTime(done.timeS)}${done.best ? (fr ? ' · meilleur tour' : tx(' · best lap')) : ''}` : `${t('lap')} ${lap}`);
     ghost.lap(ride.elapsedS, ride.state.distM);
@@ -2615,6 +2635,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     directorVoice.stop();
     raceMoto?.dispose();
     raceGaps?.dispose();
+    trackEvent?.dispose();
     startRamp?.dispose();
     lapPost?.dispose();
     pacer?.dispose(engine.scene);
@@ -2728,6 +2749,8 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     if (coach && ftpEndedBefore) coach.voice.say(coach.logic.report({ ftp: ftpOutcome.result?.newFtp ?? null, massKg: s.massKg, decision: ftpOutcome.decision }));
     ride.paused = true;
     hud.setVisible(false);
+    trackEvent?.setVisible(false);
+    raceGaps?.set(null);
     input.sendTrainer({ kind: 'simulation', gradePercent: 0 });
     input.setRoadFeel?.({ surface: 'off', intensityPercent: 0 });
     const done = { distanceM: ride.state.distM - startD, elevationM: ride.elevationGainM, movingS: ride.elapsedS, workKJ: ride.workKJ };
@@ -2739,7 +2762,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
           koms: ride.segmentResults.filter((r) => r.seg.kind === 'kom').length,
           routeId: track.route.id,
           routeFinished: !nav && reachedFinish(track.route.loop, ride.dir, ride.state.distM, track.length),
-          raceRank: room?.selfRank() ?? 0,
+          raceRank: room?.selfRank() || trackEvent?.myRank() || 0,
         });
     if (!s.guest) credited = done;
     sendEfforts();
@@ -2799,7 +2822,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
       ftpTest: ftpTestRide,
       ftpHasResult: !!ftpOutcome.result,
       racingAtEnd,
-      raceRank: room?.selfRank() ?? 0,
+      raceRank: room?.selfRank() || trackEvent?.myRank() || 0,
       challengeDone: !!challengeResult,
       workout: !!workout && !ftpTestRide,
       workoutFinished: !!workout?.position.finished,
@@ -2848,7 +2871,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
         records,
         withGroup: peloton.riders.length > 0 || !!mp || ride.group.draftS > 0,
         guest: s.guest,
-        end: rideEndView(rideEnd, { fr: L, raceRank: room?.selfRank() ?? 0, oldFtp: ftpOutcome.oldFtp, canResume }),
+        end: rideEndView(rideEnd, { fr: L, raceRank: room?.selfRank() || trackEvent?.myRank() || 0, oldFtp: ftpOutcome.oldFtp, canResume }),
         ...(raceForReport
           ? {
               race: raceReport({
@@ -2904,6 +2927,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
                 summaryUp = false;
                 ui.innerHTML = '';
                 hud.setVisible(true);
+                trackEvent?.setVisible(true);
                 ride.paused = false;
               },
             }),
@@ -3160,6 +3184,15 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
   let onTimeTrialFinish = null as ((res: Array<{ name: string; t: number; me?: boolean }>) => void) | null;
   /** Course locale arrivée (étape du tour, contre-la-montre) : de quoi faire le bilan de course du résumé (game/raceReport.ts). */
   let raceForReport: { result: StageResult; segs: ReadonlyArray<{ kind: 'kom' | 'sprint'; name: string; atM: number; lengthM: number }>; riders: Record<string, { name: string; team?: string }> } | null = null;
+  // Épreuve de piste finie : classement pour le bilan de course de l'écran de fin.
+  if (trackEvent)
+    trackEvent.onDone = () => {
+      raceForReport = { ...trackEvent.report(track.route.name || track.route.id), segs: [] };
+      // Épreuve classée : le bilan s'ouvre après le podium (pas de tours à vide derrière).
+      setTimeout(() => {
+        if (!disposed && !ride.paused) finish();
+      }, 12500);
+    };
   const directorVoice = new DirectorVoice(() => audio.audio.voiceOut());
   const dsOn = new URLSearchParams(location.search).get('ds') !== '0';
   if (dsOn && peloton.riders.length) directorVoice.warm();
@@ -3650,6 +3683,12 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
         if (!pilotCollision) ride.state.distM += mp.reconcileLocal(ride.dir, ride.state.distM, dt);
       } else {
         ride.draft = peloton.update(dt, { distM: ride.state.distM, lateral: ride.lateral, speedMs: ride.state.speedMs, watts: ride.inputs.watts, massKg: s.massKg, ftpWatts: s.ftpWatts, reversed: ride.dir < 0, headWindMs: ride.headWindMs, crossWindMs: ride.crossWindMs }, cyclists && ride.dir > 0 ? cyclists.sameWayBodies() : []);
+        const behindDerny = trackEvent?.update(dt, ride.state.distM, ride.state.speedMs);
+        trackLanes?.update(dt);
+        if (behindDerny && ride.state.distM > behindDerny.maxDistM) {
+          ride.state.distM = behindDerny.maxDistM;
+          ride.state.speedMs = Math.min(ride.state.speedMs, behindDerny.speedMs);
+        }
         groupTalk(dt);
         // Fin du parcours : IA déjà rangées pied à terre sur la gauche ; le joueur glisse à leur droite pour finir.
         const minLateral = ride.dir > 0 ? peloton.playerMinLateral(ride.state.distM) : null;
@@ -3901,7 +3940,8 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
       const groups = ride.dir > 0 ? raceGroups([{ distM: ride.state.distM, me: true }, ...peloton.riders.filter((r) => !r.uturn.active).map((r) => ({ distM: r.state.distM }))]) : null;
       const visit = motoSchedule.update(dt, groups !== null);
       raceMoto?.update(dt, visit ? groups : null, ride.state.speedMs, ride.lateral);
-      raceGaps?.set(hudHeldAtStart(holdStartHud, ride.elapsedS) ? null : gapsLine(groups, ride.state.speedMs, getLang() === 'fr'));
+      // Bilan ouvert : la pastille reste cachée (elle passait par-dessus).
+      raceGaps?.set(summaryUp || hudHeldAtStart(holdStartHud, ride.elapsedS) ? null : gapsLine(groups, ride.state.speedMs, getLang() === 'fr'));
     }
     lap('coureurs IA (animation)');
     // Poussière des roues sur les chemins non revêtus (coureur et coureurs IA), voir world/dust.ts.
@@ -4319,7 +4359,8 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
       routeName: track.route.name,
       ...(nav ? { road: nav.roadName(d), open: true } : {}),
       multiplayer: !!mp,
-      team: peloton.riders.length > 0,
+      // Épreuve de piste : les IA sont des adversaires, pas d'ordres d'équipe sur le téléphone.
+      team: peloton.riders.length > 0 && !trackEvent,
       metrics: {
         speedKmh: ride.state.speedMs * 3.6,
         watts: i.watts,
@@ -4375,7 +4416,15 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
           : null,
       riders,
       ...(voice ? { voice: { available: voice.connected, phoneMic: phoneMic.linked && phoneMic.on } } : {}),
+      ...(trackLanes ? { track: { ...trackLanes.state(ride.lateral), ...trackEventPhone() } } : {}),
     };
+  };
+  /** Épreuve de piste résumée pour la page Piste du téléphone. */
+  const trackEventPhone = () => {
+    const v = trackEvent?.lastView;
+    if (!v) return {};
+    const rank = v.rows.find((r) => r.me)?.rank;
+    return { event: { title: v.title, big: v.big, unit: v.bigUnit, info: v.dangerText || v.info, danger: v.danger, ...(rank ? { rank } : {}) } };
   };
   companion.onCommand = (c) => {
     if (companionMusicCommand(c)) return;
@@ -4516,6 +4565,9 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
       case 'formation':
         cycleFormation();
         break;
+      case 'trackLane':
+        trackLanes?.command(c.lane);
+        break;
       case 'phoneMic': {
         // Le téléphone sert de micro : le jeu, qui a un compte, lui obtient un jeton vocal (publication seule).
         if (!voice) break;
@@ -4549,7 +4601,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     const res = await fetch(`/__shot?name=${encodeURIComponent(name)}`, { method: 'POST', body: url });
     return res.text();
   };
-  (window as unknown as { __ar: unknown }).__ar = { engine, world, ride, rig, track, peloton, traffic, cyclists, input, finish, advance, hud, shot, avatar, audio, room, pacer, lapTarget, lapPost };
+  (window as unknown as { __ar: unknown }).__ar = { engine, world, ride, rig, track, peloton, traffic, cyclists, input, finish, advance, hud, shot, avatar, audio, room, pacer, lapTarget, lapPost, trackLanes };
   // Contrôle visuel du monde (?worldcheck=1, développement) : une capture tous les 500 m de l'itinéraire.
   if (params.has('worldcheck')) {
     void (async () => {

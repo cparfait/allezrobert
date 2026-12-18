@@ -1,40 +1,30 @@
 import { Color, IcosahedronGeometry, type Material, type Mesh } from 'three/webgpu';
 import { DEFAULT_LOOK } from '@allezrobert/shared';
-import { rng } from '../../engine/noise.ts';
 import { LowPolyRider } from '../../rider/lowPolyRider.ts';
 import { box, part, template } from '../lowPolyKit.ts';
 import type { SiteContext } from '../polySites.ts';
 import {
   VERRIERE_APRON, VERRIERE_FLOOR, VERRIERE_INNER, VERRIERE_OUTER, VERRIERE_RING,
-  verriereHeight,
+  verriereContour, verriereHeight,
 } from './verriereTrack.ts';
+import { verriereExtras } from './verriereInfield.ts';
+import { verriereHall } from './verriereHall.ts';
 
 const WHITE = new Color(0xffffff);
 const { x, z, half, radius } = VERRIERE_RING;
 const DECK = VERRIERE_FLOOR + 0.13;
 const block = (w: number, h: number, d: number, tint: string) => template([part(box(w, h, d), tint)]);
 
-/** Points assortis sur tous les anneaux, aussi sur les transitions en bout de ligne droite. */
-function contour(offset: number): Array<[number, number]> {
-  const r = radius + offset;
-  const points: Array<[number, number]> = [];
-  for (const side of [1, -1]) {
-    for (let i = 0; i <= 80; i++) {
-      const a = Math.PI / 2 - Math.PI * i / 80 + (side < 0 ? Math.PI : 0);
-      points.push([x + side * half + r * Math.cos(a), z + r * Math.sin(a)]);
-    }
-    for (let i = 1; i < 54; i++) points.push([x + side * (half - i), z - side * r]);
-  }
-  points.push(points[0]!);
-  return points;
-}
+const contour = verriereContour;
 
 function* trackSurface(c: SiteContext): Generator<void> {
   const strips: ReadonlyArray<readonly [number, string]> = [
     [VERRIERE_APRON, '#92b8be'], [VERRIERE_INNER, '#c79565'],
-    [-2.94, '#252521'], [-2.9, '#c48d58'], [-2.37, '#9d342b'], [-2.33, '#c18b56'],
-    [-1.76, '#c99664'], [-1.13, '#c6925e'], [-0.53, '#c89765'], [0.07, '#bf8753'],
-    [0.6, '#2b6380'], [0.65, '#c5915c'], [1.32, '#c99868'], [1.94, '#bd8858'],
+    // Lignes UCI depuis le bord intérieur : noire (mesure) à 20 cm, rouge (sprinteurs) à 85 cm, bleue (stayers) au tiers
+    // de la largeur (2,4 m sur 7,2 m), 5 cm de large chacune.
+    [-3.0, '#252521'], [-2.95, '#c48d58'], [-2.4, '#9d342b'], [-2.35, '#c18b56'],
+    [-1.76, '#c99664'], [-1.13, '#c6925e'], [-0.8, '#2b6380'], [-0.75, '#c6925e'], [-0.53, '#c89765'], [0.07, '#bf8753'],
+    [0.6, '#c5915c'], [1.32, '#c99868'], [1.94, '#bd8858'],
     [2.61, '#c48f60'], [3.23, '#ca996a'], [3.85, '#d7c6a9'], [3.92, '#aa7950'],
     [VERRIERE_OUTER, '#aa7950'],
   ];
@@ -70,8 +60,9 @@ function* trackSurface(c: SiteContext): Generator<void> {
       c.mesh.tri(px, DECK, pz, qx, qy, qz, px, py, pz, structure);
     }
   }
-  // Ligne blanche du tour, posée sur toute la largeur du bois.
-  const lineX = x - half;
+  // Ligne blanche du tour, posée sur toute la largeur du bois, au départ de l'itinéraire (d = 0, x − 1) : c'est la
+  // ligne que comptent les épreuves de piste (game/trackRace.ts).
+  const lineX = x - 1;
   const a = lineX - 0.10, b = lineX + 0.10;
   const h = (px: number, off: number) => verriereHeight(px, off) + 0.017;
   const p = z + radius + VERRIERE_INNER, q = z + radius + VERRIERE_OUTER - 0.04;
@@ -81,53 +72,10 @@ function* trackSurface(c: SiteContext): Generator<void> {
   c.flush();
 }
 
-function* grandstands(c: SiteContext): Generator<void> {
-  const random = rng(364);
-  const seats = block(0.52, 0.29, 0.48, '#35585e');
-  const roof = block(9.2, 0.21, 9.5, '#64968e');
-  const column = block(0.24, 7.3, 0.27, '#384e4c');
-  const rails = block(70, 0.075, 0.075, '#c5c6ba');
-  const tops = ['#d29350', '#a84239', '#efe4c7', '#4b828b', '#607056', '#876997', '#394960'];
-  const skins = ['#eac39d', '#cc966f', '#9c694d', '#684936'];
-  const spectators = tops.map((top, i) => template([
-    part(box(0.31, 0.45, 0.22, 0, 0.64, -0.02), top),
-    part(box(0.31, 0.18, 0.41, 0, 0.33, 0.085), '#39404c'),
-    ...[-1, 1].map((side) => part(box(0.11, 0.28, 0.13, side * 0.085, 0.16, 0.22), '#39404c')),
-    ...[-1, 1].map((side) => part(box(0.10, 0.36, 0.11).rotateX(i % 3 === 0 ? -1.05 : -0.30)
-      .translate(side * 0.18, i % 3 === 0 ? 0.75 : 0.59, 0.08), top)),
-    part(new IcosahedronGeometry(0.121, 1).translate(0, 0.98, 0), skins[i % skins.length]!),
-    part(box(0.22, 0.055, 0.19, 0, 1.07, -0.018), i % 3 ? '#493e38' : '#f3dbb7'),
-  ]));
-  for (const side of [-1, 1]) {
-    const yaw = side > 0 ? Math.PI : 0;
-    for (let row = 0; row < 7; row++) {
-      const height = 0.88 + row * 0.48;
-      const rz = z + side * (radius + 7.5 + row * 1.06);
-      const riser = block(71, height, 1.07, row % 2 ? '#82918b' : '#929b91');
-      c.mesh.put(riser, x, DECK + height / 2, rz, 0, 1, 1, 1, WHITE);
-      for (let i = -36; i <= 36; i++) {
-        if (Math.abs(i) < 2 || Math.abs(Math.abs(i) - 18) < 2) continue;
-        const px = x + i * 0.94;
-        c.mesh.put(seats, px, DECK + height + 0.17, rz + side * 0.08, yaw, 1, 1, 1, WHITE);
-        if (random() > 0.82 * Math.min(1, c.density + 0.35)) continue;
-        const fan = spectators[Math.floor(random() * spectators.length)]!;
-        const s = 0.86 + random() * 0.24;
-        c.mesh.put(fan, px, DECK + height, rz, yaw + (random() - 0.5) * 0.45, s, s, s, WHITE);
-      }
-      yield;
-    }
-    for (let s = -32; s <= 32; s += 9.15) {
-      c.mesh.put(roof, x + s, DECK + 7.3, z + side * (radius + 11.6), 0, 1, 1, 1, WHITE);
-      c.mesh.put(column, x + s, DECK + 3.65, z + side * (radius + 15.9), 0, 1, 1, 1, WHITE);
-    }
-    c.mesh.put(rails, x, DECK + 1.92, z + side * (radius + 6.96), 0, 1, 1, 1, WHITE);
-    c.flush();
-  }
-}
-
 function* infield(c: SiteContext): Generator<void> {
   const edge = contour(VERRIERE_APRON);
-  const concrete = new Color('#939f9a');
+  // Sol de salle de sport, bleu ardoise (vélodrome couvert, verriereHall.ts).
+  const concrete = new Color('#3f5d72');
   for (let i = 0; i < edge.length - 1; i++) {
     const [ax, az] = edge[i]!, [bx, bz] = edge[i + 1]!;
     c.mesh.triUp(x, DECK, z, ax, DECK, az, bx, DECK, bz, concrete);
@@ -194,6 +142,7 @@ function* infield(c: SiteContext): Generator<void> {
 
 export function* buildVerriere(c: SiteContext): Generator<void> {
   yield* trackSurface(c);
-  yield* grandstands(c);
+  yield* verriereHall(c);
   yield* infield(c);
+  yield* verriereExtras(c);
 }

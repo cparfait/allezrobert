@@ -198,6 +198,9 @@ const BIKE: readonly number[] = [
 ];
 const ARROW: readonly number[] = [...stroke(0, 0, 0, 0.9, 0.14), -0.26, 0.85, 0.26, 0.85, 0, 1.4];
 
+/** Pistes de vélodrome du graphe : pas de signalisation routière dessus (verriere.ts dessine la leur). */
+const VELODROME_TRACKS: ReadonlySet<string> = new Set(['Piste de la Verrière']);
+
 class Planner {
   readonly cells = new Map<string, RoadCell>();
   private readonly lines: Line[];
@@ -394,6 +397,8 @@ class Planner {
     const { e } = line;
     if (e.pts.length < 6) return;
     if (e.kind === 'cycleway') {
+      // Piste de vélodrome : ni pictogramme vélo, ni panneau de piste cyclable.
+      if (e.name && VELODROME_TRACKS.has(e.name)) return;
       for (const back of [false, true]) {
         for (let d = 14; d < line.length - 10; d += 140) this.bike(line, d, line.half / 2, back);
         if (line.length > 60) this.sign('cycleway', line, 7, back, undefined, 1.1);

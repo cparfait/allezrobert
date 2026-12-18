@@ -1,0 +1,89 @@
+/* Tableau des épreuves de piste (trackBoard.ts) : gros bloc en haut à gauche, sous le compteur, style ui/blocks.css. */
+.tb-board {
+  position: fixed;
+  left: clamp(10px, 1.4vw, 22px);
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 18;
+  width: clamp(230px, 19vw, 300px);
+  padding: 14px 16px 12px;
+  border-radius: 22px;
+  border: 2px solid rgba(255, 255, 255, 0.1);
+  background: linear-gradient(180deg, rgba(22, 29, 43, 0.9), rgba(12, 16, 25, 0.86));
+  color: var(--ar-fg, #f5f7fa);
+  font: 600 14px var(--font, system-ui);
+  pointer-events: none;
+}
+.tb-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.tb-title { font-size: 19px; font-weight: 800; letter-spacing: -0.01em; }
+.tb-lap { font-size: 14px; color: #c3cddb; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tb-big { display: flex; align-items: baseline; gap: 8px; margin-top: 4px; }
+.tb-num { font-size: 46px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.tb-unit { font-size: 16px; font-weight: 700; color: #c3cddb; }
+.tb-bell { margin-left: auto; font-size: 30px; animation: tb-ring 0.5s ease-in-out infinite alternate; }
+.tb-big.is-bell .tb-num { color: var(--ar-accent, #ffd23f); }
+@keyframes tb-ring { from { transform: rotate(-16deg); } to { transform: rotate(16deg); } }
+.tb-info { margin-top: 6px; font-size: 15px; line-height: 1.3; color: #dfe6ef; }
+.tb-danger { margin-top: 8px; padding: 8px 10px; border-radius: 12px; font-size: 15px; font-weight: 800; }
+.tb-danger.is-warn { background: rgba(255, 170, 40, 0.22); color: #ffc46a; }
+.tb-danger.is-last { background: #d63a2f; color: #fff; animation: tb-pulse 0.7s ease-in-out infinite alternate; }
+@keyframes tb-pulse { from { opacity: 1; } to { opacity: 0.6; } }
+.tb-rows { list-style: none; margin: 10px 0 0; padding: 8px 0 0; border-top: 1px solid rgba(255, 255, 255, 0.1); display: grid; gap: 2px; }
+.tb-row { display: grid; grid-template-columns: 22px 18px 1fr auto; align-items: center; gap: 6px; padding: 3px 6px; border-radius: 8px; font-size: 14px; }
+.tb-row.is-me { background: var(--ar-accent, #ffd23f); color: #0a0e16; font-weight: 800; }
+.tb-row.is-out { opacity: 0.45; text-decoration: line-through; }
+.tb-rank { text-align: right; font-variant-numeric: tabular-nums; color: inherit; opacity: 0.8; }
+.tb-flag { display: grid; place-items: center; }
+.tb-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tb-val { font-variant-numeric: tabular-nums; font-weight: 800; }
+
+/* Grandes annonces au centre. */
+.tb-shout {
+  position: fixed;
+  left: 50%;
+  top: 24vh;
+  transform: translate(-50%, -10px) scale(0.96);
+  z-index: 30;
+  padding: 14px 28px;
+  border-radius: 22px;
+  font: 800 clamp(26px, 3.4vw, 44px) var(--font, system-ui);
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.25s, transform 0.25s;
+}
+.tb-shout.is-on { opacity: 1; transform: translate(-50%, 0) scale(1); }
+.tb-shout.is-info { background: var(--ar-accent, #ffd23f); color: #0a0e16; }
+.tb-shout.is-bad { background: #d63a2f; color: #fff; }
+.tb-shout.is-good { background: #2f9e57; color: #fff; }
+
+/* Bilan final : podium. */
+.tb-final {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  z-index: 31;
+  transform: translate(-50%, -46%);
+  width: min(720px, 92vw);
+  padding: 24px 28px 26px;
+  border-radius: 26px;
+  border: 2px solid rgba(255, 255, 255, 0.12);
+  background: linear-gradient(180deg, rgba(22, 29, 43, 0.96), rgba(12, 16, 25, 0.94));
+  color: var(--ar-fg, #f5f7fa);
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.4s, transform 0.4s;
+}
+.tb-final.is-on { opacity: 1; visibility: visible; transform: translate(-50%, -50%); }
+.tb-podium { display: grid; grid-template-columns: repeat(3, 1fr); align-items: end; gap: 12px; margin-top: 20px; }
+.tb-step { display: grid; gap: 6px; justify-items: center; }
+.tb-pname { font-size: 17px; font-weight: 800; display: flex; align-items: center; gap: 6px; }
+.tb-pval { font-size: 14px; color: #c3cddb; }
+.tb-pblock { width: 100%; display: grid; place-items: center; border-radius: 14px 14px 4px 4px; font-size: 34px; font-weight: 800; color: #0a0e16; }
+.tb-step.is-p1 .tb-pblock { height: 120px; background: var(--ar-accent, #ffd23f); }
+.tb-step.is-p2 .tb-pblock { height: 88px; background: #d7dce3; }
+.tb-step.is-p3 .tb-pblock { height: 64px; background: #d59a5f; }
+.tb-step.is-me .tb-pname { color: var(--ar-accent, #ffd23f); }

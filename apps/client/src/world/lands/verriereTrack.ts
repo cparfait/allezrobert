@@ -35,3 +35,22 @@ export function verriereSurfaceAt(x: number, z: number): number {
   const offset = verriereOffset(x, z);
   return offset >= VERRIERE_APRON && offset <= VERRIERE_OUTER ? verriereHeight(x, offset) : Number.NaN;
 }
+
+/**
+ * Contour du vélodrome à `offset` m de la corde (bois, balustrade, gradins, mur) : 81 points par virage et 53 par
+ * ligne droite, assortis d'un anneau à l'autre (le point j de chaque anneau est en face du point j des autres).
+ */
+export function verriereContour(offset: number): Array<[number, number]> {
+  const { x, z, half, radius } = VERRIERE_RING;
+  const r = radius + offset;
+  const points: Array<[number, number]> = [];
+  for (const side of [1, -1]) {
+    for (let i = 0; i <= 80; i++) {
+      const a = Math.PI / 2 - Math.PI * i / 80 + (side < 0 ? Math.PI : 0);
+      points.push([x + side * half + r * Math.cos(a), z + r * Math.sin(a)]);
+    }
+    for (let i = 1; i < 54; i++) points.push([x + side * (half - i), z - side * r]);
+  }
+  points.push(points[0]!);
+  return points;
+}

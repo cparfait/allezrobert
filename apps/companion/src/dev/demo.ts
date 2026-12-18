@@ -1,7 +1,7 @@
 /**
  * Sortie simulée pour travailler l'interface sans jeu ni serveur (développement seulement, jamais livré) :
  * `?demo=solo` (parcours libre, carrefours et montées), `seance`, `equipe` (coéquipiers IA), `groupe` (vrais joueurs, chat),
- * `depart` (course à lancer), `pret` (écran « Prêt à rouler ? » du jeu, capteurs prêts), `menu`. `&d=1200` : départ à 1 200 m ; `&fige=1` : le vélo n'avance pas (captures).
+ * `depart` (course à lancer), `piste` (vélodrome, élimination avec équipiers), `pret` (écran « Prêt à rouler ? » du jeu, capteurs prêts), `menu`. `&d=1200` : départ à 1 200 m ; `&fige=1` : le vélo n'avance pas (captures).
  */
 import type { PairState, PhoneCommand } from '@allezrobert/shared';
 import { PAIR_SOUND_BUSES, stepCameraTune } from '@allezrobert/shared';
@@ -15,7 +15,10 @@ export function startDemo(kind: string, h: LinkHandlers): void {
   const frozen = params.has('fige');
   let d = Number(params.get('d') ?? 400);
   let t = 2841;
-  const team = kind === 'equipe' || kind === 'depart';
+  const team = kind === 'equipe' || kind === 'depart' || kind === 'piste';
+  const LANE_POS = { black: 0, red: 0.16, blue: 0.43, top: 1 } as const;
+  let laneGoal = 0.16;
+  let swingS = 0;
   const multi = kind === 'groupe';
   const sounds = Object.fromEntries(PAIR_SOUND_BUSES.map((b) => [b, b !== 'traffic'])) as NonNullable<PairState['sounds']>;
   const st: PairState = {
@@ -43,6 +46,7 @@ export function startDemo(kind: string, h: LinkHandlers): void {
     music: { source: 'spotify', playing: true, title: 'La Montagne — Jean Ferrat', volume: 0.6 },
     destination: kind === 'solo' ? { name: 'Chevreuse', remainingM: 8400, x: 900, z: -1500 } : null,
     ...(multi ? { voice: { available: true, phoneMic: false } } : {}),
+    ...(kind === 'piste' ? { track: { pos: 0.16, lane: 'red' as const, event: { title: 'Élimination', big: '9', unit: 'en course', info: 'Élimination dans 1 tour', danger: 'warn' as const, rank: 7 } } } : {}),
     ...(kind === 'menu' ? { menu: { screen: 'Rouler', focus: '', adjust: null, tabPrev: null, tabNext: 'Atelier' } } : {}),
   };
   // Menus simulés : la télécommande parcourt quelques boutons et onglets.
@@ -84,6 +88,15 @@ export function startDemo(kind: string, h: LinkHandlers): void {
     else if (c.kind === 'pace') st.groupPacePct = (st.groupPacePct ?? 75) + 5 * c.delta;
     else if (c.kind === 'startRace') delete st.awaitingStart;
     else if (c.kind === 'nav' && st.menu) demoMenu(c);
+    else if (c.kind === 'trackLane' && st.track) {
+      const order = ['black', 'red', 'blue', 'top'] as const;
+      const i = order.indexOf(st.track.lane);
+      const lane = c.lane === 'up' ? order[Math.min(3, i + 1)]! : c.lane === 'down' ? order[Math.max(0, i - 1)]! : c.lane === 'swing' ? 'top' : c.lane;
+      swingS = c.lane === 'swing' ? 4.5 : 0;
+      st.track.lane = lane;
+      st.track.swing = c.lane === 'swing' || undefined;
+      laneGoal = LANE_POS[lane];
+    }
     else if (c.kind === 'clearDestination') st.destination = null;
     else if (c.kind === 'goTo') st.destination = { name: c.name, remainingM: 5200, x: c.x, z: c.z };
     else if (c.kind === 'music' && c.action === 'toggle') st.music!.playing = !st.music!.playing;
@@ -121,6 +134,10 @@ export function startDemo(kind: string, h: LinkHandlers): void {
       { id: 'me', name: 'Moi', gapM: 0, wkg: 3, color: '#ffd23f', me: true },
       ...(team || multi ? names : []).map((name, i) => ({ id: name, name, gapM: 22 - 11 * i + 2 * Math.sin(t / 4 + i), wkg: 3.1, color: ['#e5484d', '#3b82f6', '#22c55e', '#a855f7', '#f97316'][i]!, ...(multi ? { online: true } : { ai: true, energy: 92 - 17 * i, ...(i === 0 ? { effort: 'attack' as const } : i === 4 ? { effort: 'cracked' as const } : {}) }) })),
     ];
+    if (st.track) {
+      if (swingS > 0 && (swingS -= 0.25) <= 0) [st.track.lane, st.track.swing, laneGoal] = ['red', undefined, LANE_POS.red];
+      st.track.pos += Math.max(-0.08, Math.min(0.08, laneGoal - st.track.pos));
+    }
     h.onState(structuredClone(st));
   };
   tick();

@@ -152,7 +152,9 @@ export class World {
     const onRoadEdge = buildRoadProximity(route, route.roadWidthM / 2 + 0.6);
     // Ruban de l'itinéraire (hors monde ouvert) : aucun houppier au-dessus, comme pour les routes OSM.
     const routeRoads = open ? [] : [{ pts: route.points.flatMap((p) => [p.x, p.z]), half: route.roadWidthM / 2 + SHOULDER }];
-    this.vegetation = new Vegetation(q, envState.season, groundAt, nearRoad, onRoadEdge, routeRoads);
+    // Vélodrome couvert de la Verrière : pas d'arbre dans la salle (lands/verriereHall.ts).
+    const inHall = source.id === VERRIERE_WORLD ? inVerriere : () => false;
+    this.vegetation = new Vegetation(q, envState.season, groundAt, (x, z) => inHall(x, z) || nearRoad(x, z), (x, z) => inHall(x, z) || onRoadEdge(x, z), routeRoads);
     this.vegetation.setWorld(source.id);
     scene.add(this.vegetation.group);
     this.buildings = new Buildings(groundAt, q.propDensity);

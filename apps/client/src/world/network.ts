@@ -15,6 +15,8 @@ import { DECAL_CROSSWALK, DECAL_GUTTER, DECAL_OIL, GUTTER_W, decalAtCrossing, pl
 import { tune } from '../dev/tuning.ts';
 import { bollardGeometry, buildShopProps, createBollardMaterial, createPropMaterial, placeBollards } from './streetProps.ts';
 import { buildBridgeRailings, createRailingMaterial } from './bridgeRailings.ts';
+import { inVerriere, VERRIERE_WORLD } from './lands/verriereTrack.ts';
+import { activePolyWorld } from './polyWorlds.ts';
 
 /** Réglages (?reglages, voir dev/tuning.ts). */
 const ASPHALT = tune('route.enrobe', "Teinte de l'enrobé", 1, 0.4, 2.5, 0.02);
@@ -567,7 +569,8 @@ export class RoadNetwork {
         mesh.name = `roads_${tile.id}`;
         objs.push(mesh);
       }
-      lampsOut = lamps;
+      // Pas de lampadaire de rue dans le vélodrome couvert de la Verrière (lands/verriereHall.ts).
+      lampsOut = activePolyWorld() === VERRIERE_WORLD ? lamps.filter((l) => !inVerriere(l.x, l.z)) : lamps;
       bollardsOut = bollards;
       yield;
       // Stores bannes et terrasses devant les vitrines (ombres portées sur le trottoir).

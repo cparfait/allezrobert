@@ -276,6 +276,16 @@ export class RideSession {
     this.lateralIntent = this.lateral;
   }
 
+  /** Place voulue sur la largeur (m, repère du tracé) ; la position la rejoint à la vitesse de la direction. */
+  get laneIntent(): number {
+    return this.lateralIntent;
+  }
+
+  setLaneIntent(m: number): void {
+    const half = roadHalfM(this.opts.track.route.roadWidthM);
+    this.lateralIntent = THREE.MathUtils.clamp(m, -half, half);
+  }
+
   get steeringTarget(): number {
     return this.collision ? this.lateralIntent : this.lateral;
   }

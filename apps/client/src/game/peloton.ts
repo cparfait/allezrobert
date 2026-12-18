@@ -211,6 +211,10 @@ export class Peloton {
   private headWindMs = 0;
   private crossWindMs = 0;
   private paceWkg = 2.6;
+  /** Allure actuelle du groupe (W/kg). */
+  get paceWkgNow(): number {
+    return this.paceWkg;
+  }
   /** Puissance moyenne actuelle des équipiers (W), pour l'affichage. */
   groupWatts(): number {
     if (!this.riders.length) return 0;
@@ -221,6 +225,14 @@ export class Peloton {
    * réglable en sortie ; null = le groupe suit l'allure du joueur.
    */
   paceFtpPct: number | null = null;
+  /**
+   * Épreuve de piste (game/trackEvent.ts) : ni demi-tour, ni attente des lâchés, ni élastique autour du joueur ; chacun
+   * court pour lui. `trackPace` règle l'allure de chaque IA (× l'allure du groupe), `trackWheel` est la derny du keirin
+   * (une roue à suivre qu'on ne double pas).
+   */
+  trackMode = false;
+  trackPace: ((r: PelotonRider) => number) | null = null;
+  trackWheel: { distM: number; speedMs: number; lateral: number } | null = null;
   /** Nombre maximal de coureurs qui projettent une ombre (les plus proches ; voir shadowBudget.ts). */
   shadowRiders = Number.POSITIVE_INFINITY;
   /** Ordre « ralentissez » : allure réduite jusqu'à cet instant (s de sortie). */
@@ -559,7 +571,8 @@ export class Peloton {
   private updateFormation(): void {
     if (this.time < this.formationCheckAt) return;
     this.formationCheckAt = this.time + 2;
-    const f = resolveFormation(this.formationPref, { roadWidthM: this.track.route.roadWidthM, crossWindMs: this.crossWindMs, riders: this.riders.length });
+    // Épreuve de piste : file indienne (pas de relais à deux files ni de bordure sur la piste).
+    const f = this.trackMode ? 'single' : resolveFormation(this.formationPref, { roadWidthM: this.track.route.roadWidthM, crossWindMs: this.crossWindMs, riders: this.riders.length });
     if (f === this.formationNow) return;
     this.formationNow = f;
     if (f === 'double') this.lanes.assign(this.riders.map((r) => ({ id: r.id, distM: r.state.distM })));
@@ -681,7 +694,7 @@ export class Peloton {
     const target = this.paceFtpPct !== null && player.ftpWatts ? (player.ftpWatts * this.paceFtpPct) / Math.max(player.massKg, 1) : player.watts / Math.max(player.massKg, 1);
     this.paceWkg += (Math.min(Math.max(target, 1.2), 5.5) - this.paceWkg) * Math.min(1, dt / (this.paceFtpPct !== null ? 6 : 20));
     // Équipier lâché (> 60 m derrière le joueur) : le groupe lève le pied pour l'attendre.
-    const dropped = this.riders.filter((r) => !r.uturn.active && player.distM - r.state.distM > 60).sort((a, b) => a.state.distM - b.state.distM)[0];
+    const dropped = this.trackMode ? undefined : this.riders.filter((r) => !r.uturn.active && player.distM - r.state.distM > 60).sort((a, b) => a.state.distM - b.state.distM)[0];
     const waiting = dropped?.name ?? null;
     if (waiting !== this.waitingFor) {
       this.waitingFor = waiting;
@@ -725,7 +738,7 @@ export class Peloton {
       // Demi-tour : l'équipier parti trop loin devant revient vers le groupe (sauf dans un segment disputé).
       const wasActive = r.uturn.active;
       const turn = r.uturn.update(
-        { leadM: r.state.distM - player.distM, groupSpeedMs: player.speedMs, distM: r.state.distM, speedMs: r.state.speedMs, lateralM: r.lateral, blocked: this.inSegment(r.state.distM) || this.attackers.has(r) || this.tt !== null },
+        { leadM: r.state.distM - player.distM, groupSpeedMs: player.speedMs, distM: r.state.distM, speedMs: r.state.speedMs, lateralM: r.lateral, blocked: this.trackMode || this.inSegment(r.state.distM) || this.attackers.has(r) || this.tt !== null },
         dt,
       );
       if (turn.active) {
@@ -756,7 +769,8 @@ export class Peloton {
       const myLane = this.lanes.laneOf(r.id);
       // Deux files : on suit le coureur de sa propre file (ou le joueur), pas celui de l'autre file.
       const peers = this.riders.filter((x) => x !== r && !x.uturn.active && (!double || this.lanes.laneOf(x.id) === myLane));
-      for (const o of [...peers.map((x) => ({ distM: x.state.distM, speedMs: x.state.speedMs, lateral: x.lateral })), { distM: player.distM, speedMs: player.speedMs, lateral: player.lateral, isPlayer: true }]) {
+      const wheel = this.trackWheel;
+      for (const o of [...peers.map((x) => ({ distM: x.state.distM, speedMs: x.state.speedMs, lateral: x.lateral })), { distM: player.distM, speedMs: player.speedMs, lateral: player.lateral, isPlayer: true }, ...(wheel ? [wheel] : [])]) {
         // Grille de départ : les voisins de rangée ne sont pas « devant » (ils le feraient freiner).
         if (onGrid && Math.abs(o.lateral - r.lateral) >= GRID_SAME_LINE_M) continue;
         if (o.distM > r.state.distM + 0.01 && (!ahead || o.distM < ahead.distM)) ahead = o;
@@ -770,6 +784,7 @@ export class Peloton {
         { id: 'player', distM: player.distM, lateralM: player.lateral, speedMs: player.speedMs },
         ...peers.map((x) => ({ id: x.id, distM: x.state.distM, lateralM: x.lateral, speedMs: x.state.speedMs })),
         ...ambient,
+        ...(wheel ? [{ id: 'derny', distM: wheel.distM, lateralM: wheel.lateral, speedMs: wheel.speedMs }] : []),
       ];
       const plan = r.overtaker.update({ id: r.id, distM: r.state.distM, lateralM: r.lateral, speedMs: r.state.speedMs }, sameWay, half, !this.leftLaneBusy(r.state.distM));
       const wasPulling = r.ai.state === 'pull';
@@ -781,7 +796,9 @@ export class Peloton {
           // Contre-la-montre : chacun seul, à la puissance qu'il peut tenir sur la durée du chrono (ttPowerW).
           groupPaceWkg: this.tt
             ? (this.tt.pace.get(r) ?? r.ftp) / r.massKg
-            : this.paceWkg * easing * (double ? LANE_PACE[myLane] : 1) * (waitingForMe && r.state.distM > player.distM + 6 ? 0.78 : 1) * (1 - THREE.MathUtils.clamp((r.state.distM - player.distM - 4) / 50, -0.3, 0.45)),
+            : this.trackMode
+              ? this.paceWkg * (this.trackPace?.(r) ?? 1)
+              : this.paceWkg * easing * (double ? LANE_PACE[myLane] : 1) * (waitingForMe && r.state.distM > player.distM + 6 ? 0.78 : 1) * (1 - THREE.MathUtils.clamp((r.state.distM - player.distM - 4) / 50, -0.3, 0.45)),
           // Pas de roue à suivre pendant un dépassement : l'IA garde son allure jusqu'à être passée.
           // Derrière le joueur on reste hors du champ de la caméra de poursuite (jamais dans sa roue).
           gapAheadM: this.tt ? Infinity : escorting && ahead ? Math.min(24, ahead.distM - r.state.distM - 1.8) : ahead && !plan.passing ? ahead.distM - r.state.distM - (ahead.isPlayer && Math.abs(ahead.lateral - r.lateral) < CAMERA_FOLLOW_SIDE_M ? CAMERA_CLEAR_BACK_M : 1.8) : Infinity,
@@ -801,7 +818,7 @@ export class Peloton {
       // Se laisser glisser : au-delà de 40 m d'avance, l'équipier se relève et attend le groupe
       // (au-delà de ~120 m qui ne se résorbent pas, il fait demi-tour : voir TeammateUTurn).
       const leadM = r.state.distM - player.distM;
-      if (leadM > 40 && !this.attackers.has(r) && !this.tt) r.watts = Math.min(r.watts, this.paceWkg * r.massKg * Math.max(0.2, 0.7 - (leadM - 40) / 200));
+      if (leadM > 40 && !this.attackers.has(r) && !this.tt && !this.trackMode) r.watts = Math.min(r.watts, this.paceWkg * r.massKg * Math.max(0.2, 0.7 - (leadM - 40) / 200));
       r.cadence = out.cadence;
       r.pose = r.poseCtl.update({ watts: r.watts, cadence: out.cadence, gradePercent: s.grade, ftpWatts: r.ftp, speedMs: r.state.speedMs }, dt);
       stepRider(r.state, { watts: r.watts, gradePercent: s.grade, params: r.ai.params, env, cdaFactor: 1 - r.draft }, dt);
@@ -1010,15 +1027,28 @@ export class Peloton {
     });
   }
 
+  /** Retire un coureur de la course (éliminé, mis hors course sur la piste) : il quitte la scène. */
+  retire(id: string): void {
+    const i = this.riders.findIndex((r) => r.id === id);
+    if (i < 0) return;
+    const [r] = this.riders.splice(i, 1);
+    this.disposeRider(r!);
+    this.attackers.delete(r!);
+    this.flicks.delete(r!);
+    if (this.escort?.r === r) this.escort = null;
+  }
+
+  private disposeRider(r: PelotonRider): void {
+    r.v3?.dispose();
+    disposeRiderMid(r.avatar.root);
+    disposeRiderMerge(r.avatar.root);
+    disposeRiderLight(r.avatar.root);
+    disposeRiderShadows(r.avatar.root);
+    this.scene.remove(r.avatar.root);
+    removeNameTag(r.tag);
+  }
+
   dispose(): void {
-    for (const r of this.riders) {
-      r.v3?.dispose();
-      disposeRiderMid(r.avatar.root);
-      disposeRiderMerge(r.avatar.root);
-      disposeRiderLight(r.avatar.root);
-      disposeRiderShadows(r.avatar.root);
-      this.scene.remove(r.avatar.root);
-      removeNameTag(r.tag);
-    }
+    for (const r of this.riders) this.disposeRider(r);
   }
 }

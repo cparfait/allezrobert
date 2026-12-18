@@ -141,13 +141,13 @@ export const VAL_DES_LANTERNES: PolyLand = {
     hint: { fr: 'Vallée alpine, col et vélodrome', en: 'Alpine valley, pass and velodrome' },
     map: { fr: 'Carte topographique — Le Val des Lanternes', en: 'Topographic map — Lantern Valley' },
     priority: [
-      'decouverte-du-val', 'classique-des-lanternes', 'classique-gravel-du-val', 'chrono-de-la-rive', 'chrono-du-val', 'lanternes-de-nuit', 'col-des-lanternes', 'col-des-lanternes-par-la-sorne',
-      'velodrome-de-la-verriere', 'anneau', 'criterium-de-saint-avel', 'promenade-de-port-verrier', 'montee-de-pralune', 'montee-du-glacier', 'grand-tour-du-col', 'tour-du-val', 'boucle-des-trois-vallees',
+      'decouverte-du-val', 'velodrome-de-la-verriere', 'classique-des-lanternes', 'classique-gravel-du-val', 'chrono-de-la-rive', 'chrono-du-val', 'lanternes-de-nuit', 'col-des-lanternes', 'col-des-lanternes-par-la-sorne',
+      'anneau', 'criterium-de-saint-avel', 'promenade-de-port-verrier', 'montee-de-pralune', 'montee-du-glacier', 'grand-tour-du-col', 'tour-du-val', 'boucle-des-trois-vallees',
       'rives-du-lac', 'haute-vallee', 'route-de-la-sorne', 'val-clair', 'col-de-clairval', 'gravel-des-vignes', 'chemin-du-glacier', 'cyclo-cross-des-lanternes', 'bike-park-de-pralune', 'descente-des-lanternes', 'vtt-de-la-sorne',
     ],
     places: [
       { x: -8200, z: 200, label: 'Saint-Avel', labelEn: 'Saint-Avel', route: 'criterium-de-saint-avel', gravel: 'gravel-des-vignes' },
-      { x: velodrome.x, z: velodrome.z, label: 'La Verrière', labelEn: 'The Glasshouse', route: 'velodrome-de-la-verriere' },
+      { x: velodrome.x, z: velodrome.z, label: 'Vélodrome', labelEn: 'Velodrome', route: 'velodrome-de-la-verriere' },
       { x: -11251, z: 807, label: 'Port-Verrier', labelEn: 'Port-Verrier', route: 'promenade-de-port-verrier', gravel: 'gravel-des-vergers' },
       { x: -5400, z: 560, label: 'Le Circuit', labelEn: 'The Circuit', route: 'anneau', gravel: 'classique-gravel-du-val' },
       { x: -2700, z: 450, label: 'Ormeval', labelEn: 'Ormeval', route: 'decouverte-du-val', gravel: 'cyclo-cross-des-lanternes' },

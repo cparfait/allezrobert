@@ -12,6 +12,7 @@ import { bandKind, tabsFor, targetTone, TONE_COLORS, type Tab } from './logic.ts
 import { actionsHtml, actionsKey, updateActions } from './pages/actions.ts';
 import { dashHtml, dashKey, updateDash } from './pages/dash.ts';
 import { groupHtml, groupKey, updateGroup } from './pages/group.ts';
+import { trackHtml, trackKey, updateTrack } from './pages/track.ts';
 import { mapHtml, mapKey, updateMap } from './pages/mapPage.ts';
 import { musicHtml, updateMusic } from './pages/music.ts';
 import { remoteHtml, remoteKey, updateRemote } from './pages/remote.ts';
@@ -20,7 +21,7 @@ import { curTab, inRide, isStale, lang, S, t, uiLang, type Metrics } from './sta
 import type { PhoneMic } from './phoneMic.ts';
 
 const app = document.getElementById('app')!;
-const TAB_ICONS: Record<Tab, IconId> = { dash: 'gauge', map: 'map', act: 'grid', grp: 'group', music: 'music' };
+const TAB_ICONS: Record<Tab, IconId> = { dash: 'gauge', map: 'map', act: 'grid', grp: 'group', music: 'music', track: 'track' };
 
 let mic: PhoneMic | null = null;
 export function useMic(m: PhoneMic): void {
@@ -152,13 +153,13 @@ function updatePage(tab: Tab, ride: boolean): void {
   const st = S.st;
   const m = st?.metrics;
   const kind = tab === 'music' ? 'music' : tab === 'dash' && remoteUp() ? 'remote' : ride && st && m ? tab : 'wait';
-  const own = kind === 'dash' ? dashKey() : kind === 'map' ? mapKey(st!) : kind === 'act' ? actionsKey(st!) : kind === 'grp' ? groupKey(st!) : kind === 'wait' ? waitKey() : kind === 'remote' ? remoteKey() : '';
+  const own = kind === 'dash' ? dashKey() : kind === 'map' ? mapKey(st!) : kind === 'act' ? actionsKey(st!) : kind === 'grp' ? groupKey(st!) : kind === 'track' ? trackKey(st!) : kind === 'wait' ? waitKey() : kind === 'remote' ? remoteKey() : '';
   const key = `${kind}|${uiLang}|${own}`;
   if (key !== pageKey || !c.firstElementChild) {
     pageKey = key;
     c.dataset.page = kind;
     $('shell')!.classList.toggle('paused-remote', kind === 'remote' && ride);
-    c.innerHTML = kind === 'music' ? musicHtml() : kind === 'remote' ? remoteHtml() : kind === 'dash' ? dashHtml() : kind === 'map' ? mapHtml(st!) : kind === 'act' ? actionsHtml(st!) : kind === 'grp' ? groupHtml(st!) : waitHtml();
+    c.innerHTML = kind === 'music' ? musicHtml() : kind === 'remote' ? remoteHtml() : kind === 'dash' ? dashHtml() : kind === 'map' ? mapHtml(st!) : kind === 'act' ? actionsHtml(st!) : kind === 'grp' ? groupHtml(st!) : kind === 'track' ? trackHtml(st!) : waitHtml();
     c.scrollTop = 0;
   }
   updateKind(kind, st, m);
@@ -172,6 +173,7 @@ function updateKind(kind: string, st: PairState | null, m: Metrics | undefined):
   else if (kind === 'map') updateMap(st, m);
   else if (kind === 'act') updateActions(st, m);
   else if (kind === 'grp') updateGroup(st);
+  else if (kind === 'track') updateTrack(st);
 }
 
 /**

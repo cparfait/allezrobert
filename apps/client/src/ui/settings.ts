@@ -96,6 +96,8 @@ export interface Settings {
   raceFormat?: 'road' | 'tt' | 'tour';
   /** Course sur route contre les IA, sans ouvrir de salle. */
   raceSolo?: boolean;
+  /** Course au vélodrome de la Verrière : épreuve de piste (game/trackRace.ts) ; 'none' = course classique. */
+  trackEvent?: 'none' | 'scratch' | 'elimination' | 'points' | 'tempo' | 'keirin';
   /** Tour à étapes : réglages du prochain tour (nombre d'étapes 2–7, tracé, chronos, longueur des étapes, coureurs IA). */
   tourStages?: number;
   tourTrack?: 'cities' | 'loop';

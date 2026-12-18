@@ -4,12 +4,14 @@
  */
 import { ROAD_FEEL, type PairState } from '@allezrobert/shared';
 
-export type Tab = 'dash' | 'map' | 'act' | 'grp' | 'music';
+export type Tab = 'dash' | 'map' | 'act' | 'grp' | 'music' | 'track';
 export type Density = 3 | 5 | 7;
 
 /** Pages de la barre du bas : à l'accueil du jeu, l'attente et la musique ; en sortie, Groupe seulement s'il y a quelqu'un. */
-export function tabsFor(st: Pick<PairState, 'phase' | 'team' | 'multiplayer'> | null): Tab[] {
+export function tabsFor(st: Pick<PairState, 'phase' | 'team' | 'multiplayer' | 'track'> | null): Tab[] {
   if (!st || st.phase === 'menu') return ['dash', 'music'];
+  // Vélodrome : la page Piste remplace la carte (on tourne en rond) ; ses touches d'équipe remplacent Groupe sans vrais joueurs.
+  if (st.track) return ['dash', 'track', 'act', ...(st.multiplayer ? (['grp'] as const) : []), 'music'];
   return ['dash', 'map', 'act', ...(st.team || st.multiplayer ? (['grp'] as const) : []), 'music'];
 }
 
@@ -17,7 +19,7 @@ export function tabsFor(st: Pick<PairState, 'phase' | 'team' | 'multiplayer'> | 
 export function readTab(saved: string | null): Tab {
   if (saved === 'ctrl') return 'act';
   if (saved === 'chat') return 'grp';
-  return saved === 'map' || saved === 'act' || saved === 'grp' || saved === 'music' ? saved : 'dash';
+  return saved === 'map' || saved === 'act' || saved === 'grp' || saved === 'music' || saved === 'track' ? saved : 'dash';
 }
 
 /** Balayage horizontal franc : +1 page suivante, −1 page précédente, 0 rien (doigt qui tremble, geste vertical, trop lent). */

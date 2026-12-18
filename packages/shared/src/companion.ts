@@ -110,6 +110,8 @@ export type PhoneCommand =
   /** Course locale ou contre-la-montre : donner le départ (le jeu attend que le joueur soit installé). */
   | { kind: 'startRace' }
   | { kind: 'formation' }
+  /** Vélodrome : se placer sur une ligne de la piste, monter ou descendre d'un cran, ou passer le relais (monter puis redescendre). */
+  | { kind: 'trackLane'; lane: PairTrackLane }
   /**
    * Micro du téléphone pour le chat vocal de la sortie. `req` : le téléphone n'a pas encore de jeton et
    * en demande un (le jeu répond par l'événement « voiceToken » portant le même `req`). Sans `req` : le
@@ -226,6 +228,22 @@ export function energyPercent(fraction: number): number {
   return Number.isFinite(fraction) ? Math.round(Math.min(1, Math.max(0, fraction)) * 100) : 0;
 }
 
+/** Vélodrome : corde (ligne noire), ligne rouge des sprinteurs, ligne bleue des stayers, haut du virage ; un cran ; relais. */
+export const PAIR_TRACK_LANES = ['black', 'red', 'blue', 'top', 'up', 'down', 'swing'] as const;
+export type PairTrackLane = (typeof PAIR_TRACK_LANES)[number];
+
+/** Vue Piste du compagnon : place sur la largeur de la piste et épreuve en cours. */
+export interface PairTrack {
+  /** Place sur la largeur, 0 à la corde, 1 en haut du virage. */
+  pos: number;
+  /** Ligne visée (la plus proche de la consigne). */
+  lane: 'black' | 'red' | 'blue' | 'top';
+  /** Relais en cours (monté, redescend tout seul). */
+  swing?: boolean;
+  /** Épreuve contre les IA : nom, tours restants (ou coureurs en course), prochaine ligne qui compte, place. */
+  event?: { title: string; big: string; unit: string; info: string; danger: 'none' | 'warn' | 'last'; rank?: number };
+}
+
 /** État du jeu vu par le téléphone. */
 export interface PairState {
   phase: 'menu' | 'ride' | 'paused';
@@ -312,6 +330,8 @@ export interface PairState {
   voice?: { available: boolean; phoneMic: boolean };
   /** Menus (phase `menu`) et écran de pause : de quoi afficher la télécommande. */
   menu?: PairMenuNav;
+  /** Sur la piste du vélodrome : le téléphone propose la page Piste. */
+  track?: PairTrack;
 }
 
 /**

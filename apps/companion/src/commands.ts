@@ -1,5 +1,5 @@
 /** Ce que fait chaque touche : commande envoyée au jeu, réponse immédiate à l'écran, panneau ouvert ou refermé. */
-import { ROAD_FEEL, stepCameraTune, type PairWeather, type CameraMode, type PairFanMode, type PairSoundBus, type PhoneCommand } from '@allezrobert/shared';
+import { PAIR_TRACK_LANES, ROAD_FEEL, stepCameraTune, type PairTrackLane, type PairWeather, type CameraMode, type PairFanMode, type PairSoundBus, type PhoneCommand } from '@allezrobert/shared';
 import { flash, showToast } from './dom.ts';
 import { junctionArmed } from './junction.ts';
 import { unpair } from './link.ts';
@@ -13,7 +13,7 @@ import { DEFAULT_FIELDS, haptic, lang, S, send, setLang, setLocal, setTabPref, t
 import { refresh, render } from './shell.ts';
 import { syncWake } from './wake.ts';
 
-export const TOUCHABLE = '[data-nav],[data-rmtuto],[data-act],[data-tab],[data-panel],[data-cmd],[data-cam],[data-tune],[data-turn],[data-music],[data-vol],[data-mplay],[data-pgo],[data-quick],[data-rideon],[data-fan],[data-fanmode],[data-weather],[data-sound],[data-dens],[data-slot],[data-pick],[data-road]';
+export const TOUCHABLE = '[data-nav],[data-rmtuto],[data-act],[data-tab],[data-panel],[data-cmd],[data-cam],[data-tune],[data-turn],[data-music],[data-vol],[data-mplay],[data-pgo],[data-quick],[data-rideon],[data-fan],[data-fanmode],[data-weather],[data-sound],[data-dens],[data-slot],[data-pick],[data-road],[data-lane]';
 
 /** Change de page et referme ce qui est ouvert par-dessus. */
 export function goTab(tab: Tab): void {
@@ -359,6 +359,11 @@ export function press(el: HTMLElement, mic: PhoneMic): void {
       send({ kind: 'roadFeel', percent: r.value });
     }
     return refresh();
+  }
+  if (d.lane && (PAIR_TRACK_LANES as readonly string[]).includes(d.lane)) {
+    haptic(d.lane === 'swing' ? 30 : 12);
+    flash(el);
+    send({ kind: 'trackLane', lane: d.lane as PairTrackLane });
   }
 }
 
