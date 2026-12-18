@@ -12,6 +12,8 @@ export * from './ble/cycling-power.ts';
 export * from './ble/heart-rate.ts';
 export * from './ble/csc.ts';
 export * from './ble/device-info.ts';
+export * from './ble/wahoo-trainer.ts';
+export * from './ble/bkool.ts';
 export * from './ant/message.ts';
 export * from './ant/profiles.ts';
 export * from './ant/fec.ts';

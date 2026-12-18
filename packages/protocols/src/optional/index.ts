@@ -7,6 +7,7 @@ export * from './protobuf.ts';
 export * from './aes.ts';
 export * from './zwift-controllers.ts';
 export * from './zwift-zap.ts';
+export * from './zwift-hub.ts';
 export * from './headwind.ts';
 export * from './shimano-dfly.ts';
 export * from './sram-axs.ts';

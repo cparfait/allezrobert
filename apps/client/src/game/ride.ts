@@ -8,6 +8,7 @@ import {
   cadenceForSpeed,
   computeTrainerGrade,
   createRiderState,
+  difficultyScaledGrade,
   neutralGearIndex,
   paramsFromProfile,
   shiftGear,
@@ -539,7 +540,21 @@ export class RideSession {
       this.smoother.reset(target);
     } else {
       const send = this.smoother.update(target, dt);
-      if (send !== null) source.sendTrainer({ kind: 'simulation', gradePercent: send, windSpeedMs: 0, crr: this.params.crr, cw: 0.5 * env.airDensity * this.params.cda });
+      if (send !== null) {
+        source.sendTrainer({
+          kind: 'simulation',
+          gradePercent: send,
+          windSpeedMs: 0,
+          crr: this.params.crr,
+          cw: 0.5 * env.airDensity * this.params.cda,
+          // Zwift Hub (braquet et pente au trainer) ou trainer sans pente (ERG d'après cadence et braquet).
+          virtualGear: {
+            roadGradePercent: difficultyScaledGrade(grade, this.opts.trainerDifficulty),
+            ...(this.virtualShifting ? { gearRatio: this.gear.ratio } : {}),
+            totalMassKg: this.params.massKg,
+          },
+        });
+      }
     }
 
     // Ventilateur : consigne calculée par la source selon le mode choisi (vitesse, FC, pente, manuel).

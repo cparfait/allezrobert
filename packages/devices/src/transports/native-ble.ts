@@ -3,7 +3,7 @@
  * choix de l'adaptateur (intégré ou dongle), recherche, GATT complet.
  */
 import type { NativeAdapter, NativeDiscovered, NativeGattService, NativeNotification } from '@allezrobert/shared';
-import { normalizeUuid, type ExperimentalAdapters } from '@allezrobert/protocols';
+import { SERVICE, normalizeUuid, type ExperimentalAdapters } from '@allezrobert/protocols';
 import { isTauri, resolveBridge, toNumberArray, type TauriBridge } from '../tauri.ts';
 import { kindsFromServices, servicesForKinds } from '../gatt-util.ts';
 import type { DeviceLink, DiscoveredDevice, GattConnection, GattServiceInfo, NotificationHandler, ScanHandle, ScanOptions, Transport } from '../types.ts';
@@ -55,6 +55,9 @@ export class NativeBleTransport implements Transport {
     const b = await this.bridge();
     const exp = { ...this.experimental, ...(options.experimental ?? {}) };
     const services = servicesForKinds(options.kinds, exp);
+    // Wahoo KICKR d'avant le FTMS, Bkool Smart Pro : seul le Cycling Power Service est annoncé ; leur nom les range
+    // ensuite parmi les trainers (kindsFromServices), les capteurs de puissance restent écartés de la liste.
+    if (options.kinds?.includes('trainer') && !services.includes(SERVICE.cyclingPower)) services.push(SERVICE.cyclingPower);
     const unlisten = await b.listen<NativeDiscovered>('ble://discovered', (e) => {
       const d = e.payload;
       const svc = d.services.map((s) => safeUuid(s));

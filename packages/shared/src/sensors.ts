@@ -82,9 +82,25 @@ export interface ShiftEvent {
   realGear?: { front: number; rear: number };
 }
 
+/**
+ * Données du vélo virtuel jointes à une consigne de pente. Le trainer qui sait mieux faire que la pente
+ * compensée s'en sert : Zwift Hub (braquet et pente envoyés au trainer) ou trainer sans mode simulation
+ * (puissance ERG calculée d'après la cadence et le braquet). Les autres l'ignorent.
+ */
+export interface TrainerVirtualGear {
+  /** Pente de la route déjà atténuée par la difficulté du trainer, sans compensation de braquet (%). */
+  roadGradePercent: number;
+  /** Braquet virtuel engagé (plateau / pignon) ; absent quand les vitesses virtuelles sont coupées. */
+  gearRatio?: number;
+  /** Masse cycliste + vélo (kg). */
+  totalMassKg: number;
+  /** Circonférence de roue (m). Défaut 2,105. */
+  wheelCircumferenceM?: number;
+}
+
 /** Commandes envoyées à un home trainer. */
 export type TrainerCommand =
-  | { kind: 'simulation'; gradePercent: number; windSpeedMs?: number; crr?: number; cw?: number }
+  | { kind: 'simulation'; gradePercent: number; windSpeedMs?: number; crr?: number; cw?: number; virtualGear?: TrainerVirtualGear }
   | { kind: 'erg'; watts: number }
   | { kind: 'resistance'; level: number } // 0–100 %
   | { kind: 'spindown' }

@@ -4,7 +4,7 @@
  * Les services utilisables doivent être déclarés à l'avance (`optionalServices`).
  */
 import { SERVICE, SRAM_AXS, ZWIFT_CONTROLLER, normalizeUuid, type ExperimentalAdapters } from '@allezrobert/protocols';
-import { ALL_KNOWN_SERVICES, kindsFromServices, servicesForKinds } from '../gatt-util.ts';
+import { ALL_KNOWN_SERVICES, VENDOR_TRAINER_NAME_PREFIXES, kindsFromServices, servicesForKinds } from '../gatt-util.ts';
 import type { DeviceLink, DiscoveredDevice, GattConnection, GattServiceInfo, NotificationHandler, ScanHandle, ScanOptions, Transport } from '../types.ts';
 
 // Types minimaux de l'API Web Bluetooth (absents de lib.dom).
@@ -92,6 +92,8 @@ export class WebBluetoothTransport implements Transport {
     const services = servicesForKinds(options.kinds, exp);
     const filters: NonNullable<BtRequestOptions['filters']> = services.map((s) => ({ services: [s] }));
     if (!options.kinds || options.kinds.length === 0) for (const p of NAME_PREFIXES) filters.push({ namePrefix: p });
+    // Wahoo KICKR d'avant le FTMS, Bkool Smart Pro : ils n'annoncent que le Cycling Power Service.
+    if (!options.kinds || options.kinds.length === 0 || options.kinds.includes('trainer')) for (const p of VENDOR_TRAINER_NAME_PREFIXES) filters.push({ namePrefix: p });
     if (exp.zwiftControllers) {
       filters.push({ namePrefix: 'Zwift' }, { manufacturerData: [{ companyIdentifier: ZWIFT_CONTROLLER.manufacturerId }] });
     }

@@ -432,7 +432,9 @@ export class DeviceManager extends Emitter<ManagerEvents> {
       if (!id || (!this.devicesById.has(id) && !this.pairedDescriptor(id))) this.assignRole(role, dev.id, false);
     };
     if (kinds.includes('trainer') && dev.trainer) set('trainer');
-    if (kinds.includes('power') && !kinds.includes('trainer')) set('power');
+    // Reconnu comme trainer à son nom (KICKR, Bkool) mais sans commande trouvée à la connexion : simple capteur de puissance.
+    const trainerWithoutControl = kinds.includes('trainer') && !dev.trainer && dev.activeProfiles.some((p) => p.name === 'cycling-power');
+    if ((kinds.includes('power') && !kinds.includes('trainer')) || trainerWithoutControl) set('power');
     if (kinds.includes('heartRate')) set('heartRate');
     if (kinds.includes('cadence') && !kinds.includes('power') && !kinds.includes('trainer')) set('cadence');
     if (kinds.includes('fan') && dev.fan) set('fan');

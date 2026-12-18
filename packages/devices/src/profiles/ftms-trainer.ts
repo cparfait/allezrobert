@@ -32,6 +32,8 @@ import {
 import { hasCharacteristic, tryRead } from '../gatt-util.ts';
 import { WARNING_MESSAGES } from '../messages.ts';
 import type { DeviceLink, GattConnection, Profile, ProfileContext, TrainerControl } from '../types.ts';
+import { SimulatedErg } from './simulated-erg.ts';
+import { ZwiftHub, zwiftHubService } from './zwift-hub.ts';
 
 export interface FtmsTrainerOptions {
   /** Délai d'attente de la réponse 0x80 (ms). Défaut 3000. */
@@ -44,6 +46,16 @@ export interface FtmsTrainerOptions {
    * 60 s par défaut, 5 s pour le Van Rysel). Défaut 60000 ; 0 ou false pour couper.
    */
   keepAliveMs?: number | false;
+  /**
+   * Trainer « Zwift Hub » (service Zwift à côté du FTMS) : braquet virtuel et pente envoyés au trainer quand le jeu
+   * gère des vitesses virtuelles. Repli automatique sur la pente FTMS. Défaut true.
+   */
+  zwiftHub?: boolean;
+  /**
+   * Trainer qui refuse la pente (pas de mode simulation) : consigne ERG calculée d'après la cadence et le
+   * braquet virtuel. Défaut true.
+   */
+  simulatedErg?: boolean;
 }
 
 /** Délai du message de maintien par défaut (ms). */
@@ -95,11 +107,29 @@ export class FtmsTrainer implements Profile, TrainerControl {
   private keepAliveTimer: unknown;
   /** Dernière consigne réellement écrite (ms), pour le message de maintien. */
   private lastWriteAt = -Infinity;
+  private readonly useZwiftHub: boolean;
+  private readonly useSimulatedErg: boolean;
+  private hub: ZwiftHub | undefined;
+  /** Le trainer a refusé la pente : les consignes de pente passent par l'ERG simulé. */
+  private simUnsupported = false;
+  private readonly simErg = new SimulatedErg();
 
   constructor(options: FtmsTrainerOptions = {}) {
     this.responseTimeoutMs = options.responseTimeoutMs ?? 3000;
     this.controlRetryMs = options.controlRetryMs ?? 5000;
     this.keepAliveOption = options.keepAliveMs === false ? 0 : Math.max(0, options.keepAliveMs ?? FTMS_KEEPALIVE_DEFAULT_MS);
+    this.useZwiftHub = options.zwiftHub ?? true;
+    this.useSimulatedErg = options.simulatedErg ?? true;
+  }
+
+  /** Vitesses virtuelles du trainer (Zwift Hub) : état, pour le diagnostic et les tests. */
+  get zwiftHubState(): ZwiftHub['state'] | undefined {
+    return this.hub?.state;
+  }
+
+  /** Les consignes de pente sont converties en ERG (trainer sans mode simulation). */
+  get simulatedErgActive(): boolean {
+    return this.useSimulatedErg && this.simUnsupported && this.lastCmd?.kind === 'simulation';
   }
 
   /** Délai du message de maintien pour le trainer attaché (0 = coupé). */
@@ -156,6 +186,14 @@ export class FtmsTrainer implements Profile, TrainerControl {
 
     const feat = await tryRead(link, S, CHAR.fitnessMachineFeature);
     if (feat) this.feature = parseFitnessMachineFeature(feat);
+    // Le passage à l'ERG simulé ne se décide que sur un refus réel de la pente (voir send) : certains trainers
+    // n'annoncent pas la simulation dans leurs caractéristiques mais l'acceptent très bien.
+    this.simUnsupported = false;
+    this.simErg.reset();
+    this.hub?.dispose();
+    this.hub = undefined;
+    const hubService = this.useZwiftHub ? zwiftHubService(link) : undefined;
+    if (hubService) this.hub = new ZwiftHub(link, ctx, hubService);
     const pr = await tryRead(link, S, CHAR.supportedPowerRange);
     if (pr) this.powerRange = parseSupportedPowerRange(pr);
     const rr = await tryRead(link, S, CHAR.supportedResistanceLevelRange);
@@ -184,6 +222,8 @@ export class FtmsTrainer implements Profile, TrainerControl {
 
   detach(): void {
     this.stopKeepAlive();
+    this.hub?.dispose();
+    this.hub = undefined;
     this.generation++;
     const err = new FtmsError('Liaison perdue');
     if (this.inflight) {
@@ -222,24 +262,39 @@ export class FtmsTrainer implements Profile, TrainerControl {
       if (!(await this.requestControl())) return;
     }
     switch (command.kind) {
-      case 'simulation':
-        await this.enqueue(
-          encodeSetIndoorBikeSimulation({
-            gradePercent: command.gradePercent,
-            windSpeedMs: command.windSpeedMs ?? 0,
-            crr: command.crr ?? 0.004,
-            cw: command.cw ?? 0.51,
-          }),
-          FTMS_OPCODE.setIndoorBikeSimulation,
-          'target',
-        );
-        return;
-      case 'erg': {
-        const r = this.powerRange;
-        const watts = r ? clamp(command.watts, r.min, r.max) : Math.max(0, command.watts);
-        await this.enqueue(encodeSetTargetPower(watts), FTMS_OPCODE.setTargetPower, 'target');
+      case 'simulation': {
+        if (await this.sendToZwiftHub(command)) return;
+        if (this.simUnsupported && this.useSimulatedErg) {
+          this.simErg.setSimulation(command);
+          await this.pushSimulatedErg(undefined);
+          return;
+        }
+        try {
+          await this.enqueue(
+            encodeSetIndoorBikeSimulation({
+              gradePercent: command.gradePercent,
+              windSpeedMs: command.windSpeedMs ?? 0,
+              crr: command.crr ?? 0.004,
+              cw: command.cw ?? 0.51,
+            }),
+            FTMS_OPCODE.setIndoorBikeSimulation,
+            'target',
+          );
+        } catch (e) {
+          // Pente refusée par le trainer : on passe aux vitesses simulées en ERG (s'il accepte une puissance cible).
+          const refused = (e as FtmsError).response?.result === FTMS_RESULT.opCodeNotSupported;
+          const ergOk = !this.feature || this.feature.targetSettings.powerTarget;
+          if (!refused || !ergOk || !this.useSimulatedErg) throw e;
+          this.simUnsupported = true;
+          this.ctx?.log('FTMS : pente refusée par le trainer, vitesses simulées en ERG');
+          this.simErg.setSimulation(command);
+          await this.pushSimulatedErg(undefined);
+        }
         return;
       }
+      case 'erg':
+        await this.sendTargetPower(command.watts);
+        return;
       case 'resistance': {
         const r = this.resistanceRange ?? { min: 0, max: 10, increment: 0.1 };
         const level = r.min + (clamp(command.level, 0, 100) / 100) * (r.max - r.min);
@@ -273,6 +328,49 @@ export class FtmsTrainer implements Profile, TrainerControl {
         this.controlGranted = false; // §4.16.2.2 : le reset libère le contrôle
         return;
     }
+  }
+
+  private async sendTargetPower(w: number): Promise<void> {
+    const r = this.powerRange;
+    const watts = r ? clamp(w, r.min, r.max) : Math.max(0, w);
+    await this.enqueue(encodeSetTargetPower(watts), FTMS_OPCODE.setTargetPower, 'target');
+  }
+
+  /**
+   * Zwift Hub : braquet virtuel et pente de la route envoyés au trainer. Renvoie faux quand le jeu ne gère pas de
+   * vitesses virtuelles, que le trainer n'a pas ce service ou qu'il n'est pas (encore) prêt : la pente FTMS prend
+   * alors le relais. Le service démarre à la première consigne qui porte un braquet.
+   */
+  private async sendToZwiftHub(command: Extract<TrainerCommand, { kind: 'simulation' }>): Promise<boolean> {
+    const hub = this.hub;
+    const vg = command.virtualGear;
+    if (!hub || vg?.gearRatio === undefined) return false;
+    if (hub.state === 'idle') void hub.start().catch(() => undefined);
+    if (!hub.active) return false;
+    try {
+      await hub.setGear(vg.gearRatio, vg.totalMassKg);
+      await hub.setIncline(vg.roadGradePercent, {
+        ...(command.crr !== undefined ? { crr: command.crr } : {}),
+        ...(command.cw !== undefined ? { cw: command.cw } : {}),
+        ...(command.windSpeedMs !== undefined ? { windSpeedMs: command.windSpeedMs } : {}),
+      });
+    } catch (e) {
+      this.ctx?.log(`Zwift Hub : écriture refusée (${(e as Error).message}), pente FTMS`);
+      return false;
+    }
+    if (this.ctx) this.lastWriteAt = this.ctx.now();
+    return true;
+  }
+
+  private lastSpeedKmh: number | undefined;
+
+  /** ERG simulé : envoie la puissance du vélo virtuel si elle a changé (au plus 1 fois/s). */
+  private async pushSimulatedErg(cadence: number | undefined): Promise<void> {
+    const ctx = this.ctx;
+    if (!ctx || !this.simulatedErgActive) return;
+    const w = this.simErg.update(cadence, this.lastSpeedKmh, ctx.now());
+    if (w === undefined) return;
+    await this.sendTargetPower(w);
   }
 
   /** Commandes en attente (diagnostic, tests). */
@@ -405,5 +503,7 @@ export class FtmsTrainer implements Profile, TrainerControl {
       ...(full.instantaneousSpeedKmh !== undefined ? { speedKmh: full.instantaneousSpeedKmh } : {}),
     });
     if (full.heartRateBpm) ctx.emit('heartRate', { t, bpm: full.heartRateBpm });
+    if (full.instantaneousSpeedKmh !== undefined) this.lastSpeedKmh = full.instantaneousSpeedKmh;
+    if (this.simulatedErgActive && this.controlGranted) void this.pushSimulatedErg(full.instantaneousCadenceRpm).catch(() => undefined);
   }
 }

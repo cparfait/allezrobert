@@ -1,7 +1,9 @@
 /** Aides autour de la liaison GATT et de la reconnaissance des appareils. */
 import type { DeviceKind } from '@allezrobert/shared';
 import {
+  BKOOL,
   OPENBIKECONTROL,
+  WAHOO_TRAINER,
   HEADWIND,
   SERVICE,
   SHIMANO_DFLY,
@@ -9,7 +11,9 @@ import {
   TACX_FEC,
   ZWIFT_CONTROLLER,
   normalizeUuid,
+  isBkoolSmartProName,
   isSramAxsUuid,
+  isWahooKickrName,
   sramAxsSerialFromName,
   type ExperimentalAdapters,
 } from '@allezrobert/protocols';
@@ -48,7 +52,7 @@ export async function tryRead(conn: GattConnection, service: string, characteris
 /** Déduit les rôles possibles d'un appareil à partir de ses services annoncés et de son nom. */
 export function kindsFromServices(services: readonly string[], name = '', experimental: Partial<ExperimentalAdapters> = {}): DeviceKind[] {
   const kinds = new Set<DeviceKind>();
-  const isTrainer = hasService(services, SERVICE.fitnessMachine) || hasService(services, TACX_FEC.service);
+  const isTrainer = hasService(services, SERVICE.fitnessMachine) || hasService(services, TACX_FEC.service) || isVendorTrainer(services, name);
   if (isTrainer) kinds.add('trainer');
   else if (hasService(services, SERVICE.cyclingPower)) kinds.add('power');
   if (hasService(services, SERVICE.heartRate)) kinds.add('heartRate');
@@ -66,6 +70,18 @@ export function kindsFromServices(services: readonly string[], name = '', experi
   if (experimental.headwind && (hasService(services, HEADWIND.service) || /headwind/i.test(name))) kinds.add('fan');
   return [...kinds];
 }
+
+/**
+ * Trainer sans FTMS ni FE-C qui n'annonce que le Cycling Power Service : Bkool Smart Pro (reconnu à son nom, son
+ * service n'apparaît qu'après connexion), Wahoo KICKR d'avant le FTMS (nom ou service propriétaire annoncé).
+ */
+export function isVendorTrainer(services: readonly GattServiceInfo[] | readonly string[], name = ''): boolean {
+  if (hasService(services, BKOOL.service) || hasService(services, WAHOO_TRAINER.advertisedService)) return true;
+  return hasService(services, SERVICE.cyclingPower) && (isBkoolSmartProName(name) || isWahooKickrName(name));
+}
+
+/** Préfixes de nom des trainers à protocole propriétaire (filtres Web Bluetooth, sensibles à la casse). */
+export const VENDOR_TRAINER_NAME_PREFIXES: readonly string[] = ['KICKR', 'Wahoo KICKR', 'BkoolSmartPro', 'BKOOLSMARTPRO'];
 
 /** Services à demander pour une famille d'appareils (filtres de recherche). */
 export function servicesForKinds(kinds: readonly DeviceKind[] | undefined, experimental: Partial<ExperimentalAdapters> = {}): string[] {
@@ -105,6 +121,8 @@ export const ALL_KNOWN_SERVICES: string[] = [
   SERVICE.battery,
   SERVICE.deviceInformation,
   TACX_FEC.service,
+  BKOOL.service,
+  WAHOO_TRAINER.advertisedService,
   ZWIFT_CONTROLLER.service,
   ZWIFT_CONTROLLER.rideService,
   HEADWIND.service,
