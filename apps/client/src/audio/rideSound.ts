@@ -13,6 +13,7 @@ import type { Traffic } from '../world/traffic.ts';
 import type { Trains } from '../world/trains.ts';
 import { splatAt } from '../world/splat.ts';
 import { GameAudio } from './audio.ts';
+import { HallSound, INDOOR } from './hallSound.ts';
 import { getMix, onMixChange } from './mix.ts';
 import { SURFACES, crowdLevel, surfaceAt, type Surface, type VehicleSound } from './soundscape.ts';
 import type { SoundSource } from './spatial.ts';
@@ -32,6 +33,8 @@ export interface RideSoundDeps {
   trains?: Trains | null;
   /** Moto chrono de la course (world/raceMoto.ts) : entendue quand elle est affichée. */
   moto?: { root: THREE.Object3D } | null;
+  /** Vélodrome couvert : ce que voit la foule des gradins. Présent = plus aucun son du dehors. */
+  hall?: (() => { attackers: number; finale: number }) | null;
 }
 
 /** Identifiants des voix des véhicules hors trafic routier (le trafic numérote ses véhicules à partir de 0). */
@@ -59,10 +62,12 @@ export class RideSound {
   private readonly look = { x: 0, y: 0, z: 0 };
   private motoPrev: { x: number; z: number } | null = null;
   private readonly unlock: () => void;
+  private readonly hall: HallSound | null;
 
   constructor(private readonly d: RideSoundDeps) {
     this.audio = new GameAudio(getMix());
     this.audio.start();
+    this.hall = d.hall ? new HallSound(() => this.audio.crowdOut()) : null;
     this.unsubscribe = onMixChange((m) => this.audio.setMix(m));
     // Contexte audio bloqué par la politique d'autoplay : on le relance au premier geste.
     this.unlock = () => {
@@ -83,7 +88,7 @@ export class RideSound {
   }
 
   setSources(list: SoundSource[]): void {
-    this.audio.setSources(list);
+    this.audio.setSources(this.hall ? [] : list);
   }
 
   isMuted(): boolean {
@@ -149,7 +154,11 @@ export class RideSound {
       this.look.z = -(e[10] as number);
       ear = { x: e[12] as number, z: e[14] as number, lookX: this.look.x, lookZ: this.look.z };
     }
-    const vehicles = this.vehicles(dt, ear ?? pos);
+    const vehicles = this.hall ? [] : this.vehicles(dt, ear ?? pos);
+    if (this.hall && !ride.paused) {
+      const h = this.d.hall?.() ?? { attackers: 0, finale: 0 };
+      this.hall.update(dt, { ftpFrac: ride.watts3s() / Math.max(this.d.ftpWatts, 1), speedMs: ride.state.speedMs, ...h });
+    }
     this.audio.update(
       {
         speedMs: ride.state.speedMs,
@@ -173,6 +182,7 @@ export class RideSound {
         vehicles,
         paused: ride.paused,
         ...(ear ? { ear } : {}),
+        ...(this.hall ? INDOOR : {}),
       },
       dt,
     );

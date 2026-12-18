@@ -25,7 +25,7 @@ import { musicSearch, openPanel, placeSearch, renderPanel, touchPanel, updatePan
 import { PhoneMic, type PhoneMicError } from './phoneMic.ts';
 import { refresh, render, updateMic, useMic } from './shell.ts';
 import { rememberState, watchRemote } from './pages/remote.ts';
-import { curTab, haptic, isStale, lang, link, S, send, setLang, t, uiLang } from './state.ts';
+import { curTab, haptic, isStale, lang, link, openTrackTab, S, send, setLang, t, uiLang } from './state.ts';
 import { keepAwake, syncInstall, syncWake, watchInstall } from './wake.ts';
 
 const app = document.getElementById('app')!;
@@ -75,6 +75,7 @@ function onState(st: PairState): void {
     }
     haptic([30, 40, 30]);
   }
+  openTrackTab(st);
   refresh();
 }
 

@@ -5,6 +5,7 @@ import type { RideEventMsg, RideResult, RouteTrack } from '@allezrobert/shared';
 import { flagSvg } from '../ui/flagSvg.ts';
 import type { RideNetClient } from '../net/index.ts';
 import type { VoiceConfig } from './voice.ts';
+import { isTrackRoute } from '../world/lands/velodromes.ts';
 import { countdownLabel, formatGap, formatRaceTime, liveStandings, paceBand, selfRaceInfo, statusLabel, type LiveRider, type StandingRow } from './race.ts';
 
 const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -61,6 +62,8 @@ const S = strings(
     guest: 'Invité · non classé',
     ready: 'Prêt',
     reconnecting: 'Reconnexion…',
+    pursuitSub: 'poursuite en direct',
+    pursuitHint: 'Vous partez chacun de votre côté de la piste. Donne le départ quand ton ami est là.',
     hostHint: 'Les IA complètent le peloton ; chaque ami qui arrive prend la place d’une IA.',
     waitingHost: 'En attente du départ donné par {name}…',
     start: 'Donner le départ (10 s)',
@@ -141,6 +144,8 @@ const S = strings(
     guest: 'Guest · unranked',
     ready: 'Ready',
     reconnecting: 'Reconnecting…',
+    pursuitSub: 'live pursuit',
+    pursuitHint: 'You each start on your own side of the track. Start the race once your friend is here.',
     hostHint: 'AI riders fill the field; each friend who joins takes an AI’s place.',
     waitingHost: 'Waiting for {name} to start…',
     start: 'Start the race (10 s)',
@@ -457,7 +462,8 @@ export class RideRoomUi {
     const laps = w.route.loop ? (w.options.laps ?? 1) : 1;
     const info = selfRaceInfo(rows, riders, this.net.selfId, this.targetM(), w.route.lengthM, laps);
     const mine = this.known.get(this.net.selfId);
-    this.panel.style.display = '';
+    // Poursuite : le tableau de la piste (trackSolo.ts) donne déjà les écarts.
+    this.panel.style.display = this.pursuit ? 'none' : '';
     const top = rows.filter((r) => r.pos > 0).slice(0, 5);
     const meRow = rows.find((r) => r.id === this.net.selfId);
     if (meRow && meRow.pos > 5) top.push(meRow);
@@ -483,6 +489,10 @@ export class RideRoomUi {
         .join('')}</div>`);
   }
 
+  private get pursuit(): boolean {
+    return !!this.w && this.w.options.draftingStrength === 0 && isTrackRoute(this.w.route.id);
+  }
+
   private renderLobby(): void {
     const w = this.w!;
     const riders = [...this.net.roster.values()];
@@ -492,10 +502,12 @@ export class RideRoomUi {
     this.lobbyKey = key;
     const laps = w.route.loop ? (w.options.laps ?? 1) : 1;
     const dist = km(this.targetM());
+    // Poursuite contre un ami au vélodrome : salle sans aspiration ni IA.
+    const pursuit = this.pursuit;
     const tag = (r: (typeof riders)[number]): [string, string] =>
       r.isHost ? ['is-info', S('host')] : r.isAI ? ['', S('ai')] : r.isGuest ? ['is-warn', S('guest')] : r.connected ? ['is-ok', S('ready')] : ['is-warn', S('reconnecting')];
     this.overlay.innerHTML = `<div class="panel mp-modal mp-lobby" role="dialog" aria-labelledby="mp-lobby-title">
-      <header class="mp-head"><h2 class="ab-title" id="mp-lobby-title">${S('lobbyTitle')}</h2><p class="ab-sub">${fill(S('lobbySub'), { route: esc(w.route.name) })} · ${S('primesSub')}</p></header>
+      <header class="mp-head"><h2 class="ab-title" id="mp-lobby-title">${S('lobbyTitle')}</h2><p class="ab-sub">${fill(S('lobbySub'), { route: esc(w.route.name) })} · ${S(pursuit ? 'pursuitSub' : 'primesSub')}</p></header>
       <div class="ab-grid ab-grid-2 mp-tiles">
         <div class="ab-tile is-on"><span class="ab-name">${S('inviteCode')}</span><span class="ab-detail">${S('inviteDetail')}</span><span class="ab-val"><b class="mp-code">${esc(w.inviteCode)}</b></span></div>
         <div class="ab-tile"><span class="ab-name">${S('distance')}</span><span class="ab-detail">${esc(w.route.name)}</span><span class="ab-val"><b>${dist}</b><small>km${laps > 1 ? ` · ${fill(S('laps'), { n: laps })}` : ''}</small></span></div>
@@ -507,7 +519,7 @@ export class RideRoomUi {
           return `<span>${this.flag(r.id)}${esc(r.name)}${r.id === this.net.selfId ? S('youSuffix') : ''}</span><span class="ab-state ${cls}"><i></i>${label}</span>`;
         })
         .join('')}</div></section>
-      <p class="mp-note">${this.net.isHost ? S('hostHint') : fill(S('waitingHost'), { name: esc(host) })}</p>
+      <p class="mp-note">${this.net.isHost ? S(pursuit ? 'pursuitHint' : 'hostHint') : fill(S('waitingHost'), { name: esc(host) })}</p>
       <div class="ab-foot">
         <button type="button" class="ab-btn" data-act="leave">${S('leave')}</button>
         <div class="ab-btns">

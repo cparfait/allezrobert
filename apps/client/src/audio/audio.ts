@@ -34,7 +34,8 @@ import {
   type Surface,
   type VehicleSound,
 } from './soundscape.ts';
-import { bells, bird, bleat, clap, cowbell, dogBark, fanWhistle, moo, neigh, shiftSound, shout, type BirdKind } from './voices.ts';
+import { bells, bleat, clap, cowbell, dogBark, fanWhistle, moo, neigh, shiftSound, shout } from './voices.ts';
+import { BirdSound, SONGBIRDS, type Bird } from './birdSound.ts';
 
 export interface AudioState {
   speedMs: number;
@@ -107,7 +108,6 @@ interface Shot {
 const MAX_VEHICLE_VOICES = 6;
 const MAX_SHOTS = 12;
 
-const SONGS: BirdKind[] = ['warble', 'tit', 'chiff'];
 /**
  * Gain de compensation après le général (+13 dB) ; le compresseur de WebAudio ajoute sa propre
  * compensation automatique (~+4,5 dB avec ces réglages).
@@ -184,6 +184,7 @@ export class GameAudio {
   private ambRec: { loops: Partial<Record<'stream' | 'skylark' | 'cowbells', { g: GainNode; pan: AudioNode }>>; church: AudioBuffer | null } | null = null;
   /** Alouette enregistrée : niveau visé, relancé par chaque « chant » du paysage sonore, qui retombe ensuite. */
   private skylarkLevel = 0;
+  private readonly birds = new BirdSound();
   private cadence = 0;
   private sources: SoundSource[] = [];
   private readonly nextEvent = new Map<SoundSource, number>();
@@ -342,6 +343,11 @@ export class GameAudio {
     if (!this.ctx) return null;
     // Bus « voix » du mixage : réglable dans Réglages > Son et dans le menu pause.
     return { ctx: this.ctx, dest: this.buses.voice };
+  }
+
+  /** Bus « public » du mixage (foule du vélodrome, audio/hallSound.ts) ; null tant que l'audio n'est pas lancé. */
+  crowdOut(): { ctx: BaseAudioContext; dest: AudioNode } | null {
+    return this.ctx ? { ctx: this.ctx, dest: this.buses.crowd } : null;
   }
 
   setMix(m: SoundMix): void {
@@ -671,7 +677,7 @@ export class GameAudio {
     this.set(this.L.surf.gain.gain, surf * 0.11 * swell * (0.75 + Math.min(1, s.windMs / 9) * 0.75), 0.35);
     this.set(this.L.surf.filter.frequency, 420 + 520 * swell, 0.35);
     if (surf > 0) this.place(this.surfPan, at.surf.x, at.surf.z, 0.4);
-    if (surf > 0.12 && s.env.night < 0.5 && Math.random() < eventChance(3 * surf, dt)) bird(ctx(this), this.buses.ambience, this.buf.whiteMono, now + 0.05, 'gull', 0.5 + 0.5 * surf, Math.random() * 1.6 - 0.8, 9000);
+    if (surf > 0.12 && s.env.night < 0.5 && Math.random() < eventChance(3 * surf, dt)) this.birds.sing(ctx(this), this.buses.ambience, 'goeland', 0.5 + 0.5 * surf, Math.random() * 1.6 - 0.8, 9000);
     if (stream > 0) this.place(this.waterPan, at.stream.x, at.stream.z, 0.3);
 
     const a = ambienceMix({
@@ -702,34 +708,34 @@ export class GameAudio {
     const noiseBuf = this.buf.whiteMono;
     const spot = () => {
       const far = Math.random();
-      return { gain: (1 - 0.7 * far) * a.birdGain, pan: Math.random() * 1.8 - 0.9, lp: 12000 - far * 8500 };
+      return { gain: (1 - 0.7 * far) * a.birdGain, pan: Math.random() * 1.8 - 0.9, lp: 14000 - far * 8500 };
     };
     const fire = (perMin: number, play: () => void) => {
       if (Math.random() < eventChance(perMin, dt)) play();
     };
     fire(a.songbirds, () => {
       const p = spot();
-      bird(c, out, noiseBuf, now + 0.05, SONGS[Math.floor(Math.random() * SONGS.length)] as BirdKind, p.gain, p.pan, p.lp);
+      this.birds.sing(c, out, SONGBIRDS[Math.floor(Math.random() * SONGBIRDS.length)] as Bird, p.gain, p.pan, p.lp);
     });
     fire(a.calls, () => {
       const p = spot();
-      bird(c, out, noiseBuf, now + 0.05, 'chip', p.gain, p.pan, p.lp);
+      this.birds.sing(c, out, 'cri', p.gain, p.pan, p.lp);
     });
     // Alouette : l'enregistrement monte à chaque chant et retombe en une vingtaine de secondes.
     const lark = this.ambRec?.loops.skylark;
-    fire(a.skylark, () => (lark ? (this.skylarkLevel = 1) : bird(c, out, noiseBuf, now + 0.05, 'skylark', 0.6, Math.random() * 0.8 - 0.4, 9000)));
+    fire(a.skylark, () => (this.skylarkLevel = 1));
     if (lark) {
       this.skylarkLevel = Math.max(0, this.skylarkLevel - dt / 20);
       this.set(lark.g.gain, this.skylarkLevel * 0.35 * (a.skylark > 0 ? 1 : 0), 1.5);
     }
-    fire(a.cuckoo, () => bird(c, out, noiseBuf, now + 0.05, 'cuckoo', 0.5, Math.random() * 1.6 - 0.8, 5000));
+    fire(a.cuckoo, () => this.birds.sing(c, out, 'coucou', 0.5, Math.random() * 1.6 - 0.8, 5000));
     fire(a.woodpecker, () => {
       const p = spot();
-      bird(c, out, noiseBuf, now + 0.05, 'woodpecker', p.gain, p.pan, p.lp);
+      this.birds.sing(c, out, 'pic', p.gain, p.pan, p.lp);
     });
-    fire(a.pigeon, () => bird(c, out, noiseBuf, now + 0.05, 'pigeon', 0.6, Math.random() * 1.6 - 0.8, 4000));
-    fire(a.crows, () => bird(c, out, noiseBuf, now + 0.05, 'crow', 0.4 + Math.random() * 0.4, Math.random() * 1.8 - 0.9, 7000));
-    fire(a.owl, () => bird(c, out, noiseBuf, now + 0.05, 'owl', 0.5 + Math.random() * 0.4, Math.random() * 1.6 - 0.8, 3500));
+    fire(a.pigeon, () => this.birds.sing(c, out, 'ramier', 0.6, Math.random() * 1.6 - 0.8, 4000));
+    fire(a.crows, () => this.birds.sing(c, out, 'corneille', 0.4 + Math.random() * 0.4, Math.random() * 1.8 - 0.9, 7000));
+    fire(a.owl, () => this.birds.sing(c, out, 'hulotte', 0.5 + Math.random() * 0.4, Math.random() * 1.6 - 0.8, 3500));
     fire(a.dogs, () => dogBark(c, out, noiseBuf, now + 0.05, 0.4 + Math.random() * 0.5, Math.random() * 1.8 - 0.9));
   }
 
@@ -737,6 +743,7 @@ export class GameAudio {
   private startAmbienceRecordings(): void {
     const c = this.ctx;
     if (!c || this.ambRec || typeof fetch !== 'function') return;
+    this.birds.load(c);
     const rec: NonNullable<GameAudio['ambRec']> = { loops: {}, church: null };
     this.ambRec = rec;
     const load = (name: string) =>

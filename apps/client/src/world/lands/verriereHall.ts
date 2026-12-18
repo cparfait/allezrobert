@@ -1,10 +1,12 @@
 import * as THREE from 'three/webgpu';
 import { Color, IcosahedronGeometry } from 'three/webgpu';
+import { attribute, cos, exp, float, positionLocal, sin, smoothstep, step, time, uniform, vec3 } from 'three/tsl';
 import { rng } from '../../engine/noise.ts';
 import { box, MeshBuilder, part, prism, template, type Template } from '../lowPolyKit.ts';
 import type { SiteContext } from '../polySites.ts';
 import { flagParts, SPONSORS, sponsorAtlas } from './verriereInfield.ts';
-import { VERRIERE_FLOOR, VERRIERE_OUTER, VERRIERE_RING, verriereContour, verriereHeight } from './verriereTrack.ts';
+import { figure, type Pose } from './verrierePeople.ts';
+import { VERRIERE_FENCE, VERRIERE_FLOOR, VERRIERE_OUTER, VERRIERE_RING, verriereContour, verriereHeight } from './verriereTrack.ts';
 
 /**
  * Salle couverte du vélodrome de la Verrière : gradins sur tout le tour (plus hauts dans les virages, au-dessus du bois
@@ -187,7 +189,7 @@ const PANEL_M = 6;
  * Bandeau de publicités (atlas des sponsors, un panneau tous les 6 m) le long de `points`, de y0 à y1, tourné vers
  * `normal` (côté de qui le lit) ; le texte se lit de gauche à droite.
  */
-function ribbon(pos: number[], uv: number[], points: ReadonlyArray<readonly [number, number]>, y0: (f: number) => number, y1: (f: number) => number, normal: (px: number, pz: number) => [number, number], first = 0): void {
+export function ribbon(pos: number[], uv: number[], points: ReadonlyArray<readonly [number, number]>, y0: (f: number) => number, y1: (f: number) => number, normal: (px: number, pz: number) => [number, number], first = 0): void {
   const pts = resample(points, 0.5);
   const n = SPONSORS.length;
   for (let i = 0; i < pts.length - 1; i++) {
@@ -228,6 +230,9 @@ function ledRibbons(): { object: THREE.Object3D; step: () => void; dispose: () =
   const toTrack = (px: number, pz: number) => inward(px, pz);
   ribbon(pos, uv, verriereContour(VERRIERE_OUTER + ROW_D - 0.02), (f) => lerpRowY(f, 0) + 0.02, (f) => lerpRowY(f, 1) - 0.03, toTrack);
   ribbon(pos, uv, verriereContour(BACK - 0.03), () => ROOF - 0.85, () => ROOF - 0.2, toTrack, 3);
+  // Panneaux au bas de la barrière du centre, lus depuis la piste : simples panneaux peints, sans lumière propre.
+  const fencePos: number[] = [], fenceUv: number[] = [];
+  ribbon(fencePos, fenceUv, verriereContour(VERRIERE_FENCE + 0.04), () => DECK + 0.05, () => DECK + 0.6, (px, pz) => { const [ix, iz] = inward(px, pz); return [-ix, -iz]; }, 2);
   // Anneau ovale suspendu autour de l'écran géant, lisible depuis la piste.
   const ring: Array<[number, number]> = [];
   for (let i = 0; i <= 96; i++) {
@@ -244,7 +249,15 @@ function ledRibbons(): { object: THREE.Object3D; step: () => void; dispose: () =
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.computeVertexNormals();
-  const mat = new THREE.MeshStandardNodeMaterial({ map, emissiveMap: map, emissive: new THREE.Color(0xffffff), emissiveIntensity: 0.7, roughness: 0.6 });
+  const fenceGeo = new THREE.BufferGeometry();
+  fenceGeo.setAttribute('position', new THREE.Float32BufferAttribute(fencePos, 3));
+  fenceGeo.setAttribute('uv', new THREE.Float32BufferAttribute(fenceUv, 2));
+  fenceGeo.computeVertexNormals();
+  const fence = new THREE.Mesh(fenceGeo, new THREE.MeshStandardNodeMaterial({ map, color: 0xd2d2d2, roughness: 0.85 }));
+  fence.name = 'verriere-panneaux';
+  fence.receiveShadow = true;
+  // Écrans : surtout leur propre lumière (peu de celle de la salle), assez basse pour garder des couleurs franches.
+  const mat = new THREE.MeshStandardNodeMaterial({ map, color: 0x6a6a6a, emissiveMap: map, emissive: new THREE.Color(0xffffff), emissiveIntensity: 0.14, roughness: 0.8 });
   const mesh = new THREE.Mesh(g, mat);
   mesh.name = 'verriere-bandeaux';
   mesh.receiveShadow = false;
@@ -254,7 +267,7 @@ function ledRibbons(): { object: THREE.Object3D; step: () => void; dispose: () =
   back.position.set(x, ROOF - 4.1, z - 1.5);
   const cableGeo = new THREE.BoxGeometry(0.05, 3.6, 0.05);
   const group = new THREE.Group();
-  group.add(mesh, back);
+  group.add(mesh, back, fence);
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2 + 0.3;
     const cable = new THREE.Mesh(cableGeo, back.material);
@@ -268,6 +281,8 @@ function ledRibbons(): { object: THREE.Object3D; step: () => void; dispose: () =
       g.dispose();
       map.dispose();
       mat.dispose();
+      fenceGeo.dispose();
+      (fence.material as THREE.Material).dispose();
       back.geometry.dispose();
       (back.material as THREE.Material).dispose();
       cableGeo.dispose();
@@ -281,10 +296,10 @@ function ledRibbons(): { object: THREE.Object3D; step: () => void; dispose: () =
 const PANTS = ['#3b5b8c', '#2a3f66', '#5d7fae', '#c9b48a', '#7d7f80', '#1f2328', '#6b6a3f', '#5a4232', '#e3ddd0'];
 const SKINS = ['#eac39d', '#cc966f', '#9c694d', '#684936'];
 /** Une part du public est en short. */
-const SHORTS = 0.3;
+export const SHORTS = 0.3;
 
 /** Toutes les tenues (peau × bas × short) d'un gabarit, tirées au hasard ensuite. */
-function outfits<T>(make: (skin: string, pants: string, shorts: boolean) => T): { long: T[]; short: T[] } {
+export function outfits<T>(make: (skin: string, pants: string, shorts: boolean) => T): { long: T[]; short: T[] } {
   const long: T[] = [], short: T[] = [];
   for (const s of SKINS) for (const p of PANTS) {
     long.push(make(s, p, false));
@@ -294,18 +309,59 @@ function outfits<T>(make: (skin: string, pants: string, shorts: boolean) => T): 
 }
 
 /** Spectateur assis (t-shirt teinté par la couleur de pose), bras en bas ou levés. */
-function fanTemplate(skin: string, pants: string, shorts: boolean, armsUp: boolean): Template {
+export function fanTemplate(skin: string, pants: string, shorts: boolean, armsUp: boolean): Template {
   return template([
     // En short : jambes nues sous le genou.
     part(box(0.3, 0.42, 0.12, 0, 0.21, 0.32), shorts ? skin : pants),
     part(box(0.32, 0.14, 0.42, 0, 0.47, 0.14), pants),
     part(box(0.36, 0.5, 0.24, 0, 0.78, -0.04), '#ffffff', 1),
-    ...(armsUp ? [-1, 1].map((s) => part(box(0.1, 0.5, 0.11, s * 0.24, 1.22, -0.02).rotateZ(s * -0.25), '#ffffff', 1)) : []),
+    ...(armsUp ? [-1, 1].map((s) => part(box(0.1, 0.5, 0.11).rotateZ(s * -0.1).translate(s * 0.235, 1.22, -0.02), '#ffffff', 1, 1)) : []),
     part(new IcosahedronGeometry(0.13, 0).translate(0, 1.18, -0.03), skin),
   ]);
 }
 
-function* crowd(m: MeshBuilder, density: number): Generator<void> {
+/** Public animé : excitation des gradins (0–1) et passage des coureurs, réglés à chaque image (hallCheer). */
+const cheerLevel = uniform(0);
+const cheerAt = uniform(new THREE.Vector2(1e6, 1e6));
+
+/** Excitation des gradins et endroit où passent les coureurs : les spectateurs proches se lèvent les premiers. */
+export function hallCheer(level: number, px: number, pz: number): void {
+  cheerLevel.value = level;
+  cheerAt.value.set(px, pz);
+}
+
+/** Flottants d'animation d'une personne : hasard (+ 1 pour les bras), hauteur des pieds, assis, orientation. */
+export const FAN_STRIDE = 4;
+
+/**
+ * Matériau du public, animé sur la carte graphique (un seul maillage) : chacun se balance, et selon l'excitation se
+ * lève, sautille et agite les bras (le long du corps quand c'est calme).
+ */
+export function fanMaterial(base: THREE.Material): THREE.MeshStandardNodeMaterial {
+  const mat = (base as THREE.MeshStandardNodeMaterial).clone();
+  const a = attribute<'vec4'>('anim', 'vec4');
+  const arm = step(1, a.x);
+  const seed = a.x.fract();
+  const shy = seed.mul(17.31).fract();
+  const h = positionLocal.y.sub(a.y);
+  const dx = positionLocal.x.sub(cheerAt.x), dz = positionLocal.z.sub(cheerAt.y);
+  const near = exp(dx.mul(dx).add(dz.mul(dz)).div(-700));
+  const heat = cheerLevel.mul(0.6).add(near.mul(cheerLevel.mul(0.5).add(0.4)));
+  // Les plus enthousiastes d'abord ; les timides seulement au plus fort.
+  const on = smoothstep(shy.mul(0.85).add(0.05), shy.mul(0.85).add(0.3), heat);
+  const rise = on.mul(0.34).mul(a.z).mul(smoothstep(0.02, 0.4, h));
+  const body = a.z.mul(smoothstep(0.02, 0.4, h)).add(float(1).sub(a.z));
+  const hop = sin(time.mul(seed.mul(2).add(5)).add(seed.mul(40))).abs().mul(on).mul(0.1).mul(body);
+  const raised = on.max(step(shy, 0.12));
+  const drop = arm.mul(float(1).sub(raised)).mul(0.5);
+  const sway = sin(time.mul(seed.add(0.7)).add(seed.mul(50))).mul(on.mul(0.04).add(0.025)).mul(h.max(0));
+  const wave = sin(time.mul(seed.mul(3).add(6)).add(seed.mul(30))).mul(arm).mul(raised).mul(h.sub(0.95).max(0)).mul(0.3);
+  const side = sway.add(wave);
+  mat.positionNode = positionLocal.add(vec3(side.mul(cos(a.w)), rise.add(hop).sub(drop), side.mul(sin(a.w)).negate()));
+  return mat;
+}
+
+function* crowd(m: MeshBuilder, seats: MeshBuilder, density: number): Generator<void> {
   const random = rng(9364);
   const sitting = outfits((s, p, sh) => fanTemplate(s, p, sh, false));
   const cheering = outfits((s, p, sh) => fanTemplate(s, p, sh, true));
@@ -324,17 +380,18 @@ function* crowd(m: MeshBuilder, density: number): Generator<void> {
         const px = ax + (bx - ax) * t, pz = az + (bz - az) * t;
         if (random() > fill) {
           const [ix, iz] = inward(px, pz);
-          m.put(seat, px, rowY(j, r) * (1 - t) + rowY(j + 1, r) * t, pz, Math.atan2(ix, iz), 1, 1, 1, SEATS[Math.floor(j / 24) % SEATS.length]!);
+          seats.put(seat, px, rowY(j, r) * (1 - t) + rowY(j + 1, r) * t, pz, Math.atan2(ix, iz), 1, 1, 1, SEATS[Math.floor(j / 24) % SEATS.length]!);
           continue;
         }
         // La cabine des commentateurs occupe le haut de la tribune d'arrivée.
         if (r >= 8 && pz > z && Math.abs(px - (x - 1)) < 3.2) continue;
         const y = rowY(j, r) * (1 - t) + rowY(j + 1, r) * t;
         const [ix, iz] = inward(px, pz);
-        const kind = random() < 0.18 ? cheering : sitting;
+        const kind = random() < 0.45 ? cheering : sitting;
         const pool = random() < SHORTS ? kind.short : kind.long;
         const sc = 0.9 + random() * 0.2;
-        m.put(pool[Math.floor(random() * pool.length)]!, px, y, pz, Math.atan2(ix, iz) + (random() - 0.5) * 0.4, sc, sc, sc, shirts[Math.floor(random() * shirts.length)]!);
+        const yaw = Math.atan2(ix, iz) + (random() - 0.5) * 0.4;
+        m.put(pool[Math.floor(random() * pool.length)]!, px, y, pz, yaw, sc, sc, sc, shirts[Math.floor(random() * shirts.length)]!, [random() * 0.99, y, 1, yaw]);
       }
     }
     yield;
@@ -343,23 +400,31 @@ function* crowd(m: MeshBuilder, density: number): Generator<void> {
 
 // ————————————————————————————————————————————— Zone de fête (virage ouest)
 
-function standing(skin: string, pants: string, shorts: boolean): Template {
-  return template([
-    ...[-1, 1].flatMap((s) => shorts
-      ? [part(box(0.14, 0.34, 0.16, s * 0.1, 0.65, 0), pants), part(box(0.11, 0.48, 0.12, s * 0.1, 0.24, 0), skin)]
-      : [part(box(0.13, 0.82, 0.15, s * 0.1, 0.41, 0), pants)]),
-    part(box(0.36, 0.56, 0.22, 0, 1.1, 0), '#ffffff', 1),
-    ...[-1, 1].map((s) => part(box(0.1, 0.5, 0.11, s * 0.23, 1.05, 0), '#ffffff', 1)),
-    part(new IcosahedronGeometry(0.13, 0).translate(0, 1.55, 0), skin),
-  ]);
+const HAIRS = ['#3a2a1e', '#1d1a18', '#7a5230', '#c79a55', '#8d8a86'];
+
+/** Quelques dizaines de silhouettes par geste (peau, bas, coiffure au hasard), t-shirt teinté à la pose. */
+export function casting(random: () => number, pose: Pose, n: number): Template[] {
+  const pick = <T>(list: readonly T[]): T => list[Math.floor(random() * list.length)]!;
+  return Array.from({ length: n }, () => template(figure({
+    skin: pick(SKINS), pants: pick(PANTS), hair: pick(HAIRS), shorts: random() < SHORTS, pose, ...(random() < 0.2 ? { cap: pick(['#d93b2f', '#ffffff', '#1f6fb2', '#ffd23f']) } : {}),
+  })));
 }
 
-/** Stand de nourriture : comptoir, auvent rayé à la couleur `canopy`, enseigne. */
-function stall(canopy: string): Template {
+/** Stand de nourriture ouvert vers +z : comptoir garni, vendeur, étagères au fond, auvent rayé à la couleur `canopy`. */
+export function stall(canopy: string, k: number): Template {
   return template([
     part(box(2.6, 1.0, 0.9, 0, 0.5, 0.4), '#e9e2d0'),
     part(box(2.6, 0.08, 1.0, 0, 1.04, 0.4), '#8a5a3a'),
-    part(box(2.8, 2.3, 1.6, 0, 1.15, -0.9), '#d6d0c2'),
+    part(box(2.6, 0.2, 0.02, 0, 0.75, 0.86), canopy),
+    // Trois parois en bois peint, étagères et bocaux, bande de couleur au dos.
+    part(box(2.8, 2.4, 0.08, 0, 1.2, -1.3), '#c9b48f'),
+    part(box(2.84, 0.5, 0.1, 0, 1.75, -1.32), canopy),
+    ...[-1, 1].map((s) => part(box(0.08, 2.4, 1.5, s * 1.38, 1.2, -0.6), '#b99f76')),
+    ...[1.2, 1.65].flatMap((y, r) => [part(box(2.5, 0.04, 0.26, 0, y, -1.12), '#8a5a3a'), ...[-1, -0.6, -0.2, 0.2, 0.6, 1].map((dx, i) => part(prism(0.07, 0.06, y + 0.02, y + 0.22, 6, dx, -1.12), ['#d93b2f', '#f2c230', '#1f9a52', '#e8e2d2'][(i + r + k) % 4]!))]),
+    // Vendeur et ce qu'il vend.
+    ...figure({ skin: SKINS[k % SKINS.length]!, pants: '#2c3340', top: '#f2efe6', hair: HAIRS[k % HAIRS.length]!, cap: canopy, pose: 'work' }).map((g) => g.translate((k % 3 - 1) * 0.45, 0, -0.45)),
+    part(box(0.5, 0.16, 0.34, -0.85, 1.16, 0.45), '#b5763c'),
+    ...[0, 1, 2, 3].map((i) => part(prism(0.045, 0.055, 1.08, 1.24, 6, 0.6 + i * 0.16, 0.5), '#f0b53a')),
     ...[-1.35, 1.35].map((dx) => part(box(0.08, 2.6, 0.08, dx, 1.3, 0.85), '#3a3f44')),
     ...[0, 1, 2, 3].map((i) => part(box(0.7, 0.14, 2.0, -1.05 + i * 0.7, 2.66, -0.05).rotateX(0.12), i % 2 ? '#ffffff' : canopy)),
     part(box(2.4, 0.5, 0.08, 0, 3.05, 0.9), canopy),
@@ -367,7 +432,7 @@ function stall(canopy: string): Template {
 }
 
 /** Table haute, avec ou sans parasol. */
-function highTable(parasol: string | null): Template {
+export function highTable(parasol: string | null): Template {
   return template([
     part(prism(0.06, 0.06, 0, 1.05, 6), '#3a3f44'),
     part(prism(0.42, 0.42, 1.05, 1.1, 10), '#b48a5e'),
@@ -376,52 +441,61 @@ function highTable(parasol: string | null): Template {
   ]);
 }
 
-function* fanZone(c: SiteContext, bulbs: MeshBuilder): Generator<void> {
+function* fanZone(c: SiteContext, bulbs: MeshBuilder, guests: MeshBuilder): Generator<void> {
   const random = rng(5120);
   const cx = x - half - 2, cz = z;
   const canopies = ['#d93b2f', '#1f6fb2', '#f2c230', '#1f9a52', '#f08a24'];
-  // Stands en arc de cercle, ouverts vers le centre du virage.
+  // Buvettes en arc de cercle, ouvertes vers la piste.
   canopies.forEach((col, i) => {
     const a = Math.PI / 2 + 0.45 + i * ((Math.PI - 0.9) / (canopies.length - 1));
-    const px = cx + 12 * Math.cos(a), pz = cz + 12 * Math.sin(a);
-    const [ix, iz] = [cx - px, cz - pz];
-    c.mesh.put(stall(col), px, DECK, pz, Math.atan2(ix, iz), 1, 1, 1, WHITE);
+    const px = cx + 10.6 * Math.cos(a), pz = cz + 10.6 * Math.sin(a);
+    c.mesh.put(stall(col, i), px, DECK, pz, Math.atan2(px - cx, pz - cz), 1, 1, 1, WHITE);
   });
   yield;
   const tables: Array<[number, number]> = [];
   for (let i = 0; i < 9; i++) {
-    const a = Math.PI / 2 + 0.3 + random() * (Math.PI - 0.6), d = 3 + random() * 5.5;
+    const a = Math.PI / 2 + 0.3 + random() * (Math.PI - 0.6), d = 2.5 + random() * 5;
     const px = cx + d * Math.cos(a), pz = cz + d * Math.sin(a);
     tables.push([px, pz]);
     c.mesh.put(highTable(i % 3 === 0 ? canopies[i % canopies.length]! : null), px, DECK, pz, 0, 1, 1, 1, WHITE);
   }
-  // Foule : groupes autour des tables, queues devant les stands, curieux au bord du virage.
-  const people = outfits(standing);
+  // Foule tournée vers la piste : accoudée à la barrière, autour des tables, entre les stands.
+  const people = { rest: casting(random, 'rest', 14), drink: casting(random, 'drink', 10), rail: casting(random, 'rail', 12), cheer: casting(random, 'cheer', 8), crossed: casting(random, 'crossed', 6) };
   const shirts = ['#d93b2f', '#f2c230', '#2f6db5', '#ffffff', '#1f9a52', '#f08a24', '#7a3fa0', '#111827'].map((s) => new Color(s));
-  const who = () => {
-    const pool = random() < SHORTS ? people.short : people.long;
-    return pool[Math.floor(random() * pool.length)]!;
-  };
   const shirt = () => shirts[Math.floor(random() * shirts.length)]!;
+  const stand = (pose: keyof typeof people, px: number, pz: number, yaw: number, tall: number) =>
+    guests.put(people[pose][Math.floor(random() * people[pose].length)]!, px, DECK, pz, yaw, 1, 0.95 + random() * tall, 1, shirt(), [random() * 0.99, DECK, 0, yaw]);
+  /** Cap vers la piste la plus proche. */
+  const toTrack = (px: number, pz: number) => {
+    const [ix, iz] = inward(px, pz);
+    return Math.atan2(-ix, -iz);
+  };
+  const many = Math.min(1, c.density + 0.35);
   for (const [tx, tz] of tables)
     for (let k = 0; k < 3; k++) {
-      const a = random() * Math.PI * 2;
-      const px = tx + Math.cos(a) * 0.75, pz = tz + Math.sin(a) * 0.75;
-      c.mesh.put(who(), px, DECK, pz, Math.atan2(tx - px, tz - pz), 1, 0.95 + random() * 0.1, 1, shirt());
+      // Derrière et sur les côtés de la table : on boit un verre en regardant la piste.
+      const a = toTrack(tx, tz) + Math.PI + (k - 1) * 1.25 + (random() - 0.5) * 0.4;
+      const px = tx + Math.sin(a) * 0.72, pz = tz + Math.cos(a) * 0.72;
+      stand(random() < 0.7 ? 'drink' : 'rest', px, pz, toTrack(px, pz) + (random() - 0.5) * 0.5, 0.1);
     }
-  for (let i = 0; i < 70 * Math.min(1, c.density + 0.35); i++) {
-    const a = Math.PI / 2 + 0.15 + random() * (Math.PI - 0.3), d = 2 + random() * 13;
+  for (let i = 0; i < 40 * many; i++) {
+    const a = Math.PI / 2 + 0.15 + random() * (Math.PI - 0.3), d = 2 + random() * 6.2;
     const px = cx + d * Math.cos(a), pz = cz + d * Math.sin(a);
-    if (tables.some(([tx, tz]) => Math.hypot(px - tx, pz - tz) < 1.1) || d > 10.3 && d < 13.6) continue;
-    // Regard vers la piste la plus proche ou vers le voisin.
-    const yaw = random() < 0.6 ? Math.atan2(px - cx, pz - cz) : random() * Math.PI * 2;
-    c.mesh.put(who(), px, DECK, pz, yaw, 1, 0.95 + random() * 0.12, 1, shirt());
+    if (tables.some(([tx, tz]) => Math.hypot(px - tx, pz - tz) < 1.2)) continue;
+    stand(random() < 0.6 ? 'rest' : random() < 0.5 ? 'crossed' : 'cheer', px, pz, toTrack(px, pz) + (random() - 0.5) * 0.7, 0.12);
   }
-  // Public devant le podium (virage est).
-  for (let i = 0; i < 28 * Math.min(1, c.density + 0.35); i++) {
-    const px = x + half - 3 + random() * 3.5, pz = z - 2 + random() * 8;
-    c.mesh.put(who(), px, DECK, pz, Math.PI / 2 + (random() - 0.5) * 0.8, 1, 0.95 + random() * 0.12, 1, shirt());
+  // Accoudés à la barrière, sur tout le tour sauf devant les stands d'équipe.
+  const fence = verriereContour(VERRIERE_FENCE - 0.42);
+  for (let j = 0, gone = 0; j < fence.length - 1; j++) {
+    const [px, pz] = fence[j]!, [qx, qz] = fence[j + 1]!;
+    gone += Math.hypot(qx - px, qz - pz);
+    if (gone < 1.05) continue;
+    gone = 0;
+    if (pz < z && Math.abs(px - x) < half + 4 || random() > 0.62 * many) continue;
+    stand(random() < 0.72 ? 'rail' : random() < 0.6 ? 'cheer' : 'crossed', px, pz, toTrack(px, pz) + (random() - 0.5) * 0.3, 0.12);
   }
+  // Public devant le podium (virage est), tourné vers lui.
+  for (let i = 0; i < 14 * many; i++) stand('rest', x + half - 2.5 + random() * 3, z - 1 + random() * 6, Math.PI / 2 + (random() - 0.5) * 0.6, 0.12);
   // Mât central et guirlandes en étoile jusqu'aux stands.
   c.mesh.put(template([part(prism(0.09, 0.07, 0, 6.2, 6), '#3a3f44')]), cx, DECK, cz, 0, 1, 1, 1, WHITE);
   const bulb = template([part(box(0.14, 0.14, 0.14), '#fff0b8')]);
@@ -481,7 +555,7 @@ function beams(): { object: THREE.Object3D; step: (t: number) => void; dispose: 
 // ————————————————————————————————————————————— Construction
 
 /** Maillage à part, sans ombre portée (mur, toit, public) ou sans éclairage (lampes). */
-function apart(b: MeshBuilder, mat: THREE.Material, name: string): { object: THREE.Mesh; step: () => void; dispose: () => void } | null {
+export function apart(b: MeshBuilder, mat: THREE.Material, name: string): { object: THREE.Mesh; step: () => void; dispose: () => void } | null {
   const g = b.geometry();
   if (!g) return null;
   const mesh = new THREE.Mesh(g, mat);
@@ -498,14 +572,23 @@ export function* verriereHall(c: SiteContext): Generator<void> {
   yield* stands(hall);
   trusses(hall, lights);
   hangingFlags(hall);
+  yield;
+  const people = new MeshBuilder(262144, FAN_STRIDE);
+  yield* crowd(people, hall, c.density);
   const shell = apart(hall, c.mat, 'verriere-salle');
   if (shell) c.moving.push(shell);
   yield;
-  const people = new MeshBuilder(262144);
-  yield* crowd(people, c.density);
-  const fans = apart(people, c.mat, 'verriere-public');
-  if (fans) c.moving.push(fans);
-  yield* fanZone(c, lights);
+  const fanMat = fanMaterial(c.mat);
+  const fans = apart(people, fanMat, 'verriere-public');
+  if (fans) c.moving.push({ ...fans, dispose: () => { fans.dispose(); fanMat.dispose(); } });
+  yield;
+  const guests = new MeshBuilder(32768, FAN_STRIDE);
+  yield* fanZone(c, lights, guests);
+  const party = apart(guests, fanMat, 'verriere-fete');
+  if (party) {
+    party.object.castShadow = true;
+    c.moving.push(party);
+  }
   const lampMat = new THREE.MeshBasicNodeMaterial();
   lampMat.vertexColors = true;
   const lamps = apart(lights, lampMat, 'verriere-lampes');

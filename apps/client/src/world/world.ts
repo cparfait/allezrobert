@@ -23,7 +23,8 @@ import { IslandDiscovery } from './islandDiscover.ts';
 import { polyWorld, setActivePolyWorld } from './polyWorlds.ts';
 import { getLang } from '../i18n/index.ts';
 import { RoadHeightField, setCurrentRoadHeight } from './roadHeight.ts';
-import { inVerriere, verriereSurfaceAt, VERRIERE_WORLD } from './lands/verriereTrack.ts';
+import { inVerriere } from './lands/verriereTrack.ts';
+import { inVelodrome, TRACK_WORLD, velodromeSurfaceAt } from './lands/velodromes.ts';
 import { FallingLeaves, Rain, Snow } from './weather.ts';
 import { GrassField } from './grass.ts';
 import { WaterSystem } from './water.ts';
@@ -153,7 +154,7 @@ export class World {
     // Ruban de l'itinéraire (hors monde ouvert) : aucun houppier au-dessus, comme pour les routes OSM.
     const routeRoads = open ? [] : [{ pts: route.points.flatMap((p) => [p.x, p.z]), half: route.roadWidthM / 2 + SHOULDER }];
     // Vélodrome couvert de la Verrière : pas d'arbre dans la salle (lands/verriereHall.ts).
-    const inHall = source.id === VERRIERE_WORLD ? inVerriere : () => false;
+    const inHall = source.id === TRACK_WORLD ? inVelodrome : () => false;
     this.vegetation = new Vegetation(q, envState.season, groundAt, (x, z) => inHall(x, z) || nearRoad(x, z), (x, z) => inHall(x, z) || onRoadEdge(x, z), routeRoads);
     this.vegetation.setWorld(source.id);
     scene.add(this.vegetation.group);
@@ -165,10 +166,10 @@ export class World {
     scene.add(this.buildings.group);
     this.network = new RoadNetwork(open ? '' : baseRouteId(route.id), groundAt, footprint, open, q.lampLights);
     // ?roadsnap=0 : roues de nouveau sur le profil de l'itinéraire (comparaison).
-    const verriere = source.id === VERRIERE_WORLD;
-    track.displaySurfaceAt = verriere ? verriereSurfaceAt : undefined;
+    const verriere = source.id === TRACK_WORLD;
+    track.displaySurfaceAt = verriere ? velodromeSurfaceAt : undefined;
     this.roadHeight = open && new URLSearchParams(globalThis.location?.search ?? '').get('roadsnap') !== '0'
-      ? new RoadHeightField(verriere ? verriereSurfaceAt : undefined) : null;
+      ? new RoadHeightField(verriere ? velodromeSurfaceAt : undefined) : null;
     setCurrentRoadHeight(this.roadHeight);
     scene.add(this.network.lampLights.group);
     this.network.setShopWalls((id) => this.buildings.shopWalls(id));
@@ -179,7 +180,7 @@ export class World {
     // Herbe tenue à 1 m du bord (les touffes penchées ne débordent plus sur l'enrobé).
     const onAsphalt = buildRoadProximity(route, route.roadWidthM / 2 + 1.0);
     this.grass = new GrassField(q, envState.season, (x, z) => this.terrain.getTile(...this.terrain.tileCoord(x, z)), groundAt,
-      (x, z) => (verriere && inVerriere(x, z)) || onAsphalt(x, z));
+      (x, z) => (verriere && inVelodrome(x, z)) || onAsphalt(x, z));
     this.grass.setWorld(source.id);
     scene.add(this.grass.mesh);
     this.water = new WaterSystem(q, envState.season, groundAt, nearRoad);
@@ -303,6 +304,8 @@ export class World {
       await this.terrain.update(focus, onTile && ((done, total) => onTile(total ? done / total : 1, 2)), startTileRadius());
       await drainStartupQueue(this.terrain.work, onTile && ((fraction) => onTile(1 + fraction, 2)));
     }
+    // Salle du vélodrome : montée ici, sinon on partait dans un pré, les coureurs en l'air sur un virage invisible.
+    while (this.life?.buildAtStart(focus)) await new Promise<void>((done) => setTimeout(done, 0));
     // Rayon réduit au départ : le chargement complet part dès la première image de la sortie.
     this.lastFocusTile = '';
   }
@@ -405,11 +408,13 @@ export class World {
       (this.horizon.sunDir.value as THREE.Vector3).copy(this.env.sceneFog.sunDir.value as THREE.Vector3);
     }
     const winter = this.env.state.season === 'winter' && FX_PARAMS.get('neigetombe') !== '0';
-    this.rain.update(winter ? 0 : w.rain, w.windMs, w.windFrom);
-    this.snow.update(winter ? w.rain : 0, w.windMs, w.windFrom);
+    // Salle couverte du vélodrome : ni pluie, ni neige, ni feuilles mortes.
+    const indoors = this.source.id === TRACK_WORLD && inVerriere(focus.x, focus.z);
+    this.rain.update(winter || indoors ? 0 : w.rain, w.windMs, w.windFrom);
+    this.snow.update(winter && !indoors ? w.rain : 0, w.windMs, w.windFrom);
     this.christmas?.update(dt, focus, THREE.MathUtils.smoothstep(this.nightFactor(), 0.05, 0.6) * (1 - w.clouds * 0.8));
     this.smoke.update(dt, focus.x, focus.z, this.buildings.chimneys.values(), FX_PARAMS.get('fumee') === '0' ? 0 : heatingAmount(this.env.state.season, this.env.state.hour) * (1 - w.rain * 0.6), w.windMs, w.windFrom);
-    this.leaves.update(this.env.state.season === 'autumn' && FX_PARAMS.get('feuilles') !== '0' ? 0.3 + Math.min(0.7, w.windMs / 10) : 0, w.windMs, w.windFrom);
+    this.leaves.update(!indoors && this.env.state.season === 'autumn' && FX_PARAMS.get('feuilles') !== '0' ? 0.3 + Math.min(0.7, w.windMs / 10) : 0, w.windMs, w.windFrom);
     const buildingNight = this.nightFactor();
     this.buildings.night.value = THREE.MathUtils.smoothstep(buildingNight, 0.28, 0.8);
     this.railways.night.value = this.nightFactor() > 0.25 ? 1 : 0;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { STRINGS } from '../src/i18n.ts';
-import { bandKind, neighbour, readTab, roadStep, stepValue, swipeDir, tabsFor, targetTone } from '../src/logic.ts';
+import { bandKind, laneHeight, neighbour, readTab, roadStep, stepValue, swipeDir, tabsFor, targetTone, wantsTrack } from '../src/logic.ts';
 
 describe('pages', () => {
   it('Groupe seulement s’il y a quelqu’un', () => {
@@ -69,5 +69,24 @@ describe('réglages au − et au +', () => {
 describe('textes', () => {
   it('mêmes clés en français et en anglais', () => {
     expect(Object.keys(STRINGS.en).sort()).toEqual(Object.keys(STRINGS.fr).sort());
+  });
+});
+
+describe('page Piste du vélodrome', () => {
+  it('place le vélo au milieu de la rangée de sa ligne, et entre deux rangées quand il change', () => {
+    expect(laneHeight(0)).toBeCloseTo(0.125);
+    expect(laneHeight(0.11)).toBeCloseTo(0.375);
+    expect(laneHeight(0.42)).toBeCloseTo(0.625);
+    expect(laneHeight(1)).toBeCloseTo(0.875);
+    expect(laneHeight(0.7)).toBeGreaterThan(0.65);
+    expect(laneHeight(2)).toBeCloseTo(0.875);
+  });
+  it('s’ouvre d’office au vélodrome une fois le départ donné', () => {
+    const track = { pos: 0, lane: 'red' as const };
+    expect(wantsTrack({ phase: 'ride', track })).toBe(true);
+    expect(wantsTrack({ phase: 'ride', track, awaitingStart: 'race' })).toBe(false);
+    expect(wantsTrack({ phase: 'paused', track })).toBe(false);
+    expect(wantsTrack({ phase: 'ride' })).toBe(false);
+    expect(tabsFor({ phase: 'ride', track, team: true })).toEqual(['dash', 'track', 'act', 'music']);
   });
 });

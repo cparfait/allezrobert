@@ -12899,6 +12899,16 @@
    "main": false
   },
   {
+   "id": "velodrome-du-lac",
+   "file": "routes/velodrome-du-lac.json",
+   "name": "Vélodrome du Lac",
+   "nameEn": "Lakeside Velodrome",
+   "lengthM": 333.3,
+   "elevationGainM": 0,
+   "loop": true,
+   "main": false
+  },
+  {
    "id": "decouverte-du-val",
    "file": "routes/decouverte-du-val.json",
    "name": "Découverte du Val des Lanternes",

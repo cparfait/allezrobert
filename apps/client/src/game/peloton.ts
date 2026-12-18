@@ -11,7 +11,7 @@ import { SMALL_PARTS_CULL, cullSmallParts } from './smallParts.ts';
 import { castsShadow, detailGroup, lightColorOf } from './riderDetail.ts';
 import { LATERAL_CRUISE, LATERAL_PASSING, LATERAL_SPRING, stepLateral, syncLateral, type LateralMotion } from './lateralSpring.ts';
 import * as THREE from 'three/webgpu';
-import { AiRider, AI_PROFILES, DraftCalculator, FORMATION_PREFS, GRID_HOLD_M, GRID_RELEASE_M, GRID_ROW_M, GRID_SAME_LINE_M, fromCentre, gridBlend, gridColumns, LANE_PACE, LaneRotator, Overtaker, aheadAlongM, clampToOwnHalf, facingWithin, keepRightM, oncomingLookM, laneOffsets, resolveFormation, roadHalfM, type Formation, type FormationPref, type LaneBody, PoseController, TeammateUTurn, createRiderState, paramsFromBike, powerForSpeed, stepRider, airDensity, wakeShiftM, sharedRoadCorridor, type AiProfileName, type RiderState } from '@allezrobert/physics';
+import { AiRider, AI_PROFILES, DraftCalculator, FORMATION_PREFS, GRID_HOLD_M, GRID_RELEASE_M, GRID_ROW_M, GRID_SAME_LINE_M, fromCentre, gridBlend, gridColumns, LANE_PACE, LaneRotator, Overtaker, aheadAlongM, clampToOwnHalf, facingWithin, keepRightM, oncomingLookM, laneOffsets, resolveFormation, roadHalfM, type Formation, type FormationPref, type LaneBody, PoseController, TeammateUTurn, createRiderState, paramsFromBike, powerForSpeed, stepRider, airDensity, wakeShiftM, sharedRoadCorridor, type AiProfileName, type AiTactic, type RiderState } from '@allezrobert/physics';
 import { BASE_PROFILES, DEFAULT_BIKE, aiIdentity, DEFAULT_LOOK, FACE_SLIDERS, encodeFace, type AvatarLook, type FaceShape, type RouteTrack } from '@allezrobert/shared';
 import { GltfRiderAvatar, createAvatar, type RiderAvatarLike } from '../rider/gltfAvatar.ts';
 import { brakeForCorners, cornerGrip } from './cornerBrake.ts';
@@ -62,6 +62,8 @@ function rivalColor(team: number, mine: string): string {
 
 const JERSEYS = ['#e63946', '#2a9d8f', '#f4a261', '#8d99ae', '#06d6a0', '#ef476f', '#118ab2', '#ffd166', '#6a4c93', '#90be6d', '#f3722c', '#277da1'];
 const PROFILES: AiProfileName[] = ['rouleur', 'diesel', 'puncheur', 'sprinter'];
+/** Tactiques de course, mêmes proportions que le serveur (simulation.ts). */
+const RACE_TACTICS: AiTactic[] = ['equipier', 'baroudeur', 'attentiste', 'grimpeur', 'equipier', 'attentiste', 'baroudeur'];
 /** Visages des IA (avatar MPFB) : profils de base selon le prénom (un coureur sur deux est une femme, comme son prénom). */
 const MEN = ['robert', 'mathieu', 'cheick', 'clement', 'roger'];
 const WOMEN = ['chloe', 'christine', 'nathalie', 'laetitia'];
@@ -231,8 +233,12 @@ export class Peloton {
    * (une roue à suivre qu'on ne double pas).
    */
   trackMode = false;
+  /** Course en cours : départ et longueur (m), pour les tactiques (baroudeurs tôt, attentistes dans le final). */
+  raceSpan: { startD: number; lengthM: number } | null = null;
   trackPace: ((r: PelotonRider) => number) | null = null;
   trackWheel: { distM: number; speedMs: number; lateral: number } | null = null;
+  /** Américaine : joueur au repos en haut de la piste, vu un tour plus bas par le groupe (ni roue à suivre, ni obstacle). */
+  trackPlayerShiftM = 0;
   /** Nombre maximal de coureurs qui projettent une ombre (les plus proches ; voir shadowBudget.ts). */
   shadowRiders = Number.POSITIVE_INFINITY;
   /** Ordre « ralentissez » : allure réduite jusqu'à cet instant (s de sortie). */
@@ -399,6 +405,11 @@ export class Peloton {
       .sort((a, b) => b.ai.wPrime.fraction - a.ai.wPrime.fraction);
   }
 
+  /** Nombre d'IA en pleine attaque à moins de `rangeM` du joueur (clameur du vélodrome). */
+  attacking(rangeM: number): number {
+    return this.riders.filter((r) => r.ai.state === 'attack' && Math.abs(r.state.distM - this.playerDistM) < rangeM).length;
+  }
+
   /** Ordre « attaque ! » : l'équipier le plus frais attaque tout de suite. Renvoie son nom, ou null si personne ne peut. */
   orderAttack(): string | null {
     for (const r of this.orderable(this.escort?.r)) {
@@ -418,6 +429,18 @@ export class Peloton {
     if (!r) return null;
     this.escort = { r, until: this.time + 120 };
     return r.name;
+  }
+
+  /** Vélodrome : place donnée à chaque coureur au départ (game/trackLineUp.ts), tenue sur les premiers mètres. */
+  lineUp(startD: number, slots: ReadonlyArray<{ dM: number; lateral: number }>, skip?: PelotonRider): void {
+    this.riders.filter((r) => r !== skip).forEach((r, i) => {
+      const slot = slots[i];
+      if (!slot) return;
+      r.state.distM = startD + slot.dM;
+      r.state.speedMs = 0;
+      r.lateral = slot.lateral;
+      this.grid.set(r, { lateralM: slot.lateral, distM: r.state.distM });
+    });
   }
 
   /**
@@ -523,7 +546,7 @@ export class Peloton {
     const r = this.riders.find((x) => x.id === id);
     if (!r) return;
     r.ftp = r.ftp * factor;
-    r.ai = new AiRider({ id: r.ai.id, profile: r.ai.profile, ftpWatts: r.ftp, params: r.ai.params, riderMassKg: r.massKg, seed: r.ai.id, aggressiveness: r.ai.aggressiveness, tactic: r.ai.tactic });
+    r.ai = new AiRider({ id: r.ai.id, profile: r.ai.profile, ftpWatts: r.ftp, params: r.ai.params, riderMassKg: r.massKg, seed: Math.floor(Math.random() * 2 ** 32), aggressiveness: r.ai.aggressiveness, tactic: r.ai.tactic });
   }
 
   get timeTrial(): boolean {
@@ -598,6 +621,14 @@ export class Peloton {
     // Nouveau tirage à chaque course (même équipe tout un tour) : noms, nations, profils, forces et tactiques changent.
     const seed = teams?.seed ?? Math.floor(Math.random() * 1e6);
     const r = rng(42 + seed);
+    // Tactique de course de chacun (la même tout un tour) : tirage à part, sans toucher la suite de r().
+    const tacticRoll = rng(7 + seed * 13);
+    const tacticDeck: AiTactic[] = [];
+    /** Distribuées comme un jeu de cartes mélangé : mélange varié, jamais un peloton de baroudeurs. */
+    const dealTactic = (): AiTactic => {
+      if (!tacticDeck.length) tacticDeck.push(...RACE_TACTICS);
+      return tacticDeck.splice(Math.floor(tacticRoll() * tacticDeck.length), 1)[0] as AiTactic;
+    };
     for (let i = 0; i < count; i++) {
       const massKg = 58 + r() * 30;
       // FTP de chaque IA autour du niveau choisi (± 10 %).
@@ -643,7 +674,7 @@ export class Peloton {
         // Départ groupé : en file indienne juste devant le joueur et derrière lui, hors du champ de la caméra de poursuite.
         state: createRiderState({ distM: startDistM + (i % 2 ? 2 + Math.floor(i / 2) * 2.2 : -(CAMERA_CLEAR_BACK_M + 1 + Math.floor(i / 2) * 2.2)), speedMs: 0 }),
         lateral: Math.min(((i % 3) - 1) * 0.7 + 1.2, roadHalfM(track.route.roadWidthM)),
-        ai: new AiRider({ id: `ai-${i}`, profile: PROFILES[(i + seed) % PROFILES.length] as AiProfileName, ftpWatts: ftp, params, riderMassKg: massKg, seed: i * 7919 + seed * 31, aggressiveness: 0.2 + r() * 0.35 }),
+        ai: new AiRider({ id: `ai-${i}`, profile: PROFILES[(i + seed) % PROFILES.length] as AiProfileName, ftpWatts: ftp, params, riderMassKg: massKg, seed: Math.floor(Math.random() * 2 ** 32), aggressiveness: 0.2 + r() * 0.35, ...(teams ? { tactic: dealTactic() } : {}) }),
         avatar,
         ...(v3 ? { v3 } : {}),
         label,
@@ -674,6 +705,7 @@ export class Peloton {
     ambient: readonly LaneBody[] = [],
   ): number {
     if (!this.riders.length) return 0;
+    if (this.trackPlayerShiftM) player = { ...player, distM: player.distM - this.trackPlayerShiftM };
     // Même vent pour tout le groupe (la route est la même) : de face pour l'effort, de côté pour les sillages.
     this.headWindMs = player.headWindMs ?? 0;
     this.crossWindMs = player.crossWindMs ?? 0;
@@ -808,6 +840,7 @@ export class Peloton {
           positionInGroup: escorting || this.tt ? 1 : rank,
           groupSize: this.riders.length + 1,
           cdaFactor: 1 - r.draft,
+          ...(this.raceSpan ? { raceProgress: THREE.MathUtils.clamp((r.state.distM - this.raceSpan.startD) / this.raceSpan.lengthM, 0, 1) } : {}),
           env,
         },
         dt,

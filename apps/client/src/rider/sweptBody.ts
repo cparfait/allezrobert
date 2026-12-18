@@ -499,9 +499,14 @@ export class SweptBody {
     for (let i = 0; i < soft.length; i++) {
       if (Math.abs((b.col[i * 3] as number) - sh.r) + Math.abs((b.col[i * 3 + 1] as number) - sh.g) + Math.abs((b.col[i * 3 + 2] as number) - sh.b) < 1e-4) soft[i] = SHELL_SOFT;
     }
-    geo.setAttribute('soft', new THREE.BufferAttribute(soft, 1));
+    // Douceur (x) et masque du maillot (y) dans un seul attribut : WebGPU n'accepte que 8 tampons de sommets, et le corps
+    // à motif ou à logo les prend tous (position, normale, couleur, peau ×2, jpos, jnor, bodyMix). Au 9e, il n'est plus dessiné.
+    const bodyMix = new Float32Array(soft.length * 2);
+    for (let i = 0; i < soft.length; i++) bodyMix.set([soft[i] as number, b.mask[i] ?? 0], i * 2);
+    geo.setAttribute('bodyMix', new THREE.BufferAttribute(bodyMix, 2));
+    const mixes = attribute<'vec2'>('bodyMix', 'vec2');
     const mat = new THREE.MeshStandardNodeMaterial({ vertexColors: !look.pattern, roughness: 0.75, metalness: 0, side: THREE.DoubleSide });
-    mat.normalNode = mix(normalFlat, normalView, attribute<'float'>('soft', 'float')).normalize();
+    mat.normalNode = mix(normalFlat, normalView, mixes.x).normalize();
     if (look.pattern) {
       // Repère du maillot au repos (comme addJerseyFrame pour l'avatar réaliste) : y de l'ourlet vers la base du
       // cou le long du buste penché, x latéral, z vers la poitrine.
@@ -523,14 +528,13 @@ export class SweptBody {
       }
       geo.setAttribute('jpos', new THREE.BufferAttribute(jp, 3));
       geo.setAttribute('jnor', new THREE.BufferAttribute(jn, 3));
-      geo.setAttribute('jmask', new THREE.Float32BufferAttribute(b.mask, 1));
       // Pois : centres posés sur le tissu du maillot (triangles dont les trois sommets sont du maillot).
       const index: number[] = [];
       for (let t = 0; t < b.index.length; t += 3) if (b.mask[b.index[t] as number] && b.mask[b.index[t + 1] as number] && b.mask[b.index[t + 2] as number]) index.push(b.index[t] as number, b.index[t + 1] as number, b.index[t + 2] as number);
       const pattern = jerseyPattern(look.pattern, { sleeveX: 0.16 * s, torsoLen, surface: { jp, index } });
       pattern.set(look.pattern);
       const vc = attribute<'vec3'>('color', 'vec3');
-      mat.colorNode = mix(vc, pattern.color(vc), attribute<'float'>('jmask', 'float'));
+      mat.colorNode = mix(vc, pattern.color(vc), mixes.y);
     }
     this.mesh = new THREE.SkinnedMesh(geo, mat);
     this.mesh.castShadow = true;

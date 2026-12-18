@@ -6129,6 +6129,14 @@
      "loop": true
     },
     {
+     "id": "velodrome-du-lac",
+     "name": "Vélodrome du Lac",
+     "nameEn": "Lakeside Velodrome",
+     "lengthM": 333.3,
+     "elevationGainM": 0,
+     "loop": true
+    },
+    {
      "id": "decouverte-du-val",
      "name": "Découverte du Val des Lanternes",
      "nameEn": "Lantern Valley discovery ride",

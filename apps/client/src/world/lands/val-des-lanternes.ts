@@ -7,7 +7,9 @@ import { AdditiveBlending, BufferGeometry, Color, Float32BufferAttribute, Mesh, 
 import { box, part, template } from '../lowPolyKit.ts';
 import type { Site, SiteContext } from '../polySites.ts';
 import type { PolyGround, PolyLand } from './types.ts';
-import { inVerriere, VERRIERE_RING as velodrome } from './verriereTrack.ts';
+import { VERRIERE_RING as velodrome } from './verriereTrack.ts';
+import { inVelodrome, LAC_RING as lac, LAC_ROUTE } from './velodromes.ts';
+import { buildLac } from './lacVelodrome.ts';
 import { buildVerriere } from './verriere.ts';
 
 const white = new Color(0xffffff);
@@ -141,13 +143,14 @@ export const VAL_DES_LANTERNES: PolyLand = {
     hint: { fr: 'Vallée alpine, col et vélodrome', en: 'Alpine valley, pass and velodrome' },
     map: { fr: 'Carte topographique — Le Val des Lanternes', en: 'Topographic map — Lantern Valley' },
     priority: [
-      'decouverte-du-val', 'velodrome-de-la-verriere', 'classique-des-lanternes', 'classique-gravel-du-val', 'chrono-de-la-rive', 'chrono-du-val', 'lanternes-de-nuit', 'col-des-lanternes', 'col-des-lanternes-par-la-sorne',
+      'decouverte-du-val', 'velodrome-de-la-verriere', LAC_ROUTE, 'classique-des-lanternes', 'classique-gravel-du-val', 'chrono-de-la-rive', 'chrono-du-val', 'lanternes-de-nuit', 'col-des-lanternes', 'col-des-lanternes-par-la-sorne',
       'anneau', 'criterium-de-saint-avel', 'promenade-de-port-verrier', 'montee-de-pralune', 'montee-du-glacier', 'grand-tour-du-col', 'tour-du-val', 'boucle-des-trois-vallees',
       'rives-du-lac', 'haute-vallee', 'route-de-la-sorne', 'val-clair', 'col-de-clairval', 'gravel-des-vignes', 'chemin-du-glacier', 'cyclo-cross-des-lanternes', 'bike-park-de-pralune', 'descente-des-lanternes', 'vtt-de-la-sorne',
     ],
     places: [
       { x: -8200, z: 200, label: 'Saint-Avel', labelEn: 'Saint-Avel', route: 'criterium-de-saint-avel', gravel: 'gravel-des-vignes' },
       { x: velodrome.x, z: velodrome.z, label: 'Vélodrome', labelEn: 'Velodrome', route: 'velodrome-de-la-verriere' },
+      { x: lac.x, z: lac.z, label: 'Vélodrome du Lac', labelEn: 'Lake velodrome', route: LAC_ROUTE },
       { x: -11251, z: 807, label: 'Port-Verrier', labelEn: 'Port-Verrier', route: 'promenade-de-port-verrier', gravel: 'gravel-des-vergers' },
       { x: -5400, z: 560, label: 'Le Circuit', labelEn: 'The Circuit', route: 'anneau', gravel: 'classique-gravel-du-val' },
       { x: -2700, z: 450, label: 'Ormeval', labelEn: 'Ormeval', route: 'decouverte-du-val', gravel: 'cyclo-cross-des-lanternes' },
@@ -166,6 +169,7 @@ export const VAL_DES_LANTERNES: PolyLand = {
       { id: 'saint-avel', name: { fr: 'La Grand-Rue de Saint-Avel', en: 'Saint-Avel High Street' }, x: -8200, z: 200, r: 160 },
       { id: 'col', name: { fr: 'Le Col des Lanternes', en: 'Lantern Pass' }, x: COL[0], z: COL[1], r: 170 },
       { id: 'verriere', name: { fr: 'Le Vélodrome de la Verrière', en: 'Glasshouse Velodrome' }, x: velodrome.x, z: velodrome.z, r: 120 },
+      { id: 'velodrome-du-lac', name: { fr: 'Le Vélodrome du Lac', en: 'Lakeside Velodrome' }, x: lac.x, z: lac.z, r: 130 },
       { id: 'promenade', name: { fr: 'La Promenade de Port-Verrier', en: 'Port-Verrier promenade' }, x: -11700, z: 300, r: 500 },
       { id: 'circuit', name: { fr: 'Le Circuit des Lanternes', en: 'Lantern circuit' }, x: -5400, z: 560, r: 420 },
       { id: 'glacier', name: { fr: 'Le Front du glacier', en: 'Glacier snout' }, x: 13300, z: -2900, r: 450 },
@@ -214,7 +218,8 @@ export const VAL_DES_LANTERNES: PolyLand = {
   sites: (): Site[] => [
     { id: 'saint-avel', x: SAINT_AVEL.x, z: SAINT_AVEL.z, reach: SAINT_AVEL.half + 120, needs: [[SAINT_AVEL.x - SAINT_AVEL.half, SAINT_AVEL.z], [SAINT_AVEL.x + SAINT_AVEL.half, SAINT_AVEL.z]], build: village },
     ...colSites(),
-    { id: 'verriere', x: velodrome.x, z: velodrome.z, reach: 145, needs: [[velodrome.x - 55, velodrome.z], [velodrome.x + 55, velodrome.z]], build: buildVerriere },
+    { id: 'verriere', atStart: true, x: velodrome.x, z: velodrome.z, reach: 145, needs: [[velodrome.x - 55, velodrome.z], [velodrome.x + 55, velodrome.z]], build: buildVerriere },
+    { id: 'velodrome-du-lac', atStart: true, x: lac.x, z: lac.z, reach: 190, needs: [[lac.x - 70, lac.z], [lac.x + 101, lac.z]], build: buildLac },
   ],
-  noFence: (x, z) => inVerriere(x, z),
+  noFence: (x, z) => inVelodrome(x, z),
 };

@@ -119,9 +119,8 @@
   .fr-banner { flex-wrap: wrap; }
 }
 
-/* Un onglet de plus dans la barre du haut : un peu moins d'espace par onglet sur les écrans moyens. */
+/* Titre de la musique plus court sur les écrans moyens. */
 @media (max-width: 1500px) and (min-width: 1101px) {
-  .mm-tabs .mm-tab { padding: 0 12px; }
   .mm-music .mm-now { max-width: 160px; }
 }
 

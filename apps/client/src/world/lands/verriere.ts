@@ -1,10 +1,10 @@
-import { Color, IcosahedronGeometry, type Material, type Mesh } from 'three/webgpu';
+import { Color, type Material, type Mesh } from 'three/webgpu';
 import { DEFAULT_LOOK } from '@allezrobert/shared';
 import { LowPolyRider } from '../../rider/lowPolyRider.ts';
 import { box, part, template } from '../lowPolyKit.ts';
 import type { SiteContext } from '../polySites.ts';
 import {
-  VERRIERE_APRON, VERRIERE_FLOOR, VERRIERE_INNER, VERRIERE_OUTER, VERRIERE_RING,
+  VERRIERE_APRON, VERRIERE_FENCE, VERRIERE_FLOOR, VERRIERE_INNER, VERRIERE_OUTER, VERRIERE_RING,
   verriereContour, verriereHeight,
 } from './verriereTrack.ts';
 import { verriereExtras } from './verriereInfield.ts';
@@ -72,6 +72,55 @@ function* trackSurface(c: SiteContext): Generator<void> {
   c.flush();
 }
 
+/**
+ * Barrières : main courante en tubes au-dessus de la balustrade (côté public) et barrière basse autour du centre, en
+ * retrait de la côte bleue, avec des panneaux pleins en bas et deux lisses (bandeau de sponsors : verriereHall.ts).
+ */
+function trackBarriers(c: SiteContext): void {
+  const steel = new Color('#dfe4e8');
+  const base = new Color('#26333f');
+  /** Tube carré le long d'un contour, à la hauteur y(point). */
+  const rail = (points: Array<[number, number]>, y: (j: number) => number, half: number, tall: number, tint: Color) => {
+    const near = points.map(([px, pz]) => {
+      const cx = Math.max(x - VERRIERE_RING.half, Math.min(x + VERRIERE_RING.half, px));
+      const L = Math.hypot(px - cx, pz - z) || 1;
+      return [(px - cx) / L, (pz - z) / L] as const;
+    });
+    for (let j = 0; j < points.length - 1; j++) {
+      const corner = (k: number, s: number, v: number) => [points[k]![0] + near[k]![0] * half * s, y(k) + v * tall, points[k]![1] + near[k]![1] * half * s] as const;
+      const ring = [[-1, 0], [-1, 1], [1, 1], [1, 0], [-1, 0]] as const;
+      for (let e = 0; e < 4; e++) {
+        const a = corner(j, ring[e]![0], ring[e]![1]), b = corner(j + 1, ring[e]![0], ring[e]![1]);
+        const g = corner(j + 1, ring[e + 1]![0], ring[e + 1]![1]), h = corner(j, ring[e + 1]![0], ring[e + 1]![1]);
+        c.mesh.tri(...a, ...g, ...b, tint);
+        c.mesh.tri(...a, ...h, ...g, tint);
+      }
+    }
+  };
+  const edge = contour(VERRIERE_OUTER + 0.03);
+  const top = edge.map(([px]) => verriereHeight(px, VERRIERE_OUTER) + 0.82);
+  rail(edge, (j) => top[j]! + 0.3, 0.03, 0.05, steel);
+  rail(edge, (j) => top[j]! + 0.14, 0.018, 0.03, steel);
+  const inner = contour(VERRIERE_FENCE);
+  rail(inner, () => DECK, 0.03, 0.62, base);
+  rail(inner, () => DECK + 0.98, 0.03, 0.05, steel);
+  rail(inner, () => DECK + 0.78, 0.018, 0.03, steel);
+  const post = template([part(box(0.05, 1, 0.05, 0, 0.5), '#dfe4e8')]);
+  // Un poteau tous les 1,6 m environ.
+  const posts = (points: Array<[number, number]>, put: (px: number, pz: number, j: number) => void) => {
+    let gone = 1.6;
+    for (let j = 1; j < points.length; j++) {
+      gone += Math.hypot(points[j]![0] - points[j - 1]![0], points[j]![1] - points[j - 1]![1]);
+      if (gone < 1.6) continue;
+      gone = 0;
+      put(points[j]![0], points[j]![1], j);
+    }
+  };
+  posts(edge, (px, pz, j) => c.mesh.put(post, px, top[j]!, pz, 0, 1, 0.32, 1, WHITE));
+  posts(inner, (px, pz) => c.mesh.put(post, px, DECK, pz, 0, 1, 1.03, 1, WHITE));
+  c.flush();
+}
+
 function* infield(c: SiteContext): Generator<void> {
   const edge = contour(VERRIERE_APRON);
   // Sol de salle de sport, bleu ardoise (vélodrome couvert, verriereHall.ts).
@@ -94,13 +143,6 @@ function* infield(c: SiteContext): Generator<void> {
     part(box(0.31, 0.09, 0.35, 0.3, 0.965, 0.08), '#e0b56d'),
   ]);
   const crate = block(0.70, 0.39, 0.54, '#4d6668');
-  const coach = template([
-    part(box(0.38, 0.54, 0.24, 0, 1.11, 0), '#e0a14f'),
-    ...[-1, 1].map((s) => part(box(0.145, 0.76, 0.17, s * 0.098, 0.44, 0), '#344350')),
-    ...[-1, 1].map((s) => part(box(0.1, 0.38, 0.11, s * 0.23, 1.02, 0.08), '#97694e')),
-    part(new IcosahedronGeometry(0.13, 1).translate(0, 1.52, 0), '#97694e'),
-    part(box(0.28, 0.048, 0.24, 0, 1.62, 0.04), '#385963'),
-  ]);
   const colours = ['#cf572e', '#e4bf54', '#428289', '#8362a0', '#b73448', '#5479a7'];
   for (let i = 0; i < colours.length; i++) {
     const px = x - 23 + i * 8.2, pz = z + 10;
@@ -126,7 +168,6 @@ function* infield(c: SiteContext): Generator<void> {
   }
   for (const dx of [-17, 0, 17]) {
     c.mesh.put(bench, x + dx, DECK, z + 4.5, 0, 1, 1, 1, WHITE);
-    c.mesh.put(coach, x + dx + 2.1, DECK, z + 5.2, 0.45, 1, 1, 1, WHITE);
   }
   const teamBay = template([
     ...[-1.95, 1.95].flatMap((dx) => [-1.35, 1.35].map((dz) => part(box(0.095, 2.62, 0.095, dx, 1.31, dz), '#4a6264'))),
@@ -142,6 +183,8 @@ function* infield(c: SiteContext): Generator<void> {
 
 export function* buildVerriere(c: SiteContext): Generator<void> {
   yield* trackSurface(c);
+  trackBarriers(c);
+  yield;
   yield* verriereHall(c);
   yield* infield(c);
   yield* verriereExtras(c);

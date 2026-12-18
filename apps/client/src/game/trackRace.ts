@@ -7,13 +7,14 @@
  * - points : un sprint tous les 5 tours (5, 3, 2, 1 points), doublé à l'arrivée ; ± 20 points par tour pris ou perdu ;
  * - tempo : à partir du 5e tour, 1 point au premier sur la ligne à chaque tour ; ± 20 points par tour pris ou perdu ;
  * - keirin : derrière la derny qui monte de 30 à 50 km/h puis s'écarte à 2,5 tours de l'arrivée ; la doubler avant
- *   qu'elle sorte met hors course.
+ *   qu'elle sorte met hors course ;
+ * - américaine : par équipes de deux qui se relaient (trackMadison.ts), un sprint tous les 10 tours, comme aux points.
  * Distances : depuis la ligne de départ de l'épreuve (m), dépliées (elles ne reviennent jamais à 0 à chaque tour).
  */
 
-export type TrackEventKind = 'scratch' | 'elimination' | 'points' | 'tempo' | 'keirin';
+export type TrackEventKind = 'scratch' | 'elimination' | 'points' | 'tempo' | 'keirin' | 'madison';
 
-export const TRACK_EVENTS: readonly TrackEventKind[] = ['scratch', 'elimination', 'points', 'tempo', 'keirin'];
+export const TRACK_EVENTS: readonly TrackEventKind[] = ['scratch', 'elimination', 'points', 'tempo', 'keirin', 'madison'];
 
 export function isTrackEventKind(v: unknown): v is TrackEventKind {
   return typeof v === 'string' && (TRACK_EVENTS as readonly string[]).includes(v);
@@ -23,6 +24,10 @@ export function isTrackEventKind(v: unknown): v is TrackEventKind {
 export const SPRINT_POINTS = [5, 3, 2, 1] as const;
 /** Tours entre deux sprints de la course aux points. */
 export const POINTS_SPRINT_EVERY = 5;
+/** Américaine : tours entre deux sprints, et au plus six équipes adverses. */
+export const MADISON_SPRINT_EVERY = 10;
+export const MADISON_FOES = 6;
+export const sprintEvery = (kind: TrackEventKind): number => (kind === 'madison' ? MADISON_SPRINT_EVERY : POINTS_SPRINT_EVERY);
 /** Tempo : premier tour qui rapporte un point. */
 export const TEMPO_FIRST_LAP = 5;
 /** Points d'un tour pris (ou perdus pour un tour concédé). */
@@ -138,7 +143,7 @@ export function trackLaps(kind: TrackEventKind, laps: number, entrants: number):
   if (kind === 'elimination') return eliminationLaps(entrants);
   if (kind === 'keirin') return KEIRIN_LAPS;
   const n = Math.max(1, Math.round(laps));
-  if (kind === 'points') return Math.max(2, Math.ceil(n / POINTS_SPRINT_EVERY)) * POINTS_SPRINT_EVERY;
+  if (kind === 'points' || kind === 'madison') return Math.max(2, Math.ceil(n / sprintEvery(kind))) * sprintEvery(kind);
   if (kind === 'tempo') return Math.max(TEMPO_FIRST_LAP + 1, n);
   return n;
 }
@@ -239,20 +244,26 @@ export class TrackRace {
     if (lead > this.leaderLine) {
       this.leaderLine = Math.min(lead, this.laps);
       if (this.leaderLine < this.laps) out.push({ type: 'lap', lap: this.leaderLine + 1, lapsLeft: this.laps - this.leaderLine });
-      if (!this.belled && this.laps - this.leaderLine === 1 && this.kind !== 'elimination') {
-        this.belled = true;
-        out.push({ type: 'bell' });
-      }
+    }
+    // Course d'un seul tour : la cloche suit le départ de quelques secondes (le nom de l'épreuve s'affiche d'abord).
+    if (!this.belled && this.lastLap && (this.laps > 1 || t >= 3)) {
+      this.belled = true;
+      out.push({ type: 'bell' });
     }
     // 3. Règles propres à l'épreuve.
     if (this.kind === 'elimination') this.stepElimination(out);
     else {
-      if (this.kind === 'points') this.stepSprints(out);
+      if (this.kind === 'points' || this.kind === 'madison') this.stepSprints(out);
       if (this.kind === 'tempo') this.stepTempo(out);
-      if (this.kind === 'points' || this.kind === 'tempo' || this.kind === 'scratch') this.stepLaps(out);
+      if (this.kind !== 'keirin') this.stepLaps(out);
       this.stepFinish(t, out);
     }
     return out;
+  }
+
+  /** Le premier est dans le dernier tour (en élimination : la finale à deux). */
+  get lastLap(): boolean {
+    return !this.doneFlag && this.laps - this.leaderLine === 1 && (this.kind !== 'elimination' || this.activeCount() <= 2);
   }
 
   /** Classement en direct. */
@@ -263,7 +274,7 @@ export class TrackRace {
     list.sort((a, b) => {
       if (order(a) !== order(b)) return order(a) - order(b);
       if (a.status === 'out' && b.status === 'out') return (b.outOrder ?? 0) - (a.outOrder ?? 0);
-      if (k === 'points' || k === 'tempo') if (a.points !== b.points) return b.points - a.points;
+      if (k === 'points' || k === 'tempo' || k === 'madison') if (a.points !== b.points) return b.points - a.points;
       if (k === 'scratch' && a.lapsUp !== b.lapsUp) return b.lapsUp - a.lapsUp;
       const fa = a.finishT ?? Infinity, fb = b.finishT ?? Infinity;
       if (fa !== fb) return fa - fb;
@@ -303,8 +314,9 @@ export class TrackRace {
       const k = (Math.floor(this.leaderLine / ELIMINATION_EVERY) + 1) * ELIMINATION_EVERY;
       return k * this.lapM;
     }
-    if (this.kind === 'points') {
-      const k = (Math.floor(this.leaderLine / POINTS_SPRINT_EVERY) + 1) * POINTS_SPRINT_EVERY;
+    if (this.kind === 'points' || this.kind === 'madison') {
+      const every = sprintEvery(this.kind);
+      const k = (Math.floor(this.leaderLine / every) + 1) * every;
       return Math.min(k, this.laps) * this.lapM;
     }
     return this.laps * this.lapM;
@@ -401,7 +413,8 @@ export class TrackRace {
   // --- Sprints, tempo, tours pris -------------------------------------------------------------------------------
 
   private stepSprints(out: TrackRaceEvent[]): void {
-    for (let k = POINTS_SPRINT_EVERY; k <= this.laps; k += POINTS_SPRINT_EVERY) {
+    const every = sprintEvery(this.kind);
+    for (let k = every; k <= this.laps; k += every) {
       const key = `sprint:${k}`;
       if (this.handled.has(key)) continue;
       const contenders = [...this.riders.values()].filter((r) => r.status === 'racing' || r.status === 'finished');

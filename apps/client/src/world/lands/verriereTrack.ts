@@ -5,6 +5,8 @@ export const VERRIERE_FLOOR = 12.5;
 export const VERRIERE_INNER = -3.2;
 export const VERRIERE_OUTER = 4;
 export const VERRIERE_APRON = -5.3;
+/** Barrière autour du centre, en retrait de la côte bleue. */
+export const VERRIERE_FENCE = -5.75;
 
 export function isVerriereRoute(id: string): boolean {
   return id === VERRIERE_ROUTE || id.startsWith(VERRIERE_ROUTE + '-depart-') || id.startsWith(VERRIERE_ROUTE + '-inverse');

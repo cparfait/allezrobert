@@ -15,6 +15,11 @@ export function tabsFor(st: Pick<PairState, 'phase' | 'team' | 'multiplayer' | '
   return ['dash', 'map', 'act', ...(st.team || st.multiplayer ? (['grp'] as const) : []), 'music'];
 }
 
+/** Vélodrome, départ donné et sortie en cours : moment d'ouvrir la page Piste d'office. */
+export function wantsTrack(st: Pick<PairState, 'phase' | 'track' | 'awaitingStart'>): boolean {
+  return !!st.track && st.phase === 'ride' && !st.awaitingStart;
+}
+
 /** Page enregistrée par une version précédente de l'appli (« ctrl », « chat ») ramenée aux pages actuelles. */
 export function readTab(saved: string | null): Tab {
   if (saved === 'ctrl') return 'act';
@@ -59,4 +64,15 @@ export function roadStep(v: number, dir: -1 | 1, armed: boolean): { value: numbe
   const value = stepValue(v, dir, 5, ROAD_FEEL.maxPercent);
   if (dir > 0 && v < ROAD_FEEL.extremePercent && value >= ROAD_FEEL.extremePercent && !armed) return { value: v, needsConfirm: true };
   return { value, needsConfirm: false };
+}
+
+/** Places des lignes sur la largeur de la piste (PairTrack.pos) : corde, ligne rouge, ligne bleue, haut du virage. */
+const LANE_AT = [0, 0.11, 0.42, 1] as const;
+
+/** Hauteur du vélo dans les quatre rangées égales de la page Piste (0 en bas, 1 en haut) : au milieu de la rangée de sa ligne. */
+export function laneHeight(pos: number): number {
+  const p = Math.min(1, Math.max(0, pos));
+  const i = p < LANE_AT[1] ? 0 : p < LANE_AT[2] ? 1 : 2;
+  const a = LANE_AT[i]!;
+  return (i + 0.5 + (p - a) / (LANE_AT[i + 1]! - a)) / 4;
 }

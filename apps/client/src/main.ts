@@ -26,10 +26,20 @@ import { FreeFlyCamera } from './game/freecam.ts';
 import { RideSession } from './game/ride.ts';
 import { KeyboardControls, onFocusLost, type InputSource } from './game/inputs.ts';
 import { LEADER_COLORS, Peloton, ttPowerW, type RaceTeams } from './game/peloton.ts';
-import { isTrackEventKind, KEIRIN_RIDERS, trackLaps } from './game/trackRace.ts';
+import { isTrackEventKind, KEIRIN_RIDERS, MADISON_FOES, trackLaps } from './game/trackRace.ts';
+import { isOwnField, isPursuitKind, isSoloKind, isTrackPlay, type TrackGame, type TrackGameDeps } from './game/trackGame.ts';
+import { LivePursuit, SoloGame, trackGhostId } from './game/trackSolo.ts';
+import { TeamGame } from './game/trackTeam.ts';
+import { DrillGame } from './game/trackDrills.ts';
+import { teamLateral } from './game/trackLineUp.ts';
+import { TrackStage } from './world/trackStage.ts';
 import { TrackEvent } from './game/trackEvent.ts';
-import { TrackLanes } from './game/trackLanes.ts';
-import { isVerriereRoute } from './world/lands/verriereTrack.ts';
+import { TRACK_LANES, TrackLanes } from './game/trackLanes.ts';
+import { isTrackRoute, trackVenue } from './world/lands/velodromes.ts';
+import { setScreenVenue, setVerriereScreen } from './world/lands/verriereInfield.ts';
+import { hallCheer } from './world/lands/verriereHall.ts';
+import { HallMood } from './audio/hallSound.ts';
+import { ringBell } from './ui/trackBoard.ts';
 import { LEADER_V3_JERSEY } from './game/v3Crowd.ts';
 import { nearFadeProxies, releaseNearFade, updateNearFade } from './game/nearFade.ts';
 import { riderLightWarmup } from './game/riderLight.ts';
@@ -75,7 +85,7 @@ import { spotify } from './audio/spotify.ts';
 import { musicSource, noteSpotifyPlaying } from './audio/musicSource.ts';
 import { t, setLang, getLang, routeTitle, strings, tx, txAll } from './i18n/index.ts';
 import { getVoiceLang, setVoiceLang } from './audio/voiceLang.ts';
-import { loadSettings, saveSettings, type Settings } from './ui/settings.ts';
+import { loadSettings, raceLapsFor, saveSettings, type Settings } from './ui/settings.ts';
 import { MainMenu } from './ui/menu.ts';
 import { chooseRaceEquipment, invitedMode, onlineRace, type RaceEquipment } from './ui/raceEquipment.ts';
 import { autoEnhanceSelects } from './ui/dropdown.ts';
@@ -1488,9 +1498,13 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
   const tourBefore = extras.publicRoom || nav ? null : tourToRide(s, source.id, track.route.id);
   const tourJerseys = tourBefore ? tourLeaders(tourBefore) : {};
   // Réglages de la course : ceux du tour (coureurs, niveau, tours de boucle de l'étape), sinon ceux du menu.
-  let raceLaps = tourBefore ? (nextStage(tourBefore)?.laps ?? 1) : s.raceLaps;
-  /** Épreuve de piste au vélodrome de la Verrière (game/trackEvent.ts) : course contre les IA seulement. */
-  const trackKind = !tourBefore && !extras.publicRoom && !nav && s.mode === 'race' && s.raceSolo && (s.raceFormat ?? 'road') === 'road' && isVerriereRoute(track.route.id) && isTrackEventKind(s.trackEvent) ? s.trackEvent : null;
+  let raceLaps = tourBefore ? (nextStage(tourBefore)?.laps ?? 1) : raceLapsFor(s, track.route.id);
+  /** Vélodrome : épreuve, chrono, poursuite ou exercice choisi (game/trackGame.ts), joué en local. */
+  const trackPlay = !tourBefore && !extras.publicRoom && !nav && s.mode === 'race' && s.raceSolo && (s.raceFormat ?? 'road') === 'road' && isTrackRoute(track.route.id) && isTrackPlay(s.trackEvent) ? s.trackEvent : null;
+  /** Épreuve contre le groupe des IA (game/trackEvent.ts) ; les autres jeux de piste placent eux-mêmes leurs coureurs. */
+  const trackKind = isTrackEventKind(trackPlay) ? trackPlay : null;
+  /** Tours aidés (derny, file, relais lancé à la main) : ni record de tour ni classement. */
+  const aidedLaps = trackPlay === 'madison' || trackPlay === 'teampursuit' || trackPlay === 'drillderny' || trackPlay === 'drillrelay';
   const raceAiLevel = tourBefore?.aiLevel ?? s.aiLevel ?? 1;
   const myLead = tourJerseys.me;
   // Couvre-chef et vélo selon la sortie (game/headgear.ts) : casque toujours ; en course, casque obligatoire ; en
@@ -1620,7 +1634,9 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
         const here = mp.friendsHere.join(', ');
         setTimeout(() => hud.toast(here ? (L ? `Tes amis sont là : ${here}` : tx`Your friends are here: ${here}`) : L ? 'Monde ouvert : tu roules avec les coureurs connectés' : tx('Open world: you are riding with the riders online')), 600);
       } else {
-      const code = await mp.connect({ worldId: source.id, ...(extras.inviteCode ? { inviteCode: extras.inviteCode } : {}), mode: s.mode, guest: s.guest, aiRiders: s.aiRiders, aiLevel: s.aiLevel, ...(s.groupTargetKmh ? { targetKmh: s.groupTargetKmh } : {}), laps: s.raceLaps, trainerDifficulty: s.trainerDifficulty, name: s.name, weather: myWeather, ...networkEquipment, ...(s.equalEquipment !== undefined ? { equalEquipment: s.equalEquipment } : {}) });
+      // Vélodrome : poursuite en direct (salle de course sans aspiration ni IA, 3 ou 4 km).
+      const livePursuitLaps = s.mode === 'race' && isTrackRoute(track.route.id) && isPursuitKind(s.trackEvent) ? Math.round((s.trackEvent === 'pursuit3' ? 3000 : 4000) / track.length) : 0;
+      const code = await mp.connect({ worldId: source.id, ...(extras.inviteCode ? { inviteCode: extras.inviteCode } : {}), mode: s.mode, guest: s.guest, aiRiders: livePursuitLaps ? 0 : s.aiRiders, aiLevel: s.aiLevel, ...(livePursuitLaps ? { draftingStrength: 0 } : {}), ...(s.groupTargetKmh ? { targetKmh: s.groupTargetKmh } : {}), laps: livePursuitLaps || raceLapsFor(s, track.route.id), trainerDifficulty: s.trainerDifficulty, name: s.name, weather: myWeather, ...networkEquipment, ...(s.equalEquipment !== undefined ? { equalEquipment: s.equalEquipment } : {}) });
       // Lien direct à envoyer (idée Tour du Pain) : copié dans le presse-papiers quand le navigateur le permet.
       const rideUrl = inDesktop ? rideShareUrl(code, `${DOWNLOADS_HOST}/`) : rideShareUrl(code);
       const copied = await navigator.clipboard?.writeText(rideUrl).then(() => true, () => false) ?? false;
@@ -1682,7 +1698,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
   // Équipiers IA : en sortie libre, le nombre choisi dans Réglages › Sortie (0 par défaut, chaque IA coûte des images par
   // seconde) ; en repli d'une sortie de groupe / course (serveur injoignable), celui de la sortie. Séance, test FTP, défi,
   // monde ouvert et multijoueur : pas d'IA locale.
-  const wantedAi = s.mode === 'free' ? (s.soloAiRiders ?? 0) : trackKind === 'keirin' ? KEIRIN_RIDERS - 1 : (tourBefore?.aiCount ?? s.aiRiders);
+  const wantedAi = s.mode === 'free' ? (s.soloAiRiders ?? 0) : isOwnField(trackPlay) ? 0 : trackKind === 'keirin' ? KEIRIN_RIDERS - 1 : trackKind === 'madison' ? Math.min(MADISON_FOES, Math.max(2, s.aiRiders)) + 1 : (tourBefore?.aiCount ?? s.aiRiders);
   const aiCount = workout || mp || challenge || (s.mode !== 'free' && s.mode !== 'group' && s.mode !== 'race') ? 0 : Math.min(Math.max(wantedAi, 0), engine.quality.aiRidersMax);
   // Course : les IA sont réparties en équipes ; la mienne porte mon maillot (Réel, Poly et V3).
   const myV3Jersey = readV3Equipment();
@@ -1704,25 +1720,62 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
   const timeTrial = ((s.mode === 'race' && (s.raceFormat === 'tt' || (s.raceFormat !== 'tour' && TT_ROUTES.has(track.route.id)))) || tourStageKind === 'tt') && aiCount > 0;
   // Épreuve de piste : tours imposés par l'épreuve (élimination selon le nombre de coureurs, keirin, sprints des points).
   if (trackKind && aiCount > 0) raceLaps = trackLaps(trackKind, raceLaps, aiCount + 1);
+  // Chrono, poursuite, exercice : le jeu de piste donne l'arrivée lui-même.
+  if (isOwnField(trackPlay)) raceLaps = 999;
   const raceLengthM = track.route.loop ? raceLaps * track.length : Math.max(500, track.length - startD);
   /** Moto chrono (world/raceMoto.ts) : seulement en course avec des IA, pas en contre-la-montre (?moto=0 pour l'enlever). */
   const raceMoto = s.mode === 'race' && aiCount > 0 && !timeTrial && !trackKind && new URLSearchParams(location.search).get('moto') !== '0' ? new RaceMoto(engine.scene, track) : null;
   /** La moto passe de temps en temps ; les écarts restent affichés discrètement tant que la course est cassée. */
   const motoSchedule = new MotoSchedule();
   /** Écarts à l'écran : en course, contre-la-montre compris (seul affichage des écarts en chrono, sans moto). */
-  const raceGaps = s.mode === 'race' && aiCount > 0 ? new RaceGapsChip() : null;
+  const raceGaps = s.mode === 'race' && aiCount > 0 && trackKind !== 'madison' ? new RaceGapsChip() : null;
   // Course hors ligne : les IA roulent à 82 % de leur propre FTP (niveau × FTP du joueur), pas à l'allure du joueur.
   if (s.mode === 'race' && aiCount > 0) peloton.paceFtpPct = 0.82 * raceAiLevel;
   if (timeTrial) peloton.setTimeTrial(startD, raceLengthM, 30);
   // Course locale : tout le monde sur la grille, sur la largeur de la route.
   else if (s.mode === 'race' && aiCount > 0) ride.lateral = peloton.placeOnGrid(startD);
   /** Vélodrome : place sur la largeur de la piste commandée depuis le compagnon (page Piste). */
-  const trackLanes = isVerriereRoute(track.route.id) && !nav ? new TrackLanes(ride) : null;
-  const trackEvent = trackKind && aiCount > 0 && !mp
-    ? new TrackEvent({ kind: trackKind, laps: raceLaps, scene: engine.scene, track, peloton, startD, me: { name: s.name, nationality: s.look.nationality }, fr: getLang() === 'fr', toast: (text) => hud.toast(text), bellOut: () => (audio.isMuted() ? null : audio.audio.voiceOut()) })
-    : null;
+  const trackLanes = isTrackRoute(track.route.id) && !nav ? new TrackLanes(ride) : null;
+  const venue = nav ? null : trackVenue(track.route.id);
+  /** Mise en scène du vélodrome : commissaire, porte de départ, présentation dans le noir, podium. */
+  const trackStage = venue ? new TrackStage(engine.scene, track, venue) : null;
+  if (venue) setScreenVenue(getLang() === 'fr' ? venue.name.fr : tx(venue.name.en), `${Math.round(venue.lapM)} m`);
+  /** Messages d'une épreuve envoyés avant que l'interface existe : montrés au départ (afterStart). */
+  let hudReady = false;
+  const trackDeps: TrackGameDeps | null = trackStage && {
+    scene: engine.scene, track, startD, params: ride.params, aiLevel: raceAiLevel, fr: getLang() === 'fr', stage: trackStage,
+    me: { name: s.name, nationality: s.look.nationality, look: s.look, ftpWatts: s.ftpWatts, massKg: s.massKg },
+    toast: (text) => (hudReady ? hud.toast(text) : void afterStart.push(text)),
+    bellOut: () => (audio.isMuted() ? null : audio.audio.voiceOut()),
+    lane: (m) => ride.setLaneIntent(m),
+  };
+  const trackEvent = ((): TrackGame | null => {
+    if (!trackDeps || !trackPlay || mp) return null;
+    if (trackKind) return aiCount > 0 ? new TrackEvent({ ...trackDeps, kind: trackKind, laps: raceLaps, peloton }) : null;
+    if (isSoloKind(trackPlay)) {
+      const rival = s.pursuitRival ?? 'ai';
+      const ghostId = trackGhostId(track.route.id, trackPlay);
+      const game = new SoloGame(trackDeps, trackPlay, rival, isPursuitKind(trackPlay) && rival === 'friend' ? fetchFriendGhost(ghostId) : undefined);
+      // Poursuite : mon record est gardé sur le serveur, mes amis peuvent le défier.
+      if (isPursuitKind(trackPlay)) game.onRecord = (lap) => void uploadGhost(ghostId, lap);
+      return game;
+    }
+    if (trackPlay === 'teampursuit' || trackPlay === 'drillrelay') return new TeamGame(trackDeps, trackPlay);
+    if (trackPlay === 'drillderny' || trackPlay === 'drillsprints') return new DrillGame(trackDeps, trackPlay);
+    return null;
+  })();
+  /** Poursuite en direct contre un ami : salle de course du serveur, l'autre coureur est de l'autre côté de la piste. */
+  const livePursuit = trackDeps && mp?.pursuitLaps ? new LivePursuit(trackDeps, mp.pursuitLaps) : null;
+  if (trackStage) {
+    const ownM = trackPlay ? { kilo: 1000, tt500: 500, pursuit3: 3000, pursuit4: 4000, teampursuit: 4000 }[trackPlay as string] : undefined;
+    if (ownM) trackStage.laps(Math.ceil(ownM / track.length - 0.02));
+    else if (trackKind) trackStage.laps(raceLaps);
+  }
+  if (livePursuit) ride.setLaneIntent(ride.lateral = TRACK_LANES.black);
+  if (trackEvent) ride.lateral = trackEvent instanceof TrackEvent ? trackEvent.startLateral : trackPlay === 'teampursuit' ? teamLateral(1) : trackPlay === 'drillderny' ? TRACK_LANES.red : TRACK_LANES.black;
   /** Contre-la-montre : rampe de départ et compte à rebours de 10 s (?ramp=0 pour s'en passer). */
   const startRamp = timeTrial && params.get('ramp') !== '0' ? new StartRamp(engine.scene, track, startD, ride.lateral) : null;
+  if (s.mode === 'race' && !timeTrial) peloton.raceSpan = { startD, lengthM: raceLengthM };
   if (tour) peloton.setRaceLog(startD, raceLengthM);
   let tourStageSaved = false;
   if (tour) {
@@ -1857,6 +1910,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
   if (cyclists || traffic) peloton.oncoming = (d, range) => (cyclists?.oncomingAhead(d, Math.max(range, 200)) ?? false) || (traffic?.oncomingAhead(d, Math.max(range, 200)) ?? false);
   // HUD recopié dans l'overlay étendu (hudMirror.ts) : tout ce qu'il affiche se retrouve par-dessus la vidéo.
   const hud = hudMirror.wrap(new Hud(hudRoot, track, source.attribution), track.route, source.attribution);
+  hudReady = true;
   // Mini-carte : fond Plan IGN quand le monde est calé en Lambert-93 ; bandeau « lieu » (commune, route).
   if (source.originL93) hud.setBasemap(source.originL93);
   hud.setPlaces(source.open?.places);
@@ -2111,11 +2165,11 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     friendClimb?.setShown(on);
     if (say) hud.toast(getLang() === 'fr' ? (on ? 'Fantôme affiché' : 'Fantôme masqué') : on ? tx('Ghost shown') : tx('Ghost hidden'), true);
   };
-  ghost.setShown(s.showGhost !== false);
+  ghost.setShown(s.showGhost !== false && !isOwnField(trackPlay));
   // Cible de tour (boucle en solo) et meneur d'allure (sortie libre en solo) : idées de Golden Hour Ride.
   let lapTarget: LapTarget | null = null;
   const lapTargetKind = s.lapTarget ?? 'off';
-  if (lapTargetKind !== 'off' && track.route.loop && !mp && !workout && !challenge && !nav) {
+  if (lapTargetKind !== 'off' && track.route.loop && !trackPlay && !mp && !workout && !challenge && !nav) {
     const gradeAt = (d: number) => track.sample(d).grade;
     const best = ghost.bestLap();
     const table =
@@ -2153,7 +2207,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     for (let part = 0; part < parts; part++) setTimeout(() => companion.sendEvent({ kind: 'rideFile', name, part, parts, data: b64.slice(part * PAIR_FILE_CHUNK, (part + 1) * PAIR_FILE_CHUNK) }), part * 80);
   };
   // Poteau de tour sur les boucles (pas en course : l'arche d'arrivée fait déjà ce travail).
-  const lapPost = track.route.loop && !mp && !nav && params.get('lappost') !== '0' ? new LapPost(engine.scene, track) : null;
+  const lapPost = track.route.loop && !isTrackRoute(track.route.id) && !mp && !nav && params.get('lappost') !== '0' ? new LapPost(engine.scene, track) : null;
   ghost.onNewRecord = (lapS, prev) => hud.toast(`${t('newRecord')} ${Math.floor(lapS / 60)}:${String(Math.round(lapS % 60)).padStart(2, '0')}${prev ? ` (−${Math.round(prev - lapS)} s)` : ''}`);
   const keyboard = new KeyboardControls();
   // Caméra libre : les flèches déplacent la caméra, pas le coureur.
@@ -2161,8 +2215,15 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
   // Monde ouvert : à l'approche d'un carrefour, ← / → choisissent la sortie au lieu de déporter.
   const choosing = () => !!nav?.next && !nav.next.locked && nav.next.d - ride.state.distM < 350;
   keyboard.steerBlocked = choosing;
+  /** Gradins du vélodrome : attaques à moins d'un demi-tour, trois derniers tours d'une course. */
+  const hallCrowd = () => ({
+    attackers: peloton.attacking(120),
+    finale: s.mode !== 'race' ? 0 : THREE.MathUtils.clamp(1 - (startD + raceLengthM - ride.state.distM) / (3 * track.length), 0, 1),
+  });
+  const hallMood = isTrackRoute(track.route.id) ? new HallMood() : null;
+  let hallBelled = false;
   // Son de la sortie (ambiances, roulement, roue libre, souffle, public, trafic) : audio/rideSound.ts.
-  const audio = new RideSound({ world, track, ride, traffic, ftpWatts: s.ftpWatts, crowd: (d) => raceCrowd(d), camera: engine.camera, trains, moto: raceMoto });
+  const audio = new RideSound({ world, track, ride, traffic, ftpWatts: s.ftpWatts, crowd: (d) => raceCrowd(d), camera: engine.camera, trains, moto: raceMoto, hall: isTrackRoute(track.route.id) ? hallCrowd : null });
   // Voix de course : speaker, temps et records des segments, cris du public, bilan (audio/announcer.ts).
   const announcer = new Announcer(() => audio.audio.voiceOut());
   announcer.preload(['welcome', 'komStart', 'sprintStart', 'time', 'summit', 'sprintLine', 'allez', 'allezRobert', 'vasy']);
@@ -2196,12 +2257,12 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     const rival = along.used ? null : friendClimb?.start(seg, ride.elapsedS, ownSegBest(seg));
     if (rival) hud.toast(`👥 ${getLang() === 'fr' ? 'Défi contre' : tx('Racing')} ${rival.name} · ${Math.floor(rival.elapsedMs / 60000)}:${String(Math.round((rival.elapsedMs / 1000) % 60)).padStart(2, '0')}`);
     if (seg.kind === 'kom') {
-      void announcer.say([Math.random() < 0.5 ? 'komStart' : 'komStart2']);
+      void announcer.announce('kom');
       // Maillot à pois de la semaine (classement hebdo du serveur, idée Tour du Pain) ; hors ligne : rien.
       void weeklyKomLeader(track.route.id, seg.id).then((l) => {
         if (l && !disposed) hud.toast(komWeekToast(l));
       });
-    } else if (seg.kind === 'sprint') void announcer.say([Math.random() < 0.5 ? 'sprintStart' : 'sprintStart2']);
+    } else if (seg.kind === 'sprint') void announcer.announce('sprint');
   };
   // Speaker de départ et d'arrivée et cris du public : seulement en course (au départ et à l'arrivée). Les annonces
   // de segments, de mi-parcours, du dernier kilomètre et de tour restent dans tous les modes.
@@ -2354,7 +2415,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
       // Course pas lancée : le coureur reste sur la grille (le serveur le tient immobile).
       roomUi.onHoldChange = (hold) => (ride.paused = hold);
       roomUi.onLeave = () => finish();
-      roomUi.onFinish = () => void announcer.say(['finish'], 'pa');
+      roomUi.onFinish = () => void announcer.announce('finish', 'pa');
       // Vainqueur : bras levés en V au passage de la ligne, quelques secondes.
       roomUi.onWin = () => {
         avatar.setCelebrating?.(true);
@@ -2485,7 +2546,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
         .intro({ season: s.season, riders: peloton.riders.length + 1, rideType: s.mode })
         .finally(() => (ride.paused = false));
     // Course locale contre les IA : départ donné par le joueur, une fois installé (bouton « Lancer la course »).
-    if (s.mode === 'race' && !mp && peloton.riders.length) void rideShown.then(() => waitForStart('race')).then(intro);
+    if (s.mode === 'race' && !mp && (peloton.riders.length || trackEvent)) void rideShown.then(() => waitForStart('race')).then(intro);
     else void intro();
   };
   // Écran de départ ouvert au clic sur « Rouler » : la sortie attend que le joueur valide ses capteurs.
@@ -2516,7 +2577,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
   let summitShown = false;
   const reachSummit = () => {
     summitShown = true;
-    if (raceVoice) void announcer.say(['finish'], 'pa');
+    if (raceVoice) void announcer.announce('finish', 'pa');
     routeTimer.finish(ride.elapsedS);
     // Côte qui finit au bout de la route : close avant la pause (sinon absente du bilan, du défi et des trophées).
     ride.closeSegmentAtFinish();
@@ -2553,7 +2614,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
   // Temps classés (sortie solo) : montées, sprints et parcours entier, pris du départ (0 m) jusqu'à
   // l'arrivée ou sur chaque tour complet, envoyés à chaque tour et à la fin. Pas en invité, en groupe (la salle les
   // enregistre), en séance ERG, en monde ouvert ni sur un itinéraire dessiné.
-  const ranked = !s.guest && !mp && !nav && !workout && !track.route.id.startsWith(ITINERARY_PREFIX);
+  const ranked = !aidedLaps && !s.guest && !mp && !nav && !workout && !track.route.id.startsWith(ITINERARY_PREFIX);
   const routeTimer = new RouteTimer(startD === 0 && !challenge);
   let sentSegments = 0;
   let sentRouteTimes = 0;
@@ -2584,10 +2645,11 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
   ride.onLap = (lap) => {
     const done = routeTimer.lap(ride.elapsedS);
     // Vélodrome : un tour toutes les 20 s, le speaker ne l'annonce pas.
-    if (!isVerriereRoute(track.route.id)) void announcer.say(['lap'], 'pa');
+    if (!isTrackRoute(track.route.id)) void announcer.announce('lap', 'pa');
     const fr = getLang() === 'fr';
-    hud.toast(done ? `${t('lap')} ${lap - 1} · ${fmtLapTime(done.timeS)}${done.best ? (fr ? ' · meilleur tour' : tx(' · best lap')) : ''}` : `${t('lap')} ${lap}`);
-    ghost.lap(ride.elapsedS, ride.state.distM);
+    // Épreuve de piste : le tableau donne déjà les tours et les temps.
+    if (!trackEvent && !livePursuit) hud.toast(done ? `${t('lap')} ${lap - 1} · ${fmtLapTime(done.timeS)}${done.best ? (fr ? ' · meilleur tour' : tx(' · best lap')) : ''}` : `${t('lap')} ${lap}`);
+    if (!aidedLaps) ghost.lap(ride.elapsedS, ride.state.distM);
     friendGhost?.lap(ride.elapsedS);
     lapPost?.lap();
     const lt = lapTarget?.lap(ride.elapsedS);
@@ -2636,6 +2698,8 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     raceMoto?.dispose();
     raceGaps?.dispose();
     trackEvent?.dispose();
+    livePursuit?.dispose();
+    trackStage?.dispose();
     startRamp?.dispose();
     lapPost?.dispose();
     pacer?.dispose(engine.scene);
@@ -2750,6 +2814,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     ride.paused = true;
     hud.setVisible(false);
     trackEvent?.setVisible(false);
+    livePursuit?.setVisible(false);
     raceGaps?.set(null);
     input.sendTrainer({ kind: 'simulation', gradePercent: 0 });
     input.setRoadFeel?.({ surface: 'off', intensityPercent: 0 });
@@ -2928,6 +2993,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
                 ui.innerHTML = '';
                 hud.setVisible(true);
                 trackEvent?.setVisible(true);
+                livePursuit?.setVisible(true);
                 ride.paused = false;
               },
             }),
@@ -2965,7 +3031,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     challenge.counts = () => !ride.simulated;
     challenge.onDone = (r) => {
       challengeResult = r;
-      if (raceVoice) void announcer.say(['finish'], 'pa');
+      if (raceVoice) void announcer.announce('finish', 'pa');
       const L = getLang() === 'fr';
       const t = `${Math.floor(r.timeS / 60)}:${String(Math.round(r.timeS % 60)).padStart(2, '0')}`;
       hud.toast(!r.counted ? `🏁 ${t} · ${L ? 'simulé, non retenu' : tx('simulated, not kept')}` : r.isRecord ? (r.previousS === null ? `🏁 ${t} · ${L ? 'premier record' : tx('first record')}` : `🏆 ${L ? 'Record battu' : tx('New record')} : ${t} (−${Math.round(r.previousS - r.timeS)} s)`) : `🏁 ${t} · ${L ? 'record' : tx('best')} ${Math.floor((r.previousS as number) / 60)}:${String(Math.round((r.previousS as number) % 60)).padStart(2, '0')}`);
@@ -3187,7 +3253,8 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
   // Épreuve de piste finie : classement pour le bilan de course de l'écran de fin.
   if (trackEvent)
     trackEvent.onDone = () => {
-      raceForReport = { ...trackEvent.report(track.route.name || track.route.id), segs: [] };
+      const result = trackEvent.report(track.route.name || track.route.id);
+      if (result) raceForReport = { ...result, segs: [] };
       // Épreuve classée : le bilan s'ouvre après le podium (pas de tours à vide derrière).
       setTimeout(() => {
         if (!disposed && !ride.paused) finish();
@@ -3246,6 +3313,21 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
           }
         }
         ttMark++;
+      }
+    }
+    if (hallMood) {
+      // Gradins : ils se lèvent sur les attaques, surtout là où passent les coureurs.
+      hallMood.update(dt, { ftpFrac: ride.watts3s() / Math.max(s.ftpWatts, 1), speedMs: ride.state.speedMs, ...hallCrowd() });
+      hallCheer(hallMood.level, avatar.root.position.x, avatar.root.position.z);
+      // Course sans épreuve de piste (ou à plusieurs) : cloche et message quand le premier entre dans le dernier tour.
+      if (!hallBelled && !trackEvent && !livePursuit && s.mode === 'race' && track.route.loop) {
+        const lead = Math.max(ride.state.distM, ...(timeTrial ? [] : peloton.riders.map((r) => r.state.distM))) - startD;
+        if (lead >= Math.max(15, raceLengthM - track.length)) {
+          hallBelled = true;
+          // Après le message du tour, qui s'affiche au même instant.
+          setTimeout(() => hud.toast(getLang() === 'fr' ? 'Dernier tour !' : tx('Last lap!'), true), 300);
+          ringBell(audio.isMuted() ? null : audio.audio.voiceOut());
+        }
       }
     }
     // Tour à étapes : relevé du joueur, puis à l'arrivée l'étape est classée, sauvegardée et le podium s'affiche.
@@ -3341,6 +3423,11 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
   onFocusLost(() => (rig.lookBack = false));
   window.addEventListener('keydown', (e) => {
     if ((e.target as HTMLElement | null)?.tagName === 'INPUT') return;
+    if ((e.key === 'r' || e.key === 'R') && !e.repeat && !e.ctrlKey && !e.metaKey && trackEvent?.relay) {
+      e.preventDefault();
+      trackEvent.relay();
+      return;
+    }
     if (nav && rig.mode !== 'free' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && choosing()) {
       e.preventDefault();
       nav.select(e.key === 'ArrowLeft' ? -1 : 1, ride.state.distM);
@@ -3442,6 +3529,16 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
   const hands = new THREE.Vector3();
   let hudAcc = 0;
   let remoteRiders: InterpolatedRider[] = [];
+  let stageCamera = false;
+  /** Compte à rebours d'un départ arrêté sur piste : le coureur reste immobile dans la porte, même si on pédale. */
+  let heldAtStart = false;
+  /** Coureurs présentés sous la poursuite avant le départ : les adversaires, puis moi. */
+  const presentField = () => [
+    ...(trackEvent instanceof TeamGame ? trackEvent.field() : []),
+    ...peloton.riders.slice(0, 11).map((r) => ({ name: r.name, root: r.avatar.root as THREE.Object3D })),
+    { name: s.name, root: avatar.root as THREE.Object3D },
+  ];
+  if (trackStage) trackStage.onPresent = (name) => setVerriereScreen(name ? { title: getLang() === 'fr' ? 'Au départ' : tx('On the start line'), big: name.split(' ').at(-1)!, lines: [name] } : null);
   // Chacun sa moitié de chaussée : le joueur ne passe pas sur celle de qui arrive en face (équipier, cycliste,
   // véhicule, autre joueur dans l'autre sens) ; voir lanes.ts.
   ride.oncoming = (d, dir, range) =>
@@ -3610,11 +3707,12 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
       if (me && !pilotCollision) {
         ride.state.distM = me.lap * track.length + me.distM;
         // Ma place sur la largeur aussi (start-grid.ts) : la direction envoyée au départ part de là.
-        ride.lateral = me.lateralM;
+        // Poursuite : à la corde, devant sa porte.
+        ride.lateral = livePursuit ? TRACK_LANES.black : me.lateralM;
       }
     }
     lap('conditions');
-    banners.setLap(ride.lap, s.mode === 'race' ? raceLaps : undefined);
+    banners.setLap(ride.lap, s.mode === 'race' && !isOwnField(trackPlay) ? raceLaps : undefined);
     const prevD = ride.state.distM;
     // Ligne franchie en course : plus de pédalage, le coureur roule sur sa lancée.
     ride.update(dt, room?.finished ? coastInput : input, steer);
@@ -3684,11 +3782,15 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
       } else {
         ride.draft = peloton.update(dt, { distM: ride.state.distM, lateral: ride.lateral, speedMs: ride.state.speedMs, watts: ride.inputs.watts, massKg: s.massKg, ftpWatts: s.ftpWatts, reversed: ride.dir < 0, headWindMs: ride.headWindMs, crossWindMs: ride.crossWindMs }, cyclists && ride.dir > 0 ? cyclists.sameWayBodies() : []);
         const behindDerny = trackEvent?.update(dt, ride.state.distM, ride.state.speedMs);
+        heldAtStart = behindDerny?.speedMs === 0;
         trackLanes?.update(dt);
         if (behindDerny && ride.state.distM > behindDerny.maxDistM) {
           ride.state.distM = behindDerny.maxDistM;
           ride.state.speedMs = Math.min(ride.state.speedMs, behindDerny.speedMs);
         }
+        // Américaine : élan du relais lancé à la main.
+        if (behindDerny?.boostMs) ride.state.speedMs = Math.max(ride.state.speedMs, behindDerny.boostMs);
+        if (trackEvent?.draft != null) ride.draft = trackEvent.draft;
         groupTalk(dt);
         // Fin du parcours : IA déjà rangées pied à terre sur la gauche ; le joueur glisse à leur droite pour finir.
         const minLateral = ride.dir > 0 ? peloton.playerMinLateral(ride.state.distM) : null;
@@ -3744,6 +3846,10 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     }
     lap('coureurs IA');
     remoteRiders = mp ? mp.render(dt, engine.camera, ride.state.distM) : [];
+    if (livePursuit && !ride.paused) {
+      const r = remoteRiders.find((x) => !x.isAI);
+      livePursuit.update(dt, ride.elapsedS, ride.state.distM, r ? { name: r.name, distM: r.unwrappedM, speedMs: r.speedMs } : null);
+    }
     if (!ride.paused) {
       trains.update(dt, ride.state.distM, ride.dir, ride.state.speedMs);
       // Public : il s'anime quand le coureur approche (style jeu vidéo).
@@ -3894,24 +4000,26 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     avatar.setEffort?.(ride.inputs.watts / Math.max(50, s.ftpWatts), ride.inputs.hr !== undefined ? ride.inputs.hr / 190 : undefined);
     (avatar as { setSprint?(on: boolean): void }).setSprint?.(ride.segment?.seg.kind === 'sprint' || ride.inputs.watts > 1.4 * s.ftpWatts);
     // À l'arrêt, la cadence du capteur ou du simulateur arrive déjà : elle ne fait pas pédaler le coureur (pied à terre).
-    const halted = summitShown || (ride.paused && ride.state.speedMs < 0.4);
+    // Porte de départ d'un vélodrome : les deux pieds sur les pédales, immobile jusqu'au top.
+    if (trackStage) avatar.setFootDown?.(!trackStage.gated);
+    const halted = summitShown || heldAtStart || (ride.paused && ride.state.speedMs < 0.4);
     avatar.update(dt, halted ? 0 : ride.inputs.cadence, halted ? 0 : ride.state.speedMs, ride.pose, bank);
     // Voix de course : speaker au départ, mi-parcours et dernier kilomètre (itinéraire), cris du public.
     if (!ride.paused) {
       if (!voiceFlags.start && ride.elapsedS > 1.5) {
         voiceFlags.start = true;
-        if (raceVoice) void announcer.say(['welcome'], 'pa');
+        if (raceVoice) void announcer.announce('start', 'pa');
       }
       const routeLen = track.length;
       if (!track.route.loop && !nav && routeLen > 4000 && ride.dir > 0) {
         const at = ride.state.distM;
         if (!voiceFlags.half && at > routeLen / 2 && at < routeLen / 2 + 200) {
           voiceFlags.half = true;
-          void announcer.say(['halfway'], 'plain', true);
+          void announcer.announce('halfway', 'plain', true);
         }
         if (!voiceFlags.lastKm && at > routeLen - 1000 && at < routeLen - 800) {
           voiceFlags.lastKm = true;
-          void announcer.say(['lastKm'], 'pa', true);
+          void announcer.announce('lastKm', 'pa', true);
         }
       }
       announcer.crowd(raceCrowd(track.wrap(ride.state.distM)), ride.pose === 'standing');
@@ -3959,8 +4067,19 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     // Rampe du contre-la-montre : la caméra monte avec le coureur sur la plateforme.
     if (startRamp) pos.y += startRamp.liftAt(ride.state.distM).dy;
     rig.update(dt, { position: camTurn ? camPos : pos, dir: camTurn ? camDir : dir, distM: ride.state.distM, speedMs: ride.state.speedMs, sign: ride.dir, buzz: buzzLevel(ride.surface), uturn: camTurn, subject: shownPos, ...(eyeOk ? { eye, hands } : {}) });
+    // Vélodrome : présentation dans le noir avant le premier coup de pédale, podium à la fin (caméra de la scène).
+    if (trackStage) {
+      trackStage.update(dt);
+      trackStage.night(world.nightFactor());
+      const waiting = ride.paused && !summaryUp && s.mode === 'race' && ride.elapsedS < 1 && rig.mode !== 'free' && !mp;
+      trackStage.present(dt, waiting, waiting ? presentField() : []);
+      const held = !summaryUp && rig.mode !== 'free' && trackStage.camera(engine.camera);
+      // Retour à la caméra du jeu : recalée d'un coup, sans balayage à travers la piste.
+      if (stageCamera && !held) rig.setMode(rig.mode);
+      stageCamera = held;
+    }
     // Coureurs collés à la caméra ou entre elle et mon coureur : estompés (game/nearFade.ts), caméra à jour.
-    updateNearFade(dt, engine.camera, rig.mode === 'free' ? null : shownPos, (function* () {
+    updateNearFade(dt, engine.camera, rig.mode === 'free' || stageCamera ? null : shownPos, (function* () {
       for (const r of peloton.riders) yield r.avatar.root;
       if (mp) yield* mp.roots();
       if (cyclists) yield* cyclists.roots();
@@ -3979,7 +4098,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     // Sol proche sans microrelief la nuit : sous le phare, en lumière rasante, il scintillait (terrain.ts).
     world.terrain.night.value = world.nightFactor();
     if (!render) return;
-    engine.exposure.value = world.env.exposure();
+    engine.exposure.value = world.env.exposure() * (trackStage?.exposure ?? 1);
     world.env.grade(engine.grade);
     if (manual) engine.renderManual();
     else engine.render();
@@ -4421,7 +4540,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
   };
   /** Épreuve de piste résumée pour la page Piste du téléphone. */
   const trackEventPhone = () => {
-    const v = trackEvent?.lastView;
+    const v = (trackEvent ?? livePursuit)?.lastView;
     if (!v) return {};
     const rank = v.rows.find((r) => r.me)?.rank;
     return { event: { title: v.title, big: v.big, unit: v.bigUnit, info: v.dangerText || v.info, danger: v.danger, ...(rank ? { rank } : {}) } };
@@ -4566,7 +4685,8 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
         cycleFormation();
         break;
       case 'trackLane':
-        trackLanes?.command(c.lane);
+        // Relais : l'épreuve le prend (poursuite par équipes, américaine), sinon on monte puis on redescend.
+        if (c.lane !== 'swing' || !trackEvent?.relay?.()) trackLanes?.command(c.lane);
         break;
       case 'phoneMic': {
         // Le téléphone sert de micro : le jeu, qui a un compte, lui obtient un jeton vocal (publication seule).
@@ -4601,7 +4721,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     const res = await fetch(`/__shot?name=${encodeURIComponent(name)}`, { method: 'POST', body: url });
     return res.text();
   };
-  (window as unknown as { __ar: unknown }).__ar = { engine, world, ride, rig, track, peloton, traffic, cyclists, input, finish, advance, hud, shot, avatar, audio, room, pacer, lapTarget, lapPost, trackLanes };
+  (window as unknown as { __ar: unknown }).__ar = { engine, world, ride, rig, track, peloton, traffic, cyclists, input, finish, advance, hud, shot, avatar, audio, room, pacer, lapTarget, lapPost, trackLanes, trackEvent, trackStage };
   // Contrôle visuel du monde (?worldcheck=1, développement) : une capture tous les 500 m de l'itinéraire.
   if (params.has('worldcheck')) {
     void (async () => {

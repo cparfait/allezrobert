@@ -6,6 +6,7 @@
 
 import { tx } from '../i18n/index.ts';
 import type { NavDir } from '../ui/focusNav.ts';
+import { freshOf } from './variety.ts';
 
 // --- Clavier ----------------------------------------------------------------------------------------------------
 
@@ -110,6 +111,28 @@ export interface TalkLine {
  * un équipier repasse devant, « Ils s'organisent, ils reviennent sur toi ! » quand l'échappée fond. Un message au
  * plus toutes les 6 s.
  */
+const GROUP_LINES = {
+  lead: [
+    { fr: 'À toi le relais 💪', en: 'Your turn on the front 💪' },
+    { fr: 'Tu es devant, prends ton relais 💪', en: 'You’re in front, take your turn 💪' },
+    { fr: 'Beau relais, emmène le groupe !', en: 'Nice turn, lead the group!' },
+    { fr: 'C’est ton relais, garde l’allure !', en: 'It’s your turn, hold the pace!' },
+    { fr: 'Tu mènes, le relais est pour toi 🚴', en: 'You’re leading, it’s your pull 🚴' },
+  ],
+  back: [
+    { fr: 'Le groupe reprend la tête 👋', en: 'The group takes over 👋' },
+    { fr: 'On reprend la tête, souffle un peu 👋', en: 'We’re back in front, catch your breath 👋' },
+    { fr: 'Merci ! Un autre reprend la tête', en: 'Thanks! Someone else takes the front' },
+    { fr: 'Relais passé, quelqu’un reprend la tête', en: 'Turn done, someone takes over' },
+  ],
+  chase: [
+    { fr: 'Ils s’organisent, ils reviennent sur toi !', en: 'They’re organising, they’re coming back to you!' },
+    { fr: 'Ça roule fort derrière, ils reviennent !', en: 'They’re riding hard behind, they’re coming back!' },
+    { fr: 'L’écart fond, ils reviennent !', en: 'The gap is shrinking, they’re coming back!' },
+    { fr: 'Le groupe a réagi : ils reviennent vite !', en: 'The group has reacted: they’re coming back fast!' },
+  ],
+};
+
 export class GroupTalk {
   private leading = false;
   private since = 0;
@@ -122,19 +145,19 @@ export class GroupTalk {
     this.quiet -= dt;
     this.since += dt;
     let line: TalkLine | null = null;
-    const say = (fr: string, en: string) => {
+    const say = (topic: keyof typeof GROUP_LINES) => {
       if (this.quiet > 0 || line) return;
-      line = { fr, en };
+      line = freshOf(`groupe.${topic}`, GROUP_LINES[topic]);
       this.quiet = 6;
     };
     if (!this.leading && lead > 1.5 && this.since > 8) {
       this.leading = true;
       this.since = 0;
-      say('À toi le relais 💪', 'Your turn on the front 💪');
+      say('lead');
     } else if (this.leading && lead < -2) {
       this.leading = false;
       this.since = 0;
-      if (!this.away) say('Le groupe reprend la tête 👋', 'The group takes over 👋');
+      if (!this.away) say('back');
     }
     // Échappée : plus de 25 m d'avance ; quand l'écart fond de 8 m, le groupe chasse.
     if (lead > 25) {
@@ -144,7 +167,7 @@ export class GroupTalk {
       }
       this.bestGap = Math.max(this.bestGap, lead);
       if (this.bestGap - lead > 8) {
-        say('Ils s’organisent, ils reviennent sur toi !', 'They’re organising, they’re coming back to you!');
+        say('chase');
         this.bestGap = lead;
       }
     } else if (lead < 5) this.away = false;

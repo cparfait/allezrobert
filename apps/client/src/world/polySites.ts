@@ -67,6 +67,8 @@ export interface Site {
   reach: number;
   /** Points dont la tuile doit être prête. */
   needs: ReadonlyArray<readonly [number, number]>;
+  /** À construire en entier avant le départ d'une sortie qui commence sur place (salle autour de la piste). */
+  atStart?: boolean;
   /** Construction par pas (quelques millisecondes par image). */
   build(c: SiteContext): Generator<void>;
 }
@@ -757,6 +759,22 @@ export class IslandSites {
     this.advance();
   }
 
+  /**
+   * Avance (25 ms) la construction des lieux marqués `atStart` autour de (x, z), derrière l'écran de chargement.
+   * Rend faux quand il n'en reste plus à construire. Les tuiles sont déjà chargées.
+   */
+  buildAtStart(x: number, z: number, density: number): boolean {
+    const left = this.sites.filter((s) => s.atStart && !this.built.has(s.id) && Math.hypot(x - s.x, z - s.z) < s.reach);
+    if (!left.length || density <= 0) return false;
+    if (!this.job) {
+      const site = left.find((s) => this.ready(s));
+      if (!site) return false;
+      this.start(site, density);
+    }
+    this.advance(25);
+    return true;
+  }
+
   private ready(site: Site): boolean {
     this.probe.forget();
     return site.needs.every(([x, z]) => this.probe.tileAt(x, z)?.buildingSource?.worldId === (this.land?.worldId ?? ROBERT_ISLAND) && Number.isFinite(this.probe.heightAt(x, z)));
@@ -779,11 +797,11 @@ export class IslandSites {
     this.job = { site, steps: site.build(context), context, meshes };
   }
 
-  private advance(): void {
+  private advance(budgetMs = BUILD_MS): void {
     const job = this.job;
     if (!job) return;
     this.probe.forget();
-    const end = performance.now() + BUILD_MS;
+    const end = performance.now() + budgetMs;
     do {
       if (!job.steps.next().done) continue;
       const c = job.context;

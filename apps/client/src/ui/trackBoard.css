@@ -14,8 +14,8 @@
   font: 600 14px var(--font, system-ui);
   pointer-events: none;
 }
-.tb-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.tb-title { font-size: 19px; font-weight: 800; letter-spacing: -0.01em; }
+.tb-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; }
+.tb-title { white-space: nowrap; font-size: 17px; font-weight: 800; letter-spacing: -0.01em; }
 .tb-lap { font-size: 14px; color: #c3cddb; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .tb-big { display: flex; align-items: baseline; gap: 8px; margin-top: 4px; }
 .tb-num { font-size: 46px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
@@ -78,7 +78,7 @@
   transition: opacity 0.4s, transform 0.4s;
 }
 .tb-final.is-on { opacity: 1; visibility: visible; transform: translate(-50%, -50%); }
-.tb-podium { display: grid; grid-template-columns: repeat(3, 1fr); align-items: end; gap: 12px; margin-top: 20px; }
+.tb-podium { display: grid; grid-template-columns: repeat(var(--n, 3), 1fr); align-items: end; gap: 12px; margin-top: 20px; }
 .tb-step { display: grid; gap: 6px; justify-items: center; }
 .tb-pname { font-size: 17px; font-weight: 800; display: flex; align-items: center; gap: 6px; }
 .tb-pval { font-size: 14px; color: #c3cddb; }
@@ -87,3 +87,13 @@
 .tb-step.is-p2 .tb-pblock { height: 88px; background: #d7dce3; }
 .tb-step.is-p3 .tb-pblock { height: 64px; background: #d59a5f; }
 .tb-step.is-me .tb-pname { color: var(--ar-accent, #ffd23f); }
+
+/* Podium filmé dans le vélodrome : bandeau en bas, la scène reste visible. */
+.tb-final.is-band { top: auto; bottom: 4vh; padding: 14px 24px 16px; transform: translate(-50%, 12px); }
+.tb-final.is-band.is-on { transform: translate(-50%, 0); }
+.tb-final.is-band .tb-podium { margin-top: 10px; }
+.tb-final.is-band .tb-pblock { height: auto; padding: 2px 0; font-size: 20px; border-radius: 10px; }
+
+/* Réserve d'énergie d'un adversaire. */
+.tb-nrj { display: block; height: 4px; margin-top: 2px; border-radius: 2px; background: linear-gradient(90deg, #5fd08a var(--e), rgba(255, 255, 255, 0.16) var(--e)); }
+.tb-nrj.is-low { background: linear-gradient(90deg, #ff7a5c var(--e), rgba(255, 255, 255, 0.16) var(--e)); }

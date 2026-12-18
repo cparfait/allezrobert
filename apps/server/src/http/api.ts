@@ -676,10 +676,13 @@ export function mountApi(app: express.Application, ctx: AppContext): void {
     // Une valeur par seconde, croissante, de la durée du tour : sinon ce n'est pas un tour.
     const d = body.dist;
     if (d[0]! > 50 || d.some((v, i) => i > 0 && v < d[i - 1]!) || Math.abs(d.length - body.lapTimeS) > 5) throw new HttpError(400, 'Tour invalide', 'invalid');
-    const known = ctx.routes.get(routeId);
-    if (!known) throw new HttpError(404, 'Itinéraire inconnu', 'not_found');
-    // Vitesse moyenne plausible (≤ 16,7 m/s = 60 km/h) comme pour les temps d'itinéraire.
-    if ((d[d.length - 1]! - d[0]!) / body.lapTimeS > 16.7) throw new HttpError(400, 'Tour invalide', 'invalid');
+    // Poursuite sur un vélodrome : « <itinéraire>~pursuit4 », un fantôme à part du meilleur tour.
+    const [base, event, ...rest] = routeId.split('~');
+    const pursuit = event === 'pursuit3' || event === 'pursuit4';
+    const known = ctx.routes.get(base!);
+    if (!known || rest.length || (event !== undefined && !pursuit)) throw new HttpError(404, 'Itinéraire inconnu', 'not_found');
+    // Vitesse moyenne plausible (≤ 16,7 m/s = 60 km/h, 72 km/h sur piste) comme pour les temps d'itinéraire.
+    if ((d[d.length - 1]! - d[0]!) / body.lapTimeS > (pursuit ? 20 : 16.7)) throw new HttpError(400, 'Tour invalide', 'invalid');
     const saved = await ctx.repos.putGhostLap(u.userId, routeId, Math.round(body.lapTimeS * 1000), d.map((v) => Math.round(v * 10) / 10));
     res.json({ saved });
   });

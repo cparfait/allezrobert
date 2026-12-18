@@ -572,30 +572,72 @@ canvas { width: 100%; height: 100%; display: block; }
 .langs .flag { display: inline-flex; }
 .scan .langs { width: 100%; max-width: 420px; margin: 8px auto 0; }
 
-/* Piste (vélodrome) : coupe de la piste en quatre lignes, monter/descendre, relais. */
-.piste { display: flex; flex-direction: column; gap: var(--gap); height: 100%; min-height: 0; }
-.pv-ev { flex: none; display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: var(--r); background: var(--panel); border: 2px solid var(--line); }
+/* ───────── Piste du vélodrome (pages/track.ts) ───────── */
+.piste { height: 100%; display: grid; gap: var(--gap); padding: var(--gap); grid-template: 'ev ev' auto 'track move' minmax(0, 1fr) 'acts acts' minmax(72px, 0.26fr) / minmax(0, 1fr) clamp(96px, 28vw, 170px); }
+.pv-ev { grid-area: ev; display: flex; align-items: center; gap: 14px; min-width: 0; padding: 8px 14px; border-radius: var(--r); background: var(--panel); border: 2px solid var(--line); }
 .pv-ev > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.pv-ev span { font-weight: 800; font-size: 18px; }
-.pv-ev small { color: var(--soft); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pv-ev > b { font-size: 26px; font-weight: 900; color: var(--accent); }
-.pv-ev .pv-big { display: flex; align-items: baseline; gap: 4px; color: var(--text); font-size: 34px; font-variant-numeric: tabular-nums; }
-.pv-ev .pv-big small { font-size: 14px; }
-.pv-ev.warn { border-color: #fbbf24; }
-.pv-ev.last { border-color: var(--bad); background: #3a1414; }
-.pv-main { flex: 3 1 0; min-height: 0; display: grid; grid-template-columns: 1.5fr 1fr; gap: var(--gap); }
-.pv-bank { position: relative; display: grid; grid-template-rows: repeat(4, 1fr); border-radius: var(--r); overflow: hidden; background: linear-gradient(180deg, #b98a5c, #8a5f3a); border: 2px solid var(--line); transform: skewX(-8deg); }
-.pv-bank button { position: relative; display: flex; align-items: center; gap: 12px; padding: 0 14px 0 34px; min-height: 60px; text-align: left; border-top: 1px solid rgba(0, 0, 0, 0.25); }
-.pv-bank button:first-child { border-top: 0; }
-.pv-bank button i { position: absolute; left: 10px; right: 10px; bottom: 6px; height: 6px; border-radius: 3px; }
-.pv-bank button b { transform: skewX(8deg); font-size: 19px; font-weight: 800; color: #1b130b; text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35); }
-.pv-bank button.on { background: rgba(255, 210, 63, 0.55); box-shadow: inset 0 0 0 3px var(--accent); }
-.pv-bank em { position: absolute; left: 16px; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px #0a0e16; transition: bottom 0.3s; pointer-events: none; }
-.pv-move { display: grid; grid-template-rows: 1fr 1fr; gap: var(--gap); }
-.pv-move button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border-radius: var(--r); background: var(--tile); border: 2px solid var(--line); min-height: 72px; }
+.pv-ev > div span { font-size: 18px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pv-ev > div small { font-size: 15px; font-weight: 700; color: var(--soft); line-height: 1.2; }
+.pv-ev > b { flex: none; font-size: 30px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--accent); white-space: nowrap; }
+.pv-ev .pv-big { display: flex; align-items: baseline; gap: 5px; color: var(--text); }
+.pv-ev .pv-big small { font-size: 14px; color: var(--soft); }
+.pv-ev.warn { border-color: #fb923c; background: #3a2410; }
+.pv-ev.last { border-color: var(--bad); background: #4a1518; }
+/* La piste vue de face : balustrade en haut, quatre rangées égales, bande bleu clair en bas. */
+.pv-track { grid-area: track; position: relative; display: grid; grid-template-rows: repeat(4, minmax(0, 1fr)); min-height: 0; border-radius: var(--r); overflow: hidden; border: solid #e8dcc3; border-width: 6px 0 0; box-shadow: inset 0 -10px 0 #7fc4dc; padding-bottom: 10px; background: #a8764a; }
+.pv-track button { position: relative; min-width: 0; min-height: 0; padding: 0 64px 6px 16px; text-align: left; color: #1b120a; border-bottom: 6px solid transparent; }
+.pv-track [data-lane='top'] { background: #d3a273; border-bottom: 2px solid rgba(0, 0, 0, 0.22); }
+.pv-track [data-lane='blue'] { background: #c99566; border-color: #1f6fb2; }
+.pv-track [data-lane='red'] { background: #be8958; border-color: #cf2e2e; }
+.pv-track [data-lane='black'] { background: #b27c4c; border-color: #16130f; }
+.pv-track b { font-size: clamp(18px, 5.2vw, 24px); font-weight: 800; line-height: 1.1; }
+.pv-track button[data-lane].on { background: var(--accent); }
+.pv-track button:active { filter: brightness(1.15); }
+.pv-track em { position: absolute; right: 12px; width: 44px; height: 44px; margin-top: -22px; display: grid; place-items: center; border-radius: 50%; background: var(--on-accent); color: var(--accent); font-size: 28px; transition: top 0.3s linear; pointer-events: none; }
+.pv-move { grid-area: move; display: grid; grid-template-rows: 1fr 1fr; gap: var(--gap); min-height: 0; }
+.pv-move button { min-width: 0; min-height: 0; padding: 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border-radius: var(--r); background: var(--tile); border: 2px solid var(--line); }
 .pv-move .ic { font-size: 46px; }
-.pv-move span { font-weight: 800; font-size: 18px; }
-.pv-move button:active, .pv-bank button:active { transform: scale(0.97); filter: brightness(1.2); }
-.piste > .tiles { flex: 1 1 0; grid-auto-rows: minmax(72px, 1fr); }
-.piste > .tiles.three { grid-template-columns: 1fr 1fr 1fr; }
-.piste > .tiles .tile.on { box-shadow: inset 0 0 0 3px var(--accent); }
+.pv-move span { font-size: 17px; font-weight: 800; }
+.pv-move button:active { transform: scale(0.97); filter: brightness(1.3); }
+.pv-acts { grid-area: acts; grid-template-columns: 1fr; grid-auto-rows: minmax(0, 1fr); }
+.pv-acts .tile { flex-direction: row; gap: 12px; }
+.pv-acts .tile small { white-space: normal; }
+.team .pv-acts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.team .pv-acts .tile { flex-direction: column; gap: 4px; }
+.team .pv-acts .tile .ic { font-size: 32px; }
+.team .pv-acts .tile b { font-size: 16px; }
+.team .pv-acts .tile small { display: none; }
+/* Paysage : la piste à gauche, puis monter/descendre, puis les ordres ; rien ne s'empile. */
+@media (orientation: landscape) {
+  .piste { padding: 0 var(--gap) var(--gap); grid-template: 'ev ev ev' auto 'track move acts' minmax(0, 1fr) / minmax(0, 1fr) clamp(92px, 14vw, 190px) clamp(92px, 14vw, 190px); }
+  .pv-ev { padding: 3px 14px; }
+  .pv-ev > div { flex-direction: row; align-items: baseline; gap: 12px; }
+  .pv-ev > div small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pv-ev > b { font-size: 26px; }
+  .pv-track b { font-size: clamp(17px, 2.4vw, 28px); }
+  .pv-acts .tile, .team .pv-acts .tile { flex-direction: column; gap: 4px; }
+  .team .pv-acts { grid-template-columns: 1fr; }
+}
+@media (min-width: 700px) and (min-height: 560px) {
+  .pv-track b { font-size: 30px; }
+  .pv-move .ic { font-size: 72px; }
+  .pv-move span { font-size: 22px; }
+}
+@media (min-width: 700px) and (min-height: 560px) {
+  .team .pv-acts .tile .ic { font-size: 56px; }
+  .team .pv-acts .tile b { font-size: 22px; }
+}
+/* Petits téléphones : la prochaine ligne qui compte passe avant le nom de l'épreuve ; noms des lignes sur une ligne. */
+@media (orientation: landscape) and (max-width: 700px) {
+  .pv-ev > div span { display: none; }
+  .pv-ev > div small { font-size: 14px; white-space: normal; line-height: 1.1; }
+  .pv-track button { padding: 0 8px 6px 10px; }
+  .pv-track b { font-size: 16px; white-space: nowrap; }
+  .pv-track em { right: 5px; width: 32px; height: 32px; margin-top: -16px; font-size: 21px; }
+}
+@media (orientation: portrait) and (max-height: 640px) {
+  .team .pv-acts .tile { gap: 0; padding: 2px; }
+  .team .pv-acts .tile .ic { font-size: 22px; }
+  .team .pv-acts .tile b { font-size: 14px; }
+  .pv-move span { font-size: 15px; }
+}

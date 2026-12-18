@@ -7,7 +7,8 @@
  * filtrée par la distance et prise dans une courte réverbération : une personne parmi la foule enregistrée
  * (les copies superposées d'une même voix sonnaient comme un chœur).
  */
-import { CROWD_SHOUTS, durationKeys } from './announcerLines.ts';
+import { freshOf, pickFresh } from '../game/variety.ts';
+import { ANNOUNCES, CROWD_SHOUTS, durationKeys } from './announcerLines.ts';
 import { music } from './music.ts';
 import { bankOf, getVoiceLang, type VoiceLang } from './voiceLang.ts';
 
@@ -56,6 +57,11 @@ export class Announcer {
   /** Précharge des morceaux (évite un blanc à la première annonce). */
   preload(keys: string[]): void {
     for (const k of keys) void this.buffer(k);
+  }
+
+  /** Annonce du speaker (départ, arrivée, tour, montée…) : une variante qui n'a pas servi récemment. */
+  announce(kind: keyof typeof ANNOUNCES, effect: Effect = 'plain', skipIfBusy = false): Promise<void> {
+    return this.say([...freshOf<readonly string[]>(`speaker.${kind}`, ANNOUNCES[kind])], effect, skipIfBusy);
   }
 
   /** Dit une suite de morceaux, après l'annonce en cours ; `skipIfBusy` : abandonnée si une annonce est en cours. */
@@ -133,7 +139,7 @@ export class Announcer {
     this.nextShout = now + (2.5 + Math.random() * 3.5) / Math.max(level, 0.5);
     if (now < this.busyUntil) return; // pas par-dessus une annonce
     const pool = CROWD_SHOUTS.filter((k) => k !== 'danseuse' || !standing);
-    const key = pool[Math.floor(Math.random() * pool.length)] as string;
+    const key = pool[pickFresh('public', pool.length)] as string;
     void this.buffer(key).then((b) => {
       if (!b) return;
       const s = ctx.createBufferSource();

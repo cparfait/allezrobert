@@ -1,9 +1,11 @@
+import type { TrackPlay } from '../game/trackGame.ts';
 import type { PlayerCity } from '../game/communes.ts';
 import { DEFAULT_LOOK, ROAD_FEEL, migrateBikeId, type AvatarLook, type RideMode } from '@allezrobert/shared';
 import type { QualityLevel } from '../engine/quality.ts';
 import type { Season } from '../world/environment.ts';
 import { getUiLang, type UiLang } from '../i18n/index.ts';
 import type { VoiceLangChoice } from '../audio/voiceLang.ts';
+import { isTrackRoute } from '../world/lands/velodromes.ts';
 
 /** Réglages persistés localement (le profil est aussi synchronisé avec le serveur une fois connecté). */
 export interface Settings {
@@ -92,12 +94,16 @@ export interface Settings {
   city?: PlayerCity;
   /** Course sur une boucle : nombre de tours. */
   raceLaps: number;
+  /** Course au vélodrome de la Verrière (tour de 250 m) : nombre de tours, à part des boucles sur route. Absent : 10. */
+  trackLaps?: number;
   /** Course locale : en ligne (départ groupé) ou contre-la-montre (départs décalés, sans aspiration). */
   raceFormat?: 'road' | 'tt' | 'tour';
   /** Course sur route contre les IA, sans ouvrir de salle. */
   raceSolo?: boolean;
-  /** Course au vélodrome de la Verrière : épreuve de piste (game/trackRace.ts) ; 'none' = course classique. */
-  trackEvent?: 'none' | 'scratch' | 'elimination' | 'points' | 'tempo' | 'keirin';
+  /** Course sur un vélodrome : épreuve, chrono, poursuite ou exercice (game/trackGame.ts) ; 'none' = course classique. */
+  trackEvent?: 'none' | TrackPlay;
+  /** Poursuite individuelle : contre une IA, son record ou le meilleur temps d'un ami (en direct : course en ligne). */
+  pursuitRival?: 'ai' | 'best' | 'friend';
   /** Tour à étapes : réglages du prochain tour (nombre d'étapes 2–7, tracé, chronos, longueur des étapes, coureurs IA). */
   tourStages?: number;
   tourTrack?: 'cities' | 'loop';
@@ -230,4 +236,9 @@ function migrateBike(s: Settings): Settings {
 
 export function saveSettings(s: Settings): void {
   localStorage.setItem(KEY, JSON.stringify(s));
+}
+
+/** Nombre de tours de la course sur ce parcours : réglage du vélodrome ou réglage des boucles sur route. */
+export function raceLapsFor(s: Pick<Settings, 'raceLaps' | 'trackLaps'>, routeId: string): number {
+  return isTrackRoute(routeId) ? (s.trackLaps ?? 10) : s.raceLaps;
 }

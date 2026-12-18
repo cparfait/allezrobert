@@ -1,3 +1,5 @@
+import { TRACK_LANES } from './trackLanes.ts';
+import { isTrackRoute } from '../world/lands/velodromes.ts';
 import { withHeadgear, type GearKind } from './headgear.ts';
 import * as THREE from 'three/webgpu';
 import type { CompanionCommand, PublicPick, RideJoinOptions, RideMode, RideWeather, RouteTrack, WelcomeMsg } from '@allezrobert/shared';
@@ -245,7 +247,11 @@ export class Multiplayer {
     return this.gaps.get(riderId) ?? null;
   }
 
-  async connect(opts: { worldId?: string; inviteCode?: string; mode: RideMode; guest: boolean; aiRiders: number; aiLevel?: number; targetKmh?: number; laps?: number; trainerDifficulty: number; name: string; weather: RideWeather; equalEquipment?: boolean } & Pick<RideJoinOptions, 'equipped' | 'v3Equipment'>): Promise<string> {
+  /** Poursuite en direct : tours de l'épreuve (0 sinon), et décalage des autres coureurs d'un demi-tour (m). */
+  pursuitLaps = 0;
+  oppositeM = 0;
+
+  async connect(opts: { worldId?: string; inviteCode?: string; mode: RideMode; guest: boolean; aiRiders: number; aiLevel?: number; targetKmh?: number; laps?: number; draftingStrength?: number; trainerDifficulty: number; name: string; weather: RideWeather; equalEquipment?: boolean } & Pick<RideJoinOptions, 'equipped' | 'v3Equipment'>): Promise<string> {
     const role = opts.guest ? 'guest' : 'rider';
     const join = { role, displayName: opts.name, equipped: opts.equipped, v3Equipment: opts.v3Equipment, collisionFingerprint: this.collisionFingerprint, ...(this.wantsCollisionPilot ? { collisionPilot: true } as const : {}) } as const;
     const welcome = opts.inviteCode
@@ -258,7 +264,7 @@ export class Multiplayer {
             mode: opts.mode,
             stickyGroup: opts.mode === 'group',
             allowGuests: true,
-            draftingStrength: 1,
+            draftingStrength: opts.draftingStrength ?? 1,
             trainerDifficulty: opts.trainerDifficulty,
             aiRiders: opts.aiRiders,
             weather: opts.weather,
@@ -271,6 +277,11 @@ export class Multiplayer {
         );
     this.weather = welcome.options.weather ?? null;
     this.equalized = welcome.options.equalEquipment ?? welcome.options.mode === 'race';
+    // Poursuite en direct sur un vélodrome : salle de course sans aspiration. Chacun voit l'autre de l'autre côté.
+    if (welcome.options.mode === 'race' && welcome.options.draftingStrength === 0 && isTrackRoute(this.track.route.id)) {
+      this.pursuitLaps = welcome.options.laps ?? 0;
+      this.oppositeM = this.track.length / 2;
+    }
     return welcome.inviteCode;
   }
 
@@ -314,7 +325,8 @@ export class Multiplayer {
     const riders = this.net
       .getAllInterpolated()
       .filter((r) => r.id !== this.net.selfId && !this.net.roster.get(r.id)?.loading)
-      .map((r) => toRouteFrame(r, this.track.length, !!this.track.route.loop, refM));
+      .map((r) => toRouteFrame(r, this.track.length, !!this.track.route.loop, refM))
+      .map((r) => (this.oppositeM ? { ...r, lateralM: TRACK_LANES.black, unwrappedM: r.unwrappedM + this.oppositeM, distM: (r.distM + this.oppositeM) % this.track.length } : r));
     const seen = new Set<string>();
     const L = this.track.length;
     for (const r of riders) {

@@ -243,11 +243,11 @@ export class AiRider {
   /**
    * Attaque sur ordre (équipier commandé par le joueur) : part tout de suite, pour une attaque un peu plus longue que
    * les siennes. Refusée s'il est déjà à bout (cramé, en récupération) ou trop entamé (W′ sous 30 %). Pas de tirage :
-   * le déterminisme client/serveur n'est touché que si l'ordre est donné.
+   * le déterminisme client/serveur n'est touché que si l'ordre est donné. `length` : durée (× la normale).
    */
-  orderAttack(): boolean {
+  orderAttack(length = 1): boolean {
     if (this.state === 'cracked' || this.state === 'recover' || this.state === 'attack' || this.wPrime.fraction < 0.3) return false;
-    this.setState('attack', this.profile.attackDurationS * AI_TACTICS[this.tactic].attackLength * 1.2);
+    this.setState('attack', this.profile.attackDurationS * AI_TACTICS[this.tactic].attackLength * 1.2 * length);
     this.sinceAttack = 0;
     this.escaped = false;
     return true;

@@ -1,14 +1,16 @@
+import { POLY_SPONSORS } from '../polySponsors.ts';
 import * as THREE from 'three/webgpu';
-import { Color, IcosahedronGeometry } from 'three/webgpu';
+import { Color } from 'three/webgpu';
 import { dernyTemplate } from '../derny.ts';
-import { box, MeshBuilder, part, template, type Template } from '../lowPolyKit.ts';
+import { box, MeshBuilder, part, prism, template, type Template } from '../lowPolyKit.ts';
 import type { SiteContext } from '../polySites.ts';
+import { bikeStand, figure, seatedRider, trackBike } from './verrierePeople.ts';
 import { VERRIERE_FLOOR, VERRIERE_OUTER, VERRIERE_RING, verriereHeight } from './verriereTrack.ts';
 
 /**
- * Vie du vélodrome de la Verrière, autour des épreuves de piste (game/trackEvent.ts) : box des équipes nationales au
- * centre (drapeau, vélo sur pied, mécanicien), podium, derny garée, cabine des commentateurs en haut de la tribune,
- * bandeaux de sponsors sur la balustrade (marques inventées, nommées d'après le Val des Lanternes) et
+ * Vie du vélodrome de la Verrière, autour des épreuves de piste (game/trackEvent.ts) : stands des équipes nationales au
+ * centre, ouverts sur la piste, podium, derny garée, cabine des commentateurs en haut de la tribune,
+ * bandeaux de sponsors sur la balustrade (enseignes parodiques, world/polySponsors.ts) et
  * écran géant à quatre faces suspendu au-dessus du centre, qui montre l'épreuve en cours (`setVerriereScreen`).
  */
 
@@ -58,59 +60,58 @@ export function flagParts(code: string, w: number, h: number, cy: number, cz: nu
   );
 }
 
-/** Personnage debout (staff, mécanicien) : t-shirt `top`, bras le long du corps ou tendus vers le vélo. */
-function person(top: string, skin: string, reach: boolean): THREE.BufferGeometry[] {
-  return [
-    ...[-1, 1].map((s) => part(box(0.13, 0.82, 0.15, s * 0.1, 0.41, 0), '#2c3340')),
-    part(box(0.36, 0.56, 0.22, 0, 1.1, 0), top),
-    ...[-1, 1].map((s) => part(box(0.1, 0.5, 0.11).rotateX(reach ? -1.1 : 0).translate(s * 0.23, reach ? 1.16 : 1.05, reach ? 0.2 : 0), top)),
-    part(new IcosahedronGeometry(0.13, 1).translate(0, 1.55, 0), skin),
-  ];
-}
-
-/** Vélo de piste sur son pied d'atelier : roue pleine à l'arrière, cadre aux couleurs de l'équipe. */
-function standBike(frame: string): THREE.BufferGeometry[] {
-  const wheel = (zz: number, disc: boolean) => part(new THREE.CylinderGeometry(0.34, 0.34, disc ? 0.05 : 0.02, 16).rotateZ(Math.PI / 2).translate(0, 0.62, zz), disc ? '#1f2326' : '#2b2f33');
-  return [
-    wheel(0.5, false), wheel(-0.5, true),
-    part(box(0.04, 0.04, 0.82, 0, 0.86, 0), frame),
-    part(box(0.04, 0.5, 0.04, 0, 0.62, -0.12).rotateX(-0.25), frame),
-    part(box(0.04, 0.46, 0.04, 0, 0.66, 0.42).rotateX(0.2), frame),
-    part(box(0.1, 0.04, 0.24, 0, 1.08, -0.2), '#1a1a1a'),
-    part(box(0.4, 0.04, 0.05, 0, 1.0, 0.52), '#1a1a1a'),
-    // Pied d'atelier.
-    part(box(0.05, 0.62, 0.05, 0, 0.31, -0.62), '#59636a'),
-    part(box(0.5, 0.04, 0.05, 0, 0.02, -0.62), '#59636a'),
-  ];
-}
-
-/** Box d'une équipe nationale (6 × 3,4 m), ouvert vers +z. */
-function teamBox(code: string): Template {
+/**
+ * Stand d'une équipe nationale (6,4 × 3,4 m), ouvert sur la piste (+z) : mur du fond au drapeau encadré, deux vélos
+ * (un sur pied d'atelier avec son mécanicien, un contre la cloison), coureur assis, entraîneur chronomètre en main.
+ */
+export function teamBox(code: string, k: number): Template {
   const f = FLAGS[code] ?? FLAGS.FR!;
-  const team = f.bands[f.dir === 'cross' ? 0 : Math.min(1, f.bands.length - 1)]!;
-  const trim = f.bands[0]!;
+  const strong = f.bands.filter((b) => b !== '#ffffff' && b !== '#1d1d1b' && b !== '#000000');
+  const team = strong[0] ?? '#0055a4', trim = strong[strong.length - 1] ?? team;
+  const skins = ['#eac39d', '#cc966f', '#9c694d', '#eac39d', '#684936', '#cc966f'], hairs = ['#3a2a1e', '#1d1a18', '#7a5230', '#c79a55'];
+  const skin = (i: number) => skins[(k + i) % skins.length]!, hair = (i: number) => hairs[(k + i) % hairs.length]!;
+  const at = (list: THREE.BufferGeometry[], dx: number, dz: number, yaw = 0) => list.map((g) => g.rotateY(yaw).translate(dx, 0.05, dz));
+  const wall = '#26333f', metal = '#aab2b8';
   return template([
-    // Cloisons basses sombres liserées aux couleurs de l'équipe : le centre reste visible depuis la piste.
-    part(box(6, 0.03, 3.4, 0, 0.015, 0), '#2b3a48'),
-    part(box(6, 1.5, 0.1, 0, 0.75, -1.7), '#22303d'),
-    part(box(6.04, 0.12, 0.14, 0, 1.54, -1.7), team === '#ffffff' ? trim : team),
-    ...[-1, 1].map((s) => part(box(0.08, 1.0, 3.4, s * 3, 0.5, 0), '#22303d')),
-    ...[-1, 1].map((s) => part(box(0.1, 0.1, 3.42, s * 3, 1.04, 0), trim)),
-    // Drapeau sur la cloison, des deux côtés (vu du box et de la piste).
-    ...flagParts(code, 1.9, 1.05, 0.78, -1.63),
-    ...flagParts(code, 1.9, 1.05, 0.78, -1.77),
-    ...standBike(team === '#ffffff' ? trim : team).map((g) => g.translate(-1.8, 0, 0.1)),
-    ...standBike(trim).map((g) => g.translate(1.9, 0, -0.2)),
-    // Rouleaux, table de massage et caisse à outils.
-    part(box(2, 0.7, 0.7, 0.2, 0.75, -1.05), '#e9e4d6'),
-    ...[-0.7, 0.7].map((dx) => part(box(0.08, 0.7, 0.6, 0.2 + dx, 0.35, -1.05), '#3d474a')),
-    part(box(0.6, 0.42, 0.4, 2.4, 0.21, -1.2), '#b8312f'),
-    ...person(trim === '#ffffff' ? team : trim, ['#eac39d', '#9c694d', '#cc966f'][code.charCodeAt(0) % 3]!, true).map((g) => g.translate(-1.2, 0, 0.45)),
+    // Estrade, liseré à la couleur de l'équipe côté piste.
+    part(box(6.4, 0.05, 3.4, 0, 0.025, 0), '#39485a'),
+    part(box(6.4, 0.055, 0.14, 0, 0.0275, 1.66), team),
+    // Mur du fond : deux bandes de couleur, bandeau haut, drapeau dans un cadre clair (devant et derrière).
+    part(box(6.4, 2.3, 0.1, 0, 1.15, -1.65), wall),
+    part(box(6.44, 0.26, 0.14, 0, 2.3, -1.65), team),
+    part(box(6.42, 0.08, 0.12, 0, 2.12, -1.65), trim),
+    ...[-1, 1].map((s) => part(box(2.1, 1.16, 0.03, 0, 1.4, -1.65 + s * 0.065), '#8e99a3')),
+    ...flagParts(code, 1.98, 1.04, 1.4, -1.57),
+    ...flagParts(code, 1.98, 1.04, 1.4, -1.73),
+    // Cloisons basses qui descendent vers la piste, poteaux et lisse.
+    ...[-1, 1].flatMap((s) => [
+      part(box(0.06, 0.9, 3.2, s * 3.17, 0.45, -0.05), wall),
+      part(box(0.08, 0.07, 3.24, s * 3.17, 0.93, -0.05), team),
+      part(prism(0.035, 0.035, 0, 2.44, 6, s * 3.17, -1.6), metal),
+      part(prism(0.03, 0.03, 0, 0.98, 6, s * 3.17, 1.56), metal),
+    ]),
+    // Roues de rechange accrochées au mur.
+    ...[1.55, 2.3].map((dx) => part(new THREE.TorusGeometry(0.31, 0.024, 4, 18).translate(dx, 1.42, -1.55), '#17191c')),
+    part(new THREE.CylinderGeometry(0.3, 0.3, 0.02, 18).rotateX(Math.PI / 2).translate(2.3, 1.42, -1.55), '#39424b'),
+    part(new THREE.CylinderGeometry(0.09, 0.09, 0.03, 10).rotateX(Math.PI / 2).translate(2.3, 1.42, -1.55), team),
+    // Vélo sur pied d'atelier, de profil vu de la piste, et son mécanicien derrière, face à la piste.
+    ...at([...trackBike(team, trim, 0.42), ...bikeStand(0.42)], -1.75, 0.45, Math.PI / 2),
+    ...at(figure({ skin: skin(0), pants: '#2c3340', top: '#3d4a57', hair: hair(0), cap: team, pose: 'work' }), -1.6, -0.12),
+    // Second vélo contre la cloison.
+    ...at(trackBike(trim, team, 0), 2.75, 0.1),
+    // Servante d'atelier, caisse et bidons.
+    part(box(0.62, 0.72, 0.42, -2.65, 0.45, -1.2), '#b8312f'),
+    ...[0.28, 0.47, 0.66].map((y) => part(box(0.54, 0.02, 0.02, -2.65, y, -0.98), '#e8e2d2')),
+    part(box(0.66, 0.04, 0.46, -2.65, 0.83, -1.2), '#2b2f33'),
+    ...[0, 1, 2].map((i) => part(prism(0.035, 0.035, 0.85, 1.02, 6, -2.82 + i * 0.13, -1.2), i % 2 ? team : '#f2f2f0')),
+    // Coureur assis et entraîneur, tournés vers la piste.
+    ...at(seatedRider(team, '#ffffff', skin(1), hair(1)), 0.35, -0.55),
+    ...at(figure({ skin: skin(2), pants: '#c9b48a', top: trim === team ? '#f2f2f0' : trim, hair: hair(2), pose: k % 2 ? 'crossed' : 'watch' }), 1.35, 0.85),
   ]);
 }
 
 /** Podium en trois marches (2 – 1 – 3), dossier aux couleurs du vélodrome. */
-function podium(): Template {
+export function podium(): Template {
   return template([
     part(box(1.6, 0.9, 1.4, 0, 0.45, 0), '#f2efe6'),
     part(box(1.6, 0.62, 1.4, -1.65, 0.31, 0), '#f2efe6'),
@@ -124,7 +125,7 @@ function podium(): Template {
 }
 
 /** Cabine des commentateurs : vitrée sur l'avant, deux commentateurs au micro. */
-function commentaryBooth(): Template {
+export function commentaryBooth(): Template {
   return template([
     // Poteaux jusqu'au sol, derrière le dernier rang.
     ...[-2.4, 2.4].flatMap((dx) => [-1.1, 1.1].map((dz) => part(box(0.2, 3.9, 0.2, dx, -1.95, dz), '#384e4c'))),
@@ -137,7 +138,7 @@ function commentaryBooth(): Template {
     part(box(5.0, 1.1, 0.04, 0, 1.6, 1.26), '#8fb4c4'),
     part(box(4.6, 0.08, 0.6, 0, 1.05, 0.85), '#2c3436'),
     ...[-0.9, 0.9].flatMap((dx, i) => [
-      ...person(i ? '#2b4f7a' : '#7a2b2b', i ? '#cc966f' : '#eac39d', true).map((g) => g.scale(1, 0.82, 1).translate(dx, 0, 0.25)),
+      ...figure({ skin: i ? '#cc966f' : '#eac39d', pants: '#2c3340', top: i ? '#2b4f7a' : '#7a2b2b', hair: i ? '#1d1a18' : '#7a5230', pose: 'work' }).map((g) => g.scale(1, 0.82, 1).translate(dx, 0, 0.2)),
       part(box(0.36, 0.06, 0.06, dx, 1.42, 0.27), '#111111'),
       part(box(0.1, 0.3, 0.08, dx, 1.2, 0.62), '#3a3a3a'),
       part(box(0.38, 0.26, 0.03, dx, 1.22, 0.55).rotateX(-0.4), '#121417'),
@@ -147,16 +148,8 @@ function commentaryBooth(): Template {
 
 // ————————————————————————————————————————————— Bandeaux de sponsors
 
-export const SPONSORS: ReadonlyArray<readonly [string, string, string]> = [
-  ['LANTERNES ROBERT', '#ffd23f', '#14202c'],
-  ['Fromagerie du Val', '#f3efe2', '#2e5f6a'],
-  ['CYCLES VERRIÈRE', '#c43a2c', '#ffffff'],
-  ['Café de Pralune', '#3a2a22', '#f2d7a6'],
-  ['ALLEZ ROBERT !', '#14202c', '#ffd23f'],
-  ['Port-Verrier Assurances', '#21468b', '#ffffff'],
-  ['Boulangerie Saint-Avel', '#e9b872', '#5a2e16'],
-  ['GLACIER BLEU', '#dff1f7', '#1b6b8c'],
-];
+/** Les mêmes enseignes parodiques que sur les routes du monde Poly : nom, slogan, fond, encre, accent. */
+export const SPONSORS: ReadonlyArray<readonly [string, string, string, string, string]> = [['ALLEZ ROBERT !', '', '#14202c', '#ffd23f', '#ffd23f'], ...POLY_SPONSORS];
 const SLOT_H = 128;
 
 export function sponsorAtlas(): THREE.CanvasTexture | null {
@@ -166,17 +159,28 @@ export function sponsorAtlas(): THREE.CanvasTexture | null {
   cv.height = SLOT_H * SPONSORS.length;
   const g = cv.getContext('2d');
   if (!g) return null;
-  SPONSORS.forEach(([name, bg, fg], i) => {
+  SPONSORS.forEach(([name, slogan, bg, fg, accent], i) => {
     const y = i * SLOT_H;
     g.fillStyle = bg;
     g.fillRect(0, y, 1024, SLOT_H);
-    g.fillStyle = fg;
+    g.fillStyle = accent;
     g.fillRect(0, y, 1024, 8);
     g.fillRect(0, y + SLOT_H - 8, 1024, 8);
-    g.font = `800 ${name.length > 18 ? 62 : 76}px system-ui, sans-serif`;
-    g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.fillText(name, 512, y + SLOT_H / 2 + 3);
+    g.textAlign = 'center';
+    g.fillStyle = fg;
+    g.font = '900 84px "Arial Black", Arial, sans-serif';
+    // Nom en grand à gauche, slogan sur deux lignes à droite, dans la couleur d'accent.
+    g.fillText(name, slogan ? 345 : 512, y + SLOT_H / 2 + 3, slogan ? 600 : 960);
+    if (slogan) {
+      const words = slogan.split(' ');
+      let cut = 1;
+      for (let k = 1; k < words.length; k++) if (Math.abs(words.slice(0, k).join(' ').length - slogan.length / 2) < Math.abs(words.slice(0, cut).join(' ').length - slogan.length / 2)) cut = k;
+      g.fillStyle = accent;
+      g.font = '800 38px Arial, sans-serif';
+      g.fillText(words.slice(0, cut).join(' '), 835, y + SLOT_H / 2 - 19, 330);
+      g.fillText(words.slice(cut).join(' '), 835, y + SLOT_H / 2 + 24, 330);
+    }
   });
   const t = new THREE.CanvasTexture(cv);
   t.colorSpace = THREE.SRGBColorSpace;
@@ -217,7 +221,7 @@ function adBoards(): THREE.Mesh | null {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.computeVertexNormals();
-  const mesh = new THREE.Mesh(g, new THREE.MeshStandardNodeMaterial({ map, roughness: 0.75, metalness: 0 }));
+  const mesh = new THREE.Mesh(g, new THREE.MeshStandardNodeMaterial({ map, color: 0xd2d2d2, roughness: 0.85, metalness: 0 }));
   mesh.name = 'verriere-sponsors';
   return mesh;
 }
@@ -230,18 +234,31 @@ export interface VerriereScreen {
   lines: string[];
   /** Couleur du gros texte (jaune par défaut, rouge pour la cloche ou l'élimination). */
   tone?: 'info' | 'bell';
+  /** Classement en direct (quatre lignes au plus) : place, nom, valeur. */
+  rows?: Array<{ rank: number; name: string; value: string; me?: boolean }>;
 }
 
-const IDLE: VerriereScreen = { title: 'VÉLODROME DE LA VERRIÈRE', big: '250 m', lines: ['Val des Lanternes'] };
+let IDLE: VerriereScreen = { title: 'VÉLODROME DE LA VERRIÈRE', big: '250 m', lines: ['Val des Lanternes'] };
 let screen: VerriereScreen = IDLE;
 let screenVersion = 0;
 
 /** Ce que montre l'écran géant (null = écran d'accueil). Appelé par l'épreuve en cours. */
 export function setVerriereScreen(next: VerriereScreen | null): void {
   const s = next ?? IDLE;
-  if (s.title === screen.title && s.big === screen.big && s.tone === screen.tone && s.lines.join('|') === screen.lines.join('|')) return;
+  const flat = (v: VerriereScreen) => [v.title, v.big, v.tone, ...v.lines, ...(v.rows ?? []).flatMap((r) => [r.rank, r.name, r.value])].join('|');
+  if (flat(s) === flat(screen)) return;
   screen = s;
   screenVersion++;
+}
+
+/** Écran d'accueil du vélodrome où l'on roule (nom et longueur de la piste). */
+export function setScreenVenue(title: string, big: string): void {
+  const showing = screen === IDLE;
+  IDLE = { title, big, lines: ['Val des Lanternes'] };
+  if (showing) {
+    screen = IDLE;
+    screenVersion++;
+  }
 }
 
 function drawScreen(g: CanvasRenderingContext2D, s: VerriereScreen): void {
@@ -255,7 +272,28 @@ function drawScreen(g: CanvasRenderingContext2D, s: VerriereScreen): void {
   g.textBaseline = 'middle';
   g.font = '800 40px system-ui, sans-serif';
   g.fillText(s.title.toUpperCase(), W / 2, 33, W - 30);
+  const rows = s.rows?.slice(0, 4) ?? [];
   g.fillStyle = s.tone === 'bell' ? '#ff5a4a' : '#ffd23f';
+  if (rows.length) {
+    // Classement en direct : le chiffre en bandeau, puis une ligne par coureur.
+    g.font = '800 62px system-ui, sans-serif';
+    g.fillText(s.big, W / 2, 98, W - 30);
+    rows.forEach((r, i) => {
+      const y = 152 + i * 39;
+      if (r.me) {
+        g.fillStyle = '#ffd23f';
+        g.fillRect(10, y - 18, W - 20, 37);
+      }
+      g.fillStyle = r.me ? '#0b1118' : '#f2f5f8';
+      g.font = '800 31px system-ui, sans-serif';
+      g.textAlign = 'left';
+      g.fillText(String(r.rank), 22, y + 1, 40);
+      g.fillText(r.name, 66, y + 1, W - 230);
+      g.textAlign = 'right';
+      g.fillText(r.value, W - 20, y + 1, 140);
+    });
+    return;
+  }
   g.font = '800 120px system-ui, sans-serif';
   g.fillText(s.big, W / 2, 140, W - 30);
   g.fillStyle = '#dfe6ef';
@@ -263,7 +301,8 @@ function drawScreen(g: CanvasRenderingContext2D, s: VerriereScreen): void {
   s.lines.slice(0, 2).forEach((l, i) => g.fillText(l, W / 2, 228 + i * 40, W - 30));
 }
 
-function bigScreen(): { object: THREE.Object3D; step: () => void; dispose: () => void } | null {
+/** Écran en direct (une texture par panneau), redessiné quand l'épreuve en cours change. */
+export function liveScreen(): { material: THREE.MeshStandardNodeMaterial; step: () => void; dispose: () => void } | null {
   if (typeof document === 'undefined') return null;
   const cv = document.createElement('canvas');
   cv.width = 512;
@@ -273,7 +312,27 @@ function bigScreen(): { object: THREE.Object3D; step: () => void; dispose: () =>
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   // Écran lumineux : il se voit dans l'ombre de la tribune et de nuit.
-  const face = new THREE.MeshStandardNodeMaterial({ map: tex, emissiveMap: tex, emissive: new THREE.Color(0xffffff), emissiveIntensity: 0.85, roughness: 0.6 });
+  const material = new THREE.MeshStandardNodeMaterial({ map: tex, emissiveMap: tex, emissive: new THREE.Color(0xffffff), emissiveIntensity: 0.85, roughness: 0.6 });
+  let drawn = -1;
+  return {
+    material,
+    step: () => {
+      if (drawn === screenVersion) return;
+      drawn = screenVersion;
+      drawScreen(g, screen);
+      tex.needsUpdate = true;
+    },
+    dispose: () => {
+      material.dispose();
+      tex.dispose();
+    },
+  };
+}
+
+function bigScreen(): { object: THREE.Object3D; step: () => void; dispose: () => void } | null {
+  const live = liveScreen();
+  if (!live) return null;
+  const face = live.material;
   const frame = new THREE.MeshStandardNodeMaterial({ color: 0x1c2328, roughness: 0.7 });
   const group = new THREE.Group();
   group.name = 'verriere-ecran';
@@ -290,21 +349,14 @@ function bigScreen(): { object: THREE.Object3D; step: () => void; dispose: () =>
   mast.position.x -= 2.6;
   mast.position.z += 2.6;
   group.add(cube, mast);
-  let drawn = -1;
   return {
     object: group,
-    step: () => {
-      if (drawn === screenVersion) return;
-      drawn = screenVersion;
-      drawScreen(g, screen);
-      tex.needsUpdate = true;
-    },
+    step: live.step,
     dispose: () => {
       cube.geometry.dispose();
       mast.geometry.dispose();
-      face.dispose();
       frame.dispose();
-      tex.dispose();
+      live.dispose();
     },
   };
 }
@@ -312,9 +364,9 @@ function bigScreen(): { object: THREE.Object3D; step: () => void; dispose: () =>
 // ————————————————————————————————————————————— Construction
 
 export function* verriereExtras(c: SiteContext): Generator<void> {
-  // Box des équipes nationales, au fond du centre (côté sud), ouverts vers la piste du milieu.
+  // Stands des équipes nationales le long de la ligne droite opposée, ouverts sur la piste.
   const nations = ['FR', 'BE', 'NL', 'IT', 'DE', 'CO'];
-  nations.forEach((code, i) => c.mesh.put(teamBox(code), x - 26.5 + i * 10.6, DECK, z - 13.4, 0, 1, 1, 1, WHITE));
+  nations.forEach((code, i) => c.mesh.put(teamBox(code, i), x - 26.5 + i * 10.6, DECK, z - 13.4, Math.PI, 1, 1, 1, WHITE));
   yield;
   // Podium au bout du centre, derny garée à côté.
   c.mesh.put(podium(), x + 33, DECK, z + 1.5, -Math.PI / 2, 1, 1, 1, WHITE);

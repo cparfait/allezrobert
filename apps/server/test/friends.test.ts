@@ -441,6 +441,16 @@ describe('amis — fantôme', () => {
     expect((await e.json('GET', `/api/friends/ghost?routeId=${route}`)).status).toBe(404);
   });
 
+  it('poursuite au vélodrome : temps partagé entre amis, à part du tour', async () => {
+    const [a, b] = [await login('Purs-A'), await login('Purs-B')];
+    await befriend(a, b);
+    const route = 'dev-boucle~pursuit4';
+    expect((await b.json('PUT', `/api/ghost/${route}`, { lapTimeS: 290, dist: lap(290, 4000 / 290) })).body).toEqual({ saved: true });
+    expect((await a.json('GET', `/api/friends/ghost?routeId=${route}`)).body).toMatchObject({ name: 'Purs-B', lapTimeS: 290 });
+    expect((await a.json('GET', '/api/friends/ghost?routeId=dev-boucle')).status === 200).toBe(false);
+    expect((await b.json('PUT', '/api/ghost/dev-boucle~autre', { lapTimeS: 290, dist: lap(290, 13) })).status).toBe(404);
+  });
+
   it('refuse les tours invalides et sans compte', async () => {
     const a = await login('Ghost-V');
     const route = 'dev-boucle';

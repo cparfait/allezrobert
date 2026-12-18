@@ -95,6 +95,19 @@ export function announcerLines(lang: Lang): Record<string, string> {
   return out;
 }
 
+/**
+ * Annonces du speaker : variantes faites des morceaux déjà enregistrés, tirées sans redite (Announcer.announce).
+ */
+export const ANNOUNCES = {
+  start: [['welcome'], ['welcome', 'onTheLine'], ['go', 'allez3'], ['welcome', 'allezRobert'], ['onTheLine', 'go']],
+  finish: [['finish'], ['sprintLine', 'finish'], ['sprintLine', 'bravo'], ['finish', 'allezRobert']],
+  lap: [['lap'], ['courage'], ['allez3'], ['lap', 'allezRobert'], ['vasy', 'courage']],
+  kom: [['komStart'], ['komStart2'], ['komStart', 'courage'], ['komStart2', 'allez3'], ['komStart2', 'danseuse']],
+  sprint: [['sprintStart'], ['sprintStart2'], ['sprintStart', 'plusVite'], ['sprintStart2', 'allez3'], ['sprintStart', 'allezRobert']],
+  halfway: [['halfway'], ['halfway', 'courage'], ['halfway', 'allez3']],
+  lastKm: [['lastKm'], ['lastKm', 'allez3'], ['lastKm', 'plusVite'], ['lastKm', 'courage']],
+} as const satisfies Record<string, ReadonlyArray<readonly string[]>>;
+
 /** Cris du public tirés au hasard. */
 export const CROWD_SHOUTS = ['allez', 'allezRobert', 'vasy', 'courage', 'allez3', 'bravo', 'plusVite', 'danseuse'];
 

@@ -27,7 +27,7 @@ import { compositeId, neighbourZones, PARIS_CITY_ZONES } from '../world/composit
 import { t, setLang, getLang, strings, LANG_FLAGS, LANG_NAMES, UI_LANGS, type I18nKey, routeTitle, tx, txAll } from '../i18n/index.ts';
 import { setVoiceLang } from '../audio/voiceLang.ts';
 import type { Settings } from './settings.ts';
-import { nowHour, saveSettings, seasonOfDate } from './settings.ts';
+import { nowHour, raceLapsFor, saveSettings, seasonOfDate } from './settings.ts';
 import { dropTour, loadTour, newTour, nextStage, saveTour, type Tour, type TourStage } from '../game/stageRace.ts';
 import { clampStages, loopRef, parseStageRouteId, planStages, type TourOptions } from '../game/tourPlan.ts';
 import { buildCityRoute, cityStages, parseCityRouteId } from '../game/tourRoutes.ts';
@@ -72,8 +72,11 @@ import type { WorldRouteRef } from '../world/routeStore.ts';
 import { bindCityPicker, cityPickerHtml } from './cityPicker.ts';
 import { bindStartPicker, loadRouteBoards, routeDetailHtml } from './routeDetail.ts';
 import { findRoute, canMoveStart, canReverse, reversedOf, routeKey, snapStartM, startedOf } from '../game/direction.ts';
-import { isTrackEventKind, type TrackEventKind } from '../game/trackRace.ts';
-import { isVerriereRoute, VERRIERE_ROUTE, VERRIERE_WORLD } from '../world/lands/verriereTrack.ts';
+import { TRACK_EVENTS } from '../game/trackRace.ts';
+import { VERRIERE_ROUTE, VERRIERE_WORLD } from '../world/lands/verriereTrack.ts';
+import { isTrackRoute, TRACK_VENUES, trackVenue } from '../world/lands/velodromes.ts';
+import { DRILL_KINDS, isDrillKind, isOwnField, isPursuitKind, isTrackPlay, trackPlayName, type TrackPlay } from '../game/trackGame.ts';
+import { TIMED_KINDS, type TimedKind } from '../game/trackTimed.ts';
 import { ZONE_SPOTS } from '../world/zoneMap.ts';
 
 // Vignettes des mondes imaginaires (à côté de la carte de France) : chargées dès le menu, prêtes à l'ouverture.
@@ -1141,6 +1144,18 @@ function roadFeelMessage(percent: number, L: boolean): string {
 /** Pictogrammes (traits, couleur héritée). */
 const svg = (d: string, size = 22) =>
   `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+/** Icônes des onglets du haut (au trait). */
+const TAB_ICONS: Partial<Record<string, string>> = {
+  ride: svg('<circle cx="5.5" cy="16.5" r="3.5"/><circle cx="18.5" cy="16.5" r="3.5"/><path d="M5.5 16.5 9 9.5h6.5l-4 7h-6M15.5 9.5l3 7M14.5 6.5h2.2M7.5 7.5h3"/>'),
+  garage: svg('<path d="M14.7 6.3a4 4 0 0 0-5.4 4.9L3.6 17a2 2 0 0 0 2.9 2.9l5.7-5.7a4 4 0 0 0 4.9-5.4l-2.6 2.6-2.4-.5-.5-2.4z"/>'),
+  progress: svg('<path d="M4 4v16h16"/><path d="m7.5 15 3.5-4 3 2.5 5-6.5"/><path d="M15.5 7H19v3.5"/>'),
+  friends: svg('<circle cx="9" cy="8.5" r="3.3"/><path d="M2.8 19c.6-3.3 3-5 6.2-5s5.6 1.7 6.2 5M15.5 5.5a3.3 3.3 0 0 1 0 6M17.5 14.3c2 .7 3.3 2.3 3.7 4.7"/>'),
+  devices: svg('<circle cx="12" cy="12" r="1.6"/><path d="M8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7M5.6 18.4a9 9 0 0 1 0-12.8M18.4 5.6a9 9 0 0 1 0 12.8"/>'),
+  settings: svg('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'),
+};
+/** Onglets précédés d'un filet : rouler | le coureur et les siens | le matériel et les réglages. */
+const TAB_GROUP_START: ReadonlySet<string> = new Set(['garage', 'devices']);
+
 /**
  * Dessins des trois choix d'une zone : un tracé prêt (départ, lacets, drapeau d'arrivée), un panneau à deux
  * directions pour le parcours libre, un crayon pour le parcours à dessiner.
@@ -1550,6 +1565,15 @@ function liveText(kind: LiveKind, live: DeviceLive | undefined): string {
 
 /** Nom ramené en minuscules sans accents, pour une recherche tolérante. */
 const foldName = (v: string): string => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+type TrackFamily = 'races' | 'timed' | 'pursuits' | 'drills';
+
+/** Rubrique du programme de piste où se trouve cette épreuve. */
+function trackFamily(k: TrackPlay | null): TrackFamily {
+  if (isDrillKind(k)) return 'drills';
+  if (isPursuitKind(k) || k === 'teampursuit') return 'pursuits';
+  return (TIMED_KINDS as readonly (TrackPlay | null)[]).includes(k as TimedKind) ? 'timed' : 'races';
+}
 
 export class MainMenu {
   private readonly root: HTMLElement;
@@ -2317,17 +2341,17 @@ export class MainMenu {
     return this.s.mode === 'race' && this.s.raceFormat === 'tour';
   }
 
-  /** Course contre les IA au vélodrome de la Verrière : épreuve de piste choisie (game/trackRace.ts), ou null. */
-  private trackKind(r: { id: string } | undefined): TrackEventKind | null {
+  /** Course sur un vélodrome : épreuve, chrono, poursuite ou exercice choisi (game/trackGame.ts), ou null. */
+  private trackKind(r: { id: string } | undefined): TrackPlay | null {
     const s = this.s;
-    if (!r || !isVerriereRoute(r.id) || s.mode !== 'race' || !s.raceSolo || (s.raceFormat ?? 'road') !== 'road') return null;
-    return isTrackEventKind(s.trackEvent) ? s.trackEvent : null;
+    if (!r || !isTrackRoute(r.id) || s.mode !== 'race' || (!s.raceSolo && !isPursuitKind(s.trackEvent)) || (s.raceFormat ?? 'road') !== 'road') return null;
+    return isTrackPlay(s.trackEvent) ? s.trackEvent : null;
   }
 
-  /** Format « Vélodrome » (monde Poly) : course contre les IA sur le vélodrome de la Verrière. */
+  /** Format « Vélodrome » (monde Poly) : la Verrière (salle) ou le Lac (plein air). */
   private trackFormat(r: { id: string } | undefined): boolean {
     const s = this.s;
-    return GRAPHIC_STYLE === 'lowpoly' && s.mode === 'race' && (s.raceFormat ?? 'road') === 'road' && (this.trackPending || (!!r && isVerriereRoute(r.id)));
+    return GRAPHIC_STYLE === 'lowpoly' && s.mode === 'race' && (s.raceFormat ?? 'road') === 'road' && (this.trackPending || (!!r && isTrackRoute(r.id)));
   }
 
   /** Format « Vélodrome » choisi depuis un autre monde : le vélodrome est pris dès que son monde est chargé. */
@@ -2335,18 +2359,18 @@ export class MainMenu {
   /** Parcours choisi avant le format « Vélodrome », repris en revenant à « En ligne ». */
   private beforeTrackRoute = '';
 
-  /** Élimination et keirin : tours imposés par l'épreuve (pas de choix du nombre de tours). */
+  /** Élimination, keirin, chronos, poursuites et exercices : longueur imposée (pas de choix du nombre de tours). */
   private fixedTrackLaps(r: { id: string } | undefined): boolean {
     const k = this.trackKind(r);
-    return k === 'elimination' || k === 'keirin';
+    return k === 'elimination' || k === 'keirin' || isOwnField(k);
   }
 
   private trackEventHtml(r: { id: string } | undefined): string {
     const s = this.s;
-    if (!r || !isVerriereRoute(r.id) || s.mode !== 'race' || (s.raceFormat ?? 'road') !== 'road') return '';
+    if (!r || !isTrackRoute(r.id) || s.mode !== 'race' || (s.raceFormat ?? 'road') !== 'road') return '';
     const L = fr();
     const k = this.trackKind(r);
-    const hint: Record<TrackEventKind | 'none', string> = L
+    const hint: Record<TrackPlay | 'none', string> = L
       ? {
           none: 'Course classique : le premier après les tours gagne.',
           scratch: 'Une seule arrivée. Un tour pris au peloton classe devant.',
@@ -2354,6 +2378,17 @@ export class MainMenu {
           points: 'Sprint tous les 5 tours (5-3-2-1), doublé à l’arrivée. Un tour pris : +20.',
           tempo: 'Dès le 5e tour, 1 point au premier sur la ligne à chaque tour.',
           keirin: '6 coureurs derrière la derny jusqu’à 2,5 tours de la fin, puis sprint.',
+          madison: 'À deux : l’un court, l’autre récupère en haut. Sprint tous les 10 tours.',
+          flyinglap: 'Deux tours d’élan, un tour chronométré. Bats ton record.',
+          tt500: 'Départ arrêté, 500 m à fond contre ton record.',
+          kilo: 'Départ arrêté, 1 000 m. L’effort le plus dur de la piste.',
+          hour: 'Une heure, la plus grande distance possible.',
+          pursuit3: 'Ton adversaire part de l’autre côté. Le meilleur temps, ou rattrape-le !',
+          pursuit4: 'Ton adversaire part de l’autre côté. Le meilleur temps, ou rattrape-le !',
+          teampursuit: 'À quatre, 4 km, relais d’un tour. Le temps se prend sur le troisième.',
+          drillderny: '20 tours dans l’abri de la derny, un tour vif sur cinq.',
+          drillsprints: '5 sprints de 200 m lancés, deux tours de récupération entre chaque.',
+          drillrelay: 'Une file de cinq, un tour de relais chacun : apprends à tenir la roue.',
         }
       : {
           none: tx('Classic race: first after the laps wins.'),
@@ -2362,15 +2397,37 @@ export class MainMenu {
           points: tx('Sprint every 5 laps (5-3-2-1), double at the finish. Lap gained: +20.'),
           tempo: tx('From lap 5, 1 point to the first over the line each lap.'),
           keirin: tx('6 riders behind the derny until 2.5 laps to go, then sprint.'),
+          madison: tx('Teams of two: one races, the other recovers up high. Sprint every 10 laps.'),
+          flyinglap: tx('Two run-up laps, one timed lap. Beat your record.'),
+          tt500: tx('Standing start, 500 m flat out against your record.'),
+          kilo: tx('Standing start, 1,000 m. The hardest effort on the track.'),
+          hour: tx('One hour, as far as you can go.'),
+          pursuit3: tx('Your opponent starts on the far side. Best time wins, or catch them!'),
+          pursuit4: tx('Your opponent starts on the far side. Best time wins, or catch them!'),
+          teampursuit: tx('Four riders, 4 km, one-lap pulls. Time is taken on the third.'),
+          drillderny: tx('20 laps sheltered by the derny, one fast lap in five.'),
+          drillsprints: tx('5 flying 200 m sprints, two recovery laps between each.'),
+          drillrelay: tx('A line of five, one-lap pulls each: learn to hold the wheel.'),
         };
-    return `<div class="mm-opt mm-opt-col"><div class="mm-opt-l"><b>${L ? 'Épreuve de piste' : tx('Track event')}</b><small>${esc(hint[k ?? 'none'])}</small></div>${this.seg('m-trackevent', s.raceSolo ? (k ?? 'none') : 'none', [
-      ['none', L ? 'Classique' : tx('Classic')],
-      ['scratch', 'Scratch'],
-      ['elimination', L ? 'Élimination' : tx('Elimination')],
-      ['points', L ? 'Points' : tx('Points')],
-      ['tempo', 'Tempo'],
-      ['keirin', 'Keirin'],
-    ])}</div>`;
+    const seg = (id: string, title: string, note: string, current: string, opts: Array<[string, string]>) =>
+      `<div class="mm-opt mm-opt-col"><div class="mm-opt-l"><b>${esc(title)}</b>${note ? `<small>${esc(note)}</small>` : ''}</div>${this.seg(id, current, opts)}</div>`;
+    const families: Record<TrackFamily, Array<TrackPlay | 'none'>> = {
+      races: ['none', ...TRACK_EVENTS],
+      timed: [...TIMED_KINDS],
+      pursuits: ['pursuit3', 'pursuit4', 'teampursuit'],
+      drills: [...DRILL_KINDS],
+    };
+    const family = trackFamily(k);
+    const venue = trackVenue(r.id);
+    const name = (v: TrackPlay | 'none') => (v === 'none' ? (L ? 'Classique' : tx('Classic')) : v === 'points' ? (L ? 'Points' : tx('Points')) : v === 'tempo' ? 'Tempo' : v === 'teampursuit' ? (L ? 'Par équipes' : tx('Team')) : trackPlayName(v, L));
+    const rival = !s.raceSolo && isPursuitKind(k) ? 'live' : (s.pursuitRival ?? 'ai');
+    const rivalNote = { ai: L ? 'Un adversaire à ton niveau.' : tx('An opponent at your level.'), best: L ? 'Ta meilleure poursuite, de l’autre côté.' : tx('Your best pursuit, on the far side.'), friend: L ? 'Le meilleur temps de tes amis sur cette piste.' : tx('Your friends’ best time on this track.'), live: L ? 'En même temps : crée la course et envoie le code.' : tx('At the same time: create the race and send the code.') }[rival];
+    return (
+      seg('m-trackvenue', L ? 'Piste' : tx('Track'), venue ? (venue.indoor ? (L ? 'En salle, bois, 250 m.' : tx('Indoor, wood, 250 m.')) : L ? 'En plein air, béton, 333 m.' : tx('Outdoor, concrete, 333 m.')) : '', venue?.id ?? 'verriere', TRACK_VENUES.map((v) => [v.id, L ? (v.id === 'lac' ? 'Le Lac' : 'La Verrière') : v.id === 'lac' ? tx('The Lake') : tx('The Glasshouse')])) +
+      seg('m-trackfamily', L ? 'Programme' : tx('Programme'), '', family, [['races', L ? 'Courses' : tx('Races')], ['timed', L ? 'Chronos' : tx('Time trials')], ['pursuits', L ? 'Poursuites' : tx('Pursuits')], ['drills', L ? 'Exercices' : tx('Drills')]]) +
+      seg('m-trackevent', L ? 'Épreuve' : tx('Event'), hint[k ?? 'none'], k ?? 'none', families[family].map((v) => [v, name(v)])) +
+      (isPursuitKind(k) ? seg('m-trackrival', L ? 'Adversaire' : tx('Opponent'), rivalNote, rival, [['ai', 'IA'], ['best', L ? 'Mon record' : tx('My record')], ['friend', L ? 'Temps d’un ami' : tx('Friend’s time')], ['live', L ? 'Ami en direct' : tx('Live friend')]].map(([v, l]) => [v!, v === 'ai' && !L ? tx('AI') : l!])) : '')
+    );
   }
 
   private tourOptions(): TourOptions {
@@ -2596,7 +2653,7 @@ export class MainMenu {
       ['ride', t('ride')],
       ['garage', MX('garageTitle')],
       ['progress', S('progress')],
-      ['profile', t('profile')],
+      // Le profil s'ouvre par le bloc du joueur, à droite de la barre.
       ['friends', S('friends')],
       ['devices', t('devices')],
       ['settings', t('settings')],
@@ -2654,12 +2711,12 @@ export class MainMenu {
     this.garageEntered = this.tab === 'garage';
     this.root.innerHTML = `<div class="mm mm-tab-${this.tab}${enter ? ' mm-enter' : ''}">
       <header class="mm-top">
-        <nav class="mm-tabs">${tabs.map(([id, label]) => `<button class="mm-tab ${id === this.tab ? 'on' : ''}" data-tab="${id}">${esc(label)}${id === 'friends' ? this.friends.badgeHtml() : ''}</button>`).join('')}</nav>
+        <nav class="mm-tabs">${tabs.map(([id, label]) => `${TAB_GROUP_START.has(id) ? '<i class="mm-tabsep" aria-hidden="true"></i>' : ''}<button class="mm-tab ${id === this.tab ? 'on' : ''}" data-tab="${id}" title="${esc(label)}"${id === this.tab ? ' aria-current="page"' : ''}>${TAB_ICONS[id] ?? ''}<span class="mm-tab-l">${esc(label)}</span>${id === 'friends' ? this.friends.badgeHtml() : ''}</button>`).join('')}</nav>
         <div class="mm-right">
           ${this.musicInHero() ? '' : '<div class="mm-music" id="m-music"></div>'}
           <div class="mm-account">
             <div class="mm-idcard">
-            <button type="button" class="mm-me-card mm-me" data-tab="profile" title="${S('myProfile')}">
+            <button type="button" class="mm-me-card mm-me${this.tab === 'profile' ? ' on' : ''}" data-tab="profile" title="${S('myProfile')}"${this.tab === 'profile' ? ' aria-current="page"' : ''}>
               <span class="mm-avatar" style="background:${this.s.look.jersey}">${esc(initials || 'R')}</span>
               <span class="mm-who"><b>${esc(name)}</b><span class="mm-lvl"><em>${S('level')} ${level}</em><i class="mm-xp"><i style="width:${(lp.progress * 100).toFixed(0)}%"></i></i>${
                 // Points d'XP vers le niveau suivant : seulement quand le niveau affiché est celui de la progression locale.
@@ -2793,7 +2850,7 @@ export class MainMenu {
       ${this.weatherHtml()}
       ${
         s.mode === 'race'
-          ? `<div class="mm-card"><div class="mm-opt mm-opt-first mm-opt-col"><div class="mm-opt-l"><b>${S('raceFormat')}</b><small>${this.trackFormat(r) ? esc(fr() ? 'Vélodrome de la Verrière : scratch, élimination, points, tempo ou keirin contre les IA.' : tx('Verrière velodrome: scratch, elimination, points, tempo or keirin against the AI.')) : S(s.raceFormat === 'tour' ? 'raceFormatTour' : 'raceFormatHint')}</small></div>${this.seg('m-raceformat', this.trackFormat(r) ? 'track' : s.raceFormat ?? 'road', [['road', S('formatRoad')], ['tt', S('formatTt')], ['tour', S('formatTour')], ...(GRAPHIC_STYLE === 'lowpoly' ? [['track', fr() ? 'Vélodrome' : tx('Velodrome')] as [string, string]] : [])])}</div>${(!s.raceFormat || s.raceFormat === 'road') && !this.trackFormat(r) ? `<div class="mm-opt mm-opt-col"><div class="mm-opt-l"><b>${fr() ? 'Adversaires' : tx('Opponents')}</b><small>${fr() ? 'XP dans les deux modes. Matériel débloqué requis entre joueurs.' : tx('Earn XP in either mode. Unlocked gear required against players.')}</small></div>${this.seg('m-race-opponents', s.raceSolo ? 'ai' : 'online', [['online', fr() ? 'Joueurs en ligne' : tx('Online players')], ['ai', fr() ? 'IA uniquement' : tx('AI only')]])}</div>` : ''}</div>`
+          ? `<div class="mm-card"><div class="mm-opt mm-opt-first mm-opt-col"><div class="mm-opt-l"><b>${S('raceFormat')}</b><small>${this.trackFormat(r) ? esc(fr() ? 'Deux pistes : courses, chronos, poursuites et exercices.' : tx('Two tracks: races, time trials, pursuits and drills.')) : S(s.raceFormat === 'tour' ? 'raceFormatTour' : 'raceFormatHint')}</small></div>${this.seg('m-raceformat', this.trackFormat(r) ? 'track' : s.raceFormat ?? 'road', [['road', S('formatRoad')], ['tt', S('formatTt')], ['tour', S('formatTour')], ...(GRAPHIC_STYLE === 'lowpoly' ? [['track', fr() ? 'Vélodrome' : tx('Velodrome')] as [string, string]] : [])])}</div>${(!s.raceFormat || s.raceFormat === 'road') && !this.trackFormat(r) ? `<div class="mm-opt mm-opt-col"><div class="mm-opt-l"><b>${fr() ? 'Adversaires' : tx('Opponents')}</b><small>${fr() ? 'XP dans les deux modes. Matériel débloqué requis entre joueurs.' : tx('Earn XP in either mode. Unlocked gear required against players.')}</small></div>${this.seg('m-race-opponents', s.raceSolo ? 'ai' : 'online', [['online', fr() ? 'Joueurs en ligne' : tx('Online players')], ['ai', fr() ? 'IA uniquement' : tx('AI only')]])}</div>` : ''}</div>`
           : ''
       }
       ${
@@ -2802,12 +2859,12 @@ export class MainMenu {
           : s.mode === 'race' && (s.raceSolo || s.raceFormat === 'tt')
           ? `<div class="mm-card mm-groupopts">
               ${this.trackEventHtml(r)}
-              ${r?.loop && s.raceFormat !== 'tt' && !this.fixedTrackLaps(r) ? `<div class="mm-opt"><div class="mm-opt-l"><b>${S('laps')}</b></div>${this.stepper('m-laps', 1, 20, s.raceLaps)}</div>` : ''}
-              ${this.trackKind(r) === 'keirin' ? '' : `<div class="mm-opt"><div class="mm-opt-l"><b>${S('aiRiders')}</b><small>${S('eachHasItsOwn')}</small></div>${this.stepper('m-ai', 0, 40, s.aiRiders)}</div>`}
-              <div class="mm-opt mm-opt-col"><div class="mm-opt-l"><b>${S('aiLevel')}</b><small>${S('theirPowerAsA')}</small></div>${this.aiLevelSeg()}</div>
+              ${r?.loop && s.raceFormat !== 'tt' && !this.fixedTrackLaps(r) ? `<div class="mm-opt"><div class="mm-opt-l"><b>${S('laps')}</b></div>${this.stepper('m-laps', 1, 20, raceLapsFor(s, r?.id ?? s.routeId))}</div>` : ''}
+              ${this.trackKind(r) === 'keirin' || isOwnField(this.trackKind(r)) ? '' : `<div class="mm-opt"><div class="mm-opt-l"><b>${S('aiRiders')}</b><small>${S('eachHasItsOwn')}</small></div>${this.stepper('m-ai', 0, 40, s.aiRiders)}</div>`}
+              ${isDrillKind(this.trackKind(r)) || (TIMED_KINDS as readonly (TrackPlay | null)[]).includes(this.trackKind(r)) ? '' : `<div class="mm-opt mm-opt-col"><div class="mm-opt-l"><b>${S('aiLevel')}</b><small>${S('theirPowerAsA')}</small></div>${this.aiLevelSeg()}</div>`}
             </div>`
           : s.mode === 'group' || s.mode === 'race'
-          ? `<div class="mm-card">
+          ? `${isOwnField(this.trackKind(r)) ? `<div class="mm-card mm-groupopts">${this.trackEventHtml(r)}</div>` : ''}<div class="mm-card">
               <h3 class="mm-card-t">${S('joinARide')}</h3>
               <p class="mm-card-d">${S('gotACodeFrom')}</p>
               <input id="m-invite" class="mm-input" placeholder="${S('inviteCode')}" value="${pendingRideCode() ?? ''}" />
@@ -2817,13 +2874,13 @@ export class MainMenu {
               <p class="mm-card-d">${S('theseSettingsYourTime')}</p>
               ${
                 // Course sur une boucle : nombre de tours (créateur de la course).
-                s.mode === 'race' && r?.loop
-                  ? `<div class="mm-opt"><div class="mm-opt-l"><b>${S('laps')}</b><small>${S('theRaceEndsAfter')}</small></div>${this.stepper('m-laps', 1, 20, s.raceLaps)}</div>`
+                s.mode === 'race' && r?.loop && !isOwnField(this.trackKind(r))
+                  ? `<div class="mm-opt"><div class="mm-opt-l"><b>${S('laps')}</b><small>${S('theRaceEndsAfter')}</small></div>${this.stepper('m-laps', 1, 20, raceLapsFor(s, r?.id ?? s.routeId))}</div>`
                   : ''
               }
-              <div class="mm-opt"><div class="mm-opt-l"><b>${S('aiRiders')}</b><small>${S('eachHasItsOwn')}</small></div>${this.stepper('m-ai', 0, 40, s.aiRiders)}</div>
+              ${isOwnField(this.trackKind(r)) ? '' : `<div class="mm-opt"><div class="mm-opt-l"><b>${S('aiRiders')}</b><small>${S('eachHasItsOwn')}</small></div>${this.stepper('m-ai', 0, 40, s.aiRiders)}</div>`}
               ${
-                s.mode === 'race'
+                isOwnField(this.trackKind(r)) ? '' : s.mode === 'race'
                   ? `<div class="mm-opt mm-opt-col"><div class="mm-opt-l"><b>${S('aiLevel')}</b><small>${S('theirPowerAsA')}</small></div>${this.aiLevelSeg()}</div>`
                   : `<div class="mm-opt mm-opt-col"><div class="mm-opt-l"><b>${S('targetAverageSpeed')}</b><small>${S('aiRidersPaceThemselves')}</small></div>${this.seg('m-target', String(s.groupTargetKmh), [
                       ['0', S('free')],
@@ -4706,7 +4763,7 @@ export class MainMenu {
     if (invite) clearRideCode();
     if (this.s.realTime) this.s.hour = nowHour();
     const laps = Number((this.root.querySelector('#m-laps') as HTMLInputElement | null)?.value);
-    if (Number.isFinite(laps) && laps >= 1) this.s.raceLaps = Math.min(20, Math.round(laps));
+    if (Number.isFinite(laps) && laps >= 1) this.s[isTrackRoute(this.s.routeId) ? 'trackLaps' : 'raceLaps'] = Math.min(20, Math.round(laps));
     if (this.tourMode()) {
       const stage = this.tourStage();
       // Boucle encore en chargement ou zone sans parcours : le menu le dit, rien ne part.
@@ -5899,15 +5956,15 @@ export class MainMenu {
       changed();
     });
     on<HTMLSelectElement>('m-raceformat', 'change', (el) => {
-      const wasTrack = isVerriereRoute(s.routeId);
+      const wasTrack = isTrackRoute(s.routeId);
       s.raceFormat = el.value === 'tt' || el.value === 'tour' ? el.value : 'road';
       if (el.value === 'track') {
         // Vélodrome : contre les IA, une épreuve de piste (scratch par défaut), sur la Verrière.
         s.raceSolo = true;
-        if (!isTrackEventKind(s.trackEvent)) s.trackEvent = 'scratch';
+        if (!isTrackPlay(s.trackEvent)) s.trackEvent = 'scratch';
         if (!wasTrack) this.beforeTrackRoute = s.routeId;
         if (this.worldId === VERRIERE_WORLD) {
-          s.routeId = VERRIERE_ROUTE;
+          if (!wasTrack) s.routeId = VERRIERE_ROUTE;
           s.reverse = false;
           s.startM = 0;
         } else if (this.onWorld && !this.loadingZone) {
@@ -5918,7 +5975,8 @@ export class MainMenu {
       } else if (wasTrack) {
         // Retour à un autre format : le parcours d'avant (sinon le premier du monde).
         this.trackPending = false;
-        s.routeId = this.beforeTrackRoute && this.routes.some((x) => x.id === this.beforeTrackRoute) ? this.beforeTrackRoute : (this.routes.find((x) => !isVerriereRoute(x.id))?.id ?? s.routeId);
+        s.routeId = this.beforeTrackRoute && this.routeIds.includes(this.beforeTrackRoute) ? this.beforeTrackRoute : (this.routeIds.find((id) => !isTrackRoute(id)) ?? s.routeId);
+        this.needRoute(s.routeId);
         s.startM = 0;
       }
       changed();
@@ -5930,7 +5988,31 @@ export class MainMenu {
       this.render();
     });
     on<HTMLSelectElement>('m-trackevent', 'change', (el) => {
-      s.trackEvent = isTrackEventKind(el.value) ? el.value : 'none';
+      s.trackEvent = isTrackPlay(el.value) ? el.value : 'none';
+      // Seule la poursuite se court aussi en direct : le reste est contre les IA ou contre la montre.
+      if (!isPursuitKind(s.trackEvent)) s.raceSolo = true;
+      changed();
+      this.render();
+    });
+    on<HTMLSelectElement>('m-trackfamily', 'change', (el) => {
+      s.trackEvent = ({ races: 'scratch', timed: 'kilo', pursuits: 'pursuit4', drills: 'drillderny' } as const)[el.value as TrackFamily] ?? 'scratch';
+      if (!isPursuitKind(s.trackEvent)) s.raceSolo = true;
+      changed();
+      this.render();
+    });
+    on<HTMLSelectElement>('m-trackrival', 'change', (el) => {
+      s.raceSolo = el.value !== 'live';
+      if (el.value === 'ai' || el.value === 'best' || el.value === 'friend') s.pursuitRival = el.value;
+      changed();
+      this.render();
+    });
+    on<HTMLSelectElement>('m-trackvenue', 'change', (el) => {
+      const v = TRACK_VENUES.find((x) => x.id === el.value);
+      if (!v || !this.routeIds.includes(v.route)) return;
+      s.routeId = v.route;
+      s.reverse = false;
+      s.startM = 0;
+      this.needRoute(v.route);
       changed();
       this.render();
     });

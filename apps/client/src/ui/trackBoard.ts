@@ -15,6 +15,8 @@ export interface TrackBoardRow {
   value: string;
   me: boolean;
   out: boolean;
+  /** Réserve d'énergie de l'adversaire (0 à 1) : petite jauge sous son nom. */
+  energy?: number;
 }
 
 export interface TrackBoardView {
@@ -43,6 +45,8 @@ export class TrackBoard {
   private shoutTimer: ReturnType<typeof setTimeout> | null = null;
   /** Masqué (bilan ouvert) : les mises à jour ne le réaffichent pas. */
   private hidden = false;
+  /** Bilan en bandeau : le tableau de gauche s'efface. */
+  private banded = false;
 
   constructor(parent: HTMLElement = document.body) {
     this.el.className = 'tb-board';
@@ -58,7 +62,7 @@ export class TrackBoard {
     const rows = v.rows
       .map(
         (r) =>
-          `<li class="tb-row${r.me ? ' is-me' : ''}${r.out ? ' is-out' : ''}"><span class="tb-rank">${r.rank}</span><span class="tb-flag">${r.nationality ? flagSvg(r.nationality, 12) : ''}</span><span class="tb-name">${esc(r.name)}</span><span class="tb-val">${esc(r.value)}</span></li>`,
+          `<li class="tb-row${r.me ? ' is-me' : ''}${r.out ? ' is-out' : ''}"><span class="tb-rank">${r.rank}</span><span class="tb-flag">${r.nationality ? flagSvg(r.nationality, 12) : ''}</span><span class="tb-name">${esc(r.name)}${r.energy === undefined ? '' : `<i class="tb-nrj${r.energy < 0.3 ? ' is-low' : ''}" style="--e:${Math.round(Math.max(0, Math.min(1, r.energy)) * 20) * 5}%"></i>`}</span><span class="tb-val">${esc(r.value)}</span></li>`,
       )
       .join('');
     const html =
@@ -68,7 +72,7 @@ export class TrackBoard {
       (v.danger !== 'none' ? `<div class="tb-danger is-${v.danger}">${esc(v.dangerText)}</div>` : '') +
       `<ol class="tb-rows">${rows}</ol>`;
     if (html !== this.last) this.el.innerHTML = this.last = html;
-    this.el.style.display = this.hidden ? 'none' : '';
+    this.el.style.display = this.hidden || this.banded ? 'none' : '';
   }
 
   /** Grande annonce au centre, quelques secondes. `tone` : jaune (info), rouge (élimination), vert (points). */
@@ -79,14 +83,17 @@ export class TrackBoard {
     this.shoutTimer = setTimeout(() => (this.shout.className = 'tb-shout'), ms);
   }
 
-  /** Bilan à l'arrivée : podium et ma place ; reste affiché jusqu'à `hideFinal`. */
-  showFinal(title: string, podium: TrackBoardRow[], mine: string): void {
+  /** Bilan à l'arrivée : podium et ma place, jusqu'à `hideFinal`. `band` : bandeau bas, sous le podium filmé (world/trackStage.ts). */
+  showFinal(title: string, podium: TrackBoardRow[], mine: string, band = false): void {
+    this.final.classList.toggle('is-band', band);
+    this.banded = band;
+    if (band) this.el.style.display = 'none';
     const steps = podium
       .slice(0, 3)
       .map((r) => `<div class="tb-step is-p${r.rank}${r.me ? ' is-me' : ''}"><span class="tb-pname">${r.nationality ? flagSvg(r.nationality, 14) : ''} ${esc(r.name)}</span><span class="tb-pval">${esc(r.value)}</span><span class="tb-pblock">${r.rank}</span></div>`);
     // Podium dans l'ordre 2 – 1 – 3.
-    const order = [steps[1] ?? '', steps[0] ?? '', steps[2] ?? ''].join('');
-    this.final.innerHTML = `<h2 class="ab-title">${esc(title)}</h2><p class="ab-sub">${esc(mine)}</p><div class="tb-podium">${order}</div>`;
+    const order = steps.length < 3 ? steps.join('') : [steps[1], steps[0], steps[2]].join('');
+    this.final.innerHTML = `<h2 class="ab-title">${esc(title)}</h2><p class="ab-sub">${esc(mine)}</p><div class="tb-podium" style="--n:${Math.max(1, steps.length)}">${order}</div>`;
     this.final.classList.add('is-on');
   }
 
@@ -107,24 +114,28 @@ export class TrackBoard {
   }
 }
 
-/** Cloche du dernier tour : trois coups de cloche synthétisés (partiels inharmoniques), sur la sortie voix. */
-export function ringBell(out: { ctx: BaseAudioContext; dest: AudioNode } | null, strikes = 3): void {
+/**
+ * Cloche du dernier tour, secouée à la main : coups rapprochés, un peu irréguliers, synthétisés (partiels
+ * inharmoniques), sur la sortie voix. Assez forte pour passer au-dessus des gradins.
+ */
+export function ringBell(out: { ctx: BaseAudioContext; dest: AudioNode } | null, strikes = 9): void {
   if (!out) return;
   const { ctx, dest } = out;
-  const t0 = ctx.currentTime + 0.02;
+  let at = ctx.currentTime + 0.02;
   for (let s = 0; s < strikes; s++) {
-    const at = t0 + s * 0.42;
-    for (const [ratio, gain] of [[1, 0.32], [2.76, 0.16], [5.4, 0.08], [8.93, 0.04]] as const) {
+    const force = (s % 2 ? 0.75 : 1) * (0.9 + Math.random() * 0.1);
+    for (const [ratio, gain, dur] of [[0.5, 0.1, 1.6], [1, 0.34, 1.3], [1.19, 0.14, 1], [2.02, 0.2, 0.8], [2.76, 0.16, 0.6], [5.4, 0.1, 0.3]] as const) {
       const o = ctx.createOscillator();
       const g = ctx.createGain();
       o.type = 'sine';
-      o.frequency.value = 880 * ratio;
+      o.frequency.value = 1040 * ratio;
       g.gain.setValueAtTime(0, at);
-      g.gain.linearRampToValueAtTime(gain, at + 0.004);
-      g.gain.exponentialRampToValueAtTime(0.0008, at + 1.4 / Math.sqrt(ratio));
+      g.gain.linearRampToValueAtTime(gain * force, at + 0.003);
+      g.gain.exponentialRampToValueAtTime(0.0008, at + dur);
       o.connect(g).connect(dest);
       o.start(at);
-      o.stop(at + 1.5);
+      o.stop(at + dur + 0.05);
     }
+    at += 0.24 + Math.random() * 0.05;
   }
 }

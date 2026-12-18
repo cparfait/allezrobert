@@ -127,3 +127,31 @@ describe('vitesse de la derny', () => {
     expect(dernyEndKmhFor(6)).toBe(50);
   });
 });
+
+describe('cloche du dernier tour', () => {
+  /** Deux coureurs à 12 et 11 m/s, jusqu'à la fin de l'épreuve. */
+  const run = (kind: 'scratch' | 'elimination', laps: number, n: number) => {
+    const entrants = Array.from({ length: n }, (_, i) => ({ id: `r${i}`, name: `R${i}` }));
+    const race = new TrackRace({ kind, lapM: 250, laps, entrants });
+    const bells: Array<{ lap: number; active: number; t: number }> = [];
+    for (let t = 0; t < 900 && !race.done; t += 0.1)
+      for (const e of race.update(t, new Map(entrants.map((e, i) => [e.id, t * (12 - i * 0.3)] as const))))
+        if (e.type === 'bell') bells.push({ lap: race.leaderLap, active: race.activeCount(), t });
+    return { bells, laps: race.laps };
+  };
+  it('sonne une fois en élimination, pour la finale à deux', () => {
+    const { bells } = run('elimination', 1, 5);
+    expect(bells).toHaveLength(1);
+    expect(bells[0]!.active).toBe(2);
+  });
+  it('sonne aussi dans une course d’un seul tour, peu après le départ', () => {
+    const { bells } = run('scratch', 1, 3);
+    expect(bells).toHaveLength(1);
+    expect(bells[0]!.t).toBeLessThan(4);
+  });
+  it('sonne une fois à l’entrée du dernier tour', () => {
+    const { bells, laps } = run('scratch', 6, 3);
+    expect(bells).toHaveLength(1);
+    expect(bells[0]!.lap).toBe(laps);
+  });
+});

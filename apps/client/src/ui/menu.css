@@ -32,10 +32,17 @@
 .mm-brand { appearance: none; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; padding: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; white-space: nowrap; }
 .mm-brand em { color: var(--ar-accent); font-style: normal; }
 .mm-tabs { display: flex; align-items: stretch; height: 100%; gap: 2px; }
-.mm-tab { appearance: none; border: 0; background: none; color: #aeb7c3; font: inherit; font-weight: 700; font-size: 15px; letter-spacing: 0.02em; padding: 0 16px; cursor: pointer; position: relative; text-transform: uppercase; }
-.mm-tab:hover { color: #fff; }
-.mm-tab.on { color: #fff; }
-.mm-tab.on::after { content: ''; position: absolute; left: 12px; right: 12px; bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: var(--ar-accent); }
+.mm-tab { appearance: none; border: 0; background: none; color: #b4bdca; font: inherit; font-weight: 800; font-size: 14.5px; letter-spacing: 0.045em; padding: 0 13px; cursor: pointer; position: relative; text-transform: uppercase; white-space: nowrap;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: color 0.12s, background 0.12s; }
+.mm-tab > svg { flex: none; width: 19px; height: 19px; color: #7f8da0; transition: color 0.12s; }
+.mm-tab:hover { color: #fff; background: linear-gradient(0deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0)); }
+.mm-tab:hover > svg { color: #dfe6ef; }
+.mm-tab.on { color: #fff; background: linear-gradient(0deg, rgba(255, 210, 63, 0.16), rgba(255, 210, 63, 0) 75%); }
+.mm-tab.on > svg { color: var(--ar-accent, #ffd23f); }
+.mm-tab.on::after { content: ''; position: absolute; left: 8px; right: 8px; bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: var(--ar-accent); }
+.mm-tab:focus-visible { outline: 3px solid var(--ar-accent, #ffd23f); outline-offset: -4px; border-radius: 8px; }
+/* Filet entre les groupes d'onglets. */
+.mm-tabsep { flex: none; align-self: center; width: 1px; height: 24px; margin: 0 7px; background: rgba(255, 255, 255, 0.17); }
 .mm-tab.subtle { text-transform: none; font-weight: 600; font-size: 14px; color: #7f8a98; }
 .mm-right { margin-left: auto; display: flex; align-items: center; gap: 16px; }
 .mm-music { display: flex; align-items: center; gap: 6px; padding: 4px 6px 4px 4px; border-radius: 999px; background: var(--mm-soft); max-width: 600px; position: relative; }
@@ -70,6 +77,9 @@
 .mm-idcard:hover { border-color: rgba(255, 210, 63, 0.7); }
 .mm-idcard .mm-me-card { border: 0; border-radius: 0; background: none; }
 .mm-idcard .mm-me-card:hover { background: rgba(255, 255, 255, 0.05); }
+/* Profil ouvert : le bloc du joueur tient lieu d'onglet. */
+.mm-idcard:has(.mm-me-card.on) { border-color: var(--ar-accent, #ffd23f); }
+.mm-idcard .mm-me-card.on { background: rgba(255, 210, 63, 0.16); }
 .mm-idcard button.mm-credits { border: 0; border-left: 1px solid rgba(255, 255, 255, 0.14); border-radius: 0; background: none; padding: 0 14px; }
 .mm-idcard button.mm-credits:hover { background: rgba(255, 224, 138, 0.14); }
 .mm-idcard .mm-me-card:focus-visible, .mm-idcard button.mm-credits:focus-visible { outline-offset: -3px; }
@@ -132,13 +142,32 @@
 .mm-right .mm-now { min-width: 0; }
 @media (max-width: 1800px) { button.mm-credits small { display: none; } }
 @media (max-width: 1500px) { .mm-lvl small { display: none; } }
-/* Fenêtre étroite (onglets ≈ 734 px à eux seuls) : le bandeau passe sur deux lignes, joueur et musique en haut,
-   onglets dessous (la grille de la page suit la hauteur du bandeau). */
-@media (max-width: 1250px) {
-  .mm-top { flex-wrap: wrap; align-content: center; gap: 2px 8px; padding: 4px 10px 0; }
-  .mm-right { order: 2; margin-left: auto; gap: 8px; }
-  .mm-tabs { order: 3; flex: 1 1 100%; height: 40px; overflow-x: auto; scrollbar-width: none; }
-  .mm-top .mm-now, .mm-top .mm-cover { display: none; }
+/* La barre tient toujours sur une ligne : elle se resserre selon SA largeur (l'interface est plus étroite que la fenêtre
+   sur une fenêtre très allongée). Titre de la musique d'abord, puis noms des onglets sous les icônes. */
+.mm-top { container: mm-top / inline-size; }
+.mm-tabs { flex: none; }
+@container mm-top (max-width: 1780px) { .mm-top .mm-now, .mm-top .mm-cover { display: none; } }
+@container mm-top (max-width: 1500px) {
+  .mm-tab { flex-direction: column; gap: 4px; padding: 0 10px; font-size: 11.5px; letter-spacing: 0.035em; }
+  .mm-tab > svg { width: 21px; height: 21px; }
+  .mm-tabsep { margin: 0 4px; height: 30px; }
+  .mm-tab .mm-badge, .mm-tab .mm-online { position: absolute; top: 4px; left: calc(50% + 8px); margin: 0; }
+}
+/* Les noms des onglets restent toujours affichés : c'est le bloc de droite qui s'allège. */
+@container mm-top (max-width: 1240px) {
+  .mm-tab { padding: 0 7px; font-size: 11px; letter-spacing: 0.02em; }
+  .mm-tabsep { margin: 0 2px; }
+}
+@container mm-top (max-width: 1060px) {
+  .mm-right { gap: 8px; }
+  .mm-top .mm-who, .mm-top .mm-spotify { display: none; }
+}
+@media (min-width: 701px) {
+  @container mm-top (max-width: 930px) { .mm-top .mm-music { display: none; } }
+}
+@container mm-top (max-width: 800px) {
+  .mm-tab { padding: 0 5px; font-size: 10.5px; letter-spacing: 0; }
+  .mm-top .mm-credits { display: none; }
 }
 .mm-avatar { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 14px; color: #fff; border: 2px solid rgba(255, 255, 255, 0.85); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5); }
 .mm-who { display: flex; flex-direction: column; line-height: 1.2; }
@@ -384,17 +413,13 @@
 .mm-dialog-foot { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
 
 /* Barre du haut : les onglets plus longs des langues traduites poussaient la musique sous le profil. */
-@media (min-width: 1101px) and (max-width: 1480px) {
-  :root:not(:lang(fr), :lang(en)) .mm-tabs .mm-tab { padding: 0 7px; font-size: 14px; letter-spacing: 0; }
-}
 @media (max-width: 1100px) {
   .mm-now { max-width: 110px; }
-  .mm-tab { padding: 0 10px; font-size: 14px; }
   .mm-who { display: none; }
 }
 @media (max-width: 860px) {
   .mm-brand { display: none; }
-  .mm-who, .mm-tab.subtle { display: none; }
+  .mm-who { display: none; }
 }
 
 /* Film d'accueil (menuLoop.ts) : sur l'image fixe, sous le HUD et le menu ; fondu à la première image. */
@@ -806,7 +831,9 @@ button.mm-credits small { font-size: 12px; font-weight: 600; color: #e6cf86; }
   .mm-top .mm-pop { position: fixed; top: 94px; left: 8px; right: 8px; width: auto; max-height: calc(100vh - 170px); }
   .mm-tabs { order: 3; flex: 1 1 100%; height: 40px; overflow-x: auto; scrollbar-width: none; gap: 0; }
   .mm-tabs::-webkit-scrollbar { display: none; }
-  .mm-tab { flex: none; padding: 0 12px; font-size: 14px; }
+  .mm-tab { flex: 1 0 auto; padding: 0 4px; gap: 2px; font-size: 10px; }
+  .mm-tab > svg { width: 18px; height: 18px; }
+  .mm-tabsep { display: none; }
   .mm-tab.on::after { left: 8px; right: 8px; }
   .mm-account { gap: 6px; }
   .mm-left, .mm-side, .mm-center, .mm-center.mm-wide, .mm-center.mm-xl { justify-self: center; margin: 8px 0 0; width: calc(100vw - 16px); max-height: calc(100% - 8px); padding: 14px; border-radius: 16px; }

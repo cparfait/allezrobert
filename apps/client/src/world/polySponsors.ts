@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 
 /** Enseignes parodiques du mode Poly, avec leurs propres couleurs et motifs. */
-const SPONSORS = [
+export const POLY_SPONSORS = [
   ['PÉDALIDAS', 'LE STYLE AU BRAQUET', '#6041b5', '#fff6d2', '#f0bd40'],
   ['SPÉCIALISELLE', 'ASSISE DE COMPÉTITION', '#0c5d72', '#f3fced', '#fe7e6a'],
   ['ROUE BULL', 'ÇA DONNE DES JANTES', '#813567', '#fff6e9', '#ffba37'],
@@ -22,12 +22,12 @@ const SPONSORS = [
 
 export const POLY_SPONSOR_COLS = 4;
 export const POLY_SPONSOR_ROWS = 4;
-export const POLY_SPONSOR_COUNT = SPONSORS.length;
+export const POLY_SPONSOR_COUNT = POLY_SPONSORS.length;
 const WIDTH = 512;
 const HEIGHT = 256;
 
 export function polySponsorUv(index: number): [number, number] {
-  const cell = index % SPONSORS.length;
+  const cell = index % POLY_SPONSORS.length;
   return [(cell % POLY_SPONSOR_COLS) / POLY_SPONSOR_COLS, 1 - (Math.floor(cell / POLY_SPONSOR_COLS) + 1) / POLY_SPONSOR_ROWS];
 }
 
@@ -40,7 +40,7 @@ export function polySponsorAtlas(): THREE.CanvasTexture {
   canvas.width = WIDTH * POLY_SPONSOR_COLS;
   canvas.height = HEIGHT * POLY_SPONSOR_ROWS;
   const ctx = canvas.getContext('2d')!;
-  SPONSORS.forEach(([name, slogan, bg, ink, accent], i) => {
+  POLY_SPONSORS.forEach(([name, slogan, bg, ink, accent], i) => {
     ctx.save();
     ctx.translate((i % POLY_SPONSOR_COLS) * WIDTH, Math.floor(i / POLY_SPONSOR_COLS) * HEIGHT);
     ctx.fillStyle = bg;

@@ -2,7 +2,7 @@
 import type { Room } from '@colyseus/sdk';
 import { PAIR_MSG, setCatalog, txAll, type UiLang, type PairRideSummary, type Climb, type ClimbAhead, type PairMusicItem, type PairPlaceItem, type PairPresence, type PairState, type PhoneCommand } from '@allezrobert/shared';
 import { CATALOGS, detectLang, STRINGS, type Lang, type Strings } from './i18n.ts';
-import { readTab, tabsFor, type Density, type Tab } from './logic.ts';
+import { readTab, wantsTrack, tabsFor, type Density, type Tab } from './logic.ts';
 import type { RouteGeo } from './map.ts';
 
 export type FieldId = keyof Strings['fields'];
@@ -103,7 +103,23 @@ export const curTab = (): Tab => (tabsFor(S.st).includes(S.tab) ? S.tab : 'dash'
 
 export function setTabPref(tab: Tab): void {
   S.tab = tab;
-  localStorage.setItem('ar-cmp-tab', tab);
+  // Piste s'ouvre d'elle-même au vélodrome : on garde la page habituelle pour les autres sorties.
+  if (tab !== 'track') localStorage.setItem('ar-cmp-tab', tab);
+}
+
+let trackOpened = false;
+/**
+ * Vélodrome : la page Piste s'ouvre une fois par sortie, quand on roule (départ donné) ; ensuite le coureur choisit.
+ * En quittant la piste, retour à la page habituelle.
+ */
+export function openTrackTab(st: PairState): void {
+  if (!st.track) {
+    if (trackOpened && S.tab === 'track') S.tab = readTab(localStorage.getItem('ar-cmp-tab'));
+    trackOpened = false;
+  } else if (!trackOpened && wantsTrack(st)) {
+    trackOpened = true;
+    S.tab = 'track';
+  }
 }
 
 /** Liaison courante avec la salle « pair » (posée par link.ts) ; `demo` remplace le jeu en développement. */

@@ -1,7 +1,7 @@
 /**
  * Sortie simulée pour travailler l'interface sans jeu ni serveur (développement seulement, jamais livré) :
  * `?demo=solo` (parcours libre, carrefours et montées), `seance`, `equipe` (coéquipiers IA), `groupe` (vrais joueurs, chat),
- * `depart` (course à lancer), `piste` (vélodrome, élimination avec équipiers), `pret` (écran « Prêt à rouler ? » du jeu, capteurs prêts), `menu`. `&d=1200` : départ à 1 200 m ; `&fige=1` : le vélo n'avance pas (captures).
+ * `depart` (course à lancer), `piste` (vélodrome, élimination), `piste-equipe` (vélodrome avec équipiers IA), `pret` (écran « Prêt à rouler ? » du jeu, capteurs prêts), `menu`. `&d=1200` : départ à 1 200 m ; `&fige=1` : le vélo n'avance pas (captures).
  */
 import type { PairState, PhoneCommand } from '@allezrobert/shared';
 import { PAIR_SOUND_BUSES, stepCameraTune } from '@allezrobert/shared';
@@ -15,9 +15,9 @@ export function startDemo(kind: string, h: LinkHandlers): void {
   const frozen = params.has('fige');
   let d = Number(params.get('d') ?? 400);
   let t = 2841;
-  const team = kind === 'equipe' || kind === 'depart' || kind === 'piste';
-  const LANE_POS = { black: 0, red: 0.16, blue: 0.43, top: 1 } as const;
-  let laneGoal = 0.16;
+  const team = kind === 'equipe' || kind === 'depart' || kind === 'piste-equipe';
+  const LANE_POS = { black: 0, red: 0.11, blue: 0.42, top: 1 } as const;
+  let laneGoal: number = LANE_POS.red;
   let swingS = 0;
   const multi = kind === 'groupe';
   const sounds = Object.fromEntries(PAIR_SOUND_BUSES.map((b) => [b, b !== 'traffic'])) as NonNullable<PairState['sounds']>;
@@ -46,7 +46,7 @@ export function startDemo(kind: string, h: LinkHandlers): void {
     music: { source: 'spotify', playing: true, title: 'La Montagne — Jean Ferrat', volume: 0.6 },
     destination: kind === 'solo' ? { name: 'Chevreuse', remainingM: 8400, x: 900, z: -1500 } : null,
     ...(multi ? { voice: { available: true, phoneMic: false } } : {}),
-    ...(kind === 'piste' ? { track: { pos: 0.16, lane: 'red' as const, event: { title: 'Élimination', big: '9', unit: 'en course', info: 'Élimination dans 1 tour', danger: 'warn' as const, rank: 7 } } } : {}),
+    ...(kind.startsWith('piste') ? { track: { pos: 0.11, lane: 'red' as const, ...(kind === 'piste' ? { event: { title: 'Élimination', big: '9', unit: 'en course', info: 'Élimination dans 1 tour', danger: 'warn' as const, rank: 7 } } : {}) } } : {}),
     ...(kind === 'menu' ? { menu: { screen: 'Rouler', focus: '', adjust: null, tabPrev: null, tabNext: 'Atelier' } } : {}),
   };
   // Menus simulés : la télécommande parcourt quelques boutons et onglets.
