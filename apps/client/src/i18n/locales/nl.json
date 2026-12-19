@@ -4346,5 +4346,13 @@
  "🔥 {name}: what a smooth stride, keep it up!": "🔥 {name}: wat een soepele tred, ga zo door!",
  "😄 {name}: you ride like a pro!": "😄 {name}: je rijdt als een prof!",
  "🙌 {name}: go, go, go!": "🙌 {name}: hup, hup, hup!",
- "🚴 {name}: looking strong, don’t quit!": "🚴 {name}: ziet er sterk uit, niet opgeven!"
+ "🚴 {name}: looking strong, don’t quit!": "🚴 {name}: ziet er sterk uit, niet opgeven!",
+ "Restart the app after entering the key, then pair the derailleur under Shifters (ANT+).": "Start de app opnieuw na het invoeren van de sleutel en koppel daarna de derailleur onder Shifters (ANT+).",
+ "Wahoo Direct Connect": "Wahoo Direct Connect",
+ "Trainer by IP address (Windows app).": "Trainer via IP-adres (Windows-app).",
+ "ANT+": "ANT+",
+ "Bluetooth": "Bluetooth",
+ "Wi-Fi": "Wi-Fi",
+ "ANT+ stick plugged in ✓: it is tried first, then Bluetooth.": "ANT+-stick aangesloten ✓: die wordt eerst geprobeerd, daarna Bluetooth.",
+ "No ANT+ stick plugged in: the game uses Bluetooth.": "Geen ANT+-stick aangesloten: het spel gebruikt Bluetooth."
 }

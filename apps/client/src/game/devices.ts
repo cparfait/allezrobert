@@ -78,6 +78,9 @@ const S = strings(
     gamepad: 'Manette',
     companion: 'Appli compagnon',
     error: 'erreur',
+    linkBluetooth: 'Bluetooth',
+    linkAnt: 'ANT+',
+    linkWifi: 'Wi-Fi',
   },
   {
     'web-bluetooth': 'Bluetooth (browser)',
@@ -89,10 +92,20 @@ const S = strings(
     gamepad: 'Gamepad',
     companion: 'Companion app',
     error: 'error',
+    linkBluetooth: 'Bluetooth',
+    linkAnt: 'ANT+',
+    linkWifi: 'Wi-Fi',
   },
 );
 
 const TRANSPORT_LABEL = (k: TransportKind): string => S(k);
+/** Liaison en clair sur la ligne d'un capteur. */
+const LINK_LABEL: Partial<Record<TransportKind, () => string>> = {
+  'web-bluetooth': () => S('linkBluetooth'),
+  'native-ble': () => S('linkBluetooth'),
+  'ant-usb': () => S('linkAnt'),
+  dircon: () => S('linkWifi'),
+};
 
 const ROLE_KIND: Record<Role, DeviceKind> = { trainer: 'trainer', power: 'power', heartRate: 'heartRate', cadence: 'cadence', shifter: 'shifter', fan: 'fan' };
 
@@ -266,10 +279,22 @@ export function createDeviceLayer(): DeviceLayer {
   });
   void manager.restore().catch(() => undefined);
   let available: TransportKind[] = ['simulator'];
-  void manager.availableTransports().then((k) => {
-    available = k;
-    changed();
-  });
+  // Clé ANT+ branchée ou retirée après le lancement : la liste est relue à l'affichage de l'onglet
+  // Capteurs (au plus toutes les 3 s), et l'écran se redessine si elle a changé.
+  let availableAt = 0;
+  const refreshTransports = () => {
+    availableAt = performance.now();
+    void manager.availableTransports().then((k) => {
+      if (k.join() === available.join()) return;
+      available = k;
+      changed();
+    });
+  };
+  refreshTransports();
+  const freshTransports = () => {
+    if (performance.now() - availableAt > 3000) refreshTransports();
+    return available;
+  };
 
   // Commandes locales : manette (API Gamepad) et télécommande HID (vue comme un clavier).
   const applyLocalShifters = (p: HardwarePrefs) => {
@@ -359,10 +384,17 @@ export function createDeviceLayer(): DeviceLayer {
         // État brut (connected, connecting, reconnecting, silent, error, disconnected) : lu par l'écran de départ.
         raw: d.state,
         canReconnect: d.transport !== 'web-bluetooth' && available.includes(d.transport) && (d.state === 'disconnected' || d.state === 'error' || d.state === 'reconnecting'),
+        ...(LINK_LABEL[d.transport] ? { link: LINK_LABEL[d.transport]!() } : {}),
         ...(d.battery !== undefined ? { detail: `🔋 ${d.battery} %` } : {}),
         ok: d.state === 'connected',
       })),
-    transports: () => available.filter((k) => k !== 'simulator').map((id) => ({ id, label: TRANSPORT_LABEL(id) })),
+    // ANT+ d'abord quand une clé est branchée : choisi par défaut, et le Bluetooth prend le relais (voir pair).
+    transports: () =>
+      [...freshTransports()]
+        .filter((k) => k !== 'simulator')
+        .sort((a, b) => Number(b === 'ant-usb') - Number(a === 'ant-usb'))
+        .map((id) => ({ id, label: TRANSPORT_LABEL(id) })),
+    antStick: () => (isTauri() ? available.includes('ant-usb') : undefined),
     live: () => {
       // Source de la puissance (pédales prioritaires, sinon home trainer) et de la cadence (capteur dédié, sinon la même).
       const now = performance.now();
@@ -405,15 +437,23 @@ export function createDeviceLayer(): DeviceLayer {
         changed();
       }
       log(`appairage ${role} via ${tr}${showAllDevices ? ' (tous les appareils)' : ''}`);
-      if (tr === 'web-bluetooth') {
-        // Web Bluetooth : le navigateur affiche son sélecteur ; un seul appareil revient.
-        await manager.scan({ kinds: [kind], transports: [tr], acceptAll: showAllDevices });
-      } else {
-        await manager.scan({ kinds: [kind], transports: [tr], timeoutMs: 5000 });
-        await new Promise((r) => setTimeout(r, 5000));
-        await manager.stopScan();
+      const search = async (via: TransportKind) => {
+        if (via === 'web-bluetooth') {
+          // Web Bluetooth : le navigateur affiche son sélecteur ; un seul appareil revient.
+          await manager.scan({ kinds: [kind], transports: [via], acceptAll: showAllDevices });
+        } else {
+          await manager.scan({ kinds: [kind], transports: [via], timeoutMs: 5000 });
+          await new Promise((r) => setTimeout(r, 5000));
+          await manager.stopScan();
+        }
+        return manager.discovered.filter((d) => d.transport === via && (d.kinds.includes(kind) || (via === 'web-bluetooth' && showAllDevices)));
+      };
+      let candidates = await search(tr);
+      // ANT+ d'abord, puis le Bluetooth de l'app : un capteur sans ANT+ est trouvé quand même.
+      if (!candidates.length && tr === 'ant-usb' && available.includes('native-ble')) {
+        log('rien en ANT+ : recherche en Bluetooth');
+        candidates = await search('native-ble');
       }
-      const candidates = manager.discovered.filter((d) => d.transport === tr && (d.kinds.includes(kind) || (tr === 'web-bluetooth' && showAllDevices)));
       log(`trouvés : ${candidates.map((d) => `${d.name} [${d.kinds.join(',')}] ${d.rssi ?? ''}`).join(' ; ') || 'aucun'}`);
       const di2 = role === 'shifter' && tr === 'ant-usb' && loadSettings().drivetrain === 'cassette'
         ? candidates.find((d) => d.address?.['profile'] === 'shimanoDi2')
@@ -426,7 +466,17 @@ export function createDeviceLayer(): DeviceLayer {
           ? 'Les Assioma gauche et droite sont détectées séparément. Dans l’appli Favero, ouvre « Compatibilité avec d’autres applis » et choisis le canal unifié G+D. Ferme Favero puis associe à nouveau les pédales.'
           : tx('The left and right Assioma pedals were detected separately. In the Favero app, open “Compatibility with other apps” and select the unified L+R channel. Close Favero and pair again.'));
       }
+      const previous = manager.summaries().filter((d) => d.id !== best.id && d.transport !== 'simulator' && d.roles.includes(role)).map((d) => d.id);
       await manager.connect(best, { roles: [role] });
+      // L'appareil remplacé (souvent le même home trainer, en Bluetooth quand on passe en ANT+) est lâché
+      // s'il ne sert plus à rien : il ne tient plus la liaison et ne se reconnecte plus au lancement.
+      for (const id of previous) {
+        const old = manager.summaries().find((d) => d.id === id);
+        if (old && old.roles.length === 0) {
+          log(`${old.name} (${old.transport}) remplacé par ${best.name} (${best.transport}) : oublié`);
+          await manager.forget(id);
+        }
+      }
       changed();
     },
     forget: (id) => {

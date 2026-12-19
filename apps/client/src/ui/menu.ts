@@ -1089,12 +1089,14 @@ import { clearRideCode, pendingRideCode } from './rideLink.ts';
 /** Ce que l'écran d'appairage sait faire, quel que soit le transport (implémenté avec @allezrobert/devices). */
 export interface DevicePanel {
   /** Appareils connus avec leur état lisible. */
-  list(): Array<{ id: string; name: string; role: string; roleIds?: string[]; kinds?: string[]; simulated?: boolean; state: string; detail?: string; ok: boolean; canReconnect?: boolean }>;
+  list(): Array<{ id: string; name: string; role: string; roleIds?: string[]; kinds?: string[]; simulated?: boolean; state: string; detail?: string; ok: boolean; canReconnect?: boolean; link?: string }>;
   /** Transports disponibles sur cette plateforme. */
   transports(): Array<{ id: string; label: string }>;
   /** Lance l'appairage d'un rôle (Web Bluetooth ouvre le sélecteur du navigateur). */
   pair(role: 'trainer' | 'power' | 'heartRate' | 'cadence' | 'shifter' | 'fan', transport: string): Promise<void>;
   forget(id: string): void;
+  /** App Windows : clé ANT+ branchée ou non ; `undefined` dans le navigateur (pas d'ANT+). */
+  antStick?(): boolean | undefined;
   /** Relance tout de suite la connexion d'un appareil appairé (salle d'attente, onglet Capteurs). */
   reconnect?(id: string): void;
   useSimulator(on: boolean): void;
@@ -4631,7 +4633,7 @@ export class MainMenu {
     // Appareils en gros blocs, comme sur l'écran « Prêt à rouler ? » (mêmes dessins, mêmes mots d'état).
     box.innerHTML = `
       ${deviceTilesHtml({ devices: list, live, simulatorOn: this.devices.simulatorOn(), icons: START_ICONS, liveText: (k) => liveText(k, live), canReconnect: !!this.devices.reconnect, roadFeel: !!this.devices.roadFeelSupported?.(), cassette: this.s.drivetrain === 'cassette' })}
-      ${deviceOptionsHtml({ transportSeg: this.seg('m-transport', selectedTransport, transports.map((tr) => [tr.id, tr.label])), bluetooth: selectedTransport === 'web-bluetooth', simulatorOn: this.devices.simulatorOn(), guest: this.s.guest, warnings: this.devices.warnings(), modes: false })}
+      ${deviceOptionsHtml({ transportSeg: this.seg('m-transport', selectedTransport, transports.map((tr) => [tr.id, tr.label])), bluetooth: selectedTransport === 'web-bluetooth', simulatorOn: this.devices.simulatorOn(), guest: this.s.guest, warnings: this.devices.warnings(), antStick: this.devices.antStick?.(), modes: false })}
       <div id="m-devextra"></div>`;
     this.bindSegs(box);
     // Mesures en direct : rafraîchies chaque seconde tant que l'écran Capteurs est affiché.

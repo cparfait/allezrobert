@@ -58,13 +58,11 @@ const S = strings(
     powerMatchInErg: 'Power match : en ERG, les pédales font foi ; la consigne du trainer est corrigée lentement (±15 % max)',
     currentCorrection: 'Correction actuelle',
     powerSource: 'source de puissance',
-    antNetworkKey16: 'Clé réseau ANT+ (16 caractères hexadécimaux, licence ANT+ : jamais fournie avec le jeu)',
-    emptyEnvVariableOr: 'vide = variable ANT_PLUS_NETWORK_KEY ou fichier',
     shimanoDi2NetworkKey: 'Clé réseau Shimano Di2 (rapport engagé via ANT, expérimental)',
     t16HexCharacters: '16 caractères hexadécimaux',
     directConnectAddA: 'Direct Connect : ajouter un trainer par adresse IP',
     add: 'Ajouter',
-    restartTheAppAfter: 'Redémarre l’app après avoir saisi une clé réseau. Pour le Di2, sélectionne ANT+ puis associe le dérailleur dans Vitesses.',
+    di2KeyHint: 'Redémarre l’app après avoir saisi la clé, puis associe le dérailleur dans Vitesses (ANT+).',
     hosts: 'Adresses',
     antUsbAndDirect: 'ANT+ USB et Wahoo Direct Connect ne sont disponibles que dans l’app Windows (le navigateur ne voit que le Bluetooth).',
     device: 'Appareil',
@@ -89,8 +87,8 @@ const S = strings(
     zwiftClickAndPlay: 'Zwift Click et Play, Shimano Di2, SRAM AXS, HEADWIND.',
     powerMatch: 'Power match',
     inErgAlignThe: 'En ERG, caler la consigne du trainer sur les pédales.',
-    antAndDirectConnect: 'ANT+ et Direct Connect',
-    antUsbStickAnd: 'Clé ANT+ USB et trainer par adresse IP (application Windows).',
+    dirconTitle: 'Wahoo Direct Connect',
+    dirconPurpose: 'Trainer par adresse IP (application Windows).',
     diagnostics: 'Diagnostic',
     deviceStatesAndA: 'État des appareils et journal à copier pour un signalement.',
     isAlreadyAGame: '« {n} » est déjà une touche du jeu : rien à apprendre.',
@@ -153,13 +151,11 @@ const S = strings(
     powerMatchInErg: 'Power match: in ERG, pedals are the reference',
     currentCorrection: 'Current correction',
     powerSource: 'power source',
-    antNetworkKey16: 'ANT+ network key (16 hex characters)',
-    emptyEnvVariableOr: 'empty = env variable or file',
     shimanoDi2NetworkKey: 'Shimano Di2 network key (gear position over ANT, experimental)',
     t16HexCharacters: '16 hex characters',
     directConnectAddA: 'Direct Connect: add a trainer by IP',
     add: 'Add',
-    restartTheAppAfter: 'Restart the app after entering a network key. For Di2, select ANT+ and pair the derailleur under Shifters.',
+    di2KeyHint: 'Restart the app after entering the key, then pair the derailleur under Shifters (ANT+).',
     hosts: 'Hosts',
     antUsbAndDirect: 'ANT+ USB and Direct Connect need the Windows app.',
     device: 'Device',
@@ -184,8 +180,8 @@ const S = strings(
     zwiftClickAndPlay: 'Zwift Click and Play, Shimano Di2, SRAM AXS, HEADWIND.',
     powerMatch: 'Power match',
     inErgAlignThe: 'In ERG, align the trainer’s target with the pedals.',
-    antAndDirectConnect: 'ANT+ and Direct Connect',
-    antUsbStickAnd: 'ANT+ USB stick and trainer by IP address (Windows app).',
+    dirconTitle: 'Wahoo Direct Connect',
+    dirconPurpose: 'Trainer by IP address (Windows app).',
     diagnostics: 'Diagnostics',
     deviceStatesAndA: 'Device states and a log to copy into a report.',
     isAlreadyAGame: '“{n}” is already a game key.',
@@ -229,6 +225,8 @@ const HX_FR = {
     guestWithoutHardware: 'Invité sans matériel',
     keyboardOrGamepadUnranked: 'Au clavier ou à la manette, hors classements.',
     bluetoothASensorTalks: 'Bluetooth : un capteur ne parle qu’à une appli à la fois. Ferme les autres (téléphone, compteur, autre logiciel).',
+    antStickPlugged: 'Clé ANT+ branchée ✓ : elle est essayée en premier, puis le Bluetooth.',
+    antStickMissing: 'Pas de clé ANT+ branchée : le jeu passe par le Bluetooth.',
 } as const;
 const HX_EN: { readonly [K in keyof typeof HX_FR]: string } = {
     viaTheTrainer: 'via the trainer',
@@ -249,6 +247,8 @@ const HX_EN: { readonly [K in keyof typeof HX_FR]: string } = {
     guestWithoutHardware: 'Guest without hardware',
     keyboardOrGamepadUnranked: 'Keyboard or gamepad, unranked.',
     bluetoothASensorTalks: 'Bluetooth: a sensor talks to one app at a time. Close the others (phone, head unit, other software).',
+    antStickPlugged: 'ANT+ stick plugged in ✓: it is tried first, then Bluetooth.',
+    antStickMissing: 'No ANT+ stick plugged in: the game uses Bluetooth.',
 };
 const hxOf = (fr: boolean) => (k: keyof typeof HX_FR): string => (fr ? HX_FR : txAll(HX_EN))[k];
 /** Gabarit à plusieurs variables : `fill(S('k'), { a: 1, b: 'x' })` remplace {a} et {b}. */
@@ -441,18 +441,18 @@ export function renderHardwarePanel(el: HTMLElement, api: HardwareApi): void {
 
   const adapters = `<p class="hw-warn">${S('undocumentedProtocolsMayBreak')}</p>
     ${ADAPTERS.map(([k, label, hint]) => `<label class="mm-check"><input type="checkbox" data-exp="${k}" ${exp[k] ? 'checked' : ''}/> <span><b>${esc(S(label))}</b> <small>${esc(S(hint))}</small></span></label>`).join('')}
-    <label class="mm-check"><input type="checkbox" id="hw-all" ${api.showAllDevices ? 'checked' : ''}/> ${S('browserBluetoothShowAll')}</label>`;
+    <label class="mm-check"><input type="checkbox" id="hw-all" ${api.showAllDevices ? 'checked' : ''}/> ${S('browserBluetoothShowAll')}</label>
+    ${api.isDesktop ? `<label class="field">${S('shimanoDi2NetworkKey')}<input id="hw-shimano-key" type="password" autocomplete="off" spellcheck="false" value="${esc(p.shimanoNetworkKey)}" placeholder="${S('t16HexCharacters')}"/></label>
+    <p class="hw-hint">${S('di2KeyHint')}</p>` : ''}`;
 
   const ergBody = `<label class="mm-check"><input type="checkbox" id="hw-pm" ${api.manager.powerMatchEnabled ? 'checked' : ''}/> ${S('powerMatchInErg')}</label>
     <p class="hw-hint">${S('currentCorrection')} : ${(pm.correction * 100).toFixed(1)} % · ${S('powerSource')} : ${esc(api.manager.powerSource)}</p>`;
 
   const desktop = api.isDesktop
     ? `<div class="hw-grid">
-        <label class="field">${S('antNetworkKey16')}<input id="hw-antkey" type="password" autocomplete="off" spellcheck="false" value="${esc(p.antNetworkKey)}" placeholder="${S('emptyEnvVariableOr')}"/></label>
-        <label class="field">${S('shimanoDi2NetworkKey')}<input id="hw-shimano-key" type="password" autocomplete="off" spellcheck="false" value="${esc(p.shimanoNetworkKey)}" placeholder="${S('t16HexCharacters')}"/></label>
         <label class="field">${S('directConnectAddA')}<span class="hw-row"><input id="hw-dircon" placeholder="192.168.1.42"/><button class="btn small" id="hw-diradd">${S('add')}</button></span></label>
       </div>
-      <p class="hw-hint">${S('restartTheAppAfter')} ${p.dirconHosts.length ? `${S('hosts')} : ${p.dirconHosts.map(esc).join(', ')}` : ''}</p>`
+      ${p.dirconHosts.length ? `<p class="hw-hint">${S('hosts')} : ${p.dirconHosts.map(esc).join(', ')}</p>` : ''}`
     : `<p class="hw-hint">${S('antUsbAndDirect')}</p>`;
 
   const diag = `<table class="hw-table"><thead><tr><th>${S('device')}</th><th>${S('link')}</th><th>${S('state')}</th><th>Firmware</th><th>${S('battery')}</th><th>RSSI</th><th></th></tr></thead><tbody>
@@ -469,7 +469,7 @@ export function renderHardwarePanel(el: HTMLElement, api: HardwareApi): void {
     ${section('shift', S('gamepadRemoteKeyboard'), S('pickTheButtonsThat'), shifters)}
     ${section('exp', S('experimentalAdapters'), S('zwiftClickAndPlay'), adapters)}
     ${section('erg', S('powerMatch'), S('inErgAlignThe'), ergBody)}
-    ${section('desk', S('antAndDirectConnect'), S('antUsbStickAnd'), desktop)}
+    ${section('desk', S('dirconTitle'), S('dirconPurpose'), desktop)}
     ${section('diag', S('diagnostics'), S('deviceStatesAndA'), diag)}
   </div>`;
 
@@ -569,7 +569,6 @@ export function renderHardwarePanel(el: HTMLElement, api: HardwareApi): void {
     api.manager.setPowerMatch((e.target as HTMLInputElement).checked);
     rerender();
   });
-  q<HTMLInputElement>('#hw-antkey')?.addEventListener('change', (e) => api.update((pr) => (pr.antNetworkKey = (e.target as HTMLInputElement).value.trim())));
   q<HTMLInputElement>('#hw-shimano-key')?.addEventListener('change', (e) => api.update((pr) => (pr.shimanoNetworkKey = (e.target as HTMLInputElement).value.trim())));
   q('#hw-diradd')?.addEventListener('click', () => {
     const v = q<HTMLInputElement>('#hw-dircon')?.value ?? '';
@@ -619,6 +618,8 @@ const LIVE_KIND: Partial<Record<CheckRole, 'watts' | 'cadence' | 'hr' | 'gear'>>
 export interface DeviceTileDevice extends CheckDevice {
   /** État en clair (« connecté », « reconnexion… »), affiché à côté du nom quand il y a plusieurs appareils. */
   state?: string;
+  /** Liaison en clair (« Bluetooth », « ANT+ », « Wi-Fi »), affichée après le nom. */
+  link?: string;
 }
 
 export interface DeviceTilesInput {
@@ -661,7 +662,7 @@ export function deviceTilesHtml(o: DeviceTilesInput): string {
       ? mine
           .map(
             (d) =>
-              `<span class="hw-dev">${esc(d.name)}${mine.length > 1 && d.state ? ` · ${esc(d.state)}` : ''}${d.detail ? ` · ${esc(d.detail)}` : ''}${
+              `<span class="hw-dev">${esc(d.name)}${d.link && !d.simulated ? ` · ${esc(d.link)}` : ''}${mine.length > 1 && d.state ? ` · ${esc(d.state)}` : ''}${d.detail ? ` · ${esc(d.detail)}` : ''}${
                 d.canReconnect && o.canReconnect ? ` <button type="button" class="mm-link" data-reconnect="${esc(d.id)}">${HX('reconnect')}</button>` : ''
               }${d.simulated ? '' : ` <button type="button" class="mm-link" data-forget="${esc(d.id)}">${HX('forget')}</button>`}</span>`,
           )
@@ -702,6 +703,8 @@ export interface DeviceOptionsInput {
   guest: boolean;
   /** Avertissements du gestionnaire d'appareils, un par ligne. */
   warnings?: readonly string[];
+  /** App Windows : clé ANT+ branchée (true) ou non (false) ; absent dans le navigateur. */
+  antStick?: boolean | undefined;
   lang?: 'fr' | 'en';
   /** false : sans le simulateur ni l'invité (affichés à part, voir deviceModesHtml). */
   modes?: boolean;
@@ -736,6 +739,7 @@ export function deviceOptionsHtml(o: DeviceOptionsInput): string {
     <div id="m-adapters"></div>
     ${o.modes === false ? '' : deviceModesRows(o, row, HX)}
     ${(o.warnings ?? []).map((w) => `<p class="hw-line warn">${esc(w)}</p>`).join('')}
+    ${o.antStick === undefined ? '' : `<p class="hw-line${o.antStick ? ' ok' : ''}">${HX(o.antStick ? 'antStickPlugged' : 'antStickMissing')}</p>`}
     ${o.bluetooth ? `<p class="hw-line">${HX('bluetoothASensorTalks')}</p>` : ''}
   </div>`;
 }
