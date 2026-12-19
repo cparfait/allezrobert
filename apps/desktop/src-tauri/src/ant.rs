@@ -394,7 +394,7 @@ async fn find_sticks() -> AppResult<Vec<(NativeAntStick, nusb::DeviceInfo)>> {
 const EMBEDDED_KEY_MASK: [u8; 8] = [0x5A, 0xC3, 0x17, 0x8E, 0x2B, 0xF0, 0x64, 0x9D];
 
 /// Clé réseau ANT+ intégrée à la compilation (voir `build.rs`), si elle a été fournie.
-fn embedded_network_key() -> Option<[u8; 8]> {
+pub(crate) fn embedded_network_key() -> Option<[u8; 8]> {
     let masked = option_env!("AR_ANT_PLUS_KEY_MASKED")?;
     let mut key = [0u8; 8];
     for (i, byte) in key.iter_mut().enumerate() {

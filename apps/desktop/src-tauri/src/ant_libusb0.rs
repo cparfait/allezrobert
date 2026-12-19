@@ -236,5 +236,25 @@ mod tests {
         }
         println!("octets reçus : {got:02X?}");
         assert!(got.windows(3).any(|w| w[0] == 0xA4 && w[2] == 0x54), "pas de réponse « capacités »");
+
+        // Clé réseau intégrée (si fournie à la compilation) : la clé doit l'accepter (code 0).
+        if let Some(key) = crate::ant::embedded_network_key() {
+            let mut payload = vec![0u8];
+            payload.extend_from_slice(&key);
+            stick.write(&frame(0x46, &payload), 1000).expect("envoi de la clé réseau");
+            let mut got = Vec::new();
+            for _ in 0..10 {
+                let n = stick.read(&mut buf, 200).expect("lecture");
+                got.extend_from_slice(&buf[..n]);
+                if got.windows(6).any(|w| w[0] == 0xA4 && w[2] == 0x40 && w[4] == 0x46) {
+                    break;
+                }
+            }
+            let ok = got.windows(6).any(|w| w[0] == 0xA4 && w[2] == 0x40 && w[4] == 0x46 && w[5] == 0);
+            println!("clé réseau intégrée acceptée : {ok}");
+            assert!(ok, "clé réseau refusée par la clé USB");
+        } else {
+            println!("pas de clé réseau intégrée : étape sautée");
+        }
     }
 }
