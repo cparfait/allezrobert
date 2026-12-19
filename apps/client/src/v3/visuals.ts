@@ -1432,6 +1432,21 @@ function wornItems(items: readonly V3Gear[], kit: Record<string, V3GearSelection
     if (isBare(item)) { bare.add(item.type); return []; }
     return [{ item, selection }];
   });
+  // Le corps V3 porte en dessous la tenue d'origine du modèle, marquée Zwift (maillot, cuissard, chaussettes,
+  // gants). Maillot ou chaussettes absents du catalogue (article Zwift retiré, profil ancien) ou jamais choisis :
+  // une pièce unie les remplace (Réel : maillot et chaussettes unis ; Bêta : tenue de départ, maillot blanc du Tour
+  // et chaussettes noires), pour que cette tenue ne se voie jamais.
+  const fallbacks: Record<string, readonly number[]> = {
+    CYCLING_JERSEY: REAL_V3 ? [REAL_PLAIN_JERSEY, 452] : [452, REAL_PLAIN_JERSEY],
+    SOCKS: REAL_V3 ? [9002, 2037] : [2037, 9002],
+  };
+  const fits = (row: V3Gear) => (row.sex === 'tous' || row.sex === sex) && !isBare(row) && !zwiftMarkedV3Gear(row);
+  for (const [type, ids] of Object.entries(fallbacks)) {
+    if (bare.has(type) || worn.some(({ item }) => item.type === type)) continue;
+    const item = ids.map(id => items.find(row => row.id === id && row.type === type)).find(row => row && fits(row))
+      ?? items.find(row => row.type === type && fits(row));
+    if (item) worn.push({ item, selection: { id: item.id, color: 0 } });
+  }
   return { worn, bare };
 }
 
@@ -2549,10 +2564,9 @@ export class V3Visual {
       const missing = next.filter(item => item.incomplete).map(item => item.item.name);
       if (missing.length) this.report(new Error('Ressources manquantes · ' + missing.join(', ')));
     }).catch(error => {
-      // Tenue impossible à charger : mieux vaut montrer le corps tel quel que rien du tout.
-      this.dressed = true;
-      rider.scene.visible = true;
-      if (request === this.kitRequest) this.report(error);
+      // Tenue impossible à charger : le corps reste caché, il porterait la tenue d'origine du modèle (marquée
+      // Zwift). La clé est oubliée pour que la prochaine demande retente le chargement.
+      if (request === this.kitRequest) { this.kitKey = ''; this.report(error); }
     }).finally(() => { this.loading--; });
   }
 
