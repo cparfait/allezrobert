@@ -122,19 +122,19 @@ par `invoke('ble_connect', { deviceId })` et `listen('ble://notification', …)`
 Clés prises en charge : **Garmin USB-m** (`0fcf:1009`, la petite) et **ANT USB2** (`0fcf:1008`).
 Les anciennes clés USB1 (`0fcf:1004`, puce série Silicon Labs) ne sont pas gérées.
 
-### Pilote : WinUSB via Zadig
+### Pilote : rien à installer
 
-La communication USB passe par [`nusb`](https://crates.io/crates/nusb) (Rust pur, pas de
-`libusb` à installer), qui exige le pilote **WinUSB** :
+Quand on branche la clé, Windows installe seul le pilote du fabricant (**libusb-win32**, service
+`libusb0`), le même que celui des autres applications d'entraînement. L'app ouvre alors la clé par la
+`libusb0.dll` de `System32`, installée avec ce pilote et jamais fournie avec le jeu
+(`src-tauri/src/ant_libusb0.rs`).
 
-1. Fermez Garmin Express, Zwift et toute application qui utilise la clé.
-2. Téléchargez [Zadig](https://zadig.akeo.ie/), lancez-le, menu *Options → List All Devices*.
-3. Choisissez « ANT USBStick2 » / « ANT USB-m Stick » (ID `0FCF 1008` ou `0FCF 1009`).
-4. Pilote cible **WinUSB** → *Replace Driver* (ou *Install Driver*).
+Si la clé a été passée sous **WinUSB** (Zadig), l'app passe par [`nusb`](https://crates.io/crates/nusb) :
+ça marche aussi. Pour revenir au pilote d'origine : Gestionnaire de périphériques → clé ANT →
+*Désinstaller* (cocher la suppression du pilote), puis rebrancher.
 
-Zwift, TrainerRoad et la plupart des applications récentes fonctionnent aussi avec WinUSB. Pour
-revenir en arrière : Gestionnaire de périphériques → clé ANT → *Désinstaller* (cocher la
-suppression du pilote), puis rebrancher.
+Essai sur une clé restée sous libusb-win32 :
+`cargo test --lib ant_libusb0 -- --ignored --nocapture` (dans `src-tauri`).
 
 ### Clé réseau ANT+
 
@@ -184,7 +184,7 @@ des chaînes en français (`invoke(...)` rejette avec ce texte).
 | Aucun appareil trouvé à la recherche BLE | Capteur déjà connecté à une autre appli (montre, téléphone, Zwift) ; le réveiller (pédaler). |
 | Connexion BLE qui expire | Capteur appairé dans Windows : le supprimer des appareils Bluetooth puis réessayer. |
 | Direct Connect : liste vide | Même réseau ? pare-feu (réseau privé) ? Le KICKR doit avoir son voyant Wi-Fi/Ethernet actif. |
-| « Ouverture de la clé ANT+ impossible » | Pilote WinUSB absent (Zadig) ou clé utilisée par une autre application. |
+| « Ouverture de la clé ANT+ impossible » | Clé utilisée par une autre application (Garmin Express, Zwift…), ou pilote ni libusb-win32 ni WinUSB : débrancher et rebrancher la clé. |
 | « Clé réseau ANT+ absente » | Définir `ANT_PLUS_NETWORK_KEY` ou créer le fichier de clé (voir plus haut). |
 | Pas de messages ANT+ | Mauvaise période/type d'appareil, capteur endormi, clé trop loin (rallonge USB conseillée). |
 
@@ -204,7 +204,8 @@ apps/desktop/
         ├── ble.rs            # Bluetooth LE (btleplug)
         ├── ble_windows.rs    # noms d'adaptateurs / adaptateur par défaut (WinRT)
         ├── dircon.rs         # Wahoo Direct Connect (mdns-sd + TCP tokio)
-        ├── ant.rs            # clé ANT+ USB (nusb)
+        ├── ant.rs            # clé ANT+ USB (nusb ou libusb-win32)
+        ├── ant_libusb0.rs    # Windows : clé sous son pilote d'origine (libusb0.dll)
         ├── ant_protocol.rs   # trames ANT (encodage, décodage, clé réseau)
         ├── storage.rs        # dossier de données, profil, fichiers exportés
         ├── packs.rs          # téléchargement des zones et des ressources du jeu

@@ -8,6 +8,8 @@
 //! Contrat : `packages/shared/src/native-bridge.ts`.
 
 pub mod ant;
+#[cfg(windows)]
+mod ant_libusb0;
 pub mod ant_protocol;
 mod assets;
 pub mod ble;

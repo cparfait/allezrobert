@@ -1,6 +1,7 @@
 //! ANT+ via clé USB Garmin/Dynastream (USB2 0fcf:1008, USB-m 0fcf:1009), en Rust pur avec `nusb`.
 //!
-//! Sous Windows, la clé doit utiliser le pilote WinUSB (voir README : Zadig).
+//! Sous Windows, deux pilotes sont acceptés : celui que Windows installe seul (libusb-win32, le même
+//! que pour les autres applications d'entraînement, voir `ant_libusb0.rs`) et WinUSB (`nusb`).
 //! - `ant_list_sticks`, `ant_open`, `ant_open_channel`, `ant_send`, `ant_close`.
 //! - Événement : `ant://message` `{ channel, data }` (8 octets, diffusion / acquitté / rafale).
 //! - Événement : `ant://channel-event` `{ channel, kind }` : `closed` (canal fermé sans qu'on l'ait
@@ -106,9 +107,72 @@ fn ack_outcome(message: &AntMessage, channel: u8) -> Option<AckOutcome> {
     }
 }
 
+/// Écriture vers la clé, selon le pilote.
+enum StickWriter {
+    Nusb(nusb::io::EndpointWrite<Bulk>),
+    #[cfg(windows)]
+    Libusb0(Arc<crate::ant_libusb0::Libusb0Stick>),
+}
+
+/// Lecture depuis la clé, selon le pilote. Pour libusb-win32, un thread lit la clé et passe les
+/// octets par un canal.
+enum StickReader {
+    Nusb(nusb::io::EndpointRead<Bulk>),
+    #[cfg(windows)]
+    Libusb0(tokio::sync::mpsc::Receiver<std::io::Result<Vec<u8>>>),
+}
+
+impl StickReader {
+    async fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        match self {
+            StickReader::Nusb(reader) => reader.read(buf).await,
+            #[cfg(windows)]
+            StickReader::Libusb0(rx) => match rx.recv().await {
+                Some(Ok(bytes)) => {
+                    let n = bytes.len().min(buf.len());
+                    buf[..n].copy_from_slice(&bytes[..n]);
+                    Ok(n)
+                }
+                Some(Err(e)) => Err(e),
+                None => Err(std::io::Error::other("lecture libusb-win32 arrêtée")),
+            },
+        }
+    }
+}
+
+/// Thread de lecture libusb-win32 : s'arrête dès que la boucle de lecture est abandonnée (canal
+/// fermé) ou sur erreur (clé retirée).
+#[cfg(windows)]
+fn spawn_libusb0_reader(
+    stick: Arc<crate::ant_libusb0::Libusb0Stick>,
+) -> tokio::sync::mpsc::Receiver<std::io::Result<Vec<u8>>> {
+    let (tx, rx) = tokio::sync::mpsc::channel(64);
+    std::thread::Builder::new()
+        .name("ant-libusb0".into())
+        .spawn(move || {
+            let mut buf = [0u8; 64];
+            while !tx.is_closed() {
+                match stick.read(&mut buf, 200) {
+                    Ok(0) => continue,
+                    Ok(n) => {
+                        if tx.blocking_send(Ok(buf[..n].to_vec())).is_err() {
+                            break;
+                        }
+                    }
+                    Err(e) => {
+                        let _ = tx.blocking_send(Err(e));
+                        break;
+                    }
+                }
+            }
+        })
+        .expect("thread de lecture ANT+");
+    rx
+}
+
 struct OpenStick {
     id: String,
-    writer: nusb::io::EndpointWrite<Bulk>,
+    writer: StickWriter,
     reader_task: JoinHandle<()>,
     incoming: broadcast::Sender<AntMessage>,
     open_channels: BTreeSet<u8>,
@@ -117,7 +181,7 @@ struct OpenStick {
     closing: Arc<AtomicU16>,
     ant_plus_configured: bool,
     shimano_configured: bool,
-    _interface: nusb::Interface,
+    _interface: Option<nusb::Interface>,
 }
 
 impl OpenStick {
@@ -126,11 +190,23 @@ impl OpenStick {
         if message.id != proto::MSG_NETWORK_KEY {
             log::trace!("ANT → {:02X?}", frame);
         }
-        let result = tokio::time::timeout(RESPONSE_TIMEOUT, async {
-            self.writer.write_all(&frame).await?;
-            self.writer.flush().await
-        })
-        .await;
+        let result = match &mut self.writer {
+            StickWriter::Nusb(writer) => {
+                tokio::time::timeout(RESPONSE_TIMEOUT, async {
+                    writer.write_all(&frame).await?;
+                    writer.flush().await
+                })
+                .await
+            }
+            #[cfg(windows)]
+            StickWriter::Libusb0(stick) => {
+                let stick = stick.clone();
+                let timeout_ms = RESPONSE_TIMEOUT.as_millis() as u32;
+                Ok(tokio::task::spawn_blocking(move || stick.write(&frame, timeout_ms))
+                    .await
+                    .unwrap_or_else(|e| Err(std::io::Error::other(e.to_string()))))
+            }
+        };
         match result {
             Ok(Ok(())) => Ok(()),
             Ok(Err(e)) => Err(io_error("Écriture vers la clé ANT+", e)),
@@ -292,10 +368,14 @@ async fn find_sticks() -> AppResult<Vec<(NativeAntStick, nusb::DeviceInfo)>> {
         .filter(|d| d.vendor_id() == GARMIN_VENDOR_ID)
         .filter_map(|d| {
             let base = product_name(d.product_id())?;
-            let name = match d.serial_number() {
-                Some(serial) if !serial.is_empty() => format!("{base} n° {serial}"),
-                _ => base.to_owned(),
-            };
+            // Certaines clés (Tacx, Dynastream) suivent leur numéro de série de caractères parasites.
+            let serial: String = d
+                .serial_number()
+                .unwrap_or("")
+                .chars()
+                .take_while(|c| c.is_ascii_alphanumeric())
+                .collect();
+            let name = if serial.is_empty() { base.to_owned() } else { format!("{base} n° {serial}") };
             Some((
                 NativeAntStick {
                     id: stick_id(&d),
@@ -397,48 +477,23 @@ pub async fn ant_open(
     if sticks.is_empty() {
         return Err(AppError::new(NO_STICK));
     }
-    let (info, device_info) = match &wanted {
+    let pick = match &wanted {
         Some(id) => sticks
-            .into_iter()
+            .iter()
             .find(|(s, _)| &s.id == id)
+            .cloned()
             .ok_or_else(|| AppError(format!("Clé ANT+ introuvable : {id}")))?,
-        None => sticks.into_iter().next().ok_or_else(|| AppError::new(NO_STICK))?,
+        None => sticks.first().cloned().ok_or_else(|| AppError::new(NO_STICK))?,
     };
+    // Rang de la clé parmi celles du même modèle (libusb-win32 les numérote à sa façon).
+    let sticks_same_model = sticks
+        .iter()
+        .filter(|(s, _)| s.product_id == pick.0.product_id)
+        .position(|(s, _)| s.id == pick.0.id)
+        .unwrap_or(0);
+    let (info, device_info) = pick;
 
-    let driver_hint = "vérifiez que la clé utilise le pilote WinUSB (Zadig) et qu'aucune autre \
-                       application (Garmin Express, Zwift…) ne l'utilise";
-    let device = device_info
-        .open()
-        .await
-        .map_err(|e| AppError(format!("Ouverture de la clé ANT+ impossible ({e}) : {driver_hint}")))?;
-    let interface = device
-        .claim_interface(0)
-        .await
-        .map_err(|e| AppError(format!("Accès à la clé ANT+ impossible ({e}) : {driver_hint}")))?;
-
-    // Points de terminaison bulk (0x01 / 0x81 sur les clés Garmin).
-    let (mut ep_in, mut ep_out) = (0x81u8, 0x01u8);
-    if let Some(desc) = interface.descriptor() {
-        for ep in desc.endpoints() {
-            if ep.transfer_type() == TransferType::Bulk {
-                match ep.direction() {
-                    Direction::In => ep_in = ep.address(),
-                    Direction::Out => ep_out = ep.address(),
-                }
-            }
-        }
-    }
-    let reader = interface
-        .endpoint::<Bulk, In>(ep_in)
-        .map_err(|e| io_error("Clé ANT+ : point de terminaison d'entrée", e))?
-        .reader(64)
-        .with_num_transfers(4);
-    let writer = interface
-        .endpoint::<Bulk, Out>(ep_out)
-        .map_err(|e| io_error("Clé ANT+ : point de terminaison de sortie", e))?
-        .writer(64)
-        .with_num_transfers(2);
-
+    let (reader, writer, interface) = open_transport(&info, &device_info, &sticks_same_model).await?;
     let (incoming, _) = broadcast::channel(256);
     let closing = Arc::new(AtomicU16::new(0));
     let reader_task = tokio::spawn(read_loop(app.clone(), reader, incoming.clone(), closing.clone()));
@@ -476,9 +531,77 @@ pub async fn ant_open(
     Ok(())
 }
 
+/// Ouvre la clé avec le pilote installé : WinUSB par `nusb`, ou (Windows) libusb-win32, le pilote
+/// que Windows met tout seul.
+async fn open_transport(
+    info: &NativeAntStick,
+    device_info: &nusb::DeviceInfo,
+    rank: &usize,
+) -> AppResult<(StickReader, StickWriter, Option<nusb::Interface>)> {
+    #[cfg(windows)]
+    {
+        let driver = device_info.driver().unwrap_or("").to_ascii_lowercase();
+        if driver != "winusb" && driver != "usbccgp" {
+            let (vid, pid, rank) = (info.vendor_id, info.product_id, *rank);
+            let stick = tokio::task::spawn_blocking(move || {
+                crate::ant_libusb0::Libusb0Stick::open(vid, pid, rank, 0x81, 0x01)
+            })
+            .await
+            .map_err(|e| AppError(e.to_string()))?
+            .map_err(|e| {
+                AppError(format!(
+                    "Ouverture de la clé ANT+ impossible ({e}). Pilote installé : « {driver} ». \
+                     Fermez les autres applications qui l'utilisent (Garmin Express, Zwift…), puis \
+                     débranchez et rebranchez la clé"
+                ))
+            })?;
+            log::info!("Clé ANT+ par le pilote libusb-win32 ({})", info.name);
+            let stick = Arc::new(stick);
+            let reader = StickReader::Libusb0(spawn_libusb0_reader(stick.clone()));
+            return Ok((reader, StickWriter::Libusb0(stick), None));
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = (info, rank);
+
+    let driver_hint = "vérifiez qu'aucune autre application (Garmin Express, Zwift…) n'utilise la clé";
+    let device = device_info
+        .open()
+        .await
+        .map_err(|e| AppError(format!("Ouverture de la clé ANT+ impossible ({e}) : {driver_hint}")))?;
+    let interface = device
+        .claim_interface(0)
+        .await
+        .map_err(|e| AppError(format!("Accès à la clé ANT+ impossible ({e}) : {driver_hint}")))?;
+
+    // Points de terminaison bulk (0x01 / 0x81 sur les clés Garmin).
+    let (mut ep_in, mut ep_out) = (0x81u8, 0x01u8);
+    if let Some(desc) = interface.descriptor() {
+        for ep in desc.endpoints() {
+            if ep.transfer_type() == TransferType::Bulk {
+                match ep.direction() {
+                    Direction::In => ep_in = ep.address(),
+                    Direction::Out => ep_out = ep.address(),
+                }
+            }
+        }
+    }
+    let reader = interface
+        .endpoint::<Bulk, In>(ep_in)
+        .map_err(|e| io_error("Clé ANT+ : point de terminaison d'entrée", e))?
+        .reader(64)
+        .with_num_transfers(4);
+    let writer = interface
+        .endpoint::<Bulk, Out>(ep_out)
+        .map_err(|e| io_error("Clé ANT+ : point de terminaison de sortie", e))?
+        .writer(64)
+        .with_num_transfers(2);
+    Ok((StickReader::Nusb(reader), StickWriter::Nusb(writer), Some(interface)))
+}
+
 async fn read_loop(
     app: AppHandle,
-    mut reader: nusb::io::EndpointRead<Bulk>,
+    mut reader: StickReader,
     incoming: broadcast::Sender<AntMessage>,
     closing: Arc<AtomicU16>,
 ) {
@@ -799,5 +922,21 @@ mod tests {
     fn un_verrou_par_canal() {
         let inner = Inner::default();
         assert_eq!(inner.ack.len(), MAX_CHANNELS as usize + 1);
+    }
+
+    /// Essai sur une vraie clé : elle doit être listée quel que soit son pilote.
+    /// `cargo test --lib ant::tests::cle_listee -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn cle_listee() {
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let sticks = rt.block_on(find_sticks()).expect("énumération");
+        for (s, d) in &sticks {
+            #[cfg(windows)]
+            println!("{} ({}) : pilote {:?}", s.name, s.id, d.driver());
+            #[cfg(not(windows))]
+            let _ = (s, d);
+        }
+        assert!(!sticks.is_empty(), "aucune clé ANT+ listée");
     }
 }
