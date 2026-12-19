@@ -13,9 +13,10 @@
 //! le premier est refusé par la clé (« transfert en cours »), par exemple la page pente FE-C (51) qui
 //! suit la page vent (50).
 //!
-//! La clé réseau ANT+ n'est jamais stockée dans le dépôt : variable d'environnement
-//! `ANT_PLUS_NETWORK_KEY`, ou fichier `ant-plus-network-key.txt` dans le dossier de configuration
-//! de l'application (`%APPDATA%\fr.cparfait.allezrobert\`).
+//! La clé réseau ANT+ n'est jamais stockée dans le dépôt. Elle est intégrée au programme à la
+//! compilation (`build.rs`), et peut être remplacée par la clé saisie dans le jeu, la variable
+//! d'environnement `ANT_PLUS_NETWORK_KEY`, ou le fichier `ant-plus-network-key.txt` du dossier de
+//! configuration de l'application (`%APPDATA%\fr.cparfait.allezrobert\`).
 
 use std::collections::BTreeSet;
 use std::path::PathBuf;
@@ -389,7 +390,21 @@ async fn find_sticks() -> AppResult<Vec<(NativeAntStick, nusb::DeviceInfo)>> {
         .collect())
 }
 
-/// Clé réseau ANT+ : variable d'environnement, puis fichier de configuration de l'application.
+/// Même valeur que `EMBEDDED_KEY_MASK` dans `build.rs`.
+const EMBEDDED_KEY_MASK: [u8; 8] = [0x5A, 0xC3, 0x17, 0x8E, 0x2B, 0xF0, 0x64, 0x9D];
+
+/// Clé réseau ANT+ intégrée à la compilation (voir `build.rs`), si elle a été fournie.
+fn embedded_network_key() -> Option<[u8; 8]> {
+    let masked = option_env!("AR_ANT_PLUS_KEY_MASKED")?;
+    let mut key = [0u8; 8];
+    for (i, byte) in key.iter_mut().enumerate() {
+        *byte = u8::from_str_radix(masked.get(2 * i..2 * i + 2)?, 16).ok()? ^ EMBEDDED_KEY_MASK[i];
+    }
+    Some(key)
+}
+
+/// Clé réseau ANT+ : variable d'environnement, fichier de configuration de l'application, puis clé
+/// intégrée au programme. La clé saisie dans le jeu passe avant tout (voir `ant_open`).
 fn load_network_key(app: &AppHandle, required: bool) -> AppResult<Option<[u8; 8]>> {
     let mut sources: Vec<(String, String)> = Vec::new();
     if let Ok(value) = std::env::var(NETWORK_KEY_ENV) {
@@ -410,6 +425,9 @@ fn load_network_key(app: &AppHandle, required: bool) -> AppResult<Option<[u8; 8]
         }
     }
     let Some((origin, raw)) = sources.into_iter().next() else {
+        if let Some(key) = embedded_network_key() {
+            return Ok(Some(key));
+        }
         if !required {
             return Ok(None);
         }
@@ -938,5 +956,21 @@ mod tests {
             let _ = (s, d);
         }
         assert!(!sticks.is_empty(), "aucune clé ANT+ listée");
+    }
+
+    #[test]
+    fn cle_integree_lisible() {
+        // Sans clé à la compilation : rien. Avec une clé passée par ANT_PLUS_NETWORK_KEY (aussi
+        // présente au lancement des tests) : la même, démasquée.
+        match option_env!("AR_ANT_PLUS_KEY_MASKED") {
+            None => assert!(embedded_network_key().is_none()),
+            Some(_) => {
+                let key = embedded_network_key().expect("clé intégrée illisible");
+                if let Ok(raw) = std::env::var(NETWORK_KEY_ENV) {
+                    let hex: String = raw.replace("0x", "").chars().filter(|c| c.is_ascii_hexdigit()).collect();
+                    assert_eq!(proto::parse_network_key(&hex), Some(key));
+                }
+            }
+        }
     }
 }

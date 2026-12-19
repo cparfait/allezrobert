@@ -138,13 +138,23 @@ Essai sur une clé restée sous libusb-win32 :
 
 ### Clé réseau ANT+
 
-La clé réseau ANT+ est soumise à licence : **elle n'est pas dans le dépôt** (dépôt public).
-Récupérez-la sur [thisisant.com](https://www.thisisant.com/) (compte « ANT+ Adopter ») puis
-fournissez-la, en hexadécimal (8 octets, ex. `0011223344556677` ou `0x00,0x11,…`), par :
+La clé réseau ANT+ est soumise à licence (ANT+ Adopter Agreement) : **elle n'est pas dans le dépôt**
+(dépôt public). On l'obtient en acceptant ce contrat sur
+[developer.garmin.com/ant-program/downloads](https://developer.garmin.com/ant-program/downloads/).
 
-1. la variable d'environnement `ANT_PLUS_NETWORK_KEY` (pratique en développement) ;
-2. ou le fichier `%APPDATA%\fr.cparfait.allezrobert\ant-plus-network-key.txt` ;
-3. ou le fichier `ant-plus-network-key.txt` à côté de l'exécutable installé.
+**Intégrée au programme** pour que les joueurs n'aient rien à saisir : au moment de compiler,
+`build.rs` lit la variable `ANT_PLUS_NETWORK_KEY`, sinon le fichier
+`src-tauri/secrets/ant-plus-network-key.txt` (dossier ignoré par Git), en hexadécimal (8 octets,
+ex. `0011223344556677` ou `0x00,0x11,…`). Elle est rangée masquée dans l'exécutable. Sans clé, la
+compilation affiche un avertissement et l'app marche comme avant. À fournir aussi aux machines qui
+fabriquent les versions publiées (secret `ANT_PLUS_NETWORK_KEY`).
+
+Elle peut être remplacée, dans cet ordre de priorité, par :
+
+1. la clé saisie dans le jeu (Capteurs → ANT+) ;
+2. la variable d'environnement `ANT_PLUS_NETWORK_KEY` au lancement ;
+3. le fichier `%APPDATA%\fr.cparfait.allezrobert\ant-plus-network-key.txt` ;
+4. le fichier `ant-plus-network-key.txt` à côté de l'exécutable installé.
 
 ### Fonctionnement
 
@@ -185,7 +195,7 @@ des chaînes en français (`invoke(...)` rejette avec ce texte).
 | Connexion BLE qui expire | Capteur appairé dans Windows : le supprimer des appareils Bluetooth puis réessayer. |
 | Direct Connect : liste vide | Même réseau ? pare-feu (réseau privé) ? Le KICKR doit avoir son voyant Wi-Fi/Ethernet actif. |
 | « Ouverture de la clé ANT+ impossible » | Clé utilisée par une autre application (Garmin Express, Zwift…), ou pilote ni libusb-win32 ni WinUSB : débrancher et rebrancher la clé. |
-| « Clé réseau ANT+ absente » | Définir `ANT_PLUS_NETWORK_KEY` ou créer le fichier de clé (voir plus haut). |
+| « Clé réseau ANT+ absente » | Version compilée sans clé intégrée : la fournir à la compilation, ou la saisir dans le jeu (voir plus haut). |
 | Pas de messages ANT+ | Mauvaise période/type d'appareil, capteur endormi, clé trop loin (rallonge USB conseillée). |
 
 ## Organisation
