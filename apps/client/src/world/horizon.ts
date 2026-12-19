@@ -190,6 +190,10 @@ export class FarTerrain {
     // Pas de facettes au lointain, même en style jeu vidéo : maille de 100 m vue à 10 km, chaque petit triangle
     // prenait sa propre teinte (grain gris sur les montagnes du fond).
     m.flatShading = false;
+    // Pas de test de profondeur : le relief est dessiné juste après le ciel, trié du plus loin au plus près (orderFor).
+    // Sa profondeur est la même partout, mais l'arrondi de z / w la fait varier d'un triangle à l'autre : avec un test
+    // « inférieur ou égal », un versant caché gagnait par endroits (éclats de neige qui scintillaient en roulant).
+    m.depthFunc = THREE.AlwaysDepth;
     // Sommet : courbure terrestre (abaissement d²/2R autour de la caméra), profondeur collée au ciel.
     m.vertexNode = Fn(() => {
       const p = positionLocal;

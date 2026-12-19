@@ -52,9 +52,15 @@ export class BrowserHistoryStore implements HistoryStore {
   }
 
   async putRide(ride: LocalRide): Promise<void> {
-    this.data.rides[ride.clientId] = structuredClone(ride);
-    delete this.data.deleted[ride.clientId];
-    this.save();
+    const data = {
+      ...this.data,
+      rides: { ...this.data.rides, [ride.clientId]: structuredClone(ride) },
+      deleted: { ...this.data.deleted },
+    };
+    delete data.deleted[ride.clientId];
+    // RideSaver ne marque la sortie comme sauvée qu'une fois cette écriture réussie.
+    this.kv.setItem(BROWSER_HISTORY_KEY, JSON.stringify(data));
+    this.data = data;
   }
 
   async getRide(clientId: string): Promise<LocalRide | null> {

@@ -15,6 +15,7 @@ import { DECAL_CROSSWALK, DECAL_GUTTER, DECAL_OIL, GUTTER_W, decalAtCrossing, pl
 import { tune } from '../dev/tuning.ts';
 import { bollardGeometry, buildShopProps, createBollardMaterial, createPropMaterial, placeBollards } from './streetProps.ts';
 import { buildBridgeRailings, createRailingMaterial } from './bridgeRailings.ts';
+import { buildGuardRails, createGuardRailMaterial, GUARD_RAILS } from './guardRails.ts';
 import { inVelodrome, TRACK_WORLD } from './lands/velodromes.ts';
 import { activePolyWorld } from './polyWorlds.ts';
 
@@ -249,6 +250,7 @@ export class RoadNetwork {
   private readonly bollards = new LampField(createBollardMaterial(), bollardGeometry(), 'bollards');
   private readonly propMat = createPropMaterial();
   private readonly railingMat = createRailingMaterial();
+  private readonly guardRailMat = createGuardRailMaterial();
   /** Lampadaires proches allumés en vraies lumières la nuit (groupe à ajouter à la scène, hors du décor figé). */
   readonly lampLights: NearLampLights;
   /** Murs à vitrine d'une tuile (bâtiments construits avant la voirie, voir world.ts). */
@@ -593,6 +595,18 @@ export class RoadNetwork {
         mesh.castShadow = true;
         mesh.receiveShadow = true;
         mesh.name = `railings_${tile.id}`;
+        objs.push(mesh);
+      }
+    }
+    // Glissières au bord des ravins (essai, `?glissieres=1`), dans tous les styles.
+    if (GUARD_RAILS) {
+      yield;
+      const guard = buildGuardRails(tile, this.activeRoute, this.footprint?.half ?? 0);
+      if (guard) {
+        const mesh = new THREE.Mesh(guard, this.guardRailMat);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        mesh.name = `guardrails_${tile.id}`;
         objs.push(mesh);
       }
     }

@@ -48,6 +48,24 @@ export function followSpeed(gap: number, leaderSpeed: number): number {
   return Math.sqrt(Math.max(0, leaderSpeed * leaderSpeed + 2 * FOLLOW_DECEL * (gap - FOLLOW_GAP_M)));
 }
 
+/** Temps pour déboîter avant de gagner du terrain (s) et marge devant la voiture d'en face (m). */
+const PASS_PULL_OUT_S = 0.8;
+const PASS_MARGIN_M = 15;
+
+/**
+ * Voie libre nécessaire devant un véhicule pour doubler (m) : ce qu'il parcourt, plus ce que parcourt la voiture d'en
+ * face pendant ce temps. `gain` : terrain à reprendre sur le coureur (m) ; `accel` de `speed` jusqu'à `passSpeed`.
+ */
+export function passRoom(gain: number, riderSpeed: number, speed: number, passSpeed: number, accel: number, oncomingSpeed: number): number {
+  if (passSpeed <= riderSpeed) return Infinity;
+  const v0 = Math.min(speed, passSpeed);
+  const ramp = (passSpeed - v0) / accel;
+  const rel = v0 - riderSpeed;
+  const rampGain = rel * ramp + 0.5 * accel * ramp * ramp;
+  const t = PASS_PULL_OUT_S + (rampGain >= gain ? (-rel + Math.sqrt(rel * rel + 2 * accel * gain)) / accel : ramp + (gain - rampGain) / (passSpeed - riderSpeed));
+  return gain + (riderSpeed + oncomingSpeed) * t + PASS_MARGIN_M;
+}
+
 /** Vrai si un véhicule de sens contraire, dans `range` m devant `v`, occupe la voie où se trouve `v`. */
 export function oncomingInLane<T extends Spaced>(v: T, all: readonly T[], range: number, present: (o: T) => boolean = () => true): boolean {
   return all.some((o) => o.sens !== v.sens && present(o) && Math.abs(o.lateral - v.lateral) < LANE_CLEAR_M && (o.d - v.d) * v.sens > -(o.length + v.length) / 2 && (o.d - v.d) * v.sens < range);

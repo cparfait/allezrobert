@@ -628,3 +628,15 @@ Publication en cours depuis les commits validés. Périmètre : version de apps/
 ## Écrans d’entrée du jeu cohérents — 03/12
 - Réservés : apps/client/index.html (chargement et style partagé), apps/client/src/ui/account.ts, account.css et waitBike.ts (connexion et personnage partagé), out/tenue-reel/ (validation). En cours.
 - Suite demandée : conserver la page de connexion et harmoniser uniquement le chargement. Réservés également main.ts (enchaînement au démarrage) et ui/splash.ts (fin du chargement), sans toucher aux autres chantiers de main.ts.
+
+## Correctifs locaux de l’audit — 06/12
+- Chantier : ressources du catalogue Réel de l’image serveur, caches du compagnon, échec de sauvegarde Web, bascule des packs et nouvel essai du graphe, retrait des anciens modules sans appel.
+- Fichiers réservés : deploy/docker/server.Dockerfile.dockerignore, apps/companion/public/sw.js, apps/client/src/data/history/browserStore.ts, apps/client/src/world/packs.ts, apps/client/test/history.test.ts, graphFetch.test.ts et nouveau packs.test.ts, apps/client/src/game/startGate.ts, gearList.ts et devsim.ts, apps/client/src/world/lands/defaults.ts.
+- État : correctifs locaux terminés. TypeScript, 2 181 tests unitaires, suite ciblée de salle, simulation du cache compagnon et contrôle du contexte Docker par BuildKit réussis. Fichiers libérés. Aucun déploiement ni génération de zones.
+- Extension : apps/client/src/data/history/index.ts (initialisation uniquement), pour préserver la lecture des anciennes sorties si une migration Web rencontre un quota plein.
+
+## Départ sur itinéraire fixe et code orphelin — 06/12
+- Chantier : lancer les itinéraires fixes pendant le chargement du graphe, brancher les cartes dès qu’il arrive, retirer hudPicker, newWorldCard et cockpitFit et leurs fichiers dédiés.
+- Fichiers réservés : apps/client/src/main.ts (attente du graphe et carte dans startRide seulement), apps/client/src/hud/hud.ts (exports utilisés uniquement par le sélecteur), apps/client/src/ui/hudPicker.ts et .css, newWorldCard.ts, apps/client/src/rider/cockpitFit.ts, apps/client/test/newWorldCard.test.ts et cockpitFit.test.ts.
+- État : terminé localement. TypeScript et 2 175 tests unitaires réussis. Chrome (ports de test attribués, préparation du terrain et des shaders isolée) : itinéraire fixe parti avant la réponse du graphe, carte ouverte après réception ; monde ouvert lancé après réception. Le départ complet en rendu logiciel a dépassé le délai du banc. Fichiers libérés. Aucun déploiement, relevé GPU ni génération de zones.
+

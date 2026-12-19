@@ -89,13 +89,19 @@ export class HistoryService {
   ready(currentFtp?: number): Promise<void> {
     this.readyP ??= (async () => {
       await this.store.init();
-      if (!(await this.store.getMeta(LEGACY_DONE))) {
-        await this.importLegacy(currentFtp);
-        await this.store.setMeta(LEGACY_DONE, String(Date.now()));
-      }
-      if (!(await this.store.getMeta(TYPES_FILLED))) {
-        await this.fillTrainingTypes();
-        await this.store.setMeta(TYPES_FILLED, String(Date.now()));
+      try {
+        if (!(await this.store.getMeta(LEGACY_DONE))) {
+          await this.importLegacy(currentFtp);
+          await this.store.setMeta(LEGACY_DONE, String(Date.now()));
+        }
+        if (!(await this.store.getMeta(TYPES_FILLED))) {
+          await this.fillTrainingTypes();
+          await this.store.setMeta(TYPES_FILLED, String(Date.now()));
+        }
+      } catch (e) {
+        if (this.store.kind !== 'browser') throw e;
+        // En cas de quota plein, les sorties déjà gardées restent lisibles. La migration sera retentée à l'ouverture.
+        console.warn('Historique : migration Web non terminée', e);
       }
       await this.refreshSummary();
     })();

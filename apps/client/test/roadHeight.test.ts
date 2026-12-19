@@ -42,6 +42,45 @@ describe('RoadHeightField, épingle', () => {
   });
 });
 
+describe('RoadHeightField, coudes en montée', () => {
+  it('à côté de l’axe, la hauteur reste continue d’un segment au suivant (voitures qui sautillaient)', () => {
+    // Route à 10 % qui tourne de 8° tous les 12 m, à droite puis à gauche.
+    const pts3: number[] = [];
+    let x = 0, z = 0, a = 0;
+    for (let i = 0; i < 30; i++) {
+      pts3.push(x, 100 + i * 1.2, z);
+      x += 12 * Math.cos(a);
+      z += 12 * Math.sin(a);
+      a += ((i < 15 ? 8 : -8) * Math.PI) / 180;
+    }
+    const f = new RoadHeightField();
+    f.addTile(tile('a', [{ width: 6.5, pts3 }]));
+    for (const lat of [-1.6, 1.6]) {
+      let prev = Number.NaN;
+      for (let i = 1; i < 28; i++)
+        for (let k = 0; k < 60; k++) {
+          const t = k / 60, j = i * 3;
+          const ax = pts3[j]!, ay = pts3[j + 1]!, az = pts3[j + 2]!, bx = pts3[j + 3]!, bz = pts3[j + 5]!;
+          // décalage le long de la normale moyenne des sommets : trajectoire continue
+          const n = (m: number) => {
+            const dx = pts3[m + 3]! - pts3[m - 3]!, dz = pts3[m + 5]! - pts3[m - 1]!, l = Math.hypot(dx, dz);
+            return [-dz / l, dx / l];
+          };
+          const [n0, n1] = [n(j), n(j + 3)];
+          const y = f.surfaceAt(ax + (bx - ax) * t + (n0[0]! * (1 - t) + n1[0]! * t) * lat, az + (bz - az) * t + (n0[1]! * (1 - t) + n1[1]! * t) * lat, ay + 1.2 * t);
+          if (Number.isFinite(prev)) expect(Math.abs(y - prev)).toBeLessThan(0.03); // pas de 20 cm à 10 % : 2 cm
+          prev = y;
+        }
+    }
+  });
+
+  it('au carrefour, une allée bien plus haute ne prend pas le dessus à égalité de distance', () => {
+    const f = new RoadHeightField();
+    f.addTile(tile('a', [{ pts3: [0, 100, 0, 100, 100, 0] }, { pts3: [0, 100.7, 2.1, 100, 100.7, 2.1] }]));
+    expect(f.surfaceAt(50, 1, 100)).toBeCloseTo(100 + NETWORK_ROAD_LIFT, 6);
+  });
+});
+
 describe('roadPose', () => {
   it('pose les deux roues sur la chaussée, tangage compris ; garde le profil hors des routes', () => {
     const f = new RoadHeightField();

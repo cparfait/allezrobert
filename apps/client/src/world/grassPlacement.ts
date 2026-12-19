@@ -21,6 +21,8 @@ export interface GrassEnv {
   grassFields?: boolean;
   /** Quantité d'herbe du monde (biome d'un monde Poly, world/lands/) ; absent : 1. */
   amount?: number;
+  /** Limite d'enneigement propre au monde Poly (m) ; absent : celle de la saison (alpine.ts). */
+  snowLine?: number | undefined;
 }
 
 /**
@@ -264,7 +266,7 @@ export function generateGrassBlock(bx: number, bz: number, tries: number, env: G
       continue;
     }
     // au-dessus de la limite d'enneigement : sous la neige
-    const snow = snowCoverAt(y, env.season);
+    const snow = snowCoverAt(y, env.season, env.snowLine);
     if (snow > 0 && uSnow < snow) continue;
     const k = (0.6 + uSize * 0.7) * (1 + verge * 0.6);
     composeYaw(scratchMats, n * 16, x, y - 0.02, z, uTurn * Math.PI, k, k * (0.8 + uHeight * 0.6), k);

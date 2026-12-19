@@ -1695,7 +1695,8 @@ export class LowPolyRider implements RiderAvatarLike {
     this.torso.mesh.visible = on && !this.swept;
     for (const b of this.bands) b.seg.mesh.visible = on && !this.swept;
     this.collar.mesh.visible = on && !this.swept;
-    this.neck.mesh.visible = on && !this.swept;
+    // Cou commun aux deux corps : masqué avec la tête seulement (sinon la tête flotte au-dessus du maillot).
+    this.neck.mesh.visible = on;
     for (const a of this.arms) for (const sg of [a.sleeve, a.cuff, a.upper, a.fore]) sg.mesh.visible = on && !this.swept;
   }
 

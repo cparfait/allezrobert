@@ -15,6 +15,7 @@ import {
   panFor,
   surfaceAt,
   surfaceFromOsm,
+  overtakeIn,
   vehicleVoice,
   windMix,
   type AmbienceInput,
@@ -198,6 +199,18 @@ describe('trafic', () => {
     expect(beside.gain).toBeGreaterThan(behind.gain * 3);
     expect(beside.gain).toBeLessThanOrEqual(1);
     expect(beside.lowpass).toBeGreaterThan(behind.lowpass);
+  });
+
+  it('dépassement : seulement un véhicule plus rapide, derrière, dans le même sens', () => {
+    const me = { x: 0, z: 0, vx: 0, vz: 8, heading: 0 };
+    const at = (z: number, vz: number, x = 2) => overtakeIn({ id: 1, kind: 'supercar', x, z, vx: 0, vz }, me);
+    expect(at(-9, 17)).toBeCloseTo(1);
+    expect(at(-1.4, 9.4)).toBeCloseTo(1); // dépassement lent
+    expect(at(9, 17)).toBeNull(); // déjà passé
+    expect(at(30, -17)).toBeNull(); // croisement
+    expect(at(20, 4)).toBeNull(); // rattrapé par le coureur
+    expect(at(-9, 8.5)).toBeNull(); // même allure
+    expect(at(-9, 17, 30)).toBeNull(); // autre route
   });
 
   it('inaudible hors de portée', () => {

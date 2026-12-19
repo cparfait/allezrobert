@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FOLLOW_GAP_M, HARD_GAP_M, LANE_CLEAR_M, followSpeed, keepApart, keepClearOfRiders, leaderOf, oncomingInLane, type Spaced } from '../src/world/trafficSpacing.ts';
+import { FOLLOW_GAP_M, HARD_GAP_M, LANE_CLEAR_M, followSpeed, keepApart, keepClearOfRiders, leaderOf, oncomingInLane, passRoom, type Spaced } from '../src/world/trafficSpacing.ts';
 
 const lane = (sens: 1 | -1) => sens * 1.45;
 const car = (d: number, sens: 1 | -1, speed: number, length = 4.5): Spaced & { cruise: number } => ({ d, sens, length, speed, cruise: speed, lateral: lane(sens) });
@@ -36,6 +36,16 @@ describe('espacement de la circulation', () => {
     expect(followSpeed(FOLLOW_GAP_M, 0)).toBe(0);
     expect(followSpeed(FOLLOW_GAP_M, 12)).toBeCloseTo(12, 9);
     expect(followSpeed(FOLLOW_GAP_M + 50, 0)).toBeCloseTo(20, 9);
+  });
+
+  it('place pour doubler : courte derrière un coureur lent, plus longue s’il roule vite, jamais si on ne va pas plus vite', () => {
+    const slow = passRoom(12, 5, 5, 13, 4, 15);
+    const fast = passRoom(12, 12, 12, 20, 4, 15);
+    expect(slow).toBeLessThan(110);
+    expect(fast).toBeGreaterThan(slow);
+    expect(fast).toBeLessThan(150);
+    expect(passRoom(12, 5, 13, 13, 4, 15)).toBeLessThan(slow); // déjà lancé
+    expect(passRoom(12, 12, 12, 12, 4, 15)).toBe(Infinity);
   });
 
   it('le véhicule de devant dépend du sens de marche', () => {

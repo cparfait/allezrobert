@@ -3,11 +3,12 @@
  * stockage du navigateur — sorties, courbes, filtres, records, FTP, séances, import des anciennes
  * données, et ce qui reste à synchroniser.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { DatabaseSync } from 'node:sqlite';
 import { BrowserHistoryStore, HistoryService, SqliteHistoryStore, loadSeries, periodCurve, weeklyZones, rideClientId } from '../src/data/history/index.ts';
 import type { SqlDriver, SqlValue } from '../src/data/history/sqliteStore.ts';
 import type { HistoryStore } from '../src/data/history/types.ts';
+import { RideSaver } from '../src/game/rideSave.ts';
 
 /** Pilote SQL sur node:sqlite, même contrat que les commandes localdb.rs. */
 function nodeDriver(): SqlDriver {
@@ -150,6 +151,54 @@ describe.each(backends)('historique local (%s)', (_name, make) => {
     h.setAccount('u1');
     await h.updateRide(rideClientId(Date.UTC(2026, 9, 2)), { name: 'Renommée' });
     expect((await store.pending('u1')).rides.map((r) => r.name)).toEqual(['Renommée']);
+  });
+});
+
+describe('écriture de l’historique Web', () => {
+  it('un quota plein met la sauvegarde en échec et conserve la dernière version de la sortie', async () => {
+    const kv = memoryKv();
+    const h = new HistoryService(new BrowserHistoryStore(kv), null, null);
+    const t = Date.UTC(2026, 9, 20, 8);
+    await h.recordRide(input(t));
+    const saver = new RideSaver();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const write = vi.spyOn(kv, 'setItem').mockImplementationOnce(() => {
+      throw new DOMException('quota plein', 'QuotaExceededError');
+    });
+    try {
+      expect(await saver.save(() => h.recordRide(input(t, { distanceM: 20000 })))).toBe('failed');
+      expect(await saver.settled(50)).toBe('failed');
+      expect((await h.rides())[0]?.distanceM).toBe(15000);
+      expect(await saver.save(() => h.recordRide(input(t, { distanceM: 20000 })))).toBe('saved');
+      const reloaded = new HistoryService(new BrowserHistoryStore(kv), null, null);
+      expect((await reloaded.rides())[0]?.distanceM).toBe(20000);
+    } finally {
+      write.mockRestore();
+      warn.mockRestore();
+    }
+  });
+
+  it('ouvre l’historique si l’import ancien est bloqué et l’importe à nouveau après libération de place', async () => {
+    const kv = memoryKv();
+    const t = Date.UTC(2026, 9, 20, 8);
+    await new HistoryService(new BrowserHistoryStore(kv), null, null).recordRide(input(t));
+    const snapshot = JSON.parse(kv.getItem('ar.historyDb')!);
+    snapshot.meta = {};
+    kv.setItem('ar.historyDb', JSON.stringify(snapshot));
+    const legacy = memoryKv({ 'ar.history': JSON.stringify([{ routeId: 'montmartre', date: t - 60_000, distanceM: 5000, movingS: 600, avgSpeedKmh: 30, avgWatts: 150, np: 160 }]) });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const write = vi.spyOn(kv, 'setItem').mockImplementationOnce(() => {
+      throw new DOMException('quota plein', 'QuotaExceededError');
+    });
+    try {
+      const current = new HistoryService(new BrowserHistoryStore(kv), null, legacy);
+      expect(await current.countRides()).toBe(1);
+      const reloaded = new HistoryService(new BrowserHistoryStore(kv), null, legacy);
+      expect(await reloaded.countRides()).toBe(2);
+    } finally {
+      write.mockRestore();
+      warn.mockRestore();
+    }
   });
 });
 

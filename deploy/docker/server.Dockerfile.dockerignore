@@ -22,12 +22,12 @@ docs
 apps/desktop/src-tauri/target
 apps/desktop/src-tauri/gen
 apps/client/src
-# Du client, le serveur ne lit que les itinéraires (ROUTES_DIR) et le manifeste de collision
-# (apps/server/src/ride/collision-authority.ts) : le reste de public/ (graphes routiers de 30 Mo par zone,
-# modèles, voix, musiques…) ne part plus dans l'image.
-# (étude du 21/11 — non testé, à valider au prochain déploiement)
+# Le serveur lit les itinéraires, le manifeste de collision et les deux catalogues utilisés
+# par apps/server/src/progression/v3Equipment.ts pour valider l'équipement Réel.
 apps/client/public/**
 !apps/client/public/worlds/*/routes/**
 !apps/client/public/worlds/*/collisions/**
+!apps/client/public/models/avatar/v3/catalogue.json
+!apps/client/public/models/avatar/v3/base-gear.json
 packages/sequences/out
 packages/sequences/compositions

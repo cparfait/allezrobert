@@ -1411,9 +1411,9 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
   rideActive = true;
   // Écran gardé allumé pendant la sortie (rendu à Windows au retour au menu, qui recharge la page).
   keepAwake(true);
-  // Graphe routier (chargé à la demande) : nécessaire au monde ouvert et à la mini-carte locale. Introuvable
-  // (application hors ligne sans pack) : la sortie part sur l'itinéraire, comme dans une zone sans monde ouvert.
-  const graphOk = await openGraphReady(source);
+  // Le monde ouvert attend le graphe pour construire son itinéraire, la sortie sur tracé fixe peut déjà partir.
+  const graphReady = openGraphReady(source);
+  const graphOk = s.mode === 'open' && await graphReady;
   if (s.mode === 'open' && !graphOk) s.mode = 'free';
   // Monde ouvert : chemin construit au fil des carrefours (le même RouteTrack s'allonge).
   const nav =
@@ -1925,12 +1925,10 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
   };
   /** Carte complète de la sortie (parcours libre ou itinéraire fixe), aussi ouverte et fermée depuis le compagnon. */
   let fullMap: { open(): void; close(): void; readonly isOpen: boolean } | null = null;
-  if (nav && source.open) hud.setOpen(source.open.graph);
-  // Itinéraires fixes : même carte locale qu'en parcours libre.
-  else if (source.open && graphOk) hud.setLocalMap(source.open.graph);
   // Monde ouvert : la mini-carte ouvre la carte complète ; on y choisit où aller (guidage) ou d'où repartir.
   if (nav && source.open) {
     const open = source.open;
+    hud.setOpen(open.graph);
     const L = getLang() === 'fr';
     if (open.map) hud.setMapImage(open.map, source.bounds);
     const near = (x: number, z: number) => {
@@ -2010,47 +2008,50 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     };
     hud.onMapClick = openMap;
     fullMap = { open: openMap, close: () => wmap.close(), get isOpen() { return wmap.isOpen; } };
-  }
-  // Itinéraire fixe : la mini-carte ouvre aussi la carte complète, à consulter seulement (parcours restant, position).
-  if (!nav && source.open && graphOk) {
+  } else if (source.open) {
+    // En attendant le graphe, la mini-carte affiche le tracé. La carte détaillée arrive en cours de chargement ou de sortie.
     const open = source.open;
-    const o93 = source.originL93 ?? { x: 0, y: 0 };
-    const areas = source.areas ?? [source.bounds];
-    const allBounds = { minX: Math.min(...areas.map((a) => a.minX)), minZ: Math.min(...areas.map((a) => a.minZ)), maxX: Math.max(...areas.map((a) => a.maxX)), maxZ: Math.max(...areas.map((a) => a.maxZ)) };
-    const wmap = new WorldMap({
-      graph: open.graph,
-      places: open.places ?? [],
-      bounds: allBounds,
-      ...(open.map ? { image: open.map } : source.originL93 ? { basemap: (b: { minX: number; minZ: number; maxX: number; maxZ: number }, px: number) => basemapUrl({ minE: o93.x + b.minX, minN: o93.y - b.maxZ, maxE: o93.x + b.maxX, maxN: o93.y - b.minZ }, px) } : {}),
-      fr: getLang() === 'fr',
-      viewOnly: true,
-      snap: () => null,
-      onGo: () => undefined,
-      onRestart: () => undefined,
-      onClear: () => undefined,
-    });
-    const mapState = () => {
-      const d = track.wrap(ride.state.distM);
-      // Parcours restant (le tour entier sur une boucle), un point tous les 25 m.
-      const end = track.route.loop ? d + track.length : track.length;
-      const ahead: number[] = [];
-      for (let x = d; x <= end; x += 25) {
-        const q = track.sample(x);
-        ahead.push(q.x, q.z);
-      }
-      const me = track.sample(d);
-      return { me: { x: me.x, z: me.z }, ahead, destination: null };
-    };
-    const openMap = () => {
-      if (wmap.isOpen) return;
-      wmap.open(mapState());
-      const tick = window.setInterval(() => {
-        if (!wmap.isOpen) window.clearInterval(tick);
-        else wmap.update(mapState());
-      }, 1000);
-    };
-    hud.onMapClick = openMap;
-    fullMap = { open: openMap, close: () => wmap.close(), get isOpen() { return wmap.isOpen; } };
+    void graphReady.then((ready) => {
+      if (!ready || disposed) return;
+      hud.setLocalMap(open.graph);
+      const o93 = source.originL93 ?? { x: 0, y: 0 };
+      const areas = source.areas ?? [source.bounds];
+      const allBounds = { minX: Math.min(...areas.map((a) => a.minX)), minZ: Math.min(...areas.map((a) => a.minZ)), maxX: Math.max(...areas.map((a) => a.maxX)), maxZ: Math.max(...areas.map((a) => a.maxZ)) };
+      const wmap = new WorldMap({
+        graph: open.graph,
+        places: open.places ?? [],
+        bounds: allBounds,
+        ...(open.map ? { image: open.map } : source.originL93 ? { basemap: (b: { minX: number; minZ: number; maxX: number; maxZ: number }, px: number) => basemapUrl({ minE: o93.x + b.minX, minN: o93.y - b.maxZ, maxE: o93.x + b.maxX, maxN: o93.y - b.minZ }, px) } : {}),
+        fr: getLang() === 'fr',
+        viewOnly: true,
+        snap: () => null,
+        onGo: () => undefined,
+        onRestart: () => undefined,
+        onClear: () => undefined,
+      });
+      const mapState = () => {
+        const d = track.wrap(ride.state.distM);
+        // Parcours restant (le tour entier sur une boucle), un point tous les 25 m.
+        const end = track.route.loop ? d + track.length : track.length;
+        const ahead: number[] = [];
+        for (let x = d; x <= end; x += 25) {
+          const q = track.sample(x);
+          ahead.push(q.x, q.z);
+        }
+        const me = track.sample(d);
+        return { me: { x: me.x, z: me.z }, ahead, destination: null };
+      };
+      const openMap = () => {
+        if (wmap.isOpen) return;
+        wmap.open(mapState());
+        const tick = window.setInterval(() => {
+          if (!wmap.isOpen) window.clearInterval(tick);
+          else wmap.update(mapState());
+        }, 1000);
+      };
+      hud.onMapClick = openMap;
+      fullMap = { open: openMap, close: () => wmap.close(), get isOpen() { return wmap.isOpen; } };
+    }).catch((err) => console.warn('Carte de la sortie indisponible', err));
   }
   // Musique plus discrète en sortie ; titres Spotify annoncés dans le HUD.
   musicCtl.base = 0.6;

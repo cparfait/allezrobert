@@ -135,6 +135,12 @@ export const SCENARIOS: Scenario[] = [
     mix: { ...SOLO_AMB, ambience: 0, traffic: 1 },
     state: (t: number) => ({ ...moving(8)(t), vehicles: [{ id: 1, kind: 'car', x: -1.8, z: -50 + 17 * t, vx: 0, vz: 17 }] }),
   },
+  {
+    name: 'solo-supercar',
+    seconds: 8,
+    mix: { ...SOLO_AMB, ambience: 0, traffic: 1 },
+    state: (t: number) => ({ ...moving(8)(t), vehicles: [{ id: 1, kind: 'supercar', x: -1.8, z: -50 + 17 * t, vx: 0, vz: 17 }] }),
+  },
   { name: 'solo-roue-libre-lente', seconds: 6, mix: SOLO_BIKE, state: (t: number) => ({ ...moving(3)(t), cadence: 0, watts: 0, windMs: 0 }) },
 ];
 

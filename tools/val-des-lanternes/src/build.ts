@@ -20,6 +20,7 @@ import { runPool } from './pool.ts';
 import { ATTRIBUTION, RoadIndex, buildGraph, cleanRoads, joinCrossings, nearestOn, smoothProfiles, unifyEnds, makeRoad, nodeHeight, profile, r2, snapEnds, type Road, type RoadSpec } from './roads.ts';
 import { GRAVELLY, planRoute, timedSegments, type RouteSpec } from './routes.ts';
 import { harbourPoint, portRoads } from './ports.ts';
+import { refill } from '../../grand-nord/src/refill.ts';
 import { encodeRoute } from '../../../packages/shared/src/routeCodec.ts';
 import { ANNEAU_GATES, Builder, farmBuildings, farmSites, landmarks, roadsideHouses, seasideBuildings, townCentre, townLayout, type TownLayout } from './settle.ts';
 import type { Area } from './types.ts';
@@ -1608,6 +1609,7 @@ async function main(): Promise<void> {
     sea: { levelM: 0 },
   };
   writeFileSync(join(OUT, 'world.json'), JSON.stringify(meta, null, 1));
+  log(`${refill(OUT, true).nodes} points du sol remontés sous les routes qui flottaient`);
   log('monde écrit, contrôles…');
   const report = verifyWorld(OUT);
   for (const line of report.lines) console.log(line);

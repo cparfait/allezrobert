@@ -36,12 +36,23 @@ export function mountedWheel<T extends V3WheelStats>(equipment: V3Selection, bik
   return wheelsFor(bike.type, wheels).find(wheel => wheel.id === equipment.wheels);
 }
 
-/** Les doublons d'Accessories.xml et les articles hors cyclisme ne changent pas les seuils du catalogue Bêta. */
-export function cyclingV3Gear<T extends V3GearStats>(items: readonly T[]): T[] {
+/** Motifs qui signalent un marquage Zwift dans le nom ou la variante d'un article (Watopia, ZA, Big Spin…). */
+const ZWIFT_MARK = /zwift|\bzc\b|\bzrl|\bzrs|\bza\b|watopia|makuri|neokyo|\btron|scotty|academy|big ?spin|drop ?shop/i;
+
+/**
+ * Article qui affiche un marquage Zwift : jamais proposé ni porté, en Réel comme en Bêta (décision du 2026-12-18).
+ * Les maillots « Originals » portent un logo même quand leur nom ne le précise pas.
+ */
+export function zwiftMarkedV3Gear(item: { name?: string; variant: string }): boolean {
+  return ZWIFT_MARK.test((item.name ?? '') + ' ' + item.variant) || /^Originals_/.test(item.variant);
+}
+
+/** Les doublons d'Accessories.xml, les articles hors cyclisme et les articles à marquage Zwift sont écartés. */
+export function cyclingV3Gear<T extends V3GearStats & { name?: string }>(items: readonly T[]): T[] {
   const seen = new Set<string>();
   return items.filter(item => {
     if (item.sport ? item.sport !== 'cycling' && item.sport !== 'any' : item.type.startsWith('RUNNING_')) return false;
-    if (item.type === 'STREAK_FLAIR') return false;
+    if (item.type === 'STREAK_FLAIR' || zwiftMarkedV3Gear(item)) return false;
     const key = item.type + '|' + item.variant + '|' + item.sex;
     if (seen.has(key)) return false;
     seen.add(key);

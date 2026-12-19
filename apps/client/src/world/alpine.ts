@@ -1,3 +1,4 @@
+import { LOW_POLY } from '../engine/style.ts';
 import type { Season } from './environment.ts';
 
 /**
@@ -21,8 +22,11 @@ export function alpineProfile(worldId: string): AlpineProfile {
   return { treelineM: 2150, rock: '#6d6860', ...PROFILES[worldId] };
 }
 
-/** Limite moyenne de l'enneigement (m) par saison ; abaissée de 200 m sur les versants nord. */
-export const SNOW_LINE_M: Record<Season, number> = { spring: 1900, summer: 3000, autumn: 2500, winter: 1100 };
+/**
+ * Limite moyenne de l'enneigement (m) par saison ; abaissée de 200 m sur les versants nord. L'hiver, la montagne est
+ * blanche dès le pied des cols (Bourg-d'Oisans, 720 m) ; les mondes Poly gardent leur relief et leurs propres limites.
+ */
+export const SNOW_LINE_M: Record<Season, number> = { spring: 1900, summer: 3000, autumn: 2500, winter: LOW_POLY ? 1100 : 600 };
 
 /** Altitude à partir de laquelle le sol prend ses couleurs d'alpage (m, milieu de la transition). */
 export const ALPINE_GROUND_M = 1500;
@@ -58,8 +62,7 @@ export function treeScaleAt(y: number, treelineM: number): number {
   return 1 - 0.3 * smooth(y, treelineM - 400, treelineM + 50);
 }
 
-/** Enneigement probable (0–1) à l'altitude `y` en saison `season` (sans le bruit ni l'exposition). */
-export function snowCoverAt(y: number, season: Season): number {
-  const line = SNOW_LINE_M[season];
+/** Enneigement probable (0–1) à l'altitude `y` en saison `season` (sans le bruit ni l'exposition) ; `line` : limite propre au monde. */
+export function snowCoverAt(y: number, season: Season, line = SNOW_LINE_M[season]): number {
   return smooth(y, line - 150, line + 250);
 }

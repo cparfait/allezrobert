@@ -4,7 +4,8 @@
  * site : cache d'abord puis mise à jour en arrière-plan. Jamais de cache pour /api ni pour
  * les connexions temps réel (/colyseus).
  */
-const CACHE = 'ar-companion-v6';
+const CACHE_PREFIX = 'ar-companion-';
+const CACHE = CACHE_PREFIX + 'v6';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png'];
 
 self.addEventListener('install', (event) => {
@@ -20,7 +21,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith(CACHE_PREFIX) && k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });

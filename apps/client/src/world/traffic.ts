@@ -11,12 +11,14 @@ import { UNPAVED_SURFACES } from './dust.ts';
 import { buildLowPolyVehicle, pickLowPolyPaint, pickLowPolyTractor, pickLowPolyVariant, type LowPolyVariant } from './lowPolyVehicles.ts';
 import { buildDriver, loadDriverModels } from './vehicleDriver.ts';
 import { paintedMaterial, pickPaint } from './vehiclePaint.ts';
-import { followSpeed, keepApart, keepClearOfRiders, leaderOf, oncomingInLane, RIDER_CLEAR_LAT } from './trafficSpacing.ts';
+import { followSpeed, keepApart, keepClearOfRiders, leaderOf, oncomingInLane, passRoom, RIDER_CLEAR_LAT } from './trafficSpacing.ts';
 import { circuitDistance } from './polyWorlds.ts';
 import { isTrackRoute } from './lands/velodromes.ts';
 import { CAR_AXLE_M, roadPose, type RoadPose } from './roadHeight.ts';
 
 const _pose: RoadPose = { y: 0, pitch: 0 };
+/** Suspension : temps (s) pour absorber un écart de hauteur entre la chaussée dessinée et le profil (carrefours). */
+const SUSPENSION_S = 0.2;
 
 /**
  * Circulation : voitures, utilitaire et tracteur dans le même repère que les coureurs (distance
@@ -45,21 +47,23 @@ interface ModelSpec {
   seat?: [number, number, number];
   /** Le modèle a gardé son siège et son volant : l'occupant vient sans les siens. */
   ownCabin?: boolean;
+  /** Bruit de V8 (audio.ts). */
+  supercar?: boolean;
 }
 
 const MODELS: ModelSpec[] = [
   // Vitesses de croisière (m/s) de routes de campagne et de bourgs : 36 à 68 km/h ; en virage, la vitesse est
   // en plus bornée par la courbure (Traffic.update, CORNER_ACCEL).
-  { file: 'citadine', kind: 'car', cruise: [10, 14], weight: 2, seat: [0.36, 0.52, -0.1] },
-  { file: 'berline', kind: 'car', cruise: [11, 16], weight: 3, seat: [0.36, 0.48, -0.1] },
-  { file: 'suv', kind: 'car', cruise: [11, 15], weight: 2, seat: [0.4, 0.55, -0.1] },
-  { file: 'porsche-911', kind: 'car', cruise: [13, 19], weight: 1, seat: [0.38, 0.3, -0.05] },
-  { file: 'nissan-silvia', kind: 'car', cruise: [12, 17], weight: 1.5, seat: [0.38, 0.33, 0.25], tint: ['Material.006'] },
-  { file: 'bmw-733i', kind: 'car', cruise: [11, 16], weight: 1.5, reversed: true },
-  { file: 'mercedes-c230', kind: 'car', cruise: [11, 16], weight: 1.5 },
-  { file: 'lamborghini-aventador', kind: 'car', cruise: [13, 19], weight: 0.8, seat: [0.4, 0.18, -0.1], ownCabin: true },
-  { file: 'mclaren-720s', kind: 'car', cruise: [13, 19], weight: 0.8, reversed: true, seat: [0.38, 0.26, -0.1], ownCabin: true },
-  { file: 'utilitaire', kind: 'van', cruise: [10, 14], weight: 1.5, seat: [0.5, 1.15, 1.35], ownCabin: true },
+  { file: 'citadine', kind: 'car', cruise: [14, 18], weight: 2, seat: [0.36, 0.52, -0.1] },
+  { file: 'berline', kind: 'car', cruise: [15, 21], weight: 3, seat: [0.36, 0.48, -0.1] },
+  { file: 'suv', kind: 'car', cruise: [15, 20], weight: 2, seat: [0.4, 0.55, -0.1] },
+  { file: 'porsche-911', kind: 'car', cruise: [18, 24], weight: 1, seat: [0.38, 0.3, -0.05] },
+  { file: 'nissan-silvia', kind: 'car', cruise: [16, 21], weight: 1.5, seat: [0.38, 0.33, 0.25], tint: ['Material.006'] },
+  { file: 'bmw-733i', kind: 'car', cruise: [15, 20], weight: 1.5, reversed: true },
+  { file: 'mercedes-c230', kind: 'car', cruise: [15, 20], weight: 1.5 },
+  { file: 'lamborghini-aventador', kind: 'car', cruise: [18, 24], weight: 0.8, seat: [0.4, 0.18, -0.1], ownCabin: true, supercar: true },
+  { file: 'mclaren-720s', kind: 'car', cruise: [18, 24], weight: 0.8, reversed: true, seat: [0.38, 0.26, -0.1], ownCabin: true, supercar: true },
+  { file: 'utilitaire', kind: 'van', cruise: [14, 18], weight: 1.5, seat: [0.5, 1.15, 1.35], ownCabin: true },
   { file: 'tractor', kind: 'tractor', cruise: [6.5, 8.5], weight: 0, seat: [0, 1.5, -0.77], ownCabin: true },
 ];
 
@@ -68,6 +72,13 @@ const FAR_M = 45;
 /** Accélération latérale maximale d'un véhicule en virage (m/s²) : conduite tranquille. */
 // Style jeu vidéo : conduite plus vive (virages pris plus vite), le monde paraît plus animé.
 const CORNER_ACCEL = LOW_POLY ? 4.5 : 2.5;
+/** Dépassement d'un coureur : écart de vitesse visé (m/s), vitesse à ne pas dépasser pour l'atteindre, accélération (m/s²). */
+const PASS_EXTRA_MS = 8;
+const PASS_MAX_MS = 25;
+const PASS_ACCEL = 4;
+/** Voie libre qui suffit toujours pour doubler (m), et distance du coureur où la voiture déboîte (m). */
+const PASS_ROOM_MAX_M = 220;
+const PULL_OUT_M = 35;
 
 interface Template {
   spec: ModelSpec;
@@ -479,6 +490,9 @@ function buildPrimitive(kind: VehicleKind, color: string): Built {
 }
 
 interface Vehicle {
+  /** Écarts amortis (m, rad) entre la chaussée dessinée et le profil de l'itinéraire ; absents : à reprendre d'un coup. */
+  lift?: number | undefined;
+  tilt?: number | undefined;
   kind: VehicleKind;
   mesh: THREE.Object3D;
   wheels: THREE.Object3D[];
@@ -494,6 +508,8 @@ interface Vehicle {
   /** Vitesse dans le repère monde (m/s), pour le son (Doppler). */
   vx: number;
   vz: number;
+  /** Bruit de V8. */
+  supercar?: boolean;
   /** Sur un chemin non revêtu , voie étroite (piste cyclable) ou (tracteur) près d'une commune : masqué, muet, sans aspiration. */
   onTrack?: boolean;
   /** Tracteur : dernier point où la présence de bâtiments a été vérifiée, et son résultat. */
@@ -560,10 +576,12 @@ export class Traffic {
     let lastLow: LowPolyVariant | undefined;
     for (let i = 0; i < n; i++) {
       let built: Built;
+      let supercar = false;
       if (LOW_POLY) {
         // Style jeu vidéo : variante à facettes (tracteur au même rang), sans répéter la précédente.
         const variant = i === 1 && n >= 3 ? pickLowPolyTractor(this.r) : pickLowPolyVariant(this.r, lastLow);
         lastLow = variant;
+        supercar = variant === 'sportive';
         built = buildLowPolyVehicle(variant, pickLowPolyPaint(variant, this.r), this.people);
       } else if (i === 1 && n >= 3) {
         const t = templates.find((m) => m.spec.kind === 'tractor');
@@ -575,12 +593,13 @@ export class Traffic {
           t = pool.find((m) => (x -= m.spec.weight) < 0) ?? (pool[0] as Template);
         }
         last = t;
+        supercar = !!t.spec.supercar;
         built = buildModel(t, paint(t), lodScale, this.people);
       } else built = buildPrimitive(i % 4 === 3 ? 'van' : 'car', pickPaint('', this.r));
       const sens: 1 | -1 = i % 2 ? -1 : 1;
       const cruise = built.cruise[0] + this.r() * (built.cruise[1] - built.cruise[0]);
       const d = startD + (sens > 0 ? -150 : 300) - i * 180;
-      this.vehicles.push({ kind: built.kind, mesh: built.group, wheels: built.wheels, length: built.length, wheelRadius: built.wheelRadius, d, sens, cruise, speed: cruise, lateral: this.laneOf(sens), vx: 0, vz: 0 });
+      this.vehicles.push({ kind: built.kind, mesh: built.group, wheels: built.wheels, length: built.length, wheelRadius: built.wheelRadius, d, sens, cruise, speed: cruise, lateral: this.laneOf(sens), vx: 0, vz: 0, supercar });
       this.group.add(built.group);
     }
   }
@@ -650,15 +669,18 @@ export class Traffic {
         for (let k = 0; k < 10 && this.vehicles.some((o) => o !== v && o.sens === v.sens && Math.abs(o.d - v.d) < 60); k++) v.d -= v.sens * 60;
         v.speed = v.cruise;
         v.lateral = this.laneOf(v.sens);
+        v.lift = undefined;
       }
       let target = v.cruise;
       // Virages : vitesse bornée pour rester sous CORNER_ACCEL d'accélération latérale, courbure lue jusqu'à 40 m
       // devant (le véhicule freine avant le virage, pas dedans).
       let kappa = 0;
       for (let k = 0; k <= 40; k += 8) kappa = Math.max(kappa, Math.abs(this.track.curvatureAt(((v.d + v.sens * k) % L + L) % L, v.cruise)));
-      if (kappa > 1e-4) target = Math.min(target, Math.max(4, Math.sqrt(CORNER_ACCEL / kappa)));
+      const corner = kappa > 1e-4 ? Math.max(4, Math.sqrt(CORNER_ACCEL / kappa)) : Infinity;
+      target = Math.min(target, corner);
       let lateralTarget = this.laneOf(v.sens);
       let brake = 4;
+      let accel = 2;
       // Style jeu vidéo : un véhicule qu'un coureur rattrape par l'arrière accélère pour garder ses distances
       // (jamais de coureur qui le rattrape et passe au travers dans un virage lent).
       if (LOW_POLY && v.sens > 0)
@@ -669,16 +691,30 @@ export class Traffic {
       if (v.sens > 0) {
         // Coureur devant à moins de 60 m : on déboîte s'il n'y a personne en face, sinon on patiente.
         let ahead: (typeof riders)[number] | undefined;
-        for (const r of riders) if (r.distM > v.d && r.distM - v.d < 60 && (!ahead || r.distM < ahead.distM)) ahead = r;
+        for (const r of riders) if (r.distM > v.d - v.length / 2 - 2.5 && r.distM - v.d < 60 && (!ahead || r.distM < ahead.distM)) ahead = r;
         if (ahead) {
-          const oncoming = this.vehicles.some((o) => o.sens < 0 && o.d > v.d && o.d - v.d < 220);
-          if (oncoming) target = Math.min(target, ahead.speedMs);
-          // Dépassement : à 1,7 m au moins du coureur (qui peut lui-même rouler au milieu ou à gauche).
-          else lateralTarget = Math.max(-this.track.route.roadWidthM / 2 - 0.3, Math.min(-half - 0.3, ahead.lateral - 1.7));
-          // Pas encore déboîté : on reste derrière, à sa vitesse, jusqu'à avoir la place de passer.
           const gapFront = ahead.distM - 1.8 - (v.d + v.length / 2);
-          if (Math.abs(v.lateral - ahead.lateral) < 1.5 && gapFront < 14) {
-            target = Math.min(target, ahead.speedMs);
+          const pass = v.kind === 'tractor' ? target : Math.min(corner, Math.max(target, Math.min(PASS_MAX_MS, ahead.speedMs + PASS_EXTRA_MS)));
+          const out = Math.abs(v.lateral - ahead.lateral) >= 1.5;
+          // Déjà à côté du coureur : on finit. Sinon il faut que la voie d'en face soit libre le temps de passer.
+          const rider = ahead;
+          const go =
+            (out && gapFront < 1) ||
+            (pass > ahead.speedMs + 1 &&
+              !this.vehicles.some((o) => {
+                const room = (o.d - v.d) - (o.length + v.length) / 2;
+                if (o.sens > 0 || !present(o) || room < -o.length - v.length || room > PASS_ROOM_MAX_M) return false;
+                return room < passRoom(gapFront + 1.8 + v.length + 3, rider.speedMs, v.speed, pass, PASS_ACCEL, Math.max(o.speed, o.cruise));
+              }));
+          if (go) {
+            target = pass;
+            accel = v.kind === 'tractor' ? 2 : PASS_ACCEL;
+            // À 1,7 m au moins du coureur (qui peut lui-même rouler au milieu ou à gauche).
+            if (gapFront < PULL_OUT_M) lateralTarget = Math.max(-this.track.route.roadWidthM / 2 - 0.3, Math.min(-half - 0.3, ahead.lateral - 1.7));
+          }
+          // Pas la place, ou pas encore déboîté : on se rapproche et on reste juste derrière, à sa vitesse.
+          if (ahead.distM > v.d && (!go || !out)) {
+            target = Math.min(target, followSpeed(gapFront, ahead.speedMs));
             if (gapFront < 5) brake = 8;
           }
         }
@@ -710,11 +746,11 @@ export class Traffic {
           brake = 8;
         }
       }
-      v.speed += Math.max(-brake * dt, Math.min(2 * dt, target - v.speed));
+      v.speed += Math.max(-brake * dt, Math.min(accel * dt, target - v.speed));
       v.speed = Math.max(0, v.speed);
       // Sorti de sa voie avec quelqu'un en face : retour franc.
       const back = lateralTarget === this.laneOf(v.sens) && Math.abs(v.lateral - lateralTarget) > 0.5 && oncomingInLane(v, this.vehicles, 220, present);
-      v.lateral += (lateralTarget - v.lateral) * Math.min(1, dt * (back ? 2.5 : 0.9));
+      v.lateral += (lateralTarget - v.lateral) * Math.min(1, dt * (back ? 2.5 : accel > 2 ? 1.8 : 0.9));
       v.d += v.sens * v.speed * dt;
     }
     // Aucun chevauchement, quoi qu'il arrive (freinage trop court, véhicule réapparu, dépassement surpris).
@@ -745,18 +781,33 @@ export class Traffic {
         v.onTrack = !!v.inTown;
       }
       v.mesh.visible = !outside && !v.onTrack;
-      if (outside || v.onTrack) continue;
+      if (outside || v.onTrack) {
+        v.lift = undefined;
+        continue;
+      }
       // Trajectoire en arc, comme les coureurs : plus de pivot brutal à chaque sommet du tracé.
       const p = this.track.linePositionAt(((v.d % L) + L) % L, v.lateral, v.speed, this.sample);
       // Pneus posés sur la chaussée, surélevée de 6 cm comme pour les coureurs (road.ts).
       // Monde ouvert : roues sur la chaussée dessinée (roadHeight.ts), essieux à ±CAR_AXLE_M.
       const yaw = Math.atan2(p.dirX, p.dirZ) + (v.sens < 0 ? Math.PI : 0);
-      roadPose(p.x, p.z, Math.sin(yaw), Math.cos(yaw), p.y + 0.06, Math.atan(p.grade / 100) * v.sens, CAR_AXLE_M, CAR_AXLE_M, _pose);
-      v.mesh.position.set(p.x, _pose.y, p.z);
+      const pitch0 = Math.atan(p.grade / 100) * v.sens;
+      roadPose(p.x, p.z, Math.sin(yaw), Math.cos(yaw), p.y + 0.06, pitch0, CAR_AXLE_M, CAR_AXLE_M, _pose);
+      // Écart au profil de l'itinéraire amorti : une rue voisine plus haute, à un carrefour, ne fait plus sauter la voiture.
+      const lift = _pose.y - p.y - 0.06;
+      const tilt = _pose.pitch - pitch0;
+      if (v.lift === undefined || v.tilt === undefined) {
+        v.lift = lift;
+        v.tilt = tilt;
+      } else {
+        const k = 1 - Math.exp(-dt / SUSPENSION_S);
+        v.lift += (lift - v.lift) * k;
+        v.tilt += (tilt - v.tilt) * k;
+      }
+      v.mesh.position.set(p.x, p.y + 0.06 + v.lift, p.z);
       v.vx = p.dirX * v.sens * v.speed;
       v.vz = p.dirZ * v.sens * v.speed;
       v.mesh.rotation.set(0, yaw, 0);
-      v.mesh.rotateX(-_pose.pitch);
+      v.mesh.rotateX(-(pitch0 + v.tilt));
       // Rotation affichée plafonnée (≈ 17° par image) : au-delà, les jantes semblent tourner à l'envers
       // (effet stroboscopique, 48° par image à 54 km/h et 60 images/s) ; plus lent mais dans le bon sens.
       // Chaque roue à sa vitesse (rayon propre : petites roues avant d'un tracteur, grandes à l'arrière).
@@ -779,6 +830,6 @@ export class Traffic {
 
   /** Véhicules pour le son (position, vitesse) ; `id` stable = rang du véhicule. */
   audible(): VehicleSound[] {
-    return this.vehicles.flatMap((v, id) => (v.onTrack ? [] : [{ id, kind: v.kind, x: v.mesh.position.x, z: v.mesh.position.z, vx: v.vx, vz: v.vz }]));
+    return this.vehicles.flatMap((v, id) => (v.onTrack ? [] : [{ id, kind: v.supercar ? 'supercar' : v.kind, x: v.mesh.position.x, z: v.mesh.position.z, vx: v.vx, vz: v.vz }]));
   }
 }

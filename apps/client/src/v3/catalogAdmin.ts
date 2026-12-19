@@ -3,6 +3,7 @@ import { getV3Catalog, getV3Gear, itemSex, type V3Bike, type V3Gear, type V3Whee
 import { photoKey, needsPhoto } from './thumbnails.ts';
 import { V3_ICON, V3_SLOTS } from './icons.ts';
 import { v3Resource } from '../engine/v3Access.ts';
+import { zwiftMarkedV3Gear } from '@allezrobert/shared';
 
 /**
  * Gestion des objets du style V3. En production, le serveur filtre le catalogue de tous les clients.
@@ -84,8 +85,6 @@ const TABS: Array<{ id: string; label: string }> = [
   { id: 'bikes', label: 'Vélos' }, { id: 'wheels', label: 'Roues' },
 ];
 
-/** Motifs qui signalent un marquage dans le nom ou la variante d’un article. */
-const ZWIFT_NAME = /zwift|\bzc\b|\bzrl|\bzrs|\bza\b|watopia|makuri|neokyo|\btron|scotty|academy|big ?spin|drop ?shop/i;
 
 type Row = { key: string; name: string; detail: string; image?: string; zwift: boolean; gear?: V3Gear };
 /** Photo d'un article au studio du garage (têtes, cheveux, chaussettes… sans icône utilisable). */
@@ -132,8 +131,8 @@ export async function openV3Admin(photo?: Photo): Promise<void> {
   });
   const gearRow = (item: V3Gear): Row => ({
     key: keyOf('gear', item.id), name: item.name || item.variant, detail: item.variant + ' · n° ' + item.id + (itemSex(item) !== 'tous' ? ' · ' + (itemSex(item) === 'female' ? 'femme' : 'homme') : ''),
-    // Les maillots « Originals » portent un logo même quand leur nom ne le précise pas.
-    image: gearImage(item), gear: item, zwift: ZWIFT_NAME.test(item.name + ' ' + item.variant) || /^Originals_/.test(item.variant),
+    // Les articles à marquage Zwift n'arrivent plus ici (cyclingV3Gear) ; la règle reste pour un catalogue ancien.
+    image: gearImage(item), gear: item, zwift: zwiftMarkedV3Gear(item),
   });
   const rowsOf = (tab: string): Row[] => tab === 'all' ? TABS.filter(row => row.id !== 'all').flatMap(row => rowsOf(row.id))
     : tab === 'bikes' ? catalog.bikes.map(bikeRow)

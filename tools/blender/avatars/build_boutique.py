@@ -64,6 +64,8 @@ ap.add_argument('--height', type=float, default=0.0, help='taille du coureur (m)
 ap.add_argument('--elbow', default='', help='direction des coudes x,y,z (repère client), essais')
 ap.add_argument('--seat', default='', help='décalage des hanches x,y,z (repère client), essais')
 ap.add_argument('--shoulders', default='', help='avancée,élévation des épaules (°), essais')
+ap.add_argument('--arm-reach', type=float, default=0.70,
+                help='portée des bras visée, en fraction de leur longueur (0,70 : buste très couché ; 0,93 : buste relevé)')
 ap.add_argument('--no-compress', action='store_true')
 # Options inconnues ignorées : build_tripo.py importe ce module (pose de conduite, export) avec les siennes.
 args, _ = ap.parse_known_args(argv)
@@ -94,7 +96,7 @@ NECK_DEG = 42.0
 SHOULDER_PROTRACT = 24.0
 SHOULDER_RAISE = -6.0
 HEAD_PITCH = 8.0
-ARM_REACH = 0.70
+ARM_REACH = args.arm_reach
 if args.shoulders:
     SHOULDER_PROTRACT, SHOULDER_RAISE = (float(x) for x in args.shoulders.split(','))
 ELBOW_POLE = Vector((0.36, 1.05, 0.30))   # direction des coudes (repère client, côté gauche)

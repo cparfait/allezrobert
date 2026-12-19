@@ -77,7 +77,7 @@ function makeEnv(season: GrassEnv['season'], loaded: (tx: number, tz: number) =>
   return {
     season,
     tileAt,
-    heightAt: (x, z) => (tileAt(x, z) ? 200 + 0.9 * x + 20 * Math.sin(z / 40) : Number.NaN),
+    heightAt: (x, z) => (tileAt(x, z) ? -300 + 0.9 * x + 20 * Math.sin(z / 40) : Number.NaN),
     // une route est-ouest à z = 500, large de 6 m
     avoid: (_x, z) => Math.abs(z - 500) < 3,
   };

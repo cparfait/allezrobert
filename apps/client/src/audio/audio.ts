@@ -26,6 +26,7 @@ import {
   freewheelRate,
   isCoasting,
   reverbWet,
+  overtakeIn,
   vehicleVoice,
   windMix,
   type AmbienceMix,
@@ -81,6 +82,10 @@ interface Layer {
   src: AudioBufferSourceNode;
 }
 
+/** public/audio/traffic/supercar.ogg : instant où la voiture est à hauteur du micro (s), et volume. */
+const SUPERCAR_PEAK_S = 1;
+const SUPERCAR_GAIN = 1.3;
+
 interface TrafficVoice {
   engine: OscillatorNode;
   engine2: OscillatorNode;
@@ -93,6 +98,8 @@ interface TrafficVoice {
   pan: PannerNode;
   base: number;
   idle: number;
+  /** Supercar : le coup d'échappement de ce dépassement est parti (une seule fois par voix). */
+  passed: boolean;
   kind: VehicleSound['kind'];
 }
 
@@ -181,6 +188,8 @@ export class GameAudio {
    * alouette et cloches de vaches en boucles dont le niveau suit le lieu ; cloche d'église jouée à chaque volée.
    * Tant qu'elles ne sont pas chargées (ou sans réseau), les sons synthétisés restent.
    */
+  /** Passage d'une supercar (enregistrement), chargé quand la première approche. */
+  private supercarBuf: AudioBuffer | 'loading' | null = null;
   private ambRec: { loops: Partial<Record<'stream' | 'skylark' | 'cowbells', { g: GainNode; pan: AudioNode }>>; church: AudioBuffer | null } | null = null;
   /** Alouette enregistrée : niveau visé, relancé par chaque « chant » du paysage sonore, qui retombe ensuite. */
   private skylarkLevel = 0;
@@ -928,6 +937,7 @@ export class GameAudio {
         this.place(voice.pan, veh.x, veh.z);
         this.set(voice.out.gain, vv.gain * 0.25, 0.06);
         voice.idle = 0;
+        if (veh.kind === 'supercar') this.supercarPass(voice, overtakeIn(veh, listener));
       }
     }
     // Véhicules disparus, hors de portée ou plus parmi les plus proches : la voix s'éteint, libérée au bout de 1 s.
@@ -940,6 +950,29 @@ export class GameAudio {
         this.traffic.delete(id);
       }
     }
+  }
+
+  /** Supercar qui double : coup d'échappement enregistré, calé pour culminer à la hauteur du coureur. */
+  private supercarPass(voice: TrafficVoice, inS: number | null): void {
+    const c = ctx(this);
+    if (!this.supercarBuf && typeof fetch === 'function') {
+      this.supercarBuf = 'loading';
+      fetch(`${import.meta.env.BASE_URL}audio/traffic/supercar.ogg`)
+        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+        .then((a) => c.decodeAudioData(a))
+        .then((b) => (this.supercarBuf = b))
+        .catch(() => undefined); // repli : bruit d'une voiture normale
+    }
+    const buf = this.supercarBuf;
+    if (voice.passed || inS === null || inS > SUPERCAR_PEAK_S || !buf || buf === 'loading') return;
+    voice.passed = true;
+    const src = c.createBufferSource();
+    src.buffer = buf;
+    const g = c.createGain();
+    g.gain.value = SUPERCAR_GAIN;
+    // Sans passer par `out` : l'enregistrement contient déjà l'approche et l'éloignement.
+    src.connect(g).connect(voice.pan);
+    src.start(c.currentTime, SUPERCAR_PEAK_S - inS);
   }
 
   private stopVehicle(voice: TrafficVoice, c: BaseAudioContext): void {
@@ -1020,7 +1053,7 @@ export class GameAudio {
             : kind === 'van'
               ? 34 + Math.random() * 6
               : 40 + Math.random() * 10;
-    return { engine, engine2, lfo, tire, air, tireFilter, out, pan, base, idle: 0, kind };
+    return { engine, engine2, lfo, tire, air, tireFilter, out, pan, base, idle: 0, passed: false, kind };
   }
 
   /** Arrêt avec un fondu court (fin de sortie). */

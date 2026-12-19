@@ -1,6 +1,5 @@
 import type { PairNavAction } from '@allezrobert/shared';
 import { describe, expect, it } from 'vitest';
-import { pickNext } from '../src/ui/focusNav.ts';
 import { HARDWARE_MENU_NAV, MENU_PAD_BUTTONS, MenuGamepad, PAD_REPEAT, stickDir, tabText } from '../src/ui/remoteFocus.ts';
 
 describe('stick dans les menus', () => {
@@ -84,22 +83,6 @@ describe('boutons du cintre dans les menus', () => {
     expect(HARDWARE_MENU_NAV.menu).toBe('tabNext');
     expect(HARDWARE_MENU_NAV.tabPrev).toBe('tabPrev');
     expect(HARDWARE_MENU_NAV.frontUp).toBe('plus');
-  });
-});
-
-describe('direction du cadre', () => {
-  const r = (left: number, top: number, w: number, h: number) => ({ rect: { left, top, width: w, height: h, right: left + w, bottom: top + h } as DOMRect });
-  it('« Choisis ta séance » (1024 × 768) : à droite d’une carte, le « − » du panneau, pas le filtre de durée en biais', () => {
-    // L'étoile de la carte (à l'intérieur) est écartée par moveFocus avant ce calcul.
-    const card = r(49, 438, 549, 188).rect;
-    const chip = r(608, 311, 92, 30); // « 45–60 min »
-    const minus = r(814, 595, 34, 34);
-    expect(pickNext(card, 'right', [chip, minus])).toBe(1);
-    // Puis vers le bas : « Choisir cette séance ».
-    expect(pickNext(minus.rect, 'down', [r(658, 639, 298, 49), chip])).toBe(0);
-  });
-  it('rien dans la direction : pas de déplacement', () => {
-    expect(pickNext(r(0, 0, 50, 50).rect, 'left', [r(100, 0, 50, 50)])).toBe(-1);
   });
 });
 

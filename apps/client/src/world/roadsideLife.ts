@@ -16,6 +16,7 @@ import { activePolyWorld, circuitDistance, onPaysPromenade } from './polyWorlds.
 import { inVelodrome, isTrackRoute, TRACK_WORLD } from './lands/velodromes.ts';
 import { PaysSites } from './paysSites.ts';
 import { polyLand } from './lands/index.ts';
+import { guardRailNear } from './guardRails.ts';
 import { RobertvilleScenery, isRobertville } from './robertville.ts';
 
 /**
@@ -663,6 +664,8 @@ export class RoadsideLife {
     const inSpan = (d: number, m = 0) => spans.some((sp) => d > sp.a - m && d < sp.b + m);
 
     // ── Clôtures : même type sur de longues portions (par tranches de 360 m et par côté), haies ──
+    /** Glissière de ravin à cet endroit (guardRails.ts) : elle remplace clôture, muret et haie. */
+    const railed = (x: number, z: number) => guardRailNear(probe.tileAt(x, z), x, z, 4);
     const fenceBuilder = FENCE_FADE ? this.fb : sb;
     for (const side of [-1, 1]) {
       const pr = rng(Math.floor(d0 / 360) * 31 + (side > 0 ? 7 : 3));
@@ -681,7 +684,7 @@ export class RoadsideLife {
           track.positionAt(d, side * (halfAt(d) + 2.3), s);
           const y = ground(s.x, s.z);
           // portail devant chaque voie latérale, arrêt devant les maisons et sur les ponts
-          if (!Number.isFinite(y) || inSpan(d, 2) || !probe.open(s.x, s.z) || sideRoad(s.x, s.z, s.dirX, s.dirZ, 2.2) || probe.buildingNear(s.x, s.z, 5)) {
+          if (!Number.isFinite(y) || inSpan(d, 2) || !probe.open(s.x, s.z) || sideRoad(s.x, s.z, s.dirX, s.dirZ, 2.2) || railed(s.x, s.z) || probe.buildingNear(s.x, s.z, 5)) {
             has = false;
             continue;
           }
@@ -709,7 +712,7 @@ export class RoadsideLife {
         for (let d = d0; d <= d1; d += 1.6) {
           track.positionAt(d, side * (halfAt(d) + 2.2), s);
           const y = ground(s.x, s.z);
-          if (!Number.isFinite(y) || inSpan(d, 2) || !probe.open(s.x, s.z) || sideRoad(s.x, s.z, s.dirX, s.dirZ, 2.2) || probe.buildingNear(s.x, s.z, 5)) {
+          if (!Number.isFinite(y) || inSpan(d, 2) || !probe.open(s.x, s.z) || sideRoad(s.x, s.z, s.dirX, s.dirZ, 2.2) || railed(s.x, s.z) || probe.buildingNear(s.x, s.z, 5)) {
             has = false;
             continue;
           }
@@ -732,7 +735,7 @@ export class RoadsideLife {
         for (let d = d0; d < d1; d += 1.7) {
           track.positionAt(d, side * (halfAt(d) + (type ? 3.4 : 2.7) + hr() * 0.3), s);
           const y = ground(s.x, s.z);
-          if (!Number.isFinite(y) || inSpan(d, 2) || !probe.open(s.x, s.z) || sideRoad(s.x, s.z, s.dirX, s.dirZ, 2.2) || probe.buildingNear(s.x, s.z, 3)) continue;
+          if (!Number.isFinite(y) || inSpan(d, 2) || !probe.open(s.x, s.z) || sideRoad(s.x, s.z, s.dirX, s.dirZ, 2.2) || railed(s.x, s.z) || probe.buildingNear(s.x, s.z, 3)) continue;
           const sc = 0.75 + hr() * 0.4;
           const c = bushes[Math.floor(hr() * bushes.length)] as THREE.Color;
           sb.put(hr() < 0.1 && bloom ? tpl.bushBlossom : tpl.bush, s.x, y - 0.15, s.z, hr() * 6.28, sc * 1.1, sc * (0.9 + hr() * 0.4), sc, c);

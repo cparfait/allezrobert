@@ -65,6 +65,8 @@ export type PackState = { kind: 'installed'; version: string; upToDate: boolean 
 interface Installed {
   version: string;
   bytes: number;
+  /** Cache Web actif. Les anciennes installations utilisent ar-pack-<id>. */
+  cache?: string;
   /**
    * Version annoncée par le catalogue au moment de l'installation : si le serveur n'a pas (encore)
    * cette version, la zone est quand même « à jour » pour ce catalogue (pas de mise à jour en boucle).
@@ -108,6 +110,11 @@ function setInstalled(id: string, v: Installed | null): void {
   localStorage.setItem(KEY, JSON.stringify(all));
 }
 
+function withPackLock<T>(id: string, signal: AbortSignal | undefined, run: (exclusive: boolean) => Promise<T>): Promise<T> {
+  const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
+  return locks ? locks.request(cacheName(id), signal ? { signal } : {}, () => run(true)) : run(false);
+}
+
 let catalogue: Promise<WorldCatalogue | null> | null = null;
 
 /** Catalogue des zones (null hors ligne ou s'il manque : le menu se contente du monde chargé). */
@@ -138,23 +145,40 @@ export async function installPack(id: string, onProgress: (done: number, total: 
     return;
   }
   if (!hasCaches()) throw new Error('stockage hors ligne indisponible (page non sécurisée)');
+  await withPackLock(id, signal, async (exclusive) => {
+    await installInCache(id, onProgress, exclusive, signal);
+    setDeclined(id, false);
+  });
+  keepStorage();
+}
+
+async function installInCache(id: string, onProgress: (done: number, total: number) => void, exclusive: boolean, signal?: AbortSignal): Promise<void> {
   const res = await fetch(`${TILES_BASE}/worlds/${id}/tiles/pack.json`, { cache: 'no-store', ...(signal ? { signal } : {}) });
   // Serveur de développement : un fichier absent renvoie la page du jeu (HTTP 200, HTML), pas une erreur.
   if (!res.ok || !(res.headers.get('content-type') ?? '').includes('json')) throw new Error(res.ok ? 'cette zone n’est pas publiée sur ce serveur' : `pack introuvable sur le serveur (HTTP ${res.status})`);
   const manifest = (await res.json()) as WorldPackManifest;
-  const tmpName = `${cacheName(id)}-tmp`;
-  await caches.delete(tmpName);
-  const cache = await caches.open(tmpName);
-  let done = 0;
-  onProgress(0, manifest.bytes);
   const queue = [...manifest.files];
+  const prefix = `${cacheName(id)}@`;
+  if (exclusive) {
+    // Reprend aussi la place d'un téléchargement interrompu par la fermeture d'un onglet.
+    const active = installed()[id]?.cache;
+    for (const name of await caches.keys()) if (name.startsWith(prefix) && name !== active) await caches.delete(name);
+  }
+  const name = `${prefix}${crypto.randomUUID()}`;
+  const cache = await caches.open(name);
+  const transfer = new AbortController();
+  const cancel = () => transfer.abort(signal?.reason);
+  if (signal?.aborted) cancel();
+  signal?.addEventListener('abort', cancel, { once: true });
+
+  let done = 0;
   const worker = async () => {
     for (let f = queue.shift(); f; f = queue.shift()) {
       const url = `${TILES_BASE}/worlds/${id}/${f.p}`;
-      let lastErr: unknown = null;
       for (let attempt = 0; attempt < 3; attempt++) {
+        transfer.signal.throwIfAborted();
         try {
-          const r = await fetch(url, signal ? { signal } : {});
+          const r = await fetch(url, { signal: transfer.signal });
           if (!r.ok) throw new Error(`HTTP ${r.status} ${f.p}`);
           // clé = chemin local du fichier : le jeu le retrouve quelle que soit l'origine du téléchargement
           if (r.body && canGzip() && compressible(f.p)) {
@@ -162,37 +186,36 @@ export async function installPack(id: string, onProgress: (done: number, total: 
             const gz = r.body.pipeThrough(new CompressionStream('gzip'));
             await cache.put(`/worlds/${id}/${f.p}`, new Response(gz, { headers: { 'content-type': type, [GZ_HEADER]: '1' } }));
           } else await cache.put(`/worlds/${id}/${f.p}`, r);
-          lastErr = null;
           break;
         } catch (err) {
-          lastErr = err;
-          if (signal?.aborted) throw err;
+          if (transfer.signal.aborted || attempt === 2) throw err;
         }
       }
-      if (lastErr) throw lastErr;
+      transfer.signal.throwIfAborted();
       done += f.b;
       onProgress(done, manifest.bytes);
     }
   };
+  let previousCache: string | undefined;
   try {
-    await Promise.all(Array.from({ length: 6 }, worker));
-    await fetchGraphInto(cache, id, signal);
+    onProgress(0, manifest.bytes);
+    await Promise.all(Array.from({ length: 6 }, () => worker().catch((err) => transfer.abort(err))));
+    transfer.signal.throwIfAborted();
+    await fetchGraphInto(cache, id, transfer.signal);
+    const announced = (await loadCatalogue())?.zones.find((z) => z.id === id)?.pack?.version;
+    transfer.signal.throwIfAborted();
+
+    // Un seul changement de pointeur publie le pack complet, sans recopier les tuiles.
+    const previous = installed()[id];
+    if (previous) previousCache = previous.cache ?? cacheName(id);
+    setInstalled(id, { version: manifest.version, bytes: manifest.bytes, cache: name, ...(announced ? { catalogue: announced } : {}) });
   } catch (err) {
-    await caches.delete(tmpName);
+    await caches.delete(name).catch(() => undefined);
     throw err;
+  } finally {
+    signal?.removeEventListener('abort', cancel);
   }
-  // bascule : l'ancien pack n'est supprimé qu'une fois le nouveau complet
-  const final = await caches.open(cacheName(id));
-  for (const req of await final.keys()) await final.delete(req);
-  for (const req of await cache.keys()) {
-    const r = await cache.match(req);
-    if (r) await final.put(req, r);
-  }
-  await caches.delete(tmpName);
-  const announced = (await loadCatalogue())?.zones.find((z) => z.id === id)?.pack?.version;
-  setInstalled(id, { version: manifest.version, bytes: manifest.bytes, ...(announced ? { catalogue: announced } : {}) });
-  setDeclined(id, false);
-  keepStorage();
+  if (previousCache) await caches.delete(previousCache).catch(() => undefined);
 }
 
 /** Application Windows : téléchargement par le Rust dans le dossier de données (progression : `pack://progress`). */
@@ -254,9 +277,12 @@ export async function removePack(id: string): Promise<void> {
     setDeclined(id, true);
     return;
   }
-  if (hasCaches()) await caches.delete(cacheName(id));
-  setInstalled(id, null);
-  setDeclined(id, true);
+  await withPackLock(id, undefined, async () => {
+    const pack = installed()[id];
+    setInstalled(id, null);
+    setDeclined(id, true);
+    if (hasCaches()) await caches.delete(pack?.cache ?? cacheName(id));
+  });
 }
 
 /**
@@ -344,9 +370,10 @@ async function packFile(path: string): Promise<Response | null> {
     const r = await fetch(`${DISK}${path}`).catch(() => null);
     return r?.ok ? r : null;
   }
-  if (!m || !hasCaches() || !installed()[m[1] as string]) return null;
-  if (await packStale(m[1] as string)) return null;
-  const hit = await (await caches.open(cacheName(m[1] as string))).match(path);
+  const id = m?.[1];
+  if (!id || !hasCaches() || !installed()[id] || await packStale(id)) return null;
+  const pack = installed()[id];
+  const hit = pack ? await caches.match(path, { cacheName: pack.cache ?? cacheName(id) }) : undefined;
   if (hit?.headers.get(GZ_HEADER) && hit.body) {
     const type = hit.headers.get('content-type') ?? 'application/octet-stream';
     return new Response(hit.body.pipeThrough(new DecompressionStream('gzip')), { headers: { 'content-type': type } });
@@ -386,7 +413,7 @@ export function emptyGraph(): { formatVersion: 1; nodes: number[]; edges: never[
   return { formatVersion: 1, nodes: [], edges: [], attribution: [] };
 }
 
-/** Déclare comment remplir le graphe de `open` (appelé au plus une fois ; faux : graphe introuvable). */
+/** Déclare comment remplir le graphe de `open`. Un échec laisse la prochaine demande réessayer. */
 export function deferOpenGraph(open: OpenWorld, load: () => Promise<boolean>): void {
   graphLoaders.set(open, load);
 }
@@ -404,7 +431,10 @@ export function openGraphReady(source: { open?: OpenWorld }): Promise<boolean> {
   if (!load) return Promise.resolve(true);
   let p = graphLoads.get(open);
   if (!p) {
-    p = load().catch(() => false);
+    p = Promise.resolve().then(load).catch(() => false).then((ok) => {
+      if (!ok) graphLoads.delete(open);
+      return ok;
+    });
     graphLoads.set(open, p);
   }
   return p;

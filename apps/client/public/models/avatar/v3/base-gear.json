@@ -313,6 +313,62 @@
     "diffuse": true,
     "normal": true,
     "femaleNormal": true
+   },
+   {
+    "name": "Bordeaux",
+    "swatch": "#7B1E36",
+    "diffuse": true,
+    "normal": true,
+    "femaleNormal": true
+   },
+   {
+    "name": "Or",
+    "swatch": "#C9A227",
+    "diffuse": true,
+    "normal": true,
+    "femaleNormal": true
+   },
+   {
+    "name": "Bleu nuit",
+    "swatch": "#1B2A4A",
+    "diffuse": true,
+    "normal": true,
+    "femaleNormal": true
+   },
+   {
+    "name": "Sauge",
+    "swatch": "#7D9D7A",
+    "diffuse": true,
+    "normal": true,
+    "femaleNormal": true
+   },
+   {
+    "name": "Sable",
+    "swatch": "#C2A878",
+    "diffuse": true,
+    "normal": true,
+    "femaleNormal": true
+   },
+   {
+    "name": "Turquoise",
+    "swatch": "#0E8F8F",
+    "diffuse": true,
+    "normal": true,
+    "femaleNormal": true
+   },
+   {
+    "name": "Terracotta",
+    "swatch": "#B85C38",
+    "diffuse": true,
+    "normal": true,
+    "femaleNormal": true
+   },
+   {
+    "name": "Prune",
+    "swatch": "#5E2A5E",
+    "diffuse": true,
+    "normal": true,
+    "femaleNormal": true
    }
   ]
  },
@@ -1478,32 +1534,6 @@
   ]
  },
  {
-  "id": 1797,
-  "type": "HEAD_GEAR",
-  "category": "KIT",
-  "name": "Casque de l'équipe ZA Tri 2020",
-  "variant": "SpecializedZA2021",
-  "sex": "tous",
-  "model": true,
-  "pair": false,
-  "bone": "HEAD",
-  "offset": [
-   0,
-   0,
-   0
-  ],
-  "rotation": [
-   0,
-   0,
-   0
-  ],
-  "colors": [
-   {
-    "name": "D’origine"
-   }
-  ]
- },
- {
   "id": 1799,
   "type": "HEAD_GEAR",
   "category": "KIT",
@@ -1582,58 +1612,6 @@
   ]
  },
  {
-  "id": 1804,
-  "type": "HEAD_GEAR",
-  "category": "KIT",
-  "name": "Gagnant•e de ZRL",
-  "variant": "ZRL2021",
-  "sex": "tous",
-  "model": true,
-  "pair": false,
-  "bone": "HEAD",
-  "offset": [
-   0,
-   0,
-   0
-  ],
-  "rotation": [
-   0,
-   0,
-   0
-  ],
-  "colors": [
-   {
-    "name": "D’origine"
-   }
-  ]
- },
- {
-  "id": 1805,
-  "type": "HEAD_GEAR",
-  "category": "KIT",
-  "name": "Casquette ZA Road 2021",
-  "variant": "CyclingCapZARoad2021",
-  "sex": "tous",
-  "model": true,
-  "pair": false,
-  "bone": "HEAD",
-  "offset": [
-   0,
-   0,
-   0
-  ],
-  "rotation": [
-   0,
-   0,
-   0
-  ],
-  "colors": [
-   {
-    "name": "D’origine"
-   }
-  ]
- },
- {
   "id": 1806,
   "type": "HEAD_GEAR",
   "category": "KIT",
@@ -1665,32 +1643,6 @@
   "category": "KIT",
   "name": "Limar Air Speed blanc",
   "variant": "LimarAirSpeedWhite2021",
-  "sex": "tous",
-  "model": true,
-  "pair": false,
-  "bone": "HEAD",
-  "offset": [
-   0,
-   0,
-   0
-  ],
-  "rotation": [
-   0,
-   0,
-   0
-  ],
-  "colors": [
-   {
-    "name": "D’origine"
-   }
-  ]
- },
- {
-  "id": 1809,
-  "type": "HEAD_GEAR",
-  "category": "KIT",
-  "name": "Casque contre-la-montre ZA Tri 2021",
-  "variant": "SpecializedZATri2021",
   "sex": "tous",
   "model": true,
   "pair": false,
@@ -1816,32 +1768,6 @@
   ]
  },
  {
-  "id": 1816,
-  "type": "HEAD_GEAR",
-  "category": "KIT",
-  "name": "Casque Neokyo Dream 2021",
-  "variant": "NeokyoHelmet2021",
-  "sex": "tous",
-  "model": true,
-  "pair": false,
-  "bone": "HEAD",
-  "offset": [
-   0,
-   0,
-   0
-  ],
-  "rotation": [
-   0,
-   0,
-   0
-  ],
-  "colors": [
-   {
-    "name": "D’origine"
-   }
-  ]
- },
- {
   "id": 1819,
   "type": "HEAD_GEAR",
   "category": "KIT",
@@ -1899,32 +1825,6 @@
   "category": "KIT",
   "name": "Rapha Rising 2022",
   "variant": "CyclingCapRaphaRising2022",
-  "sex": "tous",
-  "model": true,
-  "pair": false,
-  "bone": "HEAD",
-  "offset": [
-   0,
-   0,
-   0
-  ],
-  "rotation": [
-   0,
-   0,
-   0
-  ],
-  "colors": [
-   {
-    "name": "D’origine"
-   }
-  ]
- },
- {
-  "id": 1822,
-  "type": "HEAD_GEAR",
-  "category": "KIT",
-  "name": "Tour of Watopia 2022",
-  "variant": "CyclingCapTOW2022",
   "sex": "tous",
   "model": true,
   "pair": false,
@@ -2076,32 +1976,6 @@
   ]
  },
  {
-  "id": 1831,
-  "type": "HEAD_GEAR",
-  "category": "KIT",
-  "name": "Design de l'équipe ZA Tri 2022",
-  "variant": "SpecializedZATri2022",
-  "sex": "tous",
-  "model": true,
-  "pair": false,
-  "bone": "HEAD",
-  "offset": [
-   0,
-   0,
-   0
-  ],
-  "rotation": [
-   0,
-   0,
-   0
-  ],
-  "colors": [
-   {
-    "name": "D’origine"
-   }
-  ]
- },
- {
   "id": 1832,
   "type": "HEAD_GEAR",
   "category": "KIT",
@@ -2120,58 +1994,6 @@
    0,
    0,
    0
-  ],
-  "colors": [
-   {
-    "name": "D’origine"
-   }
-  ]
- },
- {
-  "id": 1838,
-  "type": "HEAD_GEAR",
-  "category": "KIT",
-  "name": "ZA Tri 2022",
-  "variant": "ZATri2022",
-  "sex": "tous",
-  "model": true,
-  "pair": false,
-  "bone": "HEAD",
-  "offset": [
-   0,
-   0,
-   0
-  ],
-  "rotation": [
-   0,
-   0,
-   0
-  ],
-  "colors": [
-   {
-    "name": "D’origine"
-   }
-  ]
- },
- {
-  "id": 1839,
-  "type": "HEAD_GEAR",
-  "category": "KIT",
-  "name": "Casquette d'entraînement ZC",
-  "variant": "BackwardsCapZCTraining2022",
-  "sex": "tous",
-  "model": true,
-  "pair": false,
-  "bone": "HEAD",
-  "offset": [
-   -1.32,
-   0.859,
-   -0.36
-  ],
-  "rotation": [
-   0,
-   0,
-   22.887
   ],
   "colors": [
    {
@@ -2284,32 +2106,6 @@
   ]
  },
  {
-  "id": 1845,
-  "type": "HEAD_GEAR",
-  "category": "KIT",
-  "name": "Tour of Makuri Islands",
-  "variant": "VisorTourOfMakuri2022",
-  "sex": "tous",
-  "model": true,
-  "pair": false,
-  "bone": "HEAD",
-  "offset": [
-   0,
-   0,
-   0
-  ],
-  "rotation": [
-   0,
-   0,
-   0
-  ],
-  "colors": [
-   {
-    "name": "D’origine"
-   }
-  ]
- },
- {
   "id": 1847,
   "type": "HEAD_GEAR",
   "category": "KIT",
@@ -2362,63 +2158,11 @@
   ]
  },
  {
-  "id": 1850,
-  "type": "HEAD_GEAR",
-  "category": "KIT",
-  "name": "Tour of Watopia 2023",
-  "variant": "CyclingCapTourOfWatopia2023",
-  "sex": "tous",
-  "model": true,
-  "pair": false,
-  "bone": "HEAD",
-  "offset": [
-   0,
-   0,
-   0
-  ],
-  "rotation": [
-   0,
-   0,
-   0
-  ],
-  "colors": [
-   {
-    "name": "D’origine"
-   }
-  ]
- },
- {
   "id": 1851,
   "type": "HEAD_GEAR",
   "category": "KIT",
   "name": "Casquette Watch the Femmes 23",
   "variant": "CyclingCapTdFFaZ2023",
-  "sex": "tous",
-  "model": true,
-  "pair": false,
-  "bone": "HEAD",
-  "offset": [
-   0,
-   0,
-   0
-  ],
-  "rotation": [
-   0,
-   0,
-   0
-  ],
-  "colors": [
-   {
-    "name": "D’origine"
-   }
-  ]
- },
- {
-  "id": 1852,
-  "type": "HEAD_GEAR",
-  "category": "KIT",
-  "name": "Tour of Watopia automne 2023",
-  "variant": "CyclingCapToWFall2023",
   "sex": "tous",
   "model": true,
   "pair": false,
@@ -2497,32 +2241,6 @@
   "category": "KIT",
   "name": "Rando vélo",
   "variant": "RunningCapBikePacker",
-  "sex": "tous",
-  "model": true,
-  "pair": false,
-  "bone": "HEAD",
-  "offset": [
-   0,
-   0,
-   0
-  ],
-  "rotation": [
-   0,
-   0,
-   0
-  ],
-  "colors": [
-   {
-    "name": "D’origine"
-   }
-  ]
- },
- {
-  "id": 1860,
-  "type": "HEAD_GEAR",
-  "category": "KIT",
-  "name": "Scotty l'écureuil",
-  "variant": "ScottyTheSquirrel",
   "sex": "tous",
   "model": true,
   "pair": false,
@@ -2700,58 +2418,6 @@
   ]
  },
  {
-  "id": 1868,
-  "type": "HEAD_GEAR",
-  "category": "KIT",
-  "name": "Casque bleu ciel",
-  "variant": "BigSpin2024",
-  "sex": "tous",
-  "model": true,
-  "pair": false,
-  "bone": "HEAD",
-  "offset": [
-   0,
-   0,
-   0
-  ],
-  "rotation": [
-   0,
-   0,
-   0
-  ],
-  "colors": [
-   {
-    "name": "D’origine"
-   }
-  ]
- },
- {
-  "id": 1870,
-  "type": "HEAD_GEAR",
-  "category": "KIT",
-  "name": "Bob Union Jack",
-  "variant": "BucketHat_BigSpinUnionFlag2024",
-  "sex": "tous",
-  "model": true,
-  "pair": false,
-  "bone": "HEAD",
-  "offset": [
-   0,
-   0,
-   0
-  ],
-  "rotation": [
-   0,
-   0,
-   0
-  ],
-  "colors": [
-   {
-    "name": "D’origine"
-   }
-  ]
- },
- {
   "id": 1871,
   "type": "HEAD_GEAR",
   "category": "KIT",
@@ -2770,32 +2436,6 @@
    0,
    0,
    22.887
-  ],
-  "colors": [
-   {
-    "name": "D’origine"
-   }
-  ]
- },
- {
-  "id": 1872,
-  "type": "HEAD_GEAR",
-  "category": "KIT",
-  "name": "Le Béret",
-  "variant": "CyclingCap_BigSpinBeret2024",
-  "sex": "tous",
-  "model": true,
-  "pair": false,
-  "bone": "HEAD",
-  "offset": [
-   0,
-   0,
-   0
-  ],
-  "rotation": [
-   0,
-   0,
-   0
   ],
   "colors": [
    {
@@ -2830,32 +2470,6 @@
   ]
  },
  {
-  "id": 1874,
-  "type": "HEAD_GEAR",
-  "category": "KIT",
-  "name": "Tour of Watopia '24 - Rando vélo",
-  "variant": "CyclingCapTourOfWatopia2024",
-  "sex": "tous",
-  "model": true,
-  "pair": false,
-  "bone": "HEAD",
-  "offset": [
-   -1.32,
-   0.859,
-   -0.36
-  ],
-  "rotation": [
-   0,
-   0,
-   22.887
-  ],
-  "colors": [
-   {
-    "name": "D’origine"
-   }
-  ]
- },
- {
   "id": 1877,
   "type": "HEAD_GEAR",
   "category": "KIT",
@@ -2882,193 +2496,11 @@
   ]
  },
  {
-  "id": 1878,
-  "type": "HEAD_GEAR",
-  "category": "KIT",
-  "name": "Chapka du service postal de Watopia",
-  "variant": "WatopiaPostalService",
-  "sex": "tous",
-  "model": true,
-  "pair": false,
-  "bone": "HEAD",
-  "offset": [
-   0,
-   0,
-   0
-  ],
-  "rotation": [
-   0,
-   0,
-   0
-  ],
-  "colors": [
-   {
-    "name": "D’origine"
-   }
-  ]
- },
- {
-  "id": 1882,
-  "type": "HEAD_GEAR",
-  "category": "KIT",
-  "name": "Bob Groovy",
-  "variant": "BucketHatBigSpin2025",
-  "sex": "tous",
-  "model": true,
-  "pair": false,
-  "bone": "HEAD",
-  "offset": [
-   0,
-   0,
-   0
-  ],
-  "rotation": [
-   0,
-   0,
-   0
-  ],
-  "colors": [
-   {
-    "name": "D’origine"
-   }
-  ]
- },
- {
-  "id": 1883,
-  "type": "HEAD_GEAR",
-  "category": "KIT",
-  "name": "Écouteurs Big Spin 2025",
-  "variant": "HeadphonesBigSpin2025",
-  "sex": "tous",
-  "model": true,
-  "pair": false,
-  "bone": "HEAD",
-  "offset": [
-   0,
-   0,
-   0
-  ],
-  "rotation": [
-   0,
-   0,
-   0
-  ],
-  "colors": [
-   {
-    "name": "D’origine"
-   }
-  ]
- },
- {
-  "id": 1884,
-  "type": "HEAD_GEAR",
-  "category": "KIT",
-  "name": "Visière mamie",
-  "variant": "VisorBigSpin2025",
-  "sex": "tous",
-  "model": true,
-  "pair": false,
-  "bone": "HEAD",
-  "offset": [
-   0,
-   0,
-   0
-  ],
-  "rotation": [
-   0,
-   0,
-   0
-  ],
-  "colors": [
-   {
-    "name": "D’origine"
-   }
-  ]
- },
- {
-  "id": 1885,
-  "type": "HEAD_GEAR",
-  "category": "KIT",
-  "name": "Casque de skateboard avec stickers",
-  "variant": "BigSpinHelmet2025",
-  "sex": "tous",
-  "model": true,
-  "pair": false,
-  "bone": "HEAD",
-  "offset": [
-   0,
-   0,
-   0
-  ],
-  "rotation": [
-   0,
-   0,
-   0
-  ],
-  "colors": [
-   {
-    "name": "D’origine"
-   }
-  ]
- },
- {
-  "id": 1886,
-  "type": "HEAD_GEAR",
-  "category": "KIT",
-  "name": "Écouteurs années 90",
-  "variant": "HeadphonesBigSpin90s2025",
-  "sex": "tous",
-  "model": true,
-  "pair": false,
-  "bone": "HEAD",
-  "offset": [
-   0,
-   0,
-   0
-  ],
-  "rotation": [
-   0,
-   0,
-   0
-  ],
-  "colors": [
-   {
-    "name": "D’origine"
-   }
-  ]
- },
- {
   "id": 1887,
   "type": "HEAD_GEAR",
   "category": "KIT",
   "name": "Casque Oakley Velo Mach",
   "variant": "OakleyVeloMach2025",
-  "sex": "tous",
-  "model": true,
-  "pair": false,
-  "bone": "HEAD",
-  "offset": [
-   0,
-   0,
-   0
-  ],
-  "rotation": [
-   0,
-   0,
-   0
-  ],
-  "colors": [
-   {
-    "name": "D’origine"
-   }
-  ]
- },
- {
-  "id": 1888,
-  "type": "HEAD_GEAR",
-  "category": "KIT",
-  "name": "Inside Out",
-  "variant": "VisorZwiftCampInsideOut2025",
   "sex": "tous",
   "model": true,
   "pair": false,
@@ -3194,141 +2626,11 @@
   ]
  },
  {
-  "id": 1899,
-  "type": "HEAD_GEAR",
-  "category": "KIT",
-  "name": "Cycling Headgear Headband Headbandbigspin2026",
-  "variant": "HeadbandBigSpin2026",
-  "sex": "tous",
-  "model": true,
-  "pair": false,
-  "bone": "HEAD",
-  "offset": [
-   0,
-   0,
-   0
-  ],
-  "rotation": [
-   0,
-   0,
-   0
-  ],
-  "colors": [
-   {
-    "name": "D’origine"
-   }
-  ]
- },
- {
-  "id": 1900,
-  "type": "HEAD_GEAR",
-  "category": "KIT",
-  "name": "Glasses Headphonesbigspin2026",
-  "variant": "HeadphonesBigSpin2026",
-  "sex": "tous",
-  "model": true,
-  "pair": false,
-  "bone": "HEAD",
-  "offset": [
-   0,
-   0,
-   0
-  ],
-  "rotation": [
-   0,
-   0,
-   0
-  ],
-  "colors": [
-   {
-    "name": "D’origine"
-   }
-  ]
- },
- {
   "id": 1901,
   "type": "HEAD_GEAR",
   "category": "KIT",
   "name": "Cyclingcap Cowboyhat2026",
   "variant": "CowboyHat2026",
-  "sex": "tous",
-  "model": true,
-  "pair": false,
-  "bone": "HEAD",
-  "offset": [
-   0,
-   0,
-   0
-  ],
-  "rotation": [
-   0,
-   0,
-   0
-  ],
-  "colors": [
-   {
-    "name": "D’origine"
-   }
-  ]
- },
- {
-  "id": 1902,
-  "type": "HEAD_GEAR",
-  "category": "KIT",
-  "name": "Cycling Headgear Beaniebigspin2026",
-  "variant": "BeanieBigSpin2026",
-  "sex": "tous",
-  "model": true,
-  "pair": false,
-  "bone": "HEAD",
-  "offset": [
-   0,
-   0,
-   0
-  ],
-  "rotation": [
-   0,
-   0,
-   0
-  ],
-  "colors": [
-   {
-    "name": "D’origine"
-   }
-  ]
- },
- {
-  "id": 1903,
-  "type": "HEAD_GEAR",
-  "category": "KIT",
-  "name": "Cycling Headgear Bigspin2026",
-  "variant": "BigSpin2026",
-  "sex": "tous",
-  "model": true,
-  "pair": false,
-  "bone": "HEAD",
-  "offset": [
-   0,
-   0,
-   0
-  ],
-  "rotation": [
-   0,
-   0,
-   0
-  ],
-  "colors": [
-   {
-    "name": "D’origine"
-   }
-  ]
- },
- {
-  "id": 1904,
-  "type": "HEAD_GEAR",
-  "category": "KIT",
-  "name": "Cycling Headgear Hardhatbigspin2026",
-  "variant": "HardHatBigSpin2026",
   "sex": "tous",
   "model": true,
   "pair": false,
@@ -3524,32 +2826,6 @@
    0,
    0,
    0
-  ],
-  "colors": [
-   {
-    "name": "D’origine"
-   }
-  ]
- },
- {
-  "id": 1912,
-  "type": "HEAD_GEAR",
-  "category": "KIT",
-  "name": "Cycling Headgear Runningcaptourofwatopia2026",
-  "variant": "RunningCapTourOfWatopia2026",
-  "sex": "tous",
-  "model": true,
-  "pair": false,
-  "bone": "HEAD",
-  "offset": [
-   -1.32,
-   0.859,
-   -0.36
-  ],
-  "rotation": [
-   0,
-   0,
-   22.887
   ],
   "colors": [
    {
@@ -4052,32 +3328,6 @@
   ]
  },
  {
-  "id": 1943,
-  "type": "GLASSES",
-  "category": "KIT",
-  "name": "Tour of Makuri Islands",
-  "variant": "TourOfMakuri2022",
-  "sex": "tous",
-  "model": true,
-  "pair": false,
-  "bone": "HEAD",
-  "offset": [
-   0,
-   0,
-   0
-  ],
-  "rotation": [
-   0,
-   0,
-   0
-  ],
-  "colors": [
-   {
-    "name": "D’origine"
-   }
-  ]
- },
- {
   "id": 1944,
   "type": "GLASSES",
   "category": "KIT",
@@ -4135,32 +3385,6 @@
   "category": "KIT",
   "name": "Montures équipe pro Rapha",
   "variant": "RaphaProTeam",
-  "sex": "tous",
-  "model": true,
-  "pair": false,
-  "bone": "HEAD",
-  "offset": [
-   0,
-   0,
-   0
-  ],
-  "rotation": [
-   0,
-   0,
-   0
-  ],
-  "colors": [
-   {
-    "name": "D’origine"
-   }
-  ]
- },
- {
-  "id": 1948,
-  "type": "GLASSES",
-  "category": "KIT",
-  "name": "Lunettes Néons Makuri",
-  "variant": "BigSpinGlasses2024",
   "sex": "tous",
   "model": true,
   "pair": false,
@@ -4291,32 +3515,6 @@
   "category": "KIT",
   "name": "Oakley Kato",
   "variant": "OakleyKatoGlasses",
-  "sex": "tous",
-  "model": true,
-  "pair": false,
-  "bone": "HEAD",
-  "offset": [
-   0,
-   0,
-   0
-  ],
-  "rotation": [
-   0,
-   0,
-   0
-  ],
-  "colors": [
-   {
-    "name": "D’origine"
-   }
-  ]
- },
- {
-  "id": 1954,
-  "type": "GLASSES",
-  "category": "KIT",
-  "name": "Lunettes de soleil chrome",
-  "variant": "BigSpinGlasses2025",
   "sex": "tous",
   "model": true,
   "pair": false,
@@ -4520,63 +3718,11 @@
   ]
  },
  {
-  "id": 1972,
-  "type": "CYCLING_SHOES",
-  "category": "KIT",
-  "name": "Tour of Watopia",
-  "variant": "CsTourOfWatopia2020L",
-  "sex": "tous",
-  "model": true,
-  "pair": true,
-  "bone": "FOOT_LEFT",
-  "offset": [
-   0,
-   0,
-   0
-  ],
-  "rotation": [
-   0,
-   0,
-   0
-  ],
-  "colors": [
-   {
-    "name": "D’origine"
-   }
-  ]
- },
- {
   "id": 1973,
   "type": "CYCLING_SHOES",
   "category": "KIT",
   "name": "Fizik Vento Infinito Carbon",
   "variant": "FizikVentoInfinitoCarbon2021_L",
-  "sex": "tous",
-  "model": true,
-  "pair": true,
-  "bone": "FOOT_LEFT",
-  "offset": [
-   0,
-   0,
-   0
-  ],
-  "rotation": [
-   0,
-   0,
-   0
-  ],
-  "colors": [
-   {
-    "name": "D’origine"
-   }
-  ]
- },
- {
-  "id": 1974,
-  "type": "CYCLING_SHOES",
-  "category": "KIT",
-  "name": "Neokyo Pursuit 2021",
-  "variant": "Neokyo2021_L",
   "sex": "tous",
   "model": true,
   "pair": true,
@@ -4624,63 +3770,11 @@
   ]
  },
  {
-  "id": 1976,
-  "type": "CYCLING_SHOES",
-  "category": "KIT",
-  "name": "Tour of Watopia 2022",
-  "variant": "TOWCyclingShoe2022_L",
-  "sex": "tous",
-  "model": true,
-  "pair": true,
-  "bone": "FOOT_LEFT",
-  "offset": [
-   0,
-   0,
-   0
-  ],
-  "rotation": [
-   0,
-   0,
-   0
-  ],
-  "colors": [
-   {
-    "name": "D’origine"
-   }
-  ]
- },
- {
   "id": 1977,
   "type": "CYCLING_SHOES",
   "category": "KIT",
   "name": "Alpines",
   "variant": "Lederhose2022L",
-  "sex": "tous",
-  "model": true,
-  "pair": true,
-  "bone": "FOOT_LEFT",
-  "offset": [
-   0,
-   0,
-   0
-  ],
-  "rotation": [
-   0,
-   0,
-   0
-  ],
-  "colors": [
-   {
-    "name": "D’origine"
-   }
-  ]
- },
- {
-  "id": 1978,
-  "type": "CYCLING_SHOES",
-  "category": "KIT",
-  "name": "Tour of Watopia 2023",
-  "variant": "CyclingShoes_TourofWatopia2023L",
   "sex": "tous",
   "model": true,
   "pair": true,
@@ -4889,32 +3983,6 @@
   "category": "KIT",
   "name": "Équipe pro Rapha",
   "variant": "RaphaProTeamL",
-  "sex": "tous",
-  "model": true,
-  "pair": true,
-  "bone": "FOOT_LEFT",
-  "offset": [
-   0,
-   0,
-   0
-  ],
-  "rotation": [
-   0,
-   0,
-   0
-  ],
-  "colors": [
-   {
-    "name": "D’origine"
-   }
-  ]
- },
- {
-  "id": 1989,
-  "type": "CYCLING_SHOES",
-  "category": "KIT",
-  "name": "Tour of Watopia '24",
-  "variant": "CyclingShoes_TourOfWatopia2024L",
   "sex": "tous",
   "model": true,
   "pair": true,

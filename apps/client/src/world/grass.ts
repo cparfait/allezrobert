@@ -132,6 +132,8 @@ export class GrassField {
   private grassFields = false;
   /** Quantité d'herbe du monde (biome Poly). */
   private amount = 1;
+  /** Limites d'enneigement du monde Poly : l'herbe s'arrête à la neige du sol (terrain.ts). */
+  private snowLines: Record<Season, number> | undefined;
   /** Teintes de l'herbe du monde (biome Poly) ; absentes : celles de l'île. */
   private colours: Record<Season, [string, string]> | undefined;
   /**
@@ -164,6 +166,9 @@ export class GrassField {
       },
       get amount() {
         return field.amount;
+      },
+      get snowLine() {
+        return field.snowLines?.[field.season];
       },
     };
     this.max = Math.floor(60000 * q.grassDensity);
@@ -219,6 +224,7 @@ export class GrassField {
     this.grassFields = grassFieldsFor(id);
     const biome = LOW_POLY ? polyLand(id)?.biome : undefined;
     this.amount = biome?.grass ?? 1;
+    this.snowLines = LOW_POLY ? polyLand(id)?.theme.snowLine : undefined;
     // Réserver de la place aux blocs lointains même dans les biomes les plus denses.
     if (LOW_POLY) this.tries = grassTriesPerBlock(this.max * 0.65 / Math.max(1, this.amount), this.radius);
     this.colours = biome?.grassColours;

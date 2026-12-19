@@ -2,6 +2,15 @@
   "version": "0.0.1",
   "configurations": [
     {
+      "name": "idees-tourdupain",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "set AR_HMR=0&& set VITE_WORLDS_URL=https://allezrobert.cparfait.ovh&& pnpm --filter @allezrobert/client exec vite --port 5433 --strictPort"
+      ],
+      "port": 5433
+    },
+    {
       "name": "bench-build-5175",
       "runtimeExecutable": "pnpm",
       "runtimeArgs": [
@@ -455,6 +464,24 @@
         "pnpm --filter @allezrobert/companion exec vite --port 5427 --strictPort"
       ],
       "port": 5427
+    },
+    {
+      "name": "obc-apercu",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "pnpm --filter @allezrobert/client exec vite preview --outDir C:/Users/chris/AppData/Local/Temp/claude/s/581290462986/scratchpad/obc-build --port 5441 --strictPort"
+      ],
+      "port": 5441
+    },
+    {
+      "name": "piste-verriere",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "set AR_HMR=0&& pnpm --filter @allezrobert/client exec vite --port 5231 --strictPort"
+      ],
+      "port": 5231
     }
   ]
 }

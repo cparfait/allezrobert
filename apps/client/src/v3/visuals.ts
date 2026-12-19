@@ -1,5 +1,5 @@
 import { V3_SWAY } from './sway.ts';
-import { PLAIN_BIKE_FAMILY, V3_REAL_BIKE_TYPES as REAL_BIKE_TYPES, V3_REAL_EXCLUDED_BIKES as REAL_EXCLUDED_BIKES, V3_REAL_WHEELS as REAL_WHEELS, cyclingV3Gear, lookSex, mountedWheel, wheelsFor, type AvatarLook } from '@allezrobert/shared';
+import { PLAIN_BIKE_FAMILY, V3_REAL_BIKE_TYPES as REAL_BIKE_TYPES, V3_REAL_EXCLUDED_BIKES as REAL_EXCLUDED_BIKES, V3_REAL_WHEELS as REAL_WHEELS, cyclingV3Gear, zwiftMarkedV3Gear, lookSex, mountedWheel, wheelsFor, type AvatarLook } from '@allezrobert/shared';
 export { mountedWheel, wheelsFor } from '@allezrobert/shared';
 import { Box3, BufferAttribute, Color, FrontSide, Group, Matrix4, MeshStandardMaterial, MeshStandardNodeMaterial, Quaternion, type Raycaster, Sphere, SRGBColorSpace, Texture, TextureLoader, Vector3, type Bone, type BufferGeometry, type Material, type Mesh, type Object3D, type SkinnedMesh } from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -1068,7 +1068,8 @@ export const getV3Catalog = (): Promise<V3Catalog> => catalog ??= get<V3Catalog>
   .catch(error => { catalog = undefined; throw error; });
 export const getV3Clips = () => clips ??= get<V3Clip[]>(REAL_V3 ? 'clips.json' : 'clips').catch(error => { clips = undefined; throw error; });
 export const getV3Gear = () => gear ??= (REAL_V3
-  ? get<V3Gear[]>('base-gear.json')
+  // Articles à marquage Zwift : retirés du fichier livré, écartés ici aussi pour une copie restée en cache.
+  ? get<V3Gear[]>('base-gear.json').then(items => items.filter(item => !zwiftMarkedV3Gear(item)))
   : get<V3Gear[]>('gear')
   .then(items => {
     return cyclingV3Gear(items).map(item => {

@@ -209,12 +209,10 @@ import { ClimbPanel } from './climbPanel.ts';
 /**
  * Disposition du HUD : « full » (cockpit réaliste : compteur en arc, grandes tuiles), « compact » (bandeaux plats
  * et serrés) ou « facet » (compact en facettes : angles coupés, aplats). ?hud=full|compact|facet a priorité sur
- * localStorage ar.hudLayout ; sinon compact en low poly, complet en réaliste. Lue à la création du HUD (début de
- * chaque sortie) : changer de disposition dans les Réglages ne demande aucun rechargement.
+ * localStorage ar.hudLayout ; sinon la disposition suit le style et la taille de l’écran. Lue au début de la sortie.
  */
 export type HudLayout = 'full' | 'compact' | 'facet';
-export const HUD_LAYOUTS: readonly HudLayout[] = ['full', 'compact', 'facet'];
-export const HUD_LAYOUT_KEY = 'ar.hudLayout';
+const HUD_LAYOUT_KEY = 'ar.hudLayout';
 const isLayout = (v: string | null): v is HudLayout => v === 'full' || v === 'compact' || v === 'facet';
 
 /** Disposition effective (adresse, réglage, sinon celle du style graphique). */
@@ -239,24 +237,6 @@ function styleDefault(): HudLayout {
   return LOW_POLY || small ? 'compact' : 'full';
 }
 
-/** Choix enregistré : 'auto' (selon le style graphique) ou une disposition. */
-export function hudChoice(): 'auto' | HudLayout {
-  try {
-    const raw = localStorage.getItem(HUD_LAYOUT_KEY);
-    return isLayout(raw) ? raw : 'auto';
-  } catch {
-    return 'auto';
-  }
-}
-
-/** Disposition qu'un choix donne avec le style graphique courant. */
-export const resolveHudLayout = (choice: 'auto' | HudLayout): HudLayout => (choice === 'auto' ? styleDefault() : choice);
-
-/** Enregistre la disposition (prise en compte à la prochaine sortie, sans recharger la page). */
-export function setHudLayout(choice: 'auto' | HudLayout): void {
-  if (choice === 'auto') localStorage.removeItem(HUD_LAYOUT_KEY);
-  else localStorage.setItem(HUD_LAYOUT_KEY, choice);
-}
 // Crochet CSS du style graphique (:root[data-style="lowpoly"]), posé dès le chargement du module.
 if (typeof document !== 'undefined') document.documentElement.dataset.style = GRAPHIC_STYLE;
 

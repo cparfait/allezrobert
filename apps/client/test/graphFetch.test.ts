@@ -40,3 +40,23 @@ describe('graphFetch', () => {
     expect((await graphFetch('/worlds/z/graph.json')).status).toBe(404);
   });
 });
+
+describe('openGraphReady', () => {
+  it('partage la demande en cours, retente après un échec et conserve ensuite le graphe', async () => {
+    const { deferOpenGraph, openGraphReady } = await import('../src/world/packs.ts');
+    const open = { graph: {} };
+    const load = vi.fn<() => Promise<boolean>>()
+      .mockResolvedValueOnce(false)
+      .mockRejectedValueOnce(new TypeError('réseau indisponible'))
+      .mockResolvedValue(true);
+    deferOpenGraph(open, load);
+
+    const first = openGraphReady({ open });
+    expect(openGraphReady({ open })).toBe(first);
+    expect(await first).toBe(false);
+    expect(await openGraphReady({ open })).toBe(false);
+    expect(await openGraphReady({ open })).toBe(true);
+    expect(await openGraphReady({ open })).toBe(true);
+    expect(load).toHaveBeenCalledTimes(3);
+  });
+});

@@ -250,7 +250,7 @@ export function crowdActivity(level: number, ftpFrac: number, mountain = false):
 
 export interface VehicleSound {
   id: number;
-  kind: 'car' | 'van' | 'tractor' | 'moto' | 'train';
+  kind: 'car' | 'supercar' | 'van' | 'tractor' | 'moto' | 'train';
   x: number;
   z: number;
   /** Vitesse (m/s) dans le repère monde. */
@@ -309,6 +309,24 @@ export function vehicleVoice(v: VehicleSound, l: Listener): VehicleVoice {
   const vl = -(l.vx * ux + l.vz * uz); // auditeur qui s'approche
   const doppler = clamp((SOUND_SPEED + vl) / (SOUND_SPEED - vs), 0.8, 1.25);
   return { gain, pan: panFor(dx, dz, l.heading), doppler, lowpass: Math.max(500, 9000 / (1 + d / 50)), dist: d };
+}
+
+/**
+ * Secondes avant que ce véhicule, qui roule dans le même sens et plus vite, arrive à la hauteur de l'auditeur ;
+ * null s'il ne le dépasse pas (croisement, même allure, déjà passé, ou passage à plus de 12 m).
+ */
+export function overtakeIn(v: VehicleSound, l: Listener): number | null {
+  if (v.vx * l.vx + v.vz * l.vz <= 0) return null;
+  const rx = v.vx - l.vx;
+  const rz = v.vz - l.vz;
+  const r2 = rx * rx + rz * rz;
+  if (r2 < 1) return null;
+  const dx = v.x - l.x;
+  const dz = v.z - l.z;
+  // Derrière au départ : rattraper une voiture plus lente n'est pas être dépassé.
+  if (dx * l.vx + dz * l.vz >= 0) return null;
+  const t = -(dx * rx + dz * rz) / r2;
+  return t > 0 && Math.hypot(dx + rx * t, dz + rz * t) < 12 ? t : null;
 }
 
 // ————————————————————————————————————————————— Ambiances
