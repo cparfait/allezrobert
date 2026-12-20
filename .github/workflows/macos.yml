@@ -45,6 +45,8 @@ jobs:
           AR_ENABLE_V3: '1'
           # Signature ad hoc : sans elle, macOS (Apple silicon) annonce que l'application est « endommagée ».
           APPLE_SIGNING_IDENTITY: '-'
+          # Clé réseau ANT+ (licence ANT+ Adopter), intégrée masquée par build.rs : jamais dans le dépôt.
+          ANT_PLUS_NETWORK_KEY: ${{ secrets.ANT_PLUS_NETWORK_KEY }}
         run: pnpm --filter @allezrobert/desktop exec tauri build --target universal-apple-darwin --bundles dmg --config '{"bundle":{"createUpdaterArtifacts":false}}'
       - name: Nommer le fichier
         id: name
