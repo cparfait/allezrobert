@@ -33,6 +33,13 @@ describe('archétypes de bâti', () => {
     }
   });
 
+  it('Paris a son profil : immeubles de pierre haussmanniens, tours modernes', () => {
+    const s = worldStyle('idf-paris') as WorldStyle;
+    expect(pickArchetype(s, { kind: 'apartments', height: 20, levels: 7, material: 'stone' }, 0.5)).toBe('haussmann');
+    expect(pickArchetype(s, { kind: 'apartments', height: 60, levels: 20 }, 0.5)).toBe('moderne');
+    expect(pickArchetype(s, { kind: 'church', height: 30 }, 0.5)).toBeNull();
+  });
+
   it('sans profil, aucun archétype (rendu historique)', () => {
     expect(worldStyle('chevreuse')).toBeNull();
   });
