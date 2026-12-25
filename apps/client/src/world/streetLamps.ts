@@ -89,6 +89,11 @@ export class LampField {
     for (const s of this.byTile.values()) yield* s;
   }
 
+  /** Pieds d'une tuile. */
+  of(tileId: string): readonly LampSpot[] {
+    return this.byTile.get(tileId) ?? [];
+  }
+
   set(tileId: string, spots: readonly LampSpot[]): void {
     if (spots.length) this.byTile.set(tileId, spots);
     else this.byTile.delete(tileId);
