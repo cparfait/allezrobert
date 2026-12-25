@@ -1116,5 +1116,11 @@ Quand le chantier est commité ou abandonné, supprimer l'entrée (ou passer l'�
 ## Routes et trottoirs propres en ville, étape 1 (demande de l'utilisateur du 2026-12-25)
 - Chantier : carrefours de ville fusionnés (angles arrondis, trottoirs continus autour des angles, le long des rues étroites et sur les pointes, une seule rue au-dessus au croisement de deux revêtements), dans toutes les zones, calculés dans un Web Worker ; `?ruesfusion=0` revient aux rubans seuls. Étape 2 prévue : vraies emprises de voirie de la Ville de Paris.
 - Fichiers ou dossiers réservés : nouveaux `apps/client/src/world/streetSurface.ts`, `streetMesh.ts`, `streetWorker.ts`, `streetClient.ts`, `apps/client/test/streetSurface.test.ts` ; sections : `world/network.ts` (`buildRoads`, `fuseSteps`, `roadGeometry`, index des trottoirs, caniveau du shader), `world/sidewalks.ts` (`bevelSidewalkEnds`, bouts de `pushSidewalk`), `world/streetLamps.ts` (`LampField.of`), `world/world.ts` (2 lignes), dépendance `clipper2-ts` du client
-- État : en attente de validation, branche `claude/project-thread-v1qa5z` (pull request)
+- État : terminé, fusionné dans `main` (6e65c78). Fichiers libérés.
+- Mis à jour : 2026-12-25
+
+## Villes vivantes en style Réel (demande de l'utilisateur du 2026-12-25, « Fais tout »)
+- Chantier : façades parisiennes dans tout Paris, voitures garées, murs mitoyens non construits, passants, enseignes lisibles, lieux à découvrir, arbres de rue
+- Fichiers ou dossiers réservés : nouveaux `apps/client/src/world/parkedPlan.ts`, `parkedCars.ts`, `test/parkedCars.test.ts`, `packages/shared/src/styles/worlds/paris.json` ; sections : `packages/shared/src/archetypes.ts`, `world/buildings.ts` (profil par tuile), `world/network.ts` (`StreetLife`, `parked`), `world/streetProps.ts` (`parked`, `taken`), `world/world.ts` et `main.ts` (quelques lignes)
+- État : en cours, branche `claude/project-thread-v1qa5z`
 - Mis à jour : 2026-12-25
