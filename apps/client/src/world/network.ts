@@ -18,6 +18,8 @@ import { requestStreets } from './streetClient.ts';
 import { tune } from '../dev/tuning.ts';
 import { PARKED_CARS, ParkedCars, createParkingMaterial, parkingMarksGeometry } from './parkedCars.ts';
 import { parkingIndex, planParking, type ParkedSpot, type ParkingMarks } from './parkedPlan.ts';
+import { SHOP_SIGNS, buildShopSigns, createSignMaterial, shopGlyphs } from './shopSigns.ts';
+import { planShops } from './shopPlan.ts';
 import { PASSERS, Passers } from './passersBy.ts';
 import { laneIndex, lanesOf, linkLanes, type Lane } from './passersPlan.ts';
 import { bollardGeometry, buildShopProps, createBollardMaterial, createPropMaterial, placeBollards } from './streetProps.ts';
@@ -309,6 +311,7 @@ export class RoadNetwork {
   private readonly parkingMat = createParkingMaterial();
   private readonly bollards = new LampField(createBollardMaterial(), bollardGeometry(), 'bollards');
   private readonly propMat = createPropMaterial();
+  private signMat: THREE.MeshStandardNodeMaterial | null = null;
   private readonly railingMat = createRailingMaterial();
   private readonly guardRailMat = createGuardRailMaterial();
   /** Lampadaires proches allumés en vraies lumières la nuit (groupe à ajouter à la scène, hors du décor figé). */
@@ -619,7 +622,7 @@ export class RoadNetwork {
     let streets: StreetParts | null = null;
     let lampsOut: LampSpot[] | null = null;
     let bollardsOut: LampSpot[] | null = null;
-    const life: StreetLife = { cars: [], marks: [], lanes: [] };
+    const life: StreetLife = { cars: [], marks: [], lanes: [], trees: tile.features.streetTrees ?? tile.features.trees ?? [] };
     if (roads.length) {
       const lamps: LampSpot[] = [];
       const bollards: LampSpot[] = [];
@@ -653,12 +656,20 @@ export class RoadNetwork {
       }
       yield;
       // Stores bannes et terrasses devant les vitrines (ombres portées sur le trottoir).
-      const props = street ? buildShopProps(this.shopWallsOf(tile.id), street, this.groundAt, life.marks.length ? parkingIndex(life.marks) : undefined, life.lanes.length ? laneIndex(life.lanes) : undefined) : null;
+      const shops = SHOP_SIGNS && street ? planShops(this.shopWallsOf(tile.id), tile.features.shops ?? null) : undefined;
+      const props = street ? buildShopProps(this.shopWallsOf(tile.id), street, this.groundAt, life.marks.length ? parkingIndex(life.marks) : undefined, life.lanes.length ? laneIndex(life.lanes) : undefined, shops) : null;
       if (props) {
         const mesh = new THREE.Mesh(props, this.propMat);
         mesh.castShadow = true;
         mesh.receiveShadow = true;
         mesh.name = `props_${tile.id}`;
+        objs.push(mesh);
+      }
+      const signs = shops && street ? buildShopSigns(shops, street, this.groundAt, shopGlyphs()) : null;
+      if (signs) {
+        const mesh = new THREE.Mesh(signs, (this.signMat ??= createSignMaterial(this.night)));
+        mesh.receiveShadow = true;
+        mesh.name = `signs_${tile.id}`;
         objs.push(mesh);
       }
     }
@@ -892,9 +903,30 @@ function junctionsOf(pieces: ReadonlyArray<{ pts3: readonly number[] }>): Array<
   return [...n.values()].filter((e) => e.c >= 3).map((e) => [e.x, e.z]);
 }
 
+/** Arbres à moins de 8 m du rectangle d'un bord de rue. */
+function treesNear(trees: readonly number[], edge: readonly number[]): Array<{ x: number; y: number; z: number }> {
+  if (!trees.length) return [];
+  let [x0, x1, z0, z1] = [Infinity, -Infinity, Infinity, -Infinity];
+  for (let i = 0; i < edge.length; i += 3) {
+    x0 = Math.min(x0, edge[i] as number);
+    x1 = Math.max(x1, edge[i] as number);
+    z0 = Math.min(z0, edge[i + 2] as number);
+    z1 = Math.max(z1, edge[i + 2] as number);
+  }
+  const out: Array<{ x: number; y: number; z: number }> = [];
+  for (let i = 0; i + 3 < trees.length; i += 4) {
+    const x = trees[i] as number;
+    const z = trees[i + 1] as number;
+    if (x > x0 - 8 && x < x1 + 8 && z > z0 - 8 && z < z1 + 8) out.push({ x, y: 0, z });
+  }
+  return out;
+}
+
 /** Ce qui occupe les trottoirs d'une tuile : voitures garées, marquage de leurs places et chemins des passants. */
 interface StreetLife {
   lanes: Lane[];
+  /** Arbres de la tuile (pas de quatre nombres, x et z d'abord) : pas de voiture garée sur un tronc. */
+  trees: readonly number[];
   cars: ParkedSpot[];
   marks: ParkingMarks[];
 }
@@ -1254,7 +1286,7 @@ function* buildRoads(roads: TileRoad[], footprint: RouteFootprint | null, street
       const parkAlong = (into: StreetLife, sd: number, crossings: ReadonlyArray<{ a0: number; a1: number }>) => {
         const plan = planParking({
           edge: sd < 0 ? s.left : s.right, along: s.along, widths: sd < 0 ? wL : wR, shop: (sd < 0 ? kL : kR).map((k) => k.shop), ux, uz, sign: sd,
-          junction: nearJunction, crossings, lamps, seed: stripSeed(s.left[0] as number, s.left[2] as number), groundAt: groundAt as (x: number, z: number) => number,
+          junction: nearJunction, crossings, lamps: [...lamps, ...treesNear(into.trees, sd < 0 ? s.left : s.right)], seed: stripSeed(s.left[0] as number, s.left[2] as number), groundAt: groundAt as (x: number, z: number) => number,
         });
         for (const c of plan.cars) into.cars.push(c);
         if (plan.rows.length) into.marks.push(plan.marks);

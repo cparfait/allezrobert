@@ -253,6 +253,8 @@ function shiftFeatures(f: TileFeatures, dx: number, dz: number): TileFeatures {
     ...(f.railways ? { railways: f.railways.map((r) => ({ ...r, pts: shift(r.pts, dx, dz) })) } : {}),
     pois: f.pois.map((p) => ({ ...p, x: p.x + dx, z: p.z + dz })),
     ...(f.trees ? { trees: shift(f.trees, dx, dz, 4) } : {}),
+    ...(f.streetTrees ? { streetTrees: shift(f.streetTrees, dx, dz, 4) } : {}),
+    ...(f.shops ? { shops: f.shops.map((s) => ({ ...s, x: s.x + dx, z: s.z + dz })) } : {}),
     ...(f.shrubs ? { shrubs: shift(f.shrubs, dx, dz, 3) } : {}),
   };
 }

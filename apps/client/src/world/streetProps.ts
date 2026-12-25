@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { LampSpot } from './streetLamps.ts';
 import { CURB_H, SHOP_WALL_STRIDE, type StreetIndex } from './sidewalks.ts';
+import { TRADES, type Shop, type Trade } from './shopPlan.ts';
 
 /**
  * Mobilier de rue du style réaliste, pour toutes les zones : potelets le long des bordures (près des passages
@@ -253,8 +254,9 @@ function freeDepth(street: StreetIndex, x: number, z: number, nx: number, nz: nu
  * Stores bannes et terrasses devant les murs à vitrine d'une tuile (un maillage, une matière à couleurs par
  * sommet). `shopWalls` : SHOP_WALL_STRIDE nombres par mur (voir Buildings.shopWalls). `taken` : place de stationnement en ce
  * point, où ni store ni terrasse ne s'avance. `passage` : chemin des passants, que les tables laissent libre (le store passe au-dessus).
+ * `shops` : boutiques de la tuile (shopPlan.ts) ; stores à la couleur du métier sous le bandeau, terrasses des seuls cafés et restaurants.
  */
-export function buildShopProps(shopWalls: readonly number[], street: StreetIndex, groundAt: (x: number, z: number) => number, taken?: (x: number, z: number) => boolean, passage?: (x: number, z: number) => boolean): THREE.BufferGeometry | null {
+export function buildShopProps(shopWalls: readonly number[], street: StreetIndex, groundAt: (x: number, z: number) => number, taken?: (x: number, z: number) => boolean, passage?: (x: number, z: number) => boolean, shops?: readonly Shop[]): THREE.BufferGeometry | null {
   const sink = new PropSink();
   const up = new THREE.Vector3(0, 1, 0);
   const basis = new THREE.Matrix4();
@@ -262,12 +264,14 @@ export function buildShopProps(shopWalls: readonly number[], street: StreetIndex
   const { tableTop, tableFoot, tableBase, seat, back, leg } = furniture();
   const cb = new THREE.Matrix4();
   const tmp = new THREE.Vector3();
-  for (let i = 0; i + SHOP_WALL_STRIDE - 1 < shopWalls.length; i += SHOP_WALL_STRIDE) {
-    const ax = shopWalls[i] as number;
-    const az = shopWalls[i + 1] as number;
-    const bx = shopWalls[i + 2] as number;
-    const bz = shopWalls[i + 3] as number;
-    const rdc = shopWalls[i + 4] as number;
+  const fronts: Array<Omit<Shop, 'trade' | 'name'> & { trade?: Trade }> = shops ? [...shops] : [];
+  if (!shops)
+    for (let i = 0; i + SHOP_WALL_STRIDE - 1 < shopWalls.length; i += SHOP_WALL_STRIDE) {
+      const [ax, az, bx, bz, rdc] = shopWalls.slice(i, i + SHOP_WALL_STRIDE) as [number, number, number, number, number];
+      fronts.push({ ax, az, bx, bz, rdc });
+    }
+  for (const { ax, az, bx, bz, rdc, trade } of fronts) {
+    const look = trade ? TRADES[trade] : null;
     const len = Math.hypot(bx - ax, bz - az);
     if (len < 2.6) continue;
     const r = rng(seedAt((ax + bx) / 2, (az + bz) / 2, 7));
@@ -289,18 +293,20 @@ export function buildShopProps(shopWalls: readonly number[], street: StreetIndex
     if (!Number.isFinite(g)) continue;
     const y0 = g + CURB_H;
     const D = Math.min(1.4, free - 0.45);
-    const top = y0 + Math.max(2.5, rdc - 0.35);
-    const front = top - D * 0.42;
+    // Sous le bandeau de l'enseigne quand la boutique en a un, et assez haut pour passer dessous.
+    const top = y0 + (look ? Math.max(2.5, rdc - 1) : Math.max(2.5, rdc - 0.35));
+    const front = top - D * (look ? 0.2 : 0.42);
     const valance = 0.22;
-    const colA = AWNING[Math.floor(r() * AWNING.length)] as THREE.Color;
+    const drawn = AWNING[Math.floor(r() * AWNING.length)] as THREE.Color;
+    const colA = look ? new THREE.Color(look.awning) : drawn;
     const striped = r() < 0.35;
-    const L = len - 0.6;
+    const L = len - (look ? 0.3 : 0.6);
     const nSec = Math.max(1, Math.round(L / 3.4));
     const secW = L / nSec;
     const at = (s: number, out: number, y: number) => v(ax + dx * s + nx * out, y, az + dz * s + nz * out);
     for (let k = 0; k < nSec; k++) {
-      const s0 = 0.3 + k * secW + 0.06;
-      const s1 = 0.3 + (k + 1) * secW - 0.06;
+      const s0 = (len - L) / 2 + k * secW + 0.06;
+      const s1 = (len - L) / 2 + (k + 1) * secW - 0.06;
       const stripes = striped ? Math.max(1, Math.round((s1 - s0) / 0.32)) : 1;
       for (let q = 0; q < stripes; q++) {
         const t0 = s0 + ((s1 - s0) * q) / stripes;
@@ -312,7 +318,7 @@ export function buildShopProps(shopWalls: readonly number[], street: StreetIndex
       }
     }
     // Terrasse : sur un trottoir large, une ou deux rangées de tables sous le store.
-    if (free < 2.6 || r() > 0.5) continue;
+    if (free < 2.6 || (look ? !look.terrace : r() > 0.5)) continue;
     basis.makeBasis(v(dx, 0, dz), up, v(nx, 0, nz));
     const rows = free >= 3.5 ? [0.75, 1.85] : [0.8];
     const top0 = TABLE_TOP[Math.floor(r() * TABLE_TOP.length)] as THREE.Color;

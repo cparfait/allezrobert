@@ -2,6 +2,7 @@ import { decodeRoute } from '@allezrobert/shared';
 import type { RoadGraphData, RouteData, WorldMeta, WorldPlace } from '@allezrobert/shared';
 import { LOW_POLY } from '../engine/style.ts';
 import type { HorizonGrid, LoadedTile, WorldSource } from './types.ts';
+import { loadStreetData, withStreetData } from './streetData.ts';
 import { deferOpenGraph, emptyGraph, graphFetch, worldFetch } from './packs.ts';
 import { decodeTileBytes } from './tileDecoder.ts';
 import { createRouteStore } from './routeStore.ts';
@@ -97,6 +98,7 @@ export async function createFileWorld(id: string, meta: WorldMeta): Promise<Worl
       const hasOrtho = !LOW_POLY && (idx ? idx.lods.includes('ortho') : true);
       const orthoReady = hasOrtho ? orthoSource(`${base}/tiles/${key}.ortho.jpg`) : Promise.resolve(null);
       const vegetationReady = meta.fictional ? undefined : loadApurVegetation(meta.originL93.x + tx * T, meta.originL93.y - tz * T, T);
+      const streetReady = meta.street && idx ? loadStreetData(`${base}/street/${key}.json`) : null;
       const res = await worldFetch(`${base}/tiles/${key}.json`);
       // 404 : tuile hors du monde, on n'y revient plus ; autre erreur (génération en cours) : on réessaiera.
       if (res.status === 404 || (res.ok && !(res.headers.get('content-type') ?? '').includes('json'))) {
@@ -123,7 +125,7 @@ export async function createFileWorld(id: string, meta: WorldMeta): Promise<Worl
         size: T,
         n: tile.n,
         heights: tile.heights,
-        features: tile.features,
+        features: withStreetData(tile.features, await streetReady),
         buildingSource,
         ...(buildingVisualCorrections ? { buildingVisualCorrections } : {}),
         ...(orthoBlob ? { orthoBlob } : {}),

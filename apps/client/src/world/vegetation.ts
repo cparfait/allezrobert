@@ -213,6 +213,8 @@ const CROWN_EXTENT = 1.15;
 /** Arbre réel : hauteur (m) prêtée au feuillu semé à l'échelle 1, mis à la hauteur mesurée. */
 const REAL_TREE_H = 10;
 /** Rayon horizontal des houppiers semés à l'échelle 1 (feuillu, conifère) et du buisson nominal (m). */
+/** Avancée du houppier d'un arbre de rue au-dessus de la chaussée (m). */
+const STREET_OVERHANG = 1;
 const SEEDED_CROWN = { decid: 4.6, conif: 2.9 };
 const SHRUB_R = 1.2;
 /** Écart minimal entre le bord d'un houppier et le bord de chaussée (m), tronc compris. */
@@ -1383,6 +1385,21 @@ export class Vegetation {
       let bucket = per.get(key);
       if (!bucket) per.set(key, (bucket = { decid: [], conif: [], larch: [] }));
       (isLarch ? bucket.larch : isConifer ? bucket.conif : bucket.decid).push(m.clone());
+    }
+    // Arbres de rue relevés (OpenStreetMap) : à leur place exacte, houppier à peine au-dessus de la chaussée.
+    const street = tile.features.streetTrees ?? [];
+    for (let i = 0; i + 3 < street.length; i += 4) {
+      const [x, z, h, crown] = street.slice(i, i + 4) as [number, number, number, number];
+      if (this.avoidReal(x, z) || onRoad(x, z, 0.3)) continue;
+      const y = this.heightAt(x, z);
+      if (!Number.isFinite(y)) continue;
+      const room = Math.max(1.4, Math.min(crown, (clear(x, z)?.d ?? Infinity) + STREET_OVERHANG));
+      const sxz = room / SEEDED_CROWN.decid;
+      m.compose(p.set(x, y - 0.1, z), qn.setFromAxisAngle(up, seedAt(x, z) * Math.PI * 2), sc.set(sxz, h / REAL_TREE_H, sxz));
+      const key = `${Math.floor(x / CHUNK)}_${Math.floor(z / CHUNK)}`;
+      let bucket = per.get(key);
+      if (!bucket) per.set(key, (bucket = { decid: [], conif: [], larch: [] }));
+      bucket.decid.push(m.clone());
     }
     for (const [key, bucket] of per) {
       const [cx, cz] = key.split('_').map(Number) as [number, number];

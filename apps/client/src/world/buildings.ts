@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { setFlatNormals } from './flatNormals.ts';
 import { ARCHETYPES, pickArchetype, worldStyle, type Archetype, type WallMaterial, type WorldStyle } from '@allezrobert/shared';
 import { rng, polygonArea } from '../engine/noise.ts';
+import { SHOP_SIGNS } from './shopSigns.ts';
 import type { LoadedTile, TileRoad } from './types.ts';
 import { orientedBox, planRoof, roofBuffers, flatRoof, ridgeLine, roofEdge } from './roofs.ts';
 import { meuliere } from './meuliere.ts';
@@ -874,7 +875,8 @@ export class Buildings {
     const inText = signBand.mul(step(float(0), textX)).mul(step(textX, textW)).mul(step(glyphX, float(2.5))).mul(step(float(0), glyphYF)).mul(step(glyphYF, float(0.999))).mul(step(float(0.2), textW));
     const letterNear = float(1).sub(smoothstep(0.012, 0.03, pix));
     const letterCol = mix(vec3(0.78, 0.62, 0.3), vec3(0.88, 0.86, 0.78), step(0.5, hash(shopSeed.mul(60000).add(9))));
-    const letterMask = inText.mul(mix(float(0.35), bit, letterNear));
+    // Vraies enseignes lisibles posées devant (shopSigns.ts) : bandeau nu.
+    const letterMask = SHOP_SIGNS ? float(0) : inText.mul(mix(float(0.35), bit, letterNear));
     wall = mix(wall, letterCol, letterMask);
     // Vitrine en retrait de 16 cm, boutique derrière. Une boutique par travée, même teinte de fond par bâtiment.
     const SHOP_RECESS = 0.16;

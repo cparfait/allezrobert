@@ -15,6 +15,7 @@
     "fetch:osm": "tsx src/fetch-osm.ts",
     "test": "vitest run --root ../.. tools/terrain",
     "places": "tsx src/places.ts",
+    "street-data": "tsx src/street-data.ts",
     "zone-builder": "tsx src/zone-builder.ts",
     "mesh:status": "tsx src/mesh-status.ts",
     "regen:orthos": "tsx src/regen-orthos.ts",
