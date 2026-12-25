@@ -1122,5 +1122,5 @@ Quand le chantier est commité ou abandonné, supprimer l'entrée (ou passer l'�
 ## Villes vivantes en style Réel (demande de l'utilisateur du 2026-12-25, « Fais tout »)
 - Chantier : façades parisiennes dans tout Paris, voitures garées, murs mitoyens non construits, passants, enseignes lisibles, lieux à découvrir, arbres de rue
 - Fichiers ou dossiers réservés : nouveaux `apps/client/src/world/parkedPlan.ts`, `parkedCars.ts`, `partyWalls.ts`, `passersPlan.ts`, `passersBy.ts`, `walkCycle.ts`, `shopPlan.ts`, `shopSigns.ts`, `streetData.ts`, `realDiscover.ts` et leurs tests, `tools/terrain/src/street-data.ts`, `packages/shared/src/styles/worlds/paris.json` ; sections : `packages/shared/src/archetypes.ts`, `world/buildings.ts` (profil par tuile), `world/network.ts` (`StreetLife`, `parked`, `passers`), `world/crowdRealistic.ts` (`zoneColour`), `audio/announcer.ts` (`passer`), `world/streetProps.ts` (`parked`, `taken`), `world/world.ts` et `main.ts` (quelques lignes) ; nouvelles voitures : `world/vehiclePaint.ts`, `world/traffic.ts` (`MODELS`), `tools/blender/vehicles/street_cars.mjs`, 12 modèles de `public/models/vehicles`
-- État : terminé, en attente de relecture (PR), branche `claude/project-thread-v1qa5z`
+- État : terminé, fusionné dans `main` pour la version 0.1.72
 - Mis à jour : 2026-12-25
