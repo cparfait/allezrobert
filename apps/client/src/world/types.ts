@@ -1,3 +1,4 @@
+import type { RealShop } from './shopPlan.ts';
 import type { RoadGraphData, RouteData, WorldPlace } from '@allezrobert/shared';
 import type { BuildingSourceTile, BuildingVisualCorrection } from '@allezrobert/shared/building-visual';
 import type { ApurVegetationTile } from './apurVegetation.ts';
@@ -77,6 +78,10 @@ export interface TileFeatures {
   /** Voies ferrées OSM (morceaux découpés à la tuile ; `id` = voie OSM, pour les raccorder ; l'altitude vient du terrain). */
   railways?: Array<{ id: number; kind: string; pts: number[]; name?: string; tunnel?: boolean; bridge?: boolean }>;
   pois: Array<{ kind: string; name: string; x: number; y: number; z: number }>;
+  /** Vraies boutiques (OpenStreetMap, streetData.ts) ; absent : inconnues, métiers inventés. */
+  shops?: RealShop[];
+  /** Arbres de rue (OpenStreetMap) des tuiles sans arbres mesurés : [x, z, hauteur, rayon du houppier, …]. */
+  streetTrees?: number[];
   /** Arbres réels (LiDAR HD) : [x, z, hauteur, rayon du houppier, …]. */
   trees?: number[];
   /** Haies et buissons réels (LiDAR HD) : [x, z, hauteur, …]. */

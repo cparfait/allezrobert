@@ -225,6 +225,8 @@ export interface WorldMeta {
   open?: { graph: string; start: { x: number; z: number }; places?: string; map?: string };
   /** Monde côtier : surface de la mer à cette altitude (m, NGF), fonds marins sous ce niveau. */
   sea?: { levelM: number };
+  /** Boutiques et arbres de rue d'OpenStreetMap, un fichier `street/<tuile>.json` par tuile (tools/terrain/src/street-data.ts). */
+  street?: true;
 }
 
 /** Lieu habité (OSM `place` : town, village, hamlet…) d'un monde ouvert, repère monde. */
