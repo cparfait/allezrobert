@@ -74,6 +74,9 @@ import { createDeviceLayer } from './game/devices.ts';
 import { Hud, JUNCTION_SHOW_M } from './hud/hud.ts';
 import { RideSound } from './audio/rideSound.ts';
 import { Announcer } from './audio/announcer.ts';
+import { IslandDiscovery } from './world/islandDiscover.ts';
+import { REAL_FOUND_KEY, realPlaces } from './world/realDiscover.ts';
+import { polyWorld } from './world/polyWorlds.ts';
 import { crowdLevel } from './audio/soundscape.ts';
 import { music } from './audio/music.ts';
 import { companion } from './game/companionLink.ts';
@@ -1883,6 +1886,9 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
   // Rue fermée (course) ou sans voitures : pas de voitures garées non plus.
   world.network.parked.group.visible = vehiclesOn;
   world.network.passers.group.visible = vehiclesOn;
+  // Lieux à découvrir des vrais mondes (ceux des mondes Poly : world.ts) ; rien pendant une course.
+  const toFind = source.originL93 && !polyWorld(source.id) && s.mode !== 'race' ? realPlaces({ originL93: source.originL93, bounds: source.bounds }, source.open?.places) : [];
+  const discovery = toFind.length ? new IslandDiscovery(getLang() === 'en' ? 'en' : 'fr', toFind, REAL_FOUND_KEY) : null;
   if (vehiclesOn) await loadVehicleModels();
   const traffic = vehiclesOn ? new Traffic(track, engine.quality.trafficDensity, startD, GltfRiderAvatar.lodScale) : null;
   traffic?.setPlaces(source.open?.places);
@@ -4099,6 +4105,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     lap('poussière, caméra');
     // Les tuiles se chargent autour de la caméra libre, où qu'elle aille ; sinon autour du coureur.
     world.update(dt, rig.mode === 'free' ? engine.camera.position : pos);
+    if (!ride.paused) discovery?.check(pos.x, pos.z);
     campers?.update(dt, rig.mode === 'free' ? engine.camera.position : pos);
     // Le monde mesure lui-même ses postes (tuiles, végétation) : pas de total ici, pour ne pas compter deux fois.
     lap(null);

@@ -81,14 +81,17 @@ export class IslandDiscovery {
     const el = document.createElement('div');
     el.className = 'island-medal';
     const fr = this.lang === 'fr';
-    el.innerHTML = `<span class="island-medal-badge" aria-hidden="true">★</span><span><small>${fr ? 'Lieu découvert' : tx('Place discovered')} · ${this.found.size}/${this.places.length}</small><b>${tx(p.name[this.lang])}</b></span>`;
+    el.innerHTML = `<span class="island-medal-badge" aria-hidden="true">★</span><span><small>${fr ? 'Lieu découvert' : tx('Place discovered')} · ${this.places.filter((q) => this.found.has(q.id)).length}/${this.places.length}</small><b></b></span>`;
     el.style.cssText = 'position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:60;display:flex;gap:12px;align-items:center;padding:12px 20px 12px 14px;border-radius:14px;background:rgba(16,32,35,.92);color:#f0f2e6;font:600 15px/1.25 Inter,Segoe UI,system-ui,sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.35);pointer-events:none;transition:opacity .6s';
     const badge = el.querySelector<HTMLElement>('.island-medal-badge');
     if (badge) badge.style.cssText = 'display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:#ffd76d;color:#3a2a10;font-size:22px';
     const small = el.querySelector<HTMLElement>('small');
     if (small) small.style.cssText = 'display:block;color:#a7b9af;font-size:11px;font-weight:650;letter-spacing:.04em;text-transform:uppercase';
     const b = el.querySelector<HTMLElement>('b');
-    if (b) b.style.cssText = 'display:block;font-size:18px;font-weight:740';
+    if (b) {
+      b.textContent = tx(p.name[this.lang]);
+      b.style.cssText = 'display:block;font-size:18px;font-weight:740';
+    }
     document.body.appendChild(el);
     setTimeout(() => (el.style.opacity = '0'), 4200);
     setTimeout(() => el.remove(), 5000);
