@@ -9,6 +9,7 @@ import type { LoadedTile, TileRoad } from './types.ts';
 import { orientedBox, planRoof, roofBuffers, flatRoof, ridgeLine, roofEdge } from './roofs.ts';
 import { meuliere } from './meuliere.ts';
 import { FootprintIndex, insidePolygon } from './footprints.ts';
+import { PartyWalls, cutWalls, type WallCut, type WallSpan } from './partyWalls.ts';
 import { wallGroundOffset } from './facadeGround.ts';
 import { flatRoofKind, leanSide, LEAN_PITCH } from './flatRoofs.ts';
 import { DOOR_FLOOR, eaveHeight } from './eaveHeight.ts';
@@ -197,9 +198,10 @@ function paint(geo: THREE.BufferGeometry, base: THREE.Color, kind: number, accen
  * 4 vitrine + 8 × style de façade (FACADE_CODE, 0 sans style), travée de la porte d'entrée + 1 ou 0). Avec `groundAt`, la façade part du sol le plus haut
  * le long de chaque mur (voir facadeGround.ts) : uv.y et la hauteur du mur sont comptés depuis ce sol,
  * uv.y est négatif sur le soubassement découvert. Avec `topAt` (monopentes), le haut de chaque mur suit
- * la hauteur donnée à ses extrémités (au-dessus de la base) au lieu de `height`.
+ * la hauteur donnée à ses extrémités (au-dessus de la base) au lieu de `height`. `spans` reçoit un relevé par mur
+ * (murs mitoyens, partyWalls.ts).
  */
-function walls(pts: number[], base: number, height: number, style?: WallStyle, groundAt?: (x: number, z: number) => number, topAt?: (x: number, z: number) => number): THREE.BufferGeometry {
+function walls(pts: number[], base: number, height: number, style?: WallStyle, groundAt?: (x: number, z: number) => number, topAt?: (x: number, z: number) => number, spans?: WallSpan[]): THREE.BufferGeometry {
   const bayM = style?.bayM ?? 3.1;
   const floorCode = style?.floorM ? Math.min(style.floorM, 9.99) / 10 : 0;
   const facadeFlag = style?.facade ? 8 * FACADE_CODE[style.facade] : 0;
@@ -224,6 +226,7 @@ function walls(pts: number[], base: number, height: number, style?: WallStyle, g
     const off = groundAt ? wallGroundOffset(ax, az, bx, bz, base, Math.min(hA, hB), groundAt) : 0;
     const h = top - base - off;
     const bays = len >= 2.6 ? Math.max(1, Math.floor((len - 0.6) / bayM)) : 0;
+    const start = pos.length / 3;
     pos.push(ax, base, az, ax, base + hA, az, bx, base, bz, bx, base, bz, ax, base + hA, az, bx, base + hB, bz);
     uvs.push(0, -off, 0, hA - off, len, -off, len, -off, 0, hA - off, len, hB - off);
     const genoise = style?.local && style.eave?.(bx - ax, bz - az) ? 1 : 0;
@@ -301,6 +304,7 @@ function walls(pts: number[], base: number, height: number, style?: WallStyle, g
         }
       }
     }
+    spans?.push({ start, count: pos.length / 3 - start, ax, az, bx, bz, topA: base + hA, topB: base + hB });
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -308,6 +312,43 @@ function walls(pts: number[], base: number, height: number, style?: WallStyle, g
   g.setAttribute('facade', new THREE.Float32BufferAttribute(fac, 2));
   g.setAttribute('bstyle', new THREE.Float32BufferAttribute(sty, 4));
   setFlatNormals(g);
+  return g;
+}
+
+/** Murs `w` sans leurs parties cachées par un voisin (partyWalls.ts) ; null s'il n'en reste rien. */
+function withoutHidden(w: THREE.BufferGeometry, cuts: readonly WallCut[]): THREE.BufferGeometry | null {
+  if (!cuts.length) return w;
+  const n = w.getAttribute('position').count;
+  const keep = new Uint8Array(n).fill(1);
+  const P = w.getAttribute('position');
+  const U = w.getAttribute('uv');
+  const F = w.getAttribute('facade');
+  for (const { span, gone, from, blind } of cuts) {
+    // Corniche et génoise d'un pignon mitoyen : retirées avec la partie cachée.
+    for (let i = span.start + (gone ? 0 : 6); i < span.start + span.count; i++) if (gone || blind) keep[i] = 0;
+    if (gone) continue;
+    for (let i = span.start; i < span.start + 6; i++) {
+      if (P.getY(i) < from) {
+        U.setY(i, U.getY(i) + from - P.getY(i));
+        P.setY(i, from);
+      }
+      if (blind) F.setY(i, F.getY(i) % 1);
+    }
+  }
+  const kept: number[] = [];
+  for (let i = 0; i < n; i++) if (keep[i]) kept.push(i);
+  if (!kept.length) return null;
+  if (kept.length === n) return w;
+  const g = new THREE.BufferGeometry();
+  for (const [name, a] of Object.entries(w.attributes)) {
+    const src = (a as THREE.BufferAttribute).array;
+    const size = a.itemSize;
+    const dst = new (src.constructor as new (n: number) => Float32Array)(kept.length * size);
+    kept.forEach((k, i) => {
+      for (let c = 0; c < size; c++) dst[i * size + c] = src[k * size + c] as number;
+    });
+    g.setAttribute(name, new THREE.BufferAttribute(dst, size, a.normalized));
+  }
   return g;
 }
 
@@ -473,6 +514,9 @@ function houseDetails(pts: number[], box: ReturnType<typeof orientedBox>, plan: 
 /** Style jeu vidéo : débords de toit marqués (égout, rive), comme les maisons des jeux. */
 const ROOF_OVERHANG_LP = 0.65;
 const GABLE_OVERHANG_LP = 0.45;
+
+/** Murs mitoyens cachés non construits (`?mitoyens=1` : tous les murs, pour comparer). */
+const PARTY_WALLS = typeof location === 'undefined' || new URLSearchParams(location.search).get('mitoyens') !== '1';
 
 /** Formes OSM traitées en croupes (les autres, hors terrasse, en deux pans si l'emprise s'y prête). */
 const HIPPED = new Set(['hipped', 'pyramidal', 'half-hipped', 'mansard', 'dome', 'round', 'onion', 'cone']);
@@ -1086,6 +1130,9 @@ export class Buildings {
       }
       centres.set([x, z, Math.abs(polygonArea(b.pts))], k * 3);
     });
+    const party = new PartyWalls();
+    /** Murs à raccourcir une fois tous les voisins connus. */
+    const walled: Array<{ part: number; spans: WallSpan[]; pts: number[]; base: number }> = [];
     const drivable = drivableRoads(tile);
     const source = tile.buildingSource?.worldId;
     const ileDeFrance = source ? source.startsWith('idf-') || source === 'montmartre' : this.ileDeFrance;
@@ -1301,11 +1348,16 @@ export class Buildings {
       const volumeWalls = volumes
         ? mergeGeometries(volumes.map((v, k) => walls(v.pts, base, wallH + 0.3, volumeStyle(k), this.groundAt, (x, z) => v.topAt(x, z) - base)).map((g) => (g.index ? g.toNonIndexed() : g)), false)
         : null;
-      const w = volumeWalls ?? walls(bld.pts, base, wallH + 0.3, style, this.groundAt, skillion ? (x, z) => roofAt(x, z) - base : gable ? (x, z) => gable.at(x, z) - base : undefined);
+      const spans: WallSpan[] = [];
+      const w = volumeWalls ?? walls(bld.pts, base, wallH + 0.3, style, this.groundAt, skillion ? (x, z) => roofAt(x, z) - base : gable ? (x, z) => gable.at(x, z) - base : undefined, spans);
       // Granges, fermes et églises : enduit à pierres vues plutôt que meulière ou enduit lisse.
       const rubble = !arch && !stones && !brick && !bld.colour && (bld.kind === 'barn' || bld.kind === 'farm' || isChurch) && r() < 0.7;
       const wallType = arch ? WALL_CODE[arch.wall] : stones ? 1 : rubble ? 3 : brick ? 2 : 0;
       paint(w, wc, 0, acc, wallType, isUtility ? 2 : 1, archId ? ARCH_IDS.indexOf(archId) + 1 : 0);
+      if (!volumes) {
+        party.add(bld.pts, gable ? Math.min(wallTop, gable.eaveMin) : wallTop);
+        if (PARTY_WALLS && !w.index) walled.push({ part: parts.length, spans, pts: bld.pts, base });
+      }
       parts.push(w);
       // Toit-terrasse : sans pente, hors bac acier (le béton est compté avec le métal ci-dessus).
       const terrace = !volumes && !plan && !skillion && flatKind !== 'steel';
@@ -1391,6 +1443,15 @@ export class Buildings {
         parts.push(spire);
       }
     }
+    const nothing = new Set<number>();
+    for (let k = 0; k < walled.length; k++) {
+      if (k % 40 === 0) yield;
+      const { part, spans, pts, base } = walled[k] as (typeof walled)[number];
+      const cut = withoutHidden(parts[part] as THREE.BufferGeometry, cutWalls(spans, pts, base, party));
+      if (cut) parts[part] = cut;
+      else nothing.add(part);
+    }
+    if (nothing.size) for (const k of [...nothing].sort((a, b) => b - a)) parts.splice(k, 1);
     if (!parts.length || this.tiles.has(tile.id)) return;
     if (chimneyTops.length) this.chimneys.set(tile.id, new Float32Array(chimneyTops));
     yield;
