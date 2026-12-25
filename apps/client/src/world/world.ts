@@ -172,6 +172,8 @@ export class World {
       ? new RoadHeightField(verriere ? velodromeSurfaceAt : undefined) : null;
     setCurrentRoadHeight(this.roadHeight);
     scene.add(this.network.lampLights.group);
+    this.network.defer = (tile, run) => this.terrain.work.defer(run, this.terrain.distTo(tile.tx, tile.tz), 'rues');
+    this.network.distanceTo = (tile) => this.terrain.distTo(tile.tx, tile.tz);
     this.network.setShopWalls((id) => this.buildings.shopWalls(id));
     scene.add(this.network.group);
     this.rain = new Rain();

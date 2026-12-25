@@ -10,8 +10,11 @@ import { chainPieces, ribbonIndex, sideRoadStrips, type RouteFootprint } from '.
 import { cloudShade } from './clouds.ts';
 import { LAMP_STRENGTH, LAMP_FROM_CURB, LAMP_LEFT, LAMP_RIGHT, LAMP_SPACING, LAMP_STAGGERED, ROAD_FX, RoadLightingModel, asphaltColor, asphaltGrainSoft, decalShade, lampIsLeft, lampPool, reflectAlpha, rippleNormal, wetAlbedo, wetMasks, wetRoughness } from './roadSurface.ts';
 import { LampField, NearLampLights, createLampMaterial, type LampSpot } from './streetLamps.ts';
-import { CURB_H, CURB_W, StreetIndex, pushSidewalk, dropShortRuns, refineSidewalkEnds, bevelSidewalkEnds, resampleStrip, trimOverBank, WALK_STRIDE, walkHeight, type EdgeKind, type MeshSink } from './sidewalks.ts';
-import { DECAL_CROSSWALK, DECAL_GUTTER, DECAL_OIL, GUTTER_W, decalAtCrossing, placeDecals, pushDecal, stripSeed } from './roadDecals.ts';
+import { CURB_H, CURB_W, StreetIndex, pushSidewalk, dropShortRuns, refineSidewalkEnds, bevelSidewalkEnds, resampleStrip, trimOverBank, WALK_STRIDE, walkHeight, type EdgeKind, type MeshSink, type SideProfiles } from './sidewalks.ts';
+import { DECAL_CROSSWALK, DECAL_GRATE, DECAL_GUTTER, DECAL_OIL, GUTTER_W, decalAtCrossing, placeDecals, pushDecal, stripSeed } from './roadDecals.ts';
+import { CELL_M, type Band, type StreetInput } from './streetSurface.ts';
+import { PathIndex, pushPart, type CellMesh } from './streetMesh.ts';
+import { requestStreets } from './streetClient.ts';
 import { tune } from '../dev/tuning.ts';
 import { bollardGeometry, buildShopProps, createBollardMaterial, createPropMaterial, placeBollards } from './streetProps.ts';
 import { buildBridgeRailings, createRailingMaterial } from './bridgeRailings.ts';
@@ -197,15 +200,63 @@ const ROAD_SHOULDER = (() => {
   }
 })();
 
+/**
+ * Rues de ville fusionnées (streetSurface.ts) : angles de carrefour arrondis, trottoirs continus autour des angles,
+ * le long des rues étroites et sur les îlots. `?ruesfusion=0` revient aux rubans seuls.
+ */
+const FUSED_STREETS = (() => {
+  try {
+    return typeof location === 'undefined' || new URLSearchParams(location.search).get('ruesfusion') !== '0';
+  } catch {
+    return true;
+  }
+})();
+/** Rues qui ont un trottoir même étroites (moins de 4 m de chaussée) ; ni allées, ni pistes cyclables, ni chemins. */
+const STREETS = new Set(['primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'primary_link', 'secondary_link', 'tertiary_link']);
+
 const WALK_CELL = 4;
 
 /** Surface des trottoirs d'une tuile : segments et cellules (WALK_CELL m) qui les croisent. */
 interface WalkIndex {
   seg: number[];
   cells: Map<number, number[]>;
+  /** Trottoirs des carrefours (streetSurface.ts) : triangles, 9 valeurs chacun, et leurs cellules. */
+  tri: number[];
+  triCells: Map<number, number[]>;
 }
 
-function indexWalk(seg: number[]): WalkIndex {
+/** Hauteur du triangle `o` (x, y, z × 3) en (x, z), NaN en dehors. */
+function triHeight(t: readonly number[], o: number, x: number, z: number): number {
+  const ax = t[o] as number, az = t[o + 2] as number;
+  const bx = (t[o + 3] as number) - ax, bz = (t[o + 5] as number) - az;
+  const cx = (t[o + 6] as number) - ax, cz = (t[o + 8] as number) - az;
+  const det = bx * cz - bz * cx;
+  if (Math.abs(det) < 1e-9) return Number.NaN;
+  const u = ((x - ax) * cz - (z - az) * cx) / det;
+  const v = ((z - az) * bx - (x - ax) * bz) / det;
+  if (u < -1e-6 || v < -1e-6 || u + v > 1 + 1e-6) return Number.NaN;
+  const y = t[o + 1] as number;
+  return y + ((t[o + 4] as number) - y) * u + ((t[o + 7] as number) - y) * v;
+}
+
+function* indexTriangles(tri: readonly number[]): Generator<void, Map<number, number[]>> {
+  const cells = new Map<number, number[]>();
+  for (let o = 0; o < tri.length; o += 9) {
+    if (o % 90_000 === 89_991) yield;
+    const ax = tri[o] as number, bx = tri[o + 3] as number, dx = tri[o + 6] as number;
+    const az = tri[o + 2] as number, bz = tri[o + 5] as number, dz = tri[o + 8] as number;
+    for (let cx = Math.floor(Math.min(ax, bx, dx) / WALK_CELL); cx <= Math.floor(Math.max(ax, bx, dx) / WALK_CELL); cx++)
+      for (let cz = Math.floor(Math.min(az, bz, dz) / WALK_CELL); cz <= Math.floor(Math.max(az, bz, dz) / WALK_CELL); cz++) {
+        const key = cx * 100003 + cz;
+        const list = cells.get(key);
+        if (list) list.push(o);
+        else cells.set(key, [o]);
+      }
+  }
+  return cells;
+}
+
+function indexWalk(seg: number[], tri: number[] = [], triCells = new Map<number, number[]>()): WalkIndex {
   const cells = new Map<number, number[]>();
   for (let o = 0; o < seg.length; o += WALK_STRIDE) {
     // Boîte du segment : bords de chaussée et bords extérieurs de ses deux profils.
@@ -231,7 +282,7 @@ function indexWalk(seg: number[]): WalkIndex {
         list.push(o);
       }
   }
-  return { seg, cells };
+  return { seg, cells, tri, triCells };
 }
 
 /**
@@ -407,9 +458,10 @@ export class RoadNetwork {
       // Peu de flaques sur un trottoir bombé vers le caniveau, qui garde l'humidité.
       // Caniveau pavé contre la bordure (drapeaux par côté dans `side` sur la chaussée) : passé au shader des
       // décalques comme un décalque de plus, sans géométrie (il suivrait chaque profil de chaque rue).
+      // (Drapeaux francs : à mi-pente entre deux profils, le type du décalque passerait par celui de l'avaloir, une plaque noire.)
       const side = attribute<'vec2'>('side');
       const gutterW = float(GUTTER_W);
-      const inGutter = float(1).sub(walk).mul(max(step(roadEdge.sub(gutterW), across.negate()).mul(side.x), step(roadEdge.sub(gutterW), across).mul(side.y))).mul(step(side.x, 1.5));
+      const inGutter = float(1).sub(walk).mul(max(step(roadEdge.sub(gutterW), across.negate()).mul(step(0.5, side.x)), step(roadEdge.sub(gutterW), across).mul(step(0.5, side.y)))).mul(step(side.x, 1.5));
       const dkAttr = attribute<'vec4'>('decal');
       const dk = mix(dkAttr, vec4(DECAL_GUTTER, ax.sub(roadEdge.sub(gutterW)).div(gutterW), 0, 0), inGutter.mul(step(dkAttr.x, 0.5)));
       const dsz = mix(attribute<'vec2'>('decalSize'), vec2(GUTTER_W, 1), inGutter.mul(step(dkAttr.x, 0.5)));
@@ -553,6 +605,7 @@ export class RoadNetwork {
     // Style Poly : les rubans coupés au bord de la tuile débordent de 25 cm (sinon un filet clair entre deux tuiles).
     if (LOW_POLY) roads = roads.map((r) => overlapTileEdge(r, tile));
     let walkIndex: ReturnType<typeof indexWalk> | null = null;
+    let streets: StreetParts | null = null;
     let lampsOut: LampSpot[] | null = null;
     let bollardsOut: LampSpot[] | null = null;
     if (roads.length) {
@@ -563,7 +616,8 @@ export class RoadNetwork {
       const street = ROAD_FX ? new StreetIndex(tile, roads, this.shopWallsOf(tile.id)) : null;
       const walk: number[] = [];
       yield;
-      const geo = yield* buildRoads(roads, this.footprint, street, lamps, this.groundAt, bollards, walk);
+      if (FUSED_STREETS && street) streets = {} as StreetParts;
+      const geo = yield* buildRoads(roads, this.footprint, street, lamps, this.groundAt, bollards, walk, !!streets, streets ?? undefined);
       if (walk.length) walkIndex = indexWalk(walk);
       if (geo) {
         const mesh = new THREE.Mesh(geo, this.roadMat);
@@ -616,6 +670,58 @@ export class RoadNetwork {
     if (bollardsOut) this.bollards.set(tile.id, bollardsOut);
     objs.forEach((o) => this.group.add(o));
     this.tiles.set(tile.id, objs);
+    const parts = streets;
+    if (!parts?.bands?.some((b) => b.role === 'street')) return;
+    const alive = () => this.tiles.get(tile.id) === objs;
+    // Rues fusionnées : calculées à côté (Web Worker), posées ensuite par étapes à la place des trottoirs simples.
+    yield;
+    const input = streetInput(tile, parts);
+    yield;
+    if (alive()) this.fuse({ input, alive, priority: () => this.distanceTo(tile), done: (cells) => this.defer(tile, () => this.fuseSteps(tile, parts, cells, alive)) });
+  }
+
+  /** Demande le calcul des rues fusionnées (remplacé dans les tests, qui n'ont pas de Worker). */
+  fuse: typeof requestStreets = requestStreets;
+  /** File de travail du monde et distance d'une tuile au coureur (branchées par world.ts). */
+  defer: (tile: LoadedTile, run: () => Generator<void>) => void = (_tile, run) => {
+    for (const _ of run());
+  };
+  distanceTo: (tile: LoadedTile) => number = () => 0;
+
+  /** Remplace les trottoirs simples d'une tuile par ceux des rues fusionnées. */
+  private *fuseSteps(tile: LoadedTile, parts: StreetParts, cells: ReadonlyMap<string, CellMesh>, alive: () => boolean): Generator<void> {
+    const mesh = alive() ? (this.tiles.get(tile.id)?.find((o) => o.name === `roads_${tile.id}`) as THREE.Mesh | undefined) : undefined;
+    if (!mesh || !cells.size) return;
+    const walk: number[] = [];
+    const tri: number[] = [];
+    const sink: MeshSink = { pos: [], uvs: [], info: [], lit: [], decal: [], dsize: [], side: [], index: [], walk };
+    const old = mesh.geometry;
+    const side = old.getAttribute('side') ? (old.getAttribute('side').array as Float32Array).slice(0, parts.verts * 2) : null;
+    const triCells = yield* pushFusedWalks(sink, parts, cells, tile, this.groundAt, side, tri);
+    if (!alive()) return;
+    if (!sink.pos.length) return;
+    const geo = yield* withWalks(old, parts, sink, side);
+    const index = indexWalk(walk, tri, triCells);
+    yield;
+    if (!alive()) return geo.dispose();
+    mesh.geometry = geo;
+    old.dispose();
+    this.walks.set(tile.id, index);
+    // Un angle arrondi a pu prendre la place d'un pied de lampadaire ou d'un potelet.
+    const roads = new Map<string, PathIndex>();
+    const clear = (l: LampSpot) => {
+      const key = `${Math.floor((l.x - tile.x0) / CELL_M)},${Math.floor((l.z - tile.z0) / CELL_M)}`;
+      const c = cells.get(key);
+      if (!c) return true;
+      let road = roads.get(key);
+      if (!road) roads.set(key, (road = new PathIndex(c.road)));
+      return !road.has(l.x, l.z);
+    };
+    for (const field of [this.lamps, this.bollards]) {
+      const spots = field.of(tile.id);
+      const kept = spots.filter(clear);
+      if (kept.length < spots.length) field.set(tile.id, kept);
+    }
   }
 
   /**
@@ -628,10 +734,12 @@ export class RoadNetwork {
     const one = tileId === undefined ? undefined : this.walks.get(tileId);
     if (tileId !== undefined && !one) return y;
     for (const idx of one ? [one] : this.walks.values()) {
-      const list = idx.cells.get(key);
-      if (!list) continue;
-      for (const o of list) {
+      for (const o of idx.cells.get(key) ?? []) {
         const h = walkHeight(idx.seg, o, x, z);
+        if (Number.isFinite(h) && !(h <= y)) y = h;
+      }
+      for (const o of idx.triCells.get(key) ?? []) {
+        const h = triHeight(idx.tri, o, x, z);
         if (Number.isFinite(h) && !(h <= y)) y = h;
       }
     }
@@ -692,8 +800,9 @@ const FLARE_R = 3.5;
  *   plus la moitié du ruban), comme les bordures arrondies d'un vrai carrefour, au lieu d'un bout d'équerre.
  * Null si rien ne change. Seuls les rubans qui commencent ou finissent au bout de la chaîne sont concernés (un morceau
  * coupé par l'itinéraire n'a pas de voisin).
+ * `flareAt` : faux là où la réunion des rues arrondit déjà les angles (streetSurface.ts), pas d'évasement.
  */
-function taperedHalves(s: { left: number[]; right: number[]; along: number[] }, c: { pts3: number[]; joinHalf: { start?: number; end?: number }; stops: { start?: unknown; end?: unknown } }, half: number): Float64Array | null {
+function taperedHalves(s: { left: number[]; right: number[]; along: number[] }, c: { pts3: number[]; joinHalf: { start?: number; end?: number }; stops: { start?: unknown; end?: unknown } }, half: number, flareAt: (x: number, z: number) => boolean = () => true): Float64Array | null {
   const n = s.along.length;
   if (n < 2 || (!ROAD_TAPER && !ROAD_FLARE)) return null;
   const midOf = (i: number) => [((s.left[i * 3] as number) + (s.right[i * 3] as number)) / 2, ((s.left[i * 3 + 2] as number) + (s.right[i * 3 + 2] as number)) / 2] as const;
@@ -705,8 +814,8 @@ function taperedHalves(s: { left: number[]; right: number[]; along: number[] }, 
   const hs = ROAD_TAPER && c.joinHalf.start !== undefined && Math.abs(c.joinHalf.start - half) > 0.05 && near(0, 0) ? (c.joinHalf.start + half) / 2 : null;
   const he = ROAD_TAPER && c.joinHalf.end !== undefined && Math.abs(c.joinHalf.end - half) > 0.05 && near(n - 1, m - 1) ? (c.joinHalf.end + half) / 2 : null;
   // bouts posés sur la rive d'une route principale (ils ne sont plus sur le premier point de la chaîne : coupés)
-  const fs = ROAD_FLARE && !!c.stops.start;
-  const fe = ROAD_FLARE && !!c.stops.end;
+  const fs = ROAD_FLARE && !!c.stops.start && flareAt(...midOf(0));
+  const fe = ROAD_FLARE && !!c.stops.end && flareAt(...midOf(n - 1));
   if (hs === null && he === null && !fs && !fe) return null;
   const a0 = s.along[0] as number;
   const L = (s.along[n - 1] as number) - a0;
@@ -731,14 +840,170 @@ function taperedHalves(s: { left: number[]; right: number[]; along: number[] }, 
   return out;
 }
 
+/** Trottoir d'un côté d'un ruban, dessiné après le calcul des carrefours. */
+interface PendingWalk {
+  side: SideProfiles;
+  sd: number;
+  o: number;
+  half: number;
+  bridge: boolean;
+  /** Premier sommet du ruban : son attribut `side` dit au shader où peindre le caniveau. */
+  base: number;
+}
+
+/** Nœuds où au moins trois bouts ou passages de voie se rejoignent. */
+function junctionsOf(pieces: ReadonlyArray<{ pts3: readonly number[] }>): Array<[number, number]> {
+  const n = new Map<string, { x: number; z: number; c: number }>();
+  for (const { pts3: p } of pieces)
+    for (const i of [0, p.length - 3]) {
+      const x = p[i] as number;
+      const z = p[i + 2] as number;
+      const k = `${Math.round(x * 10)},${Math.round(z * 10)}`;
+      const e = n.get(k);
+      if (e) e.c++;
+      else n.set(k, { x, z, c: 1 });
+    }
+  return [...n.values()].filter((e) => e.c >= 3).map((e) => [e.x, e.z]);
+}
+
+/** Ce qu'il faut garder d'une tuile pour fusionner ses rues une fois le calcul revenu (streetClient.ts). */
+interface StreetParts {
+  bands: Band[];
+  pending: PendingWalk[];
+  /** Trottoirs de chaque rue, entiers. */
+  whole: SideProfiles[];
+  /** Sommets et indices des rubans seuls, avant les trottoirs. */
+  verts: number;
+  indices: number;
+  junctions: Array<[number, number]>;
+}
+
+function pushWalk(sink: MeshSink, p: PendingWalk, r0: SideProfiles, groundAt: (x: number, z: number) => number, joined?: (i: number, out: 1 | -1) => boolean): void {
+  const r = bevelSidewalkEnds(r0, joined);
+  pushSidewalk(sink, r.edge, r.along, r.widths, r.ux, r.uz, p.sd, p.o, p.half, r.lamp, groundAt, r.kinds, r.fall);
+}
+
+/** Trottoirs des rues, raccourcis aux carrefours (sauf sur les ponts, que la fusion ignore). */
+const cutWalks = (s: StreetParts): SideProfiles[] => s.whole.map((r, k) => ((s.pending[k] as PendingWalk).bridge ? r : cutWalkEnds(r, CORNER_CUT_M)));
+
+function streetInput(tile: LoadedTile, s: StreetParts): StreetInput {
+  const outlines = (list: readonly SideProfiles[]) => list.flatMap((r, k) => ((s.pending[k] as PendingWalk).bridge ? [] : walkOutlines(r, (s.pending[k] as PendingWalk).sd)));
+  return { x0: tile.x0, z0: tile.z0, size: tile.size, bands: s.bands, buildings: tile.features.buildings.map((b) => ({ pts: b.pts })), walks: outlines(cutWalks(s)), wanted: outlines(s.whole), junctions: s.junctions };
+}
+
+/**
+ * Trottoirs d'une tuile aux rues fusionnées : celui de chaque rue s'arrête avant le carrefour, streetMesh.ts dessine le
+ * reste (angles, rues étroites, îlots). Rend l'index des triangles ajoutés. `gutter` : attribut `side` des rubans, où
+ * l'on ouvre le caniveau le long des trottoirs ajoutés.
+ */
+function* pushFusedWalks(sink: MeshSink, s: StreetParts, cells: ReadonlyMap<string, CellMesh>, tile: LoadedTile, groundAt: (x: number, z: number) => number, gutter: Float32Array | null, walkTri: number[]): Generator<void, Map<number, number[]>> {
+  for (const c of cells.values())
+    for (const p of c.parts) {
+      pushPart(sink, p, groundAt, tile.x0, tile.z0, walkTri);
+      yield;
+    }
+  // Trottoir ajouté en (x, z) : même index que pour y marcher.
+  const index = yield* indexTriangles(walkTri);
+  yield;
+  const added = (x: number, z: number): boolean => (index.get(Math.floor(x / WALK_CELL) * 100003 + Math.floor(z / WALK_CELL)) ?? []).some((o) => Number.isFinite(triHeight(walkTri, o, x, z)));
+  const drawn = cutWalks(s);
+  for (let k = 0; k < s.pending.length; k++) {
+    const p = s.pending[k] as PendingWalk;
+    const r = drawn[k] as SideProfiles;
+    // Un bout prolongé par le trottoir du carrefour garde sa hauteur ; les autres descendent en biseau.
+    pushWalk(sink, p, r, groundAt, (i, out) => {
+      const dx = (r.edge[i * 3] as number) - (r.edge[(i - out) * 3] as number);
+      const dz = (r.edge[i * 3 + 2] as number) - (r.edge[(i - out) * 3 + 2] as number);
+      const l = Math.hypot(dx, dz) || 1;
+      const w = Math.min(r.widths[i] as number, 1) / 2;
+      return added((r.edge[i * 3] as number) + (dx / l) * 0.1 + (r.ux[i] as number) * p.sd * w, (r.edge[i * 3 + 2] as number) + (dz / l) * 0.1 + (r.uz[i] as number) * p.sd * w);
+    });
+    if (gutter)
+      for (let i = 0; i < p.side.along.length; i++) {
+        if ((p.side.widths[i] as number) > 0) continue;
+        const x = (p.side.edge[i * 3] as number) + (p.side.ux[i] as number) * p.sd * 0.1;
+        const z = (p.side.edge[i * 3 + 2] as number) + (p.side.uz[i] as number) * p.sd * 0.1;
+        if (!added(x, z)) continue;
+        const at = (p.base + i * 2) * 2 + (p.sd < 0 ? 0 : 1);
+        gutter[at] = 1;
+        gutter[at + 2] = 1;
+      }
+    if (k % 20 === 19) yield;
+  }
+  return index;
+}
+
+/** Rubans d'un maillage de voirie suivis d'autres trottoirs (`sink`, `side` : caniveaux mis à jour). */
+function* withWalks(old: THREE.BufferGeometry, s: StreetParts, sink: MeshSink, side: Float32Array | null): Generator<void, THREE.BufferGeometry> {
+  const extra = yield* roadGeometry(sink);
+  const g = new THREE.BufferGeometry();
+  for (const [name, a] of Object.entries(old.attributes)) {
+    const b = extra.attributes[name] as THREE.BufferAttribute;
+    const n = s.verts * a.itemSize;
+    const all = new Float32Array(n + b.array.length);
+    all.set(name === 'side' && side ? side : (a.array as Float32Array).subarray(0, n));
+    all.set(b.array, n);
+    g.setAttribute(name, new THREE.BufferAttribute(all, a.itemSize));
+    yield;
+  }
+  const from = old.index as THREE.BufferAttribute;
+  const more = extra.index as THREE.BufferAttribute;
+  const index = new Uint32Array(s.indices + more.count);
+  index.set((from.array as Uint32Array).subarray(0, s.indices));
+  for (let i = 0; i < more.count; i++) index[s.indices + i] = (more.array[i] as number) + s.verts;
+  yield;
+  g.setIndex(new THREE.BufferAttribute(index, 1));
+  g.computeBoundingSphere();
+  return g;
+}
+
+/** Distance d'un carrefour en dessous de laquelle un avaloir serait sur l'arrondi (m). */
+const GRATE_CLEAR_M = 12;
+/** Longueur rendue au carrefour à chaque bout d'un trottoir (m) : la place de l'arrondi de la chaussée. */
+const CORNER_CUT_M = 5;
+
+/** Trottoir raccourci de `m` à chaque bout (au profil près) : le carrefour redessine cette partie autour de l'arrondi. */
+function cutWalkEnds(r: SideProfiles, m: number): SideProfiles {
+  const n = r.along.length;
+  const widths = r.widths.slice();
+  const has = (i: number) => i >= 0 && i < n && (r.widths[i] as number) > 0;
+  for (let i = 0; i < n; i++) {
+    if (!has(i)) continue;
+    if (!has(i - 1)) for (let j = i; has(j) && Math.abs((r.along[j] as number) - (r.along[i] as number)) < m; j++) widths[j] = 0;
+    if (!has(i + 1)) for (let j = i; has(j) && Math.abs((r.along[j] as number) - (r.along[i] as number)) < m; j--) widths[j] = 0;
+  }
+  return { ...r, widths };
+}
+
+/** Contours (x, z) des morceaux de trottoir d'un côté : un par morceau continu, coupé tous les 16 profils (virages). */
+function walkOutlines(r: SideProfiles, sd: number): number[][] {
+  const out: number[][] = [];
+  const at = (i: number, w: number): [number, number] => [(r.edge[i * 3] as number) + (r.ux[i] as number) * sd * w, (r.edge[i * 3 + 2] as number) + (r.uz[i] as number) * sd * w];
+  const has = (i: number) => (r.widths[i] ?? 0) > 0;
+  for (let i = 0; i < r.along.length; i++) {
+    if (!has(i) || !has(i + 1)) continue;
+    let j = i + 1;
+    while (j - i < 16 && has(j + 1)) j++;
+    const p: number[] = [];
+    for (let k = i; k <= j; k++) p.push(...at(k, 0));
+    for (let k = j; k >= i; k--) p.push(...at(k, r.widths[k] as number));
+    out.push(p);
+    i = j - 1;
+  }
+  return out;
+}
+
 /**
  * Rubans de toutes les routes d'une tuile, fusionnés (un seul appel de dessin). Générateur : un pas par chaîne de
  * tronçons (file de travail du monde), la géométrie en valeur de retour.
  */
-function* buildRoads(roads: TileRoad[], footprint: RouteFootprint | null, street: StreetIndex | null, lamps: LampSpot[], groundAt: ((x: number, z: number) => number) | null, bollards: LampSpot[] = [], walk: number[] = []): Generator<void, THREE.BufferGeometry | null> {
+function* buildRoads(roads: TileRoad[], footprint: RouteFootprint | null, street: StreetIndex | null, lamps: LampSpot[], groundAt: ((x: number, z: number) => number) | null, bollards: LampSpot[] = [], walk: number[] = [], fused = false, streets?: StreetParts): Generator<void, THREE.BufferGeometry | null> {
   const lampGrid = new Map<number, LampSpot[]>();
   const sink: MeshSink = { pos: [], uvs: [], info: [], lit: [], decal: [], dsize: [], side: [], index: [], walk };
   const { pos, uvs, info, lit, decal, dsize, side, index } = sink;
+  /** Rues de ville fusionnées : bandes de chaussée, et trottoirs dessinés une fois les carrefours calculés. */
+  const bands: Band[] = [];
+  const pending: PendingWalk[] = [];
   const pieces = roads
     .filter((r) => (r.pts3 as number[]).length >= 6)
     .map((r) => {
@@ -748,25 +1013,29 @@ function* buildRoads(roads: TileRoad[], footprint: RouteFootprint | null, street
       const marked = markingOf(r, unpaved);
       const bridge = r.bridge ? 1 : 0;
       const trail = LOW_POLY && unpaved === 1 ? (TRAIL_CODE[r.surface ?? ''] ?? 0) : 0;
-      return { pts3: r.pts3 as number[], half, marked, unpaved, bridge, trail, key: `${half}|${marked}|${unpaved}|${bridge}|${trail}` };
+      // Rue étroite (moins de 4 m) : trottoirs aussi, si les rues sont fusionnées.
+      const narrow = !!fused && half < 2 && STREETS.has(r.kind);
+      return { pts3: r.pts3 as number[], half, marked, unpaved, bridge, trail, narrow, key: `${half}|${marked}|${unpaved}|${bridge}|${trail}${narrow ? '|n' : ''}` };
     });
+  const junctions = fused ? junctionsOf(pieces) : [];
   // Tronçons du graphe mis bout à bout : rives continues aux nœuds, pointillé sans à-coup.
   for (const c of chainPieces(pieces)) {
     yield;
-    const { half, marked, unpaved, bridge, trail } = pieces[c.piece] as (typeof pieces)[number];
+    const { half, marked, unpaved, bridge, trail, narrow } = pieces[c.piece] as (typeof pieces)[number];
     const surfaceCode = unpaved + bridge * 0.25 + trail * 0.02;
-    // Bords à demi-largeur + 0,6 m de bas-côté fondu ; découpe contre l'itinéraire actif.
+    // Bords à demi-largeur + 0,6 m de bas-côté fondu ; découpe contre l'itinéraire actif. Rues fusionnées : quelques
+    // millimètres d'écart selon la largeur et le revêtement, sinon deux rubans au même niveau se mêlent au carrefour.
     const o = half + 0.6;
-    for (const raw of sideRoadStrips(c.pts3, o, half, footprint, 0.05, c.dirs, c.stops)) {
+    for (const raw of sideRoadStrips(c.pts3, o, half, footprint, 0.05 + (fused ? Math.min(half, 8) * 0.0008 + (unpaved === 2 ? 0.003 : 0) : 0), c.dirs, c.stops)) {
       // En ville, profils tous les 3 m : largeur de trottoir et lampadaires varient plus vite que les points OSM.
-      const city = !!street && unpaved !== 1 && half >= 2;
+      const city = !!street && unpaved !== 1 && (half >= 2 || narrow);
       // Routes marquées hors ville : profils tous les 4 m, pour couper net les lignes au carrefour (voir plus bas).
       const s = city ? resampleStrip(raw.left, raw.right, raw.along, 3) : marked && street ? resampleStrip(raw.left, raw.right, raw.along, 4) : raw;
       const base = pos.length / 3;
       const n = s.along.length;
       // Transition de largeur (16/11/2026) : au raccord avec un tronçon d'autre largeur, chaque ruban rejoint la
       // demi-chaussée moyenne des deux sur TAPER_M, au lieu d'une marche ; bords, marquages et bas-côtés suivent.
-      const halfAt = taperedHalves(s, c, half);
+      const halfAt = taperedHalves(s, c, half, city && fused && !bridge && street ? (x, z) => !street.urban(x, z) : undefined);
       if (halfAt) {
         for (let i = 0; i < n; i++) {
           const k = ((halfAt[i] as number) + 0.6) / o;
@@ -939,7 +1208,15 @@ function* buildRoads(roads: TileRoad[], footprint: RouteFootprint | null, street
         const decals = placeDecals({ along: s.along, half, o, city, wL, wR, seed: stripSeed(s.left[0] as number, s.left[2] as number), atCrossing }).filter(
           (d) => d.kind === DECAL_CROSSWALK || !decalAtCrossing(d, s.left, s.right, s.along, o, (x, z, dx, dz) => street.crossRoad(x, z, dx, dz)),
         );
-        for (const d of decals) pushDecal(sink, s.left, s.right, s.along, o, half, d, Array.from(lampAt));
+        // Angles arrondis : le caniveau suit l'arrondi, un avaloir resté sur l'ancien bord serait au milieu de la chaussée.
+        const inCorner = (d: { kind: number; a0: number }): boolean => {
+          if (!fused || !city || d.kind !== DECAL_GRATE) return false;
+          const k = Math.max(0, s.along.findIndex((a, i) => i > 0 && Math.min(a, s.along[i - 1] as number) <= d.a0 && Math.max(a, s.along[i - 1] as number) >= d.a0));
+          const x = ((s.left[k * 3] as number) + (s.right[k * 3] as number)) / 2;
+          const z = ((s.left[k * 3 + 2] as number) + (s.right[k * 3 + 2] as number)) / 2;
+          return junctions.some(([jx, jz]) => Math.hypot(jx - x, jz - z) < GRATE_CLEAR_M);
+        };
+        for (const d of decals) if (!inCorner(d)) pushDecal(sink, s.left, s.right, s.along, o, half, d, Array.from(lampAt));
         // Potelets : près des passages piétons, et le long d'une rue sur trois environ.
         if (city) {
           const crossings = decals.filter((d) => d.kind === DECAL_CROSSWALK);
@@ -951,33 +1228,73 @@ function* buildRoads(roads: TileRoad[], footprint: RouteFootprint | null, street
             bollards.push(...placeBollards({ edge: sd < 0 ? s.left : s.right, along: s.along, widths: sd < 0 ? wL : wR, ux, uz, sign: sd, crossings, lamps, wholeStreet }));
         }
       }
-      if (city && groundAt && street) {
-        // Bouts de trottoir posés au bord de la chaussée voisine (plus de pointe qui la recouvre).
-        for (const sd of [-1, 1]) {
-          const r = bevelSidewalkEnds(refineSidewalkEnds(
-            { edge: sd < 0 ? s.left : s.right, along: s.along, widths: sd < 0 ? wL : wR, kinds: sd < 0 ? kL : kR, lamp: Array.from(lampAt), ux, uz },
-            (x, y, z, ax, az) => edgeAt(street, x, y, z, sd * ax, sd * az, groundAt),
-          ));
-          pushSidewalk(sink, r.edge, r.along, r.widths, r.ux, r.uz, sd, o, half, r.lamp, groundAt, r.kinds, r.fall);
-        }
-      }
+      if (fused) bands.push({ left: s.left, right: s.right, half, o, role: bridge || unpaved === 1 || unpaved === WOOD || (half < 2 && !narrow) ? 'other' : city ? 'street' : 'road', surface: surfaceCode });
+      if (city && groundAt && street)
+        for (const sd of [-1, 1])
+          pending.push({
+            side: { edge: sd < 0 ? s.left : s.right, along: s.along, widths: sd < 0 ? wL : wR, kinds: sd < 0 ? kL : kR, lamp: Array.from(lampAt), ux, uz },
+            sd, o, half, bridge: bridge > 0, base,
+          });
     }
   }
-  if (!pos.length) return null;
+  const verts = pos.length / 3;
+  const indices = index.length;
+  const whole: SideProfiles[] = [];
+  if (street && groundAt)
+    for (const p of pending) {
+      const r = refineSidewalkEnds(p.side, (x, y, z, ax, az) => edgeAt(street, x, y, z, p.sd * ax, p.sd * az, groundAt));
+      whole.push(r);
+      pushWalk(sink, p, r, groundAt);
+      yield;
+    }
+  if (streets) Object.assign(streets, { bands, pending, whole, verts, indices, junctions });
+  return pos.length ? yield* roadGeometry(sink) : null;
+}
+
+/** Géométrie de voirie, par étapes courtes (une tuile de ville dense a plusieurs centaines de milliers de sommets). */
+function* roadGeometry({ pos, uvs, info, lit, decal, dsize, side, index }: MeshSink): Generator<void, THREE.BufferGeometry> {
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  g.setAttribute('roadInfo', new THREE.Float32BufferAttribute(info, 3));
-  if (ROAD_FX && !LOW_POLY) {
-    g.setAttribute('lamp', new THREE.Float32BufferAttribute(lit, 1));
-    g.setAttribute('decal', new THREE.Float32BufferAttribute(decal, 4));
-    g.setAttribute('decalSize', new THREE.Float32BufferAttribute(dsize, 2));
-    g.setAttribute('side', new THREE.Float32BufferAttribute(side, 2));
-  }
+  const list: Array<[string, number[], number]> = [['position', pos, 3], ['uv', uvs, 2], ['roadInfo', info, 3]];
+  if (ROAD_FX && !LOW_POLY) list.push(['lamp', lit, 1], ['decal', decal, 4], ['decalSize', dsize, 2]);
   // Style jeu vidéo : trottoir de chaque côté (la rive y reste droite).
-  if (LOW_POLY && ROAD_SHOULDER) g.setAttribute('side', new THREE.Float32BufferAttribute(side, 2));
-  g.setIndex(index);
-  g.computeVertexNormals();
+  if ((ROAD_FX && !LOW_POLY) || (LOW_POLY && ROAD_SHOULDER)) list.push(['side', side, 2]);
+  for (const [name, values, size] of list) {
+    g.setAttribute(name, new THREE.Float32BufferAttribute(values, size));
+    yield;
+  }
+  g.setIndex(new THREE.BufferAttribute(Uint32Array.from(index), 1));
+  yield;
+  yield* vertexNormals(g);
   g.computeBoundingSphere();
   return g;
+}
+
+/** `computeVertexNormals` de three.js (moyenne pondérée par l'aire), en étapes de STEP triangles. */
+function* vertexNormals(g: THREE.BufferGeometry): Generator<void> {
+  const STEP = 40_000;
+  const p = (g.getAttribute('position') as THREE.BufferAttribute).array as Float32Array;
+  const ix = (g.index as THREE.BufferAttribute).array as Uint32Array;
+  const n = new Float32Array(p.length);
+  for (let o = 0; o < ix.length; o += 3) {
+    const a = (ix[o] as number) * 3, b = (ix[o + 1] as number) * 3, c = (ix[o + 2] as number) * 3;
+    const cx = p[c] as number, cy = p[c + 1] as number, cz = p[c + 2] as number;
+    const ux = cx - (p[b] as number), uy = cy - (p[b + 1] as number), uz = cz - (p[b + 2] as number);
+    const vx = (p[a] as number) - (p[b] as number), vy = (p[a + 1] as number) - (p[b + 1] as number), vz = (p[a + 2] as number) - (p[b + 2] as number);
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    for (const v of [a, b, c]) {
+      n[v] = (n[v] as number) + nx;
+      n[v + 1] = (n[v + 1] as number) + ny;
+      n[v + 2] = (n[v + 2] as number) + nz;
+    }
+    if (o % (STEP * 3) === (STEP - 1) * 3) yield;
+  }
+  yield;
+  for (let i = 0; i < n.length; i += 3) {
+    const l = Math.hypot(n[i] as number, n[i + 1] as number, n[i + 2] as number) || 1;
+    n[i] = (n[i] as number) / l;
+    n[i + 1] = (n[i + 1] as number) / l;
+    n[i + 2] = (n[i + 2] as number) / l;
+  }
+  g.setAttribute('normal', new THREE.BufferAttribute(n, 3));
+  yield;
 }

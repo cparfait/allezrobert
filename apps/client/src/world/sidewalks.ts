@@ -529,8 +529,9 @@ const BEVEL_END = 0.15;
  * Biseaute les deux bouts de chaque tronçon de trottoir : un profil est ajouté BEVEL_M avant le bout (hauteur
  * entière) et le dernier retombe presque au niveau de la chaussée, au lieu d'une face verticale. Sur un tronçon
  * plus court que la rampe, la pente est simplement plus raide. À appeler après refineSidewalkEnds.
+ * `joined(i, sens)` : le trottoir continue au-delà du bout `i` (angle de rue, streetSurface.ts) ; ce bout reste entier.
  */
-export function bevelSidewalkEnds(sd: SideProfiles): SideProfiles {
+export function bevelSidewalkEnds(sd: SideProfiles, joined: (i: number, out: 1 | -1) => boolean = () => false): SideProfiles {
   const n = sd.along.length;
   const out: SideProfiles = { edge: [], along: [], widths: [], kinds: [], lamp: [], ux: [], uz: [], fall: [] };
   const none: EdgeKind = { wall: false, shop: false };
@@ -564,8 +565,8 @@ export function bevelSidewalkEnds(sd: SideProfiles): SideProfiles {
   };
   const seg = (a: number, b: number) => Math.abs((sd.along[b] as number) - (sd.along[a] as number));
   for (let i = 0; i < n; i++) {
-    const startEnd = has(i) && !has(i - 1) && has(i + 1);
-    const stopEnd = has(i) && !has(i + 1) && has(i - 1);
+    const startEnd = has(i) && !has(i - 1) && has(i + 1) && !joined(i, -1);
+    const stopEnd = has(i) && !has(i + 1) && has(i - 1) && !joined(i, 1);
     if (stopEnd && seg(i - 1, i) > BEVEL_M * 2.4) between(i - 1, i, 1 - BEVEL_M / seg(i - 1, i));
     push(i, startEnd || stopEnd ? BEVEL_END : 1);
     if (startEnd && seg(i, i + 1) > BEVEL_M * 2.4) between(i, i + 1, BEVEL_M / seg(i, i + 1));
