@@ -1,7 +1,8 @@
+import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { paintsOf, pickPaint } from '../src/world/vehiclePaint.ts';
+import { STREET_CARS, paintsOf, pickPaint } from '../src/world/vehiclePaint.ts';
 
-const MODELS = ['citadine', 'berline', 'suv', 'porsche-911', 'nissan-silvia', 'bmw-733i', 'mercedes-c230', 'lamborghini-aventador', 'mclaren-720s', 'utilitaire'];
+const MODELS = ['citadine', 'berline', 'suv', 'porsche-911', 'nissan-silvia', 'bmw-733i', 'mercedes-c230', 'lamborghini-aventador', 'mclaren-720s', 'utilitaire', ...Object.keys(STREET_CARS)];
 
 describe('peinture des véhicules', () => {
   it('plusieurs teintes par modèle, toutes distinctes', () => {
@@ -22,5 +23,11 @@ describe('peinture des véhicules', () => {
       expect(pickPaint(m, rand, taken)).toBe(all[0]);
       expect(all).toContain(pickPaint(m, rand, new Set(all)));
     }
+  });
+});
+
+describe('voitures de tous les jours', () => {
+  it('chacune a ses deux fichiers', () => {
+    for (const f of Object.keys(STREET_CARS)) for (const end of ['glb', 'far.glb']) expect(existsSync(new URL(`../public/models/vehicles/${f}.${end}`, import.meta.url)), `${f}.${end}`).toBe(true);
   });
 });
