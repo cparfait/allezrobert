@@ -16,6 +16,8 @@ import { CELL_M, type Band, type StreetInput } from './streetSurface.ts';
 import { PathIndex, pushPart, type CellMesh } from './streetMesh.ts';
 import { requestStreets } from './streetClient.ts';
 import { tune } from '../dev/tuning.ts';
+import { PARKED_CARS, ParkedCars, createParkingMaterial, parkingMarksGeometry } from './parkedCars.ts';
+import { parkingIndex, planParking, type ParkedSpot, type ParkingMarks } from './parkedPlan.ts';
 import { bollardGeometry, buildShopProps, createBollardMaterial, createPropMaterial, placeBollards } from './streetProps.ts';
 import { buildBridgeRailings, createRailingMaterial } from './bridgeRailings.ts';
 import { buildGuardRails, createGuardRailMaterial, GUARD_RAILS } from './guardRails.ts';
@@ -298,6 +300,9 @@ export class RoadNetwork {
   /** Lampadaires de toutes les tuiles : un seul appel de dessin. */
   private readonly lamps = new LampField(this.lampMat);
   /** Potelets de toutes les tuiles (un appel de dessin) ; stores et terrasses : un maillage par tuile. */
+  /** Voitures garées le long des rues (parkedCars.ts). */
+  readonly parked = new ParkedCars();
+  private readonly parkingMat = createParkingMaterial();
   private readonly bollards = new LampField(createBollardMaterial(), bollardGeometry(), 'bollards');
   private readonly propMat = createPropMaterial();
   private readonly railingMat = createRailingMaterial();
@@ -330,6 +335,7 @@ export class RoadNetwork {
     this.group.name = 'network';
     this.roadMat = this.createRoadMaterial();
     this.group.add(this.lamps.group, this.bollards.group);
+    if (PARKED_CARS) this.group.add(this.parked.group);
     // Style jeu vidéo : lampadaires et mobilier des boutiques à facettes (LP-T1).
     if (LOW_POLY) {
       this.lampMat.flatShading = true;
@@ -608,6 +614,7 @@ export class RoadNetwork {
     let streets: StreetParts | null = null;
     let lampsOut: LampSpot[] | null = null;
     let bollardsOut: LampSpot[] | null = null;
+    const life: StreetLife = { cars: [], marks: [] };
     if (roads.length) {
       const lamps: LampSpot[] = [];
       const bollards: LampSpot[] = [];
@@ -617,7 +624,7 @@ export class RoadNetwork {
       const walk: number[] = [];
       yield;
       if (FUSED_STREETS && street) streets = {} as StreetParts;
-      const geo = yield* buildRoads(roads, this.footprint, street, lamps, this.groundAt, bollards, walk, !!streets, streets ?? undefined);
+      const geo = yield* buildRoads(roads, this.footprint, street, lamps, this.groundAt, bollards, walk, !!streets, streets ?? undefined, PARKED_CARS ? life : null);
       if (walk.length) walkIndex = indexWalk(walk);
       if (geo) {
         const mesh = new THREE.Mesh(geo, this.roadMat);
@@ -628,9 +635,16 @@ export class RoadNetwork {
       // Pas de lampadaire de rue dans le vélodrome couvert de la Verrière (lands/verriereHall.ts).
       lampsOut = activePolyWorld() === TRACK_WORLD ? lamps.filter((l) => !inVelodrome(l.x, l.z)) : lamps;
       bollardsOut = bollards;
+      const bays = parkingMarksGeometry(life.marks);
+      if (bays) {
+        const mesh = new THREE.Mesh(bays, this.parkingMat);
+        mesh.receiveShadow = true;
+        mesh.name = `parking_${tile.id}`;
+        objs.push(mesh);
+      }
       yield;
       // Stores bannes et terrasses devant les vitrines (ombres portées sur le trottoir).
-      const props = street ? buildShopProps(this.shopWallsOf(tile.id), street, this.groundAt) : null;
+      const props = street ? buildShopProps(this.shopWallsOf(tile.id), street, this.groundAt, life.marks.length ? parkingIndex(life.marks) : undefined) : null;
       if (props) {
         const mesh = new THREE.Mesh(props, this.propMat);
         mesh.castShadow = true;
@@ -668,6 +682,7 @@ export class RoadNetwork {
     if (walkIndex) this.walks.set(tile.id, walkIndex);
     if (lampsOut) this.lamps.set(tile.id, lampsOut);
     if (bollardsOut) this.bollards.set(tile.id, bollardsOut);
+    this.parked.set(tile.id, life.cars);
     objs.forEach((o) => this.group.add(o));
     this.tiles.set(tile.id, objs);
     const parts = streets;
@@ -750,6 +765,7 @@ export class RoadNetwork {
     if (!objs) return;
     this.lamps.remove(tile.id);
     this.bollards.remove(tile.id);
+    this.parked.remove(tile.id);
     this.walks.delete(tile.id);
     for (const o of objs) {
       this.group.remove(o);
@@ -863,6 +879,12 @@ function junctionsOf(pieces: ReadonlyArray<{ pts3: readonly number[] }>): Array<
       else n.set(k, { x, z, c: 1 });
     }
   return [...n.values()].filter((e) => e.c >= 3).map((e) => [e.x, e.z]);
+}
+
+/** Ce qui occupe les trottoirs d'une tuile : voitures garées et marquage de leurs places. */
+interface StreetLife {
+  cars: ParkedSpot[];
+  marks: ParkingMarks[];
 }
 
 /** Ce qu'il faut garder d'une tuile pour fusionner ses rues une fois le calcul revenu (streetClient.ts). */
@@ -1018,7 +1040,7 @@ function walkOutlines(r: SideProfiles, sd: number): number[][] {
  * Rubans de toutes les routes d'une tuile, fusionnés (un seul appel de dessin). Générateur : un pas par chaîne de
  * tronçons (file de travail du monde), la géométrie en valeur de retour.
  */
-function* buildRoads(roads: TileRoad[], footprint: RouteFootprint | null, street: StreetIndex | null, lamps: LampSpot[], groundAt: ((x: number, z: number) => number) | null, bollards: LampSpot[] = [], walk: number[] = [], fused = false, streets?: StreetParts): Generator<void, THREE.BufferGeometry | null> {
+function* buildRoads(roads: TileRoad[], footprint: RouteFootprint | null, street: StreetIndex | null, lamps: LampSpot[], groundAt: ((x: number, z: number) => number) | null, bollards: LampSpot[] = [], walk: number[] = [], fused = false, streets?: StreetParts, life: StreetLife | null = null): Generator<void, THREE.BufferGeometry | null> {
   const lampGrid = new Map<number, LampSpot[]>();
   const sink: MeshSink = { pos: [], uvs: [], info: [], lit: [], decal: [], dsize: [], side: [], index: [], walk };
   const { pos, uvs, info, lit, decal, dsize, side, index } = sink;
@@ -1217,6 +1239,17 @@ function* buildRoads(roads: TileRoad[], footprint: RouteFootprint | null, street
         side.push(gL, gR, gL, gR);
       }
       for (const k of ribbonIndex(pos.slice(base * 3), 3, 2, n, true)) index.push(base + k);
+      const parkAlong = (into: StreetLife, sd: number, crossings: ReadonlyArray<{ a0: number; a1: number }>) => {
+        const plan = planParking({
+          edge: sd < 0 ? s.left : s.right, along: s.along, widths: sd < 0 ? wL : wR, shop: (sd < 0 ? kL : kR).map((k) => k.shop), ux, uz, sign: sd,
+          junction: nearJunction, crossings, lamps, seed: stripSeed(s.left[0] as number, s.left[2] as number), groundAt: groundAt as (x: number, z: number) => number,
+        });
+        for (const c of plan.cars) into.cars.push(c);
+        if (plan.rows.length) into.marks.push(plan.marks);
+        return plan.rows;
+      };
+      /** Rangées de voitures garées, par côté : pas de potelets devant. */
+      const rows: Record<number, Array<[number, number]>> = {};
       // Défauts et équipements de chaussée, posés selon la rue (enrobé seulement). Seulement là où le shader
       // les dessine (ROAD_FX, style réaliste) : sinon ces quads restaient en dalles d'enrobé uni, sombres, posées
       // de travers sur la chaussée et jusque sur les bas-côtés (rapiéçages, tranchées, plaques en low poly).
@@ -1247,8 +1280,9 @@ function* buildRoads(roads: TileRoad[], footprint: RouteFootprint | null, street
           const mid = Math.floor(n / 2);
           const dense = street.density(((s.left[mid * 3] as number) + (s.right[mid * 3] as number)) / 2, ((s.left[mid * 3 + 2] as number) + (s.right[mid * 3 + 2] as number)) / 2) >= 14;
           const wholeStreet = dense && stripSeed(s.left[0] as number, s.left[2] as number) % 100 < 33;
+          if (life && groundAt && !bridge) for (const sd of [-1, 1]) rows[sd] = parkAlong(life, sd, crossings);
           for (const sd of [-1, 1])
-            bollards.push(...placeBollards({ edge: sd < 0 ? s.left : s.right, along: s.along, widths: sd < 0 ? wL : wR, ux, uz, sign: sd, crossings, lamps, wholeStreet }));
+            bollards.push(...placeBollards({ edge: sd < 0 ? s.left : s.right, along: s.along, widths: sd < 0 ? wL : wR, ux, uz, sign: sd, crossings, lamps, wholeStreet, parked: rows[sd] ?? [] }));
         }
       }
       if (fused) bands.push({ left: s.left, right: s.right, half, o, role: bridge || unpaved === 1 || unpaved === WOOD || (half < 2 && !narrow) ? 'other' : city ? 'street' : 'road', surface: surfaceCode, bridge: bridge > 0, along: s.along, marks, lamp: lampAt });
