@@ -10,7 +10,7 @@ import type { VehicleSound } from '../audio/soundscape.ts';
 import { UNPAVED_SURFACES } from './dust.ts';
 import { buildLowPolyVehicle, pickLowPolyPaint, pickLowPolyTractor, pickLowPolyVariant, type LowPolyVariant } from './lowPolyVehicles.ts';
 import { buildDriver, loadDriverModels } from './vehicleDriver.ts';
-import { paintedMaterial, pickPaint } from './vehiclePaint.ts';
+import { STREET_CARS, paintedMaterial, pickPaint, type StreetCar } from './vehiclePaint.ts';
 import { followSpeed, keepApart, keepClearOfRiders, leaderOf, oncomingInLane, passRoom, RIDER_CLEAR_LAT } from './trafficSpacing.ts';
 import { circuitDistance } from './polyWorlds.ts';
 import { isTrackRoute } from './lands/velodromes.ts';
@@ -25,7 +25,7 @@ const SUSPENSION_S = 0.2;
  * déroulée + décalage latéral). Les voitures doublent en s'écartant (et patientent si quelqu'un
  * arrive en face), d'autres roulent en sens inverse, le tracteur se traîne.
  *
- * Modèles réalistes (Sketchfab, CC BY 4.0, voir ASSETS_LICENSES.md) préparés par tools/blender/vehicles :
+ * Modèles réalistes (Sketchfab, CC BY 4.0, et Kayque Rotondo, CC0 ; voir ASSETS_LICENSES.md) préparés par tools/blender/vehicles :
  * `<nom>.glb` (proche) et `<nom>.far.glb` (lointain, simplifié), Meshopt + KTX2, à l'échelle réelle,
  * avant vers +z, roues = nœuds « wheel* » centrés sur leur axe. Sans fichiers : primitives.
  * Occupants : conducteur assis à gauche, paysan sur le tracteur (vehicleDriver.ts), dans le modèle proche.
@@ -64,6 +64,8 @@ const MODELS: ModelSpec[] = [
   { file: 'lamborghini-aventador', kind: 'car', cruise: [18, 24], weight: 0.8, seat: [0.4, 0.18, -0.1], ownCabin: true, supercar: true },
   { file: 'mclaren-720s', kind: 'car', cruise: [18, 24], weight: 0.8, reversed: true, seat: [0.38, 0.26, -0.1], ownCabin: true, supercar: true },
   { file: 'utilitaire', kind: 'van', cruise: [14, 18], weight: 1.5, seat: [0.5, 1.15, 1.35], ownCabin: true },
+  // Vitres opaques : pas d'occupant.
+  ...(Object.keys(STREET_CARS) as StreetCar[]).map((file): ModelSpec => ({ file, kind: 'car', cruise: Number(file.slice(-4)) < 1990 ? [12, 17] : [14, 19], weight: Number(file.slice(-4)) < 1990 ? 0.6 : 1 })),
   { file: 'tractor', kind: 'tractor', cruise: [6.5, 8.5], weight: 0, seat: [0, 1.5, -0.77], ownCabin: true },
 ];
 

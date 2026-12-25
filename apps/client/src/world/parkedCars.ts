@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { sharedKtx2Loader } from '../engine/textures.ts';
 import { LOW_POLY, V3_STYLE } from '../engine/style.ts';
 import { buildLowPolyVehicle, type LowPolyVariant } from './lowPolyVehicles.ts';
-import { paintedMaterial, pickPaint } from './vehiclePaint.ts';
+import { STREET_CARS, paintedMaterial, pickPaint, type StreetCar } from './vehiclePaint.ts';
 import type { ParkedSpot, ParkingMarks } from './parkedPlan.ts';
 
 /**
@@ -29,6 +29,8 @@ const MODELS: readonly CarModel[] = [
   { file: 'suv', weight: 2.5, far: 'suv' },
   { file: 'mercedes-c230', weight: 1, far: 'berline' },
   { file: 'utilitaire', weight: 1.2, far: 'fourgon' },
+  // Anciennes et récentes en même nombre : chaque voiture est moins fréquente que les cinq premières, plus détaillées.
+  ...(Object.keys(STREET_CARS) as StreetCar[]).map((file) => ({ file, weight: Number(file.slice(-4)) < 1990 ? 0.7 : 1.3, far: STREET_CARS[file] })),
 ];
 const TOTAL = MODELS.reduce((s, m) => s + m.weight, 0);
 
@@ -170,7 +172,8 @@ export class ParkedCars {
   readonly group = new THREE.Group();
   private readonly byTile = new Map<string, readonly ParkedSpot[]>();
   private readonly near: Layer[][] = [];
-  private readonly far: Layer[] = [];
+  /** Silhouettes : un maillage par forme, partagé par les modèles qui lui ressemblent. */
+  private readonly far = new Map<LowPolyVariant, Layer>();
   private started = false;
   private dirty = false;
   private readonly at = new THREE.Vector3(Infinity, 0, 0);
@@ -205,11 +208,8 @@ export class ParkedCars {
     const flat = new THREE.MeshStandardNodeMaterial({ vertexColors: true });
     flat.roughness = 0.45;
     flat.metalness = 0.1;
-    const shapes = new Map<LowPolyVariant, THREE.BufferGeometry>();
     for (const m of MODELS) {
-      let g = shapes.get(m.far);
-      if (!g) shapes.set(m.far, (g = silhouette(m.far)));
-      this.far.push(layer(this.group, `parked-far-${m.file}`, g, flat, MAX_FAR, true, true));
+      if (!this.far.has(m.far)) this.far.set(m.far, layer(this.group, `parked-far-${m.far}`, silhouette(m.far), flat, MAX_FAR, true, true));
       this.near.push([]);
     }
     this.dirty = true;
@@ -227,7 +227,7 @@ export class ParkedCars {
           const paint = /paint|body|carros/i.test(mat.name);
           const g = mergeGeometries(list, false) as THREE.BufferGeometry;
           // Utilitaire : sa teinte est dans la texture ; en blanc, la couleur de chaque voiture la multiplie.
-          const painted = paint ? paintedMaterial(m.file, mat, '#ffffff') : mat;
+          const painted = paint ? paintedMaterial(m.file, mat, '#ffffff', true) : mat;
           layers.push(layer(this.group, `parked-${m.file}-${mat.name}`, g, painted, MAX_NEAR, paint, !mat.transparent));
         }
         this.near[i] = layers;
@@ -246,7 +246,7 @@ export class ParkedCars {
       this.started = true;
       void this.load().catch((err) => console.warn('Voitures garées indisponibles', err));
     }
-    if (!this.far.length) return;
+    if (!this.far.size) return;
     if (!this.dirty && Math.hypot(focus.x - this.at.x, focus.z - this.at.z) < REFRESH_M) return;
     this.dirty = false;
     this.at.copy(focus);
@@ -259,7 +259,7 @@ export class ParkedCars {
         if (d < farM) list.push({ s, d });
       }
     list.sort((a, b) => a.d - b.d);
-    for (const l of [...this.far, ...this.near.flat()]) l.mesh.count = 0;
+    for (const l of [...this.far.values(), ...this.near.flat()]) l.mesh.count = 0;
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const e = new THREE.Euler();
@@ -270,7 +270,7 @@ export class ParkedCars {
       const k = parkedModel(s.seed);
       const model = this.near[k] as Layer[];
       const detail = d < nearM && model.length > 0 && (model[0] as Layer).mesh.count < MAX_NEAR;
-      const layers = detail ? model : [this.far[k] as Layer];
+      const layers = detail ? model : [this.far.get((MODELS[k] as CarModel).far) as Layer];
       e.set(-s.pitch, s.yaw, s.roll, 'YXZ');
       m.compose(p.set(s.x, s.y, s.z), q.setFromEuler(e), one);
       // Teinte tirée de la place : la même à chaque passage, de près comme de loin.
@@ -284,7 +284,7 @@ export class ParkedCars {
         l.mesh.count = i + 1;
       }
     }
-    for (const l of [...this.far, ...this.near.flat()]) {
+    for (const l of [...this.far.values(), ...this.near.flat()]) {
       l.mesh.visible = l.mesh.count > 0;
       if (!l.mesh.count) continue;
       l.mesh.instanceMatrix.needsUpdate = true;
@@ -293,6 +293,6 @@ export class ParkedCars {
   }
 
   dispose(): void {
-    for (const l of [...this.far, ...this.near.flat()]) l.mesh.dispose();
+    for (const l of [...this.far.values(), ...this.near.flat()]) l.mesh.dispose();
   }
 }

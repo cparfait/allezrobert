@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { abs, float, fract, max, min, mix, smoothstep, texture, uniform } from 'three/tsl';
+import { abs, float, fract, instanceColor, max, min, mix, smoothstep, texture, uniform, vec3 } from 'three/tsl';
 
 /**
  * Peinture des véhicules réalistes (traffic.ts) : plusieurs teintes par modèle, celles qu'on croise sur les routes
@@ -25,6 +25,27 @@ const C = {
   yellow: '#e2bb3c',
 } as const;
 
+/** Voitures de tous les jours de 1974 à 2002 (tools/blender/vehicles/street_cars.mjs), avec leur carrosserie. */
+export const STREET_CARS = {
+  'petite-1974': 'citadine',
+  'coupe-1977': 'berline',
+  'break-1982': 'break',
+  'compacte-1983': 'citadine',
+  'sportive-1984': 'citadine',
+  'compacte-1991': 'citadine',
+  'petite-1992': 'citadine',
+  'monospace-1996': 'break',
+  'citadine-1997': 'citadine',
+  'compacte-1998': 'citadine',
+  'compacte-1999': 'citadine',
+  'citadine-2002': 'citadine',
+} as const;
+export type StreetCar = keyof typeof STREET_CARS;
+
+/** Teintes des années 1970 et 1980, puis 1990 et 2000. */
+const OLD: ReadonlyArray<readonly [string, number]> = [[C.white, 2], [C.orange, 1.5], [C.sand, 2], [C.green, 1.5], [C.red, 1.5], [C.bronze, 1.5], [C.sky, 1.5], [C.yellow, 1]];
+const RECENT: ReadonlyArray<readonly [string, number]> = [[C.white, 2.5], [C.silver, 3], [C.grey, 2], [C.navy, 2], [C.blue, 1.5], [C.red, 1.5], [C.burgundy, 1], [C.green, 1.5], [C.black, 1.5]];
+
 /** Teintes de chaque modèle, avec leur fréquence. */
 const PALETTES: Record<string, ReadonlyArray<readonly [string, number]>> = {
   citadine: [[C.white, 4], [C.silver, 2], [C.anthracite, 2], [C.sky, 2], [C.red, 2], [C.yellow, 1.5], [C.orange, 1]],
@@ -38,6 +59,7 @@ const PALETTES: Record<string, ReadonlyArray<readonly [string, number]>> = {
   'lamborghini-aventador': [[C.orange, 2], [C.yellow, 2], [C.white, 2], [C.anthracite, 2], [C.green, 1]],
   'mclaren-720s': [[C.orange, 3], [C.blue, 2], [C.white, 2], [C.grey, 2]],
   utilitaire: [[C.white, 6], [C.yellow, 2], [C.sky, 1.5], [C.grey, 1.5], [C.red, 1]],
+  ...Object.fromEntries((Object.keys(STREET_CARS) as StreetCar[]).map((f) => [f, Number(f.slice(-4)) < 1990 ? OLD : RECENT])),
 };
 const COMMON: ReadonlyArray<readonly [string, number]> = [[C.white, 3], [C.silver, 3], [C.grey, 2], [C.black, 2], [C.navy, 2], [C.red, 1]];
 
@@ -61,9 +83,25 @@ export function pickPaint(file: string, rand: () => number, taken: ReadonlySet<s
  */
 const TEXTURE_HUE: Record<string, number> = { 'bmw-733i': 0.99, 'mclaren-720s': 0.02, utilitaire: 0.12 };
 
-/** Matériau de carrosserie à la teinte voulue. */
-export function paintedMaterial(file: string, src: THREE.Material, color: string): THREE.Material {
+/**
+ * Matériau de carrosserie à la teinte voulue. `instanced` : maillage instancié dont chaque voiture a sa teinte
+ * (instanceColor) ; `color` est alors ignorée par les modèles de STREET_CARS.
+ */
+export function paintedMaterial(file: string, src: THREE.Material, color: string, instanced = false): THREE.Material {
   const std = src as THREE.MeshStandardMaterial;
+  if (std.map && file in STREET_CARS) {
+    // Alpha de la texture : 0 sur la peinture, 1 sur les phares, joints et baguettes, qui gardent leur couleur.
+    const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.36, metalness: 0.1 });
+    m.name = std.name;
+    m.map = std.map;
+    const t = texture(std.map);
+    const c = new THREE.Color(color);
+    // three.js multiplie toute la couleur par instanceColor : divisée d'avance pour ce qui n'est pas peint.
+    m.colorNode = instanced
+      ? mix(vec3(1), t.rgb.div(max(vec3(instanceColor as unknown as THREE.Node<'vec3'>), 1e-3)), t.a)
+      : mix(uniform(new THREE.Vector3(c.r, c.g, c.b)), t.rgb, t.a);
+    return m;
+  }
   // Vieux tracteur rouillé : sa peinture écaillée est dans la texture, elle reste telle quelle.
   if (file === 'tractor') return src;
   const hue = TEXTURE_HUE[file];
