@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { attribute, float, mix, texture, uniform, uv, vec3 } from 'three/tsl';
 import { LOW_POLY } from '../engine/style.ts';
 import { CURB_H, type StreetIndex } from './sidewalks.ts';
-import { TRADES, type Shop } from './shopPlan.ts';
+import { TRADES, boardY, type Shop } from './shopPlan.ts';
 
 /**
  * Enseignes des boutiques (shopPlan.ts) : bandeau au nom de la boutique au-dessus de la vitrine et, pour quelques métiers,
@@ -88,13 +88,15 @@ export function buildShopSigns(shops: readonly Shop[], street: Pick<StreetIndex,
     if (street.inBuilding(mx + nx * 0.6, mz + nz * 0.6)) {
       nx = -nx;
       nz = -nz;
+      // Mur pris entre deux bâtiments : personne ne verrait l'enseigne.
+      if (street.inBuilding(mx + nx * 0.6, mz + nz * 0.6)) continue;
     }
     const g = groundAt(mx + nx * 0.5, mz + nz * 0.5);
     if (!Number.isFinite(g)) continue;
     const look = TRADES[s.trade];
     const board = new THREE.Color(look.board);
     const ink = new THREE.Color(look.ink);
-    const y = g + CURB_H + s.rdc - 0.95;
+    const y = g + CURB_H + boardY(s.rdc);
     const n = new THREE.Vector3(nx, 0, nz);
     // De gauche à droite pour qui regarde la façade.
     const rx = nz;

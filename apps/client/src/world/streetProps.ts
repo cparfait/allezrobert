@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { LampSpot } from './streetLamps.ts';
 import { CURB_H, SHOP_WALL_STRIDE, type StreetIndex } from './sidewalks.ts';
-import { TRADES, type Shop, type Trade } from './shopPlan.ts';
+import { TRADES, boardY, type Shop, type Trade } from './shopPlan.ts';
 
 /**
  * Mobilier de rue du style réaliste, pour toutes les zones : potelets le long des bordures (près des passages
@@ -294,7 +294,7 @@ export function buildShopProps(shopWalls: readonly number[], street: StreetIndex
     const y0 = g + CURB_H;
     const D = Math.min(1.4, free - 0.45);
     // Sous le bandeau de l'enseigne quand la boutique en a un, et assez haut pour passer dessous.
-    const top = y0 + (look ? Math.max(2.5, rdc - 1) : Math.max(2.5, rdc - 0.35));
+    const top = y0 + (look ? boardY(rdc) - 0.03 : Math.max(2.5, rdc - 0.35));
     const front = top - D * (look ? 0.2 : 0.42);
     const valance = 0.22;
     const drawn = AWNING[Math.floor(r() * AWNING.length)] as THREE.Color;

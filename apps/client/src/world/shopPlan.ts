@@ -86,6 +86,9 @@ function pickTrade(u: number): Trade {
   return 'clothes';
 }
 
+/** Bas du bandeau d'enseigne au-dessus du trottoir (m) : sous le plancher de l'étage, et le store passe encore dessous. */
+export const boardY = (rdc: number): number => Math.max(2.5, rdc - 0.95);
+
 export function planShops(shopWalls: readonly number[], real: readonly RealShop[] | null = null): Shop[] {
   const walls: Array<{ ax: number; az: number; bx: number; bz: number; rdc: number; len: number; at: Array<{ s: number; shop: RealShop }> }> = [];
   for (let i = 0; i + SHOP_WALL_STRIDE - 1 < shopWalls.length; i += SHOP_WALL_STRIDE) {
