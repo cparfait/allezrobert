@@ -174,6 +174,7 @@ export class World {
     scene.add(this.network.lampLights.group);
     this.network.defer = (tile, run) => this.terrain.work.defer(run, this.terrain.distTo(tile.tx, tile.tz), 'rues');
     this.network.parked.reach = { low: 0.55, medium: 0.8, high: 1, ultra: 1.4 }[q.level];
+    this.network.passers.max = { low: 14, medium: 28, high: 45, ultra: 70 }[q.level];
     this.network.distanceTo = (tile) => this.terrain.distTo(tile.tx, tile.tz);
     this.network.setShopWalls((id) => this.buildings.shopWalls(id));
     scene.add(this.network.group);
@@ -388,6 +389,7 @@ export class World {
     this.network.night.value = this.nightFactor() > 0.3 ? 1 : 0;
     this.network.updateLights(dt, focus);
     this.network.parked.update(focus);
+    this.network.passers.update(dt, focus);
     this.terrain.wetness.value = w.rain * 0.8;
     this.vegetation.windStrength.value = 0.15 + w.windMs * 0.06;
     this.grass.wind.value = 0.25 + w.windMs * 0.08;

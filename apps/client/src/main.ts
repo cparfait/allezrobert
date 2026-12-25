@@ -1882,6 +1882,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
   const vehiclesOn = alive && !V3_STYLE && source.id !== 'longchamp';
   // Rue fermée (course) ou sans voitures : pas de voitures garées non plus.
   world.network.parked.group.visible = vehiclesOn;
+  world.network.passers.group.visible = vehiclesOn;
   if (vehiclesOn) await loadVehicleModels();
   const traffic = vehiclesOn ? new Traffic(track, engine.quality.trafficDensity, startD, GltfRiderAvatar.lodScale) : null;
   traffic?.setPlaces(source.open?.places);
@@ -2230,6 +2231,14 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
   // Voix de course : speaker, temps et records des segments, cris du public, bilan (audio/announcer.ts).
   const announcer = new Announcer(() => audio.audio.voiceOut());
   announcer.preload(['welcome', 'komStart', 'sprintStart', 'time', 'summit', 'sprintLine', 'allez', 'allezRobert', 'vasy']);
+  // Un passant salue : il encourage de vive voix, de son côté de la rue.
+  world.network.passers.walkers.onGreet = (w) => {
+    const dx = w.x - avatar.root.position.x;
+    const dz = w.z - avatar.root.position.z;
+    const f = new THREE.Vector3(0, 0, 1).applyQuaternion(avatar.root.quaternion);
+    const d = Math.hypot(dx, dz) || 1;
+    if (!ride.paused) announcer.passer(d, (dz * f.x - dx * f.z) / d, ride.pose === 'standing');
+  };
   // Test FTP : coach vocal (phrases enregistrées dans public/voice/coach, aucun appel d'API) qui accompagne et explique le test
   // (game/ftpCoach.ts décide quoi dire, audio/coachVoice.ts le dit). Coupé par le réglage ftpCoachVoice.
   const coach =

@@ -18,6 +18,8 @@ import { requestStreets } from './streetClient.ts';
 import { tune } from '../dev/tuning.ts';
 import { PARKED_CARS, ParkedCars, createParkingMaterial, parkingMarksGeometry } from './parkedCars.ts';
 import { parkingIndex, planParking, type ParkedSpot, type ParkingMarks } from './parkedPlan.ts';
+import { PASSERS, Passers } from './passersBy.ts';
+import { laneIndex, lanesOf, linkLanes, type Lane } from './passersPlan.ts';
 import { bollardGeometry, buildShopProps, createBollardMaterial, createPropMaterial, placeBollards } from './streetProps.ts';
 import { buildBridgeRailings, createRailingMaterial } from './bridgeRailings.ts';
 import { buildGuardRails, createGuardRailMaterial, GUARD_RAILS } from './guardRails.ts';
@@ -302,6 +304,8 @@ export class RoadNetwork {
   /** Potelets de toutes les tuiles (un appel de dessin) ; stores et terrasses : un maillage par tuile. */
   /** Voitures garées le long des rues (parkedCars.ts). */
   readonly parked = new ParkedCars();
+  /** Passants des trottoirs (passersBy.ts). */
+  readonly passers = new Passers();
   private readonly parkingMat = createParkingMaterial();
   private readonly bollards = new LampField(createBollardMaterial(), bollardGeometry(), 'bollards');
   private readonly propMat = createPropMaterial();
@@ -336,6 +340,7 @@ export class RoadNetwork {
     this.roadMat = this.createRoadMaterial();
     this.group.add(this.lamps.group, this.bollards.group);
     if (PARKED_CARS) this.group.add(this.parked.group);
+    if (PASSERS) this.group.add(this.passers.group);
     // Style jeu vidéo : lampadaires et mobilier des boutiques à facettes (LP-T1).
     if (LOW_POLY) {
       this.lampMat.flatShading = true;
@@ -614,7 +619,7 @@ export class RoadNetwork {
     let streets: StreetParts | null = null;
     let lampsOut: LampSpot[] | null = null;
     let bollardsOut: LampSpot[] | null = null;
-    const life: StreetLife = { cars: [], marks: [] };
+    const life: StreetLife = { cars: [], marks: [], lanes: [] };
     if (roads.length) {
       const lamps: LampSpot[] = [];
       const bollards: LampSpot[] = [];
@@ -624,7 +629,11 @@ export class RoadNetwork {
       const walk: number[] = [];
       yield;
       if (FUSED_STREETS && street) streets = {} as StreetParts;
-      const geo = yield* buildRoads(roads, this.footprint, street, lamps, this.groundAt, bollards, walk, !!streets, streets ?? undefined, PARKED_CARS ? life : null);
+      const geo = yield* buildRoads(roads, this.footprint, street, lamps, this.groundAt, bollards, walk, !!streets, streets ?? undefined, PARKED_CARS || PASSERS ? life : null);
+      if (life.lanes.length && street) {
+        yield;
+        linkLanes(life.lanes, (x, z) => street.onRoad(x, z, 0) || street.inBuilding(x, z));
+      }
       if (walk.length) walkIndex = indexWalk(walk);
       if (geo) {
         const mesh = new THREE.Mesh(geo, this.roadMat);
@@ -644,7 +653,7 @@ export class RoadNetwork {
       }
       yield;
       // Stores bannes et terrasses devant les vitrines (ombres portées sur le trottoir).
-      const props = street ? buildShopProps(this.shopWallsOf(tile.id), street, this.groundAt, life.marks.length ? parkingIndex(life.marks) : undefined) : null;
+      const props = street ? buildShopProps(this.shopWallsOf(tile.id), street, this.groundAt, life.marks.length ? parkingIndex(life.marks) : undefined, life.lanes.length ? laneIndex(life.lanes) : undefined) : null;
       if (props) {
         const mesh = new THREE.Mesh(props, this.propMat);
         mesh.castShadow = true;
@@ -683,6 +692,7 @@ export class RoadNetwork {
     if (lampsOut) this.lamps.set(tile.id, lampsOut);
     if (bollardsOut) this.bollards.set(tile.id, bollardsOut);
     this.parked.set(tile.id, life.cars);
+    this.passers.walkers.set(tile.id, life.lanes);
     objs.forEach((o) => this.group.add(o));
     this.tiles.set(tile.id, objs);
     const parts = streets;
@@ -766,6 +776,7 @@ export class RoadNetwork {
     this.lamps.remove(tile.id);
     this.bollards.remove(tile.id);
     this.parked.remove(tile.id);
+    this.passers.walkers.remove(tile.id);
     this.walks.delete(tile.id);
     for (const o of objs) {
       this.group.remove(o);
@@ -881,8 +892,9 @@ function junctionsOf(pieces: ReadonlyArray<{ pts3: readonly number[] }>): Array<
   return [...n.values()].filter((e) => e.c >= 3).map((e) => [e.x, e.z]);
 }
 
-/** Ce qui occupe les trottoirs d'une tuile : voitures garées et marquage de leurs places. */
+/** Ce qui occupe les trottoirs d'une tuile : voitures garées, marquage de leurs places et chemins des passants. */
 interface StreetLife {
+  lanes: Lane[];
   cars: ParkedSpot[];
   marks: ParkingMarks[];
 }
@@ -1280,11 +1292,14 @@ function* buildRoads(roads: TileRoad[], footprint: RouteFootprint | null, street
           const mid = Math.floor(n / 2);
           const dense = street.density(((s.left[mid * 3] as number) + (s.right[mid * 3] as number)) / 2, ((s.left[mid * 3 + 2] as number) + (s.right[mid * 3 + 2] as number)) / 2) >= 14;
           const wholeStreet = dense && stripSeed(s.left[0] as number, s.left[2] as number) % 100 < 33;
-          if (life && groundAt && !bridge) for (const sd of [-1, 1]) rows[sd] = parkAlong(life, sd, crossings);
+          if (PARKED_CARS && life && groundAt && !bridge) for (const sd of [-1, 1]) rows[sd] = parkAlong(life, sd, crossings);
           for (const sd of [-1, 1])
             bollards.push(...placeBollards({ edge: sd < 0 ? s.left : s.right, along: s.along, widths: sd < 0 ? wL : wR, ux, uz, sign: sd, crossings, lamps, wholeStreet, parked: rows[sd] ?? [] }));
         }
       }
+      if (PASSERS && life && groundAt && street && city && !bridge)
+        for (const sd of [-1, 1])
+          life.lanes.push(...lanesOf({ edge: sd < 0 ? s.left : s.right, along: s.along, widths: sd < 0 ? wL : wR, shop: (sd < 0 ? kL : kR).map((k) => k.shop), ux, uz, sign: sd, rows: rows[sd] ?? [], groundAt, blocked: (x, z) => street.onRoad(x, z, 0.2) || street.inBuilding(x, z) }));
       if (fused) bands.push({ left: s.left, right: s.right, half, o, role: bridge || unpaved === 1 || unpaved === WOOD || (half < 2 && !narrow) ? 'other' : city ? 'street' : 'road', surface: surfaceCode, bridge: bridge > 0, along: s.along, marks, lamp: lampAt });
       if (city && groundAt && street)
         for (const sd of [-1, 1])
