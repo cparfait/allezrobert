@@ -1089,6 +1089,8 @@ export class Buildings {
     const drivable = drivableRoads(tile);
     const source = tile.buildingSource?.worldId;
     const ileDeFrance = source ? source.startsWith('idf-') || source === 'montmartre' : this.ileDeFrance;
+    // Zones voisines chargées ensemble : chaque tuile garde le profil de style de sa zone d'origine.
+    const worldProfile = source ? worldStyle(source) : this.style;
     const islandPoly = LOW_POLY && (source ?? this.worldId) === ROBERT_ISLAND;
     const landStyle = LOW_POLY ? polyLand(source ?? this.worldId)?.building : undefined;
     for (const building of tile.features.buildings) {
@@ -1123,9 +1125,9 @@ export class Buildings {
       const total = isChurch ? Math.max(bld.height, 14) : Math.max(bld.height || (bld.levels ?? 1.6) * 2.9 + 3, 3.5);
       // Archétype du profil de style du monde (habitations et commerces ; annexes et édifices : style historique).
       const archId =
-        this.style && !isChurch && !isUtility
+        worldProfile && !isChurch && !isUtility
           ? pickArchetype(
-              this.style,
+              worldProfile,
               {
                 kind: bld.kind,
                 height: bld.height,

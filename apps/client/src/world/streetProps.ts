@@ -44,6 +44,8 @@ export interface BollardInput {
   lamps: readonly LampSpot[];
   /** Rue entière bordée de potelets (tirage par tronçon). */
   wholeStreet: boolean;
+  /** Rangées de voitures garées (abscisses curvilignes) : pas de potelets. */
+  parked?: ReadonlyArray<readonly [number, number]>;
 }
 
 /** Pieds des potelets d'un côté de la voie (pur, testé). */
@@ -58,6 +60,7 @@ export function placeBollards(b: BollardInput): LampSpot[] {
   for (let a = A0 + BOLLARD_SPACING / 2; a <= A1 - 0.3; a += BOLLARD_SPACING) {
     const crossing = near(a);
     if (!crossing && !b.wholeStreet) continue;
+    if (b.parked?.some(([a0, a1]) => a > a0 - 0.3 && a < a1 + 0.3)) continue;
     // Profil qui encadre `a`.
     let i = 0;
     while (i < n - 2 && (asc ? (b.along[i + 1] as number) < a : (b.along[i + 1] as number) > a)) i++;
@@ -236,21 +239,22 @@ class PropSink {
   }
 }
 
-/** Écart libre devant un mur, du pied du mur vers la rue : jusqu'à une chaussée ou un autre bâtiment (m, max 4,5). */
-function freeDepth(street: StreetIndex, x: number, z: number, nx: number, nz: number): number {
+/** Écart libre devant un mur, du pied du mur vers la rue : jusqu'à une chaussée, une place de stationnement ou un autre bâtiment (m, max 4,5). */
+function freeDepth(street: StreetIndex, x: number, z: number, nx: number, nz: number, taken?: (x: number, z: number) => boolean): number {
   for (let t = 0.3; t <= 4.5; t += 0.25) {
     const px = x + nx * t;
     const pz = z + nz * t;
-    if (street.onRoad(px, pz, 0.6) || street.inBuilding(px, pz)) return t;
+    if (street.onRoad(px, pz, 0.6) || street.inBuilding(px, pz) || taken?.(px, pz)) return t;
   }
   return 4.5;
 }
 
 /**
  * Stores bannes et terrasses devant les murs à vitrine d'une tuile (un maillage, une matière à couleurs par
- * sommet). `shopWalls` : SHOP_WALL_STRIDE nombres par mur (voir Buildings.shopWalls).
+ * sommet). `shopWalls` : SHOP_WALL_STRIDE nombres par mur (voir Buildings.shopWalls). `taken` : place de stationnement en ce
+ * point, où ni store ni terrasse ne s'avance.
  */
-export function buildShopProps(shopWalls: readonly number[], street: StreetIndex, groundAt: (x: number, z: number) => number): THREE.BufferGeometry | null {
+export function buildShopProps(shopWalls: readonly number[], street: StreetIndex, groundAt: (x: number, z: number) => number, taken?: (x: number, z: number) => boolean): THREE.BufferGeometry | null {
   const sink = new PropSink();
   const up = new THREE.Vector3(0, 1, 0);
   const basis = new THREE.Matrix4();
@@ -279,7 +283,7 @@ export function buildShopProps(shopWalls: readonly number[], street: StreetIndex
       nx = -nx;
       nz = -nz;
     }
-    const free = Math.min(freeDepth(street, ax + dx * len * 0.2, az + dz * len * 0.2, nx, nz), freeDepth(street, mx, mz, nx, nz), freeDepth(street, ax + dx * len * 0.8, az + dz * len * 0.8, nx, nz));
+    const free = Math.min(freeDepth(street, ax + dx * len * 0.2, az + dz * len * 0.2, nx, nz, taken), freeDepth(street, mx, mz, nx, nz, taken), freeDepth(street, ax + dx * len * 0.8, az + dz * len * 0.8, nx, nz, taken));
     if (free < 1.1) continue;
     const g = groundAt(mx + nx * 0.5, mz + nz * 0.5);
     if (!Number.isFinite(g)) continue;

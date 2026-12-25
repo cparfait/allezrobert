@@ -1880,6 +1880,8 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
   // Beta (V3) : seulement des cyclistes sur la route (demande du 17/11/2026). Jamais à Longchamp, quel que soit le
   // style : l'anneau est réservé aux vélos (demande du 26/11/2026).
   const vehiclesOn = alive && !V3_STYLE && source.id !== 'longchamp';
+  // Rue fermée (course) ou sans voitures : pas de voitures garées non plus.
+  world.network.parked.group.visible = vehiclesOn;
   if (vehiclesOn) await loadVehicleModels();
   const traffic = vehiclesOn ? new Traffic(track, engine.quality.trafficDensity, startD, GltfRiderAvatar.lodScale) : null;
   traffic?.setPlaces(source.open?.places);
