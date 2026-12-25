@@ -137,7 +137,23 @@ export class Announcer {
     const now = ctx.currentTime;
     if (now < this.nextShout) return;
     this.nextShout = now + (2.5 + Math.random() * 3.5) / Math.max(level, 0.5);
-    if (now < this.busyUntil) return; // pas par-dessus une annonce
+    this.cheer(6 + Math.random() * 14, (Math.random() < 0.5 ? -1 : 1) * (0.35 + Math.random() * 0.5), level, standing);
+  }
+
+  /** Un passant encourage le coureur, de sa place (`pan` : −1 à gauche, +1 à droite) ; au plus toutes les 12 s. */
+  passer(distM: number, pan: number, standing: boolean): void {
+    const o = this.out();
+    if (!o || o.ctx.currentTime < this.nextShout) return;
+    this.nextShout = o.ctx.currentTime + 12;
+    this.cheer(distM, Math.max(-0.85, Math.min(0.85, pan)), 0.8, standing);
+  }
+
+  /** Une voix isolée crie un encouragement, à `dist` mètres. */
+  private cheer(dist: number, side: number, level: number, standing: boolean): void {
+    const o = this.out();
+    if (!o) return;
+    const ctx = o.ctx;
+    if (ctx.currentTime < this.busyUntil) return; // pas par-dessus une annonce
     const pool = CROWD_SHOUTS.filter((k) => k !== 'danseuse' || !standing);
     const key = pool[pickFresh('public', pool.length)] as string;
     void this.buffer(key).then((b) => {
@@ -146,12 +162,11 @@ export class Announcer {
       s.buffer = b;
       // timbre d'une autre personne : ±12 % de vitesse de lecture
       s.playbackRate.value = 0.88 + Math.random() * 0.24;
-      const dist = 6 + Math.random() * 14;
       const lp = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 5200 - dist * 120 });
       const hp = new BiquadFilterNode(ctx, { type: 'highpass', frequency: 220 });
       const dry = new GainNode(ctx, { gain: (0.55 * level) / (1 + dist / 10) });
       const wet = new GainNode(ctx, { gain: 0.18 * level });
-      const pan = new StereoPannerNode(ctx, { pan: (Math.random() < 0.5 ? -1 : 1) * (0.35 + Math.random() * 0.5) });
+      const pan = new StereoPannerNode(ctx, { pan: side });
       s.connect(hp).connect(lp);
       lp.connect(dry).connect(pan).connect(o.dest);
       lp.connect(wet).connect(this.room(ctx)).connect(o.dest);

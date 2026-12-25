@@ -252,9 +252,9 @@ function freeDepth(street: StreetIndex, x: number, z: number, nx: number, nz: nu
 /**
  * Stores bannes et terrasses devant les murs à vitrine d'une tuile (un maillage, une matière à couleurs par
  * sommet). `shopWalls` : SHOP_WALL_STRIDE nombres par mur (voir Buildings.shopWalls). `taken` : place de stationnement en ce
- * point, où ni store ni terrasse ne s'avance.
+ * point, où ni store ni terrasse ne s'avance. `passage` : chemin des passants, que les tables laissent libre (le store passe au-dessus).
  */
-export function buildShopProps(shopWalls: readonly number[], street: StreetIndex, groundAt: (x: number, z: number) => number, taken?: (x: number, z: number) => boolean): THREE.BufferGeometry | null {
+export function buildShopProps(shopWalls: readonly number[], street: StreetIndex, groundAt: (x: number, z: number) => number, taken?: (x: number, z: number) => boolean, passage?: (x: number, z: number) => boolean): THREE.BufferGeometry | null {
   const sink = new PropSink();
   const up = new THREE.Vector3(0, 1, 0);
   const basis = new THREE.Matrix4();
@@ -320,6 +320,7 @@ export function buildShopProps(shopWalls: readonly number[], street: StreetIndex
     for (const out of rows) {
       for (let s = 0.9; s <= len - 0.9; s += 1.55) {
         if (r() < 0.12) continue;
+        if (passage && [-0.7, 0, 0.7].some((e) => passage(ax + dx * (s + e) + nx * (out + 0.2), az + dz * (s + e) + nz * (out + 0.2)))) continue;
         const ground = groundAt(ax + dx * s + nx * out, az + dz * s + nz * out);
         const y = (Number.isFinite(ground) ? ground : g) + CURB_H;
         const p = at(s, out, y);

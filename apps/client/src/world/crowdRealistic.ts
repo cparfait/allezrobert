@@ -162,6 +162,37 @@ function pick(list: string[], h: F): V3 {
   return c;
 }
 
+/** Palettes d'un groupe de personnages. */
+export interface ZonePalettes {
+  tops: string[];
+  bottoms: string[];
+}
+
+/** Couleur d'un personnage : texture, peau, cheveux, haut et bas teintés par zones, tirés de `id` (un par personnage). */
+export function zoneColour(asset: SpectatorAsset, id: F, seed = 0, { tops, bottoms }: ZonePalettes = { tops: TOPS, bottoms: BOTTOMS }): V3 {
+  const { meta } = asset;
+  // `id` arrive interpolé entre les sommets : 12 peut devenir 11,9999, et le tirage changer d'un pixel à l'autre
+  // (vêtements mouchetés). Le hachage tronque : lu au milieu du pas, il est stable.
+  id = id.add(0.5) as unknown as F;
+  const tex = texture(asset.base, uv());
+  const m = texture(asset.mask, uv());
+  const lum = dot(tex.rgb, vec3(0.2126, 0.7152, 0.0722)) as unknown as F;
+  // Ombrage de la zone : luminance rapportée à celle de référence, plancher TINT_REF_MIN et écart borné. Avant
+  // (rapport^0,75 borné à 3, référence de 0,016 à 0,05 pour les cheveux et pantalons sombres), la moindre trace
+  // claire de la texture devenait une tache presque blanche.
+  const tint = (c: V3, ref: number) => c.mul(pow(clamp(lum.div(Math.max(ref, TINT_REF_MIN)), TINT_LO, TINT_HI), 0.6)) as unknown as V3;
+  const skin = pick(SKINS, hash(id.add(101 + seed)) as unknown as F);
+  const hair = pick(HAIRS, hash(id.add(202 + seed)) as unknown as F);
+  const top = pick(tops, hash(id.add(303 + seed)) as unknown as F);
+  const bottom = pick(bottoms, hash(id.add(404 + seed)) as unknown as F);
+  let col = tex.rgb as unknown as V3;
+  col = mix(col, tint(skin, meta.refLum.skin), m.r as unknown as F) as unknown as V3;
+  col = mix(col, tint(hair, meta.refLum.hair), m.g as unknown as F) as unknown as V3;
+  col = mix(col, tint(top, meta.refLum.top), m.b as unknown as F) as unknown as V3;
+  col = mix(col, tint(bottom, meta.refLum.bottom), m.a as unknown as F) as unknown as V3;
+  return col;
+}
+
 /**
  * Géométrie d'un groupe de spectateurs d'un même personnage : celle du personnage (tampons partagés) et, par
  * spectateur, `crowdOrient` (cos et sin de son lacet, son échelle ; réécrit par Crowd pour qu'il suive le coureur
@@ -247,23 +278,7 @@ export function spectatorMaterial(asset: SpectatorAsset, seed = 0): THREE.MeshSt
   })();
 
   // Recoloration par zones.
-  const tex = texture(asset.base, uv());
-  const m = texture(asset.mask, uv());
-  const lum = dot(tex.rgb, vec3(0.2126, 0.7152, 0.0722)) as unknown as F;
-  // Ombrage de la zone : luminance rapportée à celle de référence, plancher TINT_REF_MIN et écart borné. Avant
-  // (rapport^0,75 borné à 3, référence de 0,016 à 0,05 pour les cheveux et pantalons sombres), la moindre trace
-  // claire de la texture devenait une tache presque blanche.
-  const tint = (c: V3, ref: number) => c.mul(pow(clamp(lum.div(Math.max(ref, TINT_REF_MIN)), TINT_LO, TINT_HI), 0.6)) as unknown as V3;
-  const skin = pick(SKINS, hash(id.add(101 + seed)) as unknown as F);
-  const hair = pick(HAIRS, hash(id.add(202 + seed)) as unknown as F);
-  const top = pick(TOPS, hash(id.add(303 + seed)) as unknown as F);
-  const bottom = pick(BOTTOMS, hash(id.add(404 + seed)) as unknown as F);
-  let col = tex.rgb as unknown as V3;
-  col = mix(col, tint(skin, meta.refLum.skin), m.r as unknown as F) as unknown as V3;
-  col = mix(col, tint(hair, meta.refLum.hair), m.g as unknown as F) as unknown as V3;
-  col = mix(col, tint(top, meta.refLum.top), m.b as unknown as F) as unknown as V3;
-  col = mix(col, tint(bottom, meta.refLum.bottom), m.a as unknown as F) as unknown as V3;
-  mat.colorNode = col;
+  mat.colorNode = zoneColour(asset, id, seed);
   mat.roughnessNode = float(0.85);
   mat.metalnessNode = float(0);
   return mat;
