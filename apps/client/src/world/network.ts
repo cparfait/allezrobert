@@ -671,7 +671,8 @@ export class RoadNetwork {
     objs.forEach((o) => this.group.add(o));
     this.tiles.set(tile.id, objs);
     const parts = streets;
-    if (!parts?.bands?.some((b) => b.role === 'street')) return;
+    // (Un chemin seul, ou des chemins entre eux : rien à raccorder.)
+    if (!parts?.bands?.some((b) => b.role !== 'other')) return;
     const alive = () => this.tiles.get(tile.id) === objs;
     // Rues fusionnées : calculées à côté (Web Worker), posées ensuite par étapes à la place des trottoirs simples.
     yield;
@@ -697,12 +698,10 @@ export class RoadNetwork {
     const sink: MeshSink = { pos: [], uvs: [], info: [], lit: [], decal: [], dsize: [], side: [], index: [], walk };
     const old = mesh.geometry;
     const side = old.getAttribute('side') ? (old.getAttribute('side').array as Float32Array).slice(0, parts.verts * 2) : null;
-    const triCells = yield* pushFusedWalks(sink, parts, cells, tile, this.groundAt, side, tri);
+    const index = yield* pushFusedWalks(sink, parts, cells, tile, this.groundAt, side, tri);
     if (!alive()) return;
     if (!sink.pos.length) return;
     const geo = yield* withWalks(old, parts, sink, side);
-    const index = indexWalk(walk, tri, triCells);
-    yield;
     if (!alive()) return geo.dispose();
     mesh.geometry = geo;
     old.dispose();
@@ -893,13 +892,14 @@ function streetInput(tile: LoadedTile, s: StreetParts): StreetInput {
 
 /**
  * Trottoirs d'une tuile aux rues fusionnées : celui de chaque rue s'arrête avant le carrefour, streetMesh.ts dessine le
- * reste (angles, rues étroites, îlots). Rend l'index des triangles ajoutés. `gutter` : attribut `side` des rubans, où
+ * reste (angles, rues étroites, îlots). Rend l'index de tous les trottoirs. `gutter` : attribut `side` des rubans, où
  * l'on ouvre le caniveau le long des trottoirs ajoutés.
  */
-function* pushFusedWalks(sink: MeshSink, s: StreetParts, cells: ReadonlyMap<string, CellMesh>, tile: LoadedTile, groundAt: (x: number, z: number) => number, gutter: Float32Array | null, walkTri: number[]): Generator<void, Map<number, number[]>> {
+function* pushFusedWalks(sink: MeshSink, s: StreetParts, cells: ReadonlyMap<string, CellMesh>, tile: LoadedTile, groundAt: (x: number, z: number) => number, gutter: Float32Array | null, walkTri: number[]): Generator<void, WalkIndex> {
+  const ids: number[] = [];
   for (const c of cells.values())
     for (const p of c.parts) {
-      pushPart(sink, p, groundAt, tile.x0, tile.z0, walkTri);
+      pushPart(sink, p, groundAt, tile.x0, tile.z0, walkTri, ids);
       yield;
     }
   // Trottoir ajouté en (x, z) : même index que pour y marcher.
@@ -918,19 +918,40 @@ function* pushFusedWalks(sink: MeshSink, s: StreetParts, cells: ReadonlyMap<stri
       const w = Math.min(r.widths[i] as number, 1) / 2;
       return added((r.edge[i * 3] as number) + (dx / l) * 0.1 + (r.ux[i] as number) * p.sd * w, (r.edge[i * 3 + 2] as number) + (dz / l) * 0.1 + (r.uz[i] as number) * p.sd * w);
     });
-    if (gutter)
-      for (let i = 0; i < p.side.along.length; i++) {
-        if ((p.side.widths[i] as number) > 0) continue;
-        const x = (p.side.edge[i * 3] as number) + (p.side.ux[i] as number) * p.sd * 0.1;
-        const z = (p.side.edge[i * 3 + 2] as number) + (p.side.uz[i] as number) * p.sd * 0.1;
-        if (!added(x, z)) continue;
-        const at = (p.base + i * 2) * 2 + (p.sd < 0 ? 0 : 1);
-        gutter[at] = 1;
-        gutter[at + 2] = 1;
+    if (gutter) {
+      // Caniveau ouvert là où un trottoir ajouté touche le ruban, sauf sur un bout trop court (tangente d'un arrondi).
+      const touch = p.side.along.map((_, i) => {
+        if ((p.side.widths[i] as number) > 0) return true;
+        return added((p.side.edge[i * 3] as number) + (p.side.ux[i] as number) * p.sd * 0.1, (p.side.edge[i * 3 + 2] as number) + (p.side.uz[i] as number) * p.sd * 0.1);
+      });
+      for (let i = 0, j = 0; i < touch.length; i = j + 1) {
+        for (j = i; touch[j]; ) j++;
+        if (j - i < 3) continue;
+        for (let q = i; q < j; q++) {
+          const at = (p.base + q * 2) * 2 + (p.sd < 0 ? 0 : 1);
+          gutter[at] = 1;
+          gutter[at + 2] = 1;
+        }
       }
+    }
     if (k % 20 === 19) yield;
   }
-  return index;
+  // Au joint avec le trottoir d'une rue, la dalle ajoutée en prend la hauteur (sinon une petite marche noire).
+  const all = indexWalk(sink.walk ?? [], walkTri, index);
+  yield;
+  for (let k = 0; k < ids.length; k++) {
+    const x = walkTri[k * 3] as number;
+    const z = walkTri[k * 3 + 2] as number;
+    for (const o of all.cells.get(Math.floor(x / WALK_CELL) * 100003 + Math.floor(z / WALK_CELL)) ?? []) {
+      const h = walkHeight(all.seg, o, x, z);
+      if (!Number.isFinite(h)) continue;
+      walkTri[k * 3 + 1] = h;
+      sink.pos[(ids[k] as number) * 3 + 1] = h;
+      break;
+    }
+    if (k % 20_000 === 19_999) yield;
+  }
+  return all;
 }
 
 /** Rubans d'un maillage de voirie suivis d'autres trottoirs (`sink`, `side` : caniveaux mis à jour). */
@@ -1033,6 +1054,7 @@ function* buildRoads(roads: TileRoad[], footprint: RouteFootprint | null, street
       const s = city ? resampleStrip(raw.left, raw.right, raw.along, 3) : marked && street ? resampleStrip(raw.left, raw.right, raw.along, 4) : raw;
       const base = pos.length / 3;
       const n = s.along.length;
+      const marks: number[] = [];
       // Transition de largeur (16/11/2026) : au raccord avec un tronçon d'autre largeur, chaque ruban rejoint la
       // demi-chaussée moyenne des deux sur TAPER_M, au lieu d'une marche ; bords, marquages et bas-côtés suivent.
       const halfAt = taperedHalves(s, c, half, city && fused && !bridge && street ? (x, z) => !street.urban(x, z) : undefined);
@@ -1184,6 +1206,7 @@ function* buildRoads(roads: TileRoad[], footprint: RouteFootprint | null, street
           if (street.crossRoad(cx + ax * r, cz + az * r, -az, ax)) mR = 0;
         }
         const jn = nearJunction[i] ? -1 : 0;
+        marks.push(jn || mL, jn || mR);
         info.push(hi, jn || mL, surfaceCode, hi, jn || mR, surfaceCode);
         lit.push(lampAt[i] as number, lampAt[i] as number);
         decal.push(0, 0, 0, 0, 0, 0, 0, 0);
@@ -1228,7 +1251,7 @@ function* buildRoads(roads: TileRoad[], footprint: RouteFootprint | null, street
             bollards.push(...placeBollards({ edge: sd < 0 ? s.left : s.right, along: s.along, widths: sd < 0 ? wL : wR, ux, uz, sign: sd, crossings, lamps, wholeStreet }));
         }
       }
-      if (fused) bands.push({ left: s.left, right: s.right, half, o, role: bridge || unpaved === 1 || unpaved === WOOD || (half < 2 && !narrow) ? 'other' : city ? 'street' : 'road', surface: surfaceCode });
+      if (fused) bands.push({ left: s.left, right: s.right, half, o, role: bridge || unpaved === 1 || unpaved === WOOD || (half < 2 && !narrow) ? 'other' : city ? 'street' : 'road', surface: surfaceCode, bridge: bridge > 0, along: s.along, marks, lamp: lampAt });
       if (city && groundAt && street)
         for (const sd of [-1, 1])
           pending.push({
