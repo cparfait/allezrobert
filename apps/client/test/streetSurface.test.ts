@@ -80,6 +80,36 @@ describe('trottoirs des rues fusionnées', () => {
   });
 });
 
+describe('croisement de deux revêtements', () => {
+  const over = (bands: Band[]) => {
+    const [, m] = [...streetMeshes({ ...cross(2), bands })][0] as [string, CellMesh];
+    return m.parts.find((p) => p.kind === 'over');
+  };
+  const paved = (b: Band): Band => ({ ...b, surface: 2 });
+
+  it('garde la rue qui traverse, posée au-dessus des deux rubans', () => {
+    // rue pavée qui traverse, rue enrobée qui s'arrête dessus, 20 cm plus haut
+    const p = over([paved(band(0, 50, 100, 50, 1.5)), band(50, 50, 50, 100, 1.5, 0.2)]) as NonNullable<ReturnType<typeof over>>;
+    expect(new Set(p.surface)).toEqual(new Set([2]));
+    for (let i = 0; i < p.x.length; i++) {
+      expect(Math.abs((p.z[i] as number) - 50)).toBeLessThan(1.7);
+      expect(Math.abs((p.x[i] as number) - 50)).toBeLessThan(2.5);
+    }
+    expect(Math.max(...p.y)).toBeGreaterThan(0.2);
+  });
+
+  it('fait passer la route sur le chemin de terre', () => {
+    const track: Band = { ...band(50, 0, 50, 100, 3), role: 'other', surface: 1 };
+    const p = over([track, band(0, 50, 100, 50, 1.5)]);
+    expect(new Set(p?.surface)).toEqual(new Set([0]));
+  });
+
+  it('ne touche ni à deux rues enrobées, ni à un pont', () => {
+    expect(over([band(0, 50, 100, 50, 1.5), band(50, 0, 50, 100, 1.5)])).toBeUndefined();
+    expect(over([paved(band(0, 50, 100, 50, 1.5)), { ...band(50, 0, 50, 100, 1.5, 6), role: 'other', bridge: true, surface: 0.25 }])).toBeUndefined();
+  });
+});
+
 describe('RoadNetwork, rues fusionnées', () => {
   const tile = () => {
     const s = cross(2);

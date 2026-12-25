@@ -1114,7 +1114,7 @@ Quand le chantier est commité ou abandonné, supprimer l'entrée (ou passer l'�
 - Mis à jour : 2026-12-18
 
 ## Routes et trottoirs propres en ville, étape 1 (demande de l'utilisateur du 2026-12-25)
-- Chantier : carrefours de ville fusionnés (angles arrondis, trottoirs continus autour des angles, le long des rues étroites et sur les pointes), calculés dans un Web Worker ; `?ruesfusion=0` revient aux rubans seuls. Étape 2 prévue : vraies emprises de voirie de la Ville de Paris.
-- Fichiers ou dossiers réservés : nouveaux `apps/client/src/world/streetSurface.ts`, `streetMesh.ts`, `streetWorker.ts`, `streetClient.ts`, `apps/client/test/streetSurface.test.ts` ; sections : `world/network.ts` (`buildRoads`, `fuseSteps`, `roadGeometry`, index des trottoirs, caniveau du shader), `world/sidewalks.ts` (`bevelSidewalkEnds`), `world/streetLamps.ts` (`LampField.of`), `world/world.ts` (2 lignes), dépendance `clipper2-ts` du client
+- Chantier : carrefours de ville fusionnés (angles arrondis, trottoirs continus autour des angles, le long des rues étroites et sur les pointes, une seule rue au-dessus au croisement de deux revêtements), dans toutes les zones, calculés dans un Web Worker ; `?ruesfusion=0` revient aux rubans seuls. Étape 2 prévue : vraies emprises de voirie de la Ville de Paris.
+- Fichiers ou dossiers réservés : nouveaux `apps/client/src/world/streetSurface.ts`, `streetMesh.ts`, `streetWorker.ts`, `streetClient.ts`, `apps/client/test/streetSurface.test.ts` ; sections : `world/network.ts` (`buildRoads`, `fuseSteps`, `roadGeometry`, index des trottoirs, caniveau du shader), `world/sidewalks.ts` (`bevelSidewalkEnds`, bouts de `pushSidewalk`), `world/streetLamps.ts` (`LampField.of`), `world/world.ts` (2 lignes), dépendance `clipper2-ts` du client
 - État : en attente de validation, branche `claude/project-thread-v1qa5z` (pull request)
 - Mis à jour : 2026-12-25

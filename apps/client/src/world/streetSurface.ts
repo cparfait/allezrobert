@@ -27,8 +27,8 @@ const REACH_M = 7;
 const OPEN_M = 2.2;
 /** Rayon autour d'un carrefour où l'on raccorde deux trottoirs sans mur (m). */
 const CORNER_M = 12;
-/** Bas-côté d'un ruban au-delà de la chaussée (m). */
-const SHOULDER_M = 0.6;
+/** Bas-côté d'un ruban que le shader découpe pour laisser voir le sol (m). */
+const SHOULDER_M = 0.46;
 /** Demi-largeur minimale d'un trottoir (m) : plus étroit, il n'est pas dessiné. */
 const MIN_HALF_M = 0.35;
 /** Creux entouré de trottoirs dallé d'office, et plus petit trottoir sans voisin (m²). */
@@ -62,6 +62,19 @@ export interface Band {
   role: 'street' | 'road' | 'other';
   /** Revêtement (roadInfo.z) repris par la chaussée de carrefour. */
   surface: number;
+  /** Pont : jamais recouvert par une rue qui passe dessous ou à côté. */
+  bridge?: boolean;
+  /** Par profil, comme les sommets du ruban : abscisse, marquage à gauche et à droite, lampadaires. */
+  along?: readonly number[];
+  marks?: readonly number[];
+  lamp?: ArrayLike<number>;
+}
+
+/** Croisement de deux revêtements : la rue `band` repasse, entière, au-dessus des rues `under`. */
+export interface Crossing {
+  band: number;
+  under: number[];
+  area: ExPolygon[];
 }
 
 export interface StreetInput {
@@ -79,11 +92,14 @@ export interface StreetInput {
 }
 
 export interface CellSurface {
-  /** Chaussée à ajouter (sous les rubans). */
+  /** Chaussée à ajouter (sous les rubans), et rue dont elle prend le revêtement (−1 : la plus proche). */
   asphalt: ExPolygon[];
+  asphaltOf: number[];
   /** Trottoir à ajouter : bordure de pierre, puis dalle. */
   curb: ExPolygon[];
   slab: ExPolygon[];
+  /** Croisements de revêtements différents. */
+  over: Crossing[];
   /** Emprises utiles aux contrôles de bord : chaussée arrondie, trottoirs existants, bâtiments. */
   road: Paths;
   walks: Paths;
@@ -185,6 +201,89 @@ export function roundedRoad(road: Paths): Paths {
   );
 }
 
+/** Famille de revêtement : enrobé, terre, pavés, planches. */
+const family = (b: Band) => Math.floor(b.surface);
+const EPS_M = 0.02;
+
+/** Point (x, z) à moins de `h` de l'axe d'une bande ? */
+function onBand(b: Band, x: number, z: number, h: number): boolean {
+  for (let i = 0; i + 5 < b.left.length; i += 3) {
+    const ax = ((b.left[i] as number) + (b.right[i] as number)) / 2;
+    const az = ((b.left[i + 2] as number) + (b.right[i + 2] as number)) / 2;
+    const dx = ((b.left[i + 3] as number) + (b.right[i + 3] as number)) / 2 - ax;
+    const dz = ((b.left[i + 5] as number) + (b.right[i + 5] as number)) / 2 - az;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+    if (Math.hypot(ax + dx * t - x, az + dz * t - z) < h) return true;
+  }
+  return false;
+}
+
+/** Une des deux rues s'arrête-t-elle sur l'autre (carrefour en T) ? */
+function endsOn(a: Band, b: Band): boolean {
+  const n = a.left.length - 3;
+  return [0, n].some((i) => onBand(b, ((a.left[i] as number) + (a.right[i] as number)) / 2, ((a.left[i + 2] as number) + (a.right[i + 2] as number)) / 2, b.half + 0.3));
+}
+
+/** Rue qui garde son revêtement au croisement : jamais un chemin de terre, puis celle qui traverse, puis la plus large. */
+function wins(a: Band, b: Band, ia: number, ib: number): boolean {
+  if ((a.role === 'other') !== (b.role === 'other')) return b.role === 'other';
+  const ea = endsOn(a, b);
+  if (ea !== endsOn(b, a)) return !ea;
+  if (a.half !== b.half) return a.half > b.half;
+  if (family(a) !== family(b)) return family(a) < family(b);
+  return ia < ib;
+}
+
+/**
+ * Au croisement de deux rues de revêtements différents (ou pavées, dont les rangs se contrarient), les deux rubans se
+ * traversaient selon la pente : limite en dents de scie. Une seule des deux y est redessinée, entière, par-dessus.
+ */
+function crossings(list: ReadonlyArray<readonly [number, Band]>, runs: (b: Band, h: number) => Paths, cell: Paths): Crossing[] {
+  const items = list.filter(([, b]) => !b.bridge).map(([i, b]) => {
+    const p = runs(b, b.half + 0.1);
+    const xs = p.flatMap((q) => q.map((v) => v.x));
+    const zs = p.flatMap((q) => q.map((v) => v.y));
+    return { i, b, p, box: xs.length ? [xs.reduce((u, v) => Math.min(u, v)), zs.reduce((u, v) => Math.min(u, v)), xs.reduce((u, v) => Math.max(u, v)), zs.reduce((u, v) => Math.max(u, v))] as const : null };
+  });
+  const under = new Map<number, number[]>();
+  const above = new Map<number, number[]>();
+  const put = (m: Map<number, number[]>, k: number, v: number) => m.set(k, [...(m.get(k) ?? []), v]);
+  const beats = (a: number, b: number) => {
+    put(under, a, b);
+    put(above, b, a);
+  };
+  const ties: Array<[number, number]> = [];
+  items.forEach((u, a) => {
+    for (let c = a + 1; c < items.length; c++) {
+      const v = items[c] as typeof u;
+      if (!u.box || !v.box || u.box[0] > v.box[2] || v.box[0] > u.box[2] || u.box[1] > v.box[3] || v.box[1] > u.box[3]) continue;
+      if (family(u.b) === family(v.b) && family(u.b) !== 2) continue;
+      if (!inter(u.p, v.p).length) continue;
+      if (u.b.role === v.b.role && endsOn(u.b, v.b) && endsOn(v.b, u.b)) ties.push([a, c]);
+      else if (wins(u.b, v.b, u.i, v.i)) beats(a, c);
+      else beats(c, a);
+    }
+  });
+  // Deux rues qui finissent sur une troisième : celle qui a le même revêtement qu'elle la prolonge.
+  for (const [a, c] of ties) {
+    const [u, v] = [items[a] as (typeof items)[number], items[c] as (typeof items)[number]];
+    const through = (above.get(a) ?? []).concat(above.get(c) ?? []).map((k) => family((items[k] as typeof u).b));
+    const [fu, fv] = [through.includes(family(u.b)), through.includes(family(v.b))];
+    if (fu !== fv ? fu : wins(u.b, v.b, u.i, v.i)) beats(a, c);
+    else beats(c, a);
+  }
+  const out: Crossing[] = [];
+  for (const [a, list] of under) {
+    const me = items[a] as (typeof items)[number];
+    if (me.b.role === 'other') continue;
+    const all = (l: readonly number[]) => union(l.flatMap((k) => (items[k] as (typeof items)[number]).p));
+    const zone = minus(inter(union(me.p), grow(all(list), 0.65, JoinType.Miter)), all(above.get(a) ?? []));
+    const area = polygons(inter(tidy(zone), cell)).filter((e) => areaOf(e.outer) > EPS_M);
+    if (area.length) out.push({ band: me.i, under: list.map((k) => (items[k] as (typeof items)[number]).i), area });
+  }
+  return out;
+}
+
 /** Surfaces à ajouter dans la case dont le coin est (cx, cz), ou null s'il n'y a pas de rue de ville. */
 function cellSurface(s: StreetInput, urban: (x: number, z: number) => boolean, cx: number, cz: number): CellSurface | null {
   const x1 = Math.min(cx + CELL_M, s.x0 + s.size);
@@ -207,22 +306,27 @@ function cellSurface(s: StreetInput, urban: (x: number, z: number) => boolean, c
   const inner: Paths = [];
   const street: Paths = [];
   const others: Paths = [];
-  for (const b of s.bands) {
+  const near: Array<[number, Band]> = [];
+  for (const [i, b] of s.bands.entries()) {
     if (b.role === 'other') {
-      others.push(...bandRuns(b, b.half + 0.1, hit));
+      const q = bandRuns(b, b.half + 0.1, hit);
+      others.push(...q);
+      if (q.length) near.push([i, b]);
       continue;
     }
     const q = bandRuns(b, b.o, hit);
     if (!q.length) continue;
+    near.push([i, b]);
     full.push(...q);
     inner.push(...bandRuns(b, b.half - 0.05, hit));
     if (b.role === 'street') street.push(...q);
   }
-  if (!street.length) return null;
+  const cell: Paths = [toPath([cx, cz, x1, cz, x1, z1, cx, z1])];
+  const over = crossings(near, (b, h) => bandRuns(b, h, hit), cell);
+  if (!street.length) return over.length ? { asphalt: [], asphaltOf: [], curb: [], slab: [], over, road: [], walks: [], buildings: [] } : null;
   const buildings = tidy(union(s.buildings.filter((b) => b.pts.length >= 6 && hitPts(b.pts)).map((b) => toPath(b.pts))));
   const walks = union(tidy(s.walks.filter((w) => w.length >= 6 && hitPts(w)).map((w) => toPath(w))));
   const wanted = union(tidy(s.wanted.filter((w) => w.length >= 6 && hitPts(w)).map((w) => toPath(w))));
-  const cell: Paths = [toPath([cx, cz, x1, cz, x1, z1, cx, z1])];
 
   const roadAll = tidy(union(full));
   const road = tidy(minus(roundedRoad(roadAll), minus(buildings, roadAll)));
@@ -234,10 +338,10 @@ function cellSurface(s: StreetInput, urban: (x: number, z: number) => boolean, c
   const solid = union(road, buildings);
   let want = inter(tidy(close(solid, REACH_M / 2)), reach);
   // … et le raccord des trottoirs autour d'un carrefour sans mur.
-  const near = s.junctions.filter(([x, z]) => hit(x - CORNER_M, z - CORNER_M, x + CORNER_M, z + CORNER_M));
+  const nodes = s.junctions.filter(([x, z]) => hit(x - CORNER_M, z - CORNER_M, x + CORNER_M, z + CORNER_M));
   const blocked = union(solid, others);
-  const discs = union(near.map(([x, z]) => toPath(Array.from({ length: 24 }, (_, i) => (i % 2 ? z + Math.sin(((i - 1) * Math.PI) / 12) * CORNER_M : x + Math.cos((i * Math.PI) / 12) * CORNER_M)))));
-  if (near.length && wanted.length) {
+  const discs = union(nodes.map(([x, z]) => toPath(Array.from({ length: 24 }, (_, i) => (i % 2 ? z + Math.sin(((i - 1) * Math.PI) / 12) * CORNER_M : x + Math.cos((i * Math.PI) / 12) * CORNER_M)))));
+  if (nodes.length && wanted.length) {
     const ring = polygons(minus(inter(grow(road, OPEN_M), discs), blocked));
     const touch = grow(wanted, 0.05);
     want = union(want, flat(ring.filter((p) => inter(flat([p]), touch).length > 0)));
@@ -263,12 +367,36 @@ function cellSurface(s: StreetInput, urban: (x: number, z: number) => boolean, c
     }),
   );
   const mine = inter(tidy(extra), cell);
-  // Bas-côté des rubans aux carrefours : le shader le découpe et laisse voir le sol. Doublé d'enrobé, sauf le long d'un
-  // terrain libre.
-  const foot = inter(inter(grow(union(solid, walk), -SHOULDER_M, JoinType.Miter), road), discs);
-  const asphalt = polygons(inter(minus(union(inter(grow(open(added, 0.02), 0.9), road), foot), union(inner)), cell)).filter((p) => area(p) > 0.02);
+  // Enrobé ajouté : les angles, et le bas-côté des rubans aux carrefours, que le shader découpe. Le long d'un terrain
+  // libre, il s'arrête comme eux un peu avant le bord, sinon une marche.
+  // (Fissures d'un arrondi à l'autre refermées d'abord : chacune y ferait une encoche.)
+  const firm = grow(grow(union(solid, walk), 0.06, JoinType.Miter), -SHOULDER_M - 0.06, JoinType.Miter);
+  const patch = inter(inter(union(inter(grow(open(added, 0.02), 0.9), road), inter(road, union(discs, grow(extra, 1.2, JoinType.Miter)))), firm), road);
+  let rest = inter(minus(patch, union(inner)), cell);
+  const asphalt: ExPolygon[] = [];
+  const asphaltOf: number[] = [];
+  const lay = (p: Paths, band: number) => {
+    for (const e of polygons(p))
+      if (area(e) > 0.02) {
+        asphalt.push(e);
+        asphaltOf.push(band);
+      }
+  };
+  // Une rue qui débouche sur une autre garde son revêtement dans l'évasement de ses angles.
+  for (const k of new Set(over.flatMap((o) => o.under))) {
+    const b = s.bands[k] as Band;
+    if (b.role === 'other' || !rest.length) continue;
+    const mouth = grow(union(bandRuns(b, b.o, hit)), RADII[0] as number, JoinType.Miter);
+    // (seulement du côté où elle arrive, pas sur l'autre rive de la rue qui passe)
+    const across = over.filter((o) => o.under.includes(k)).flatMap((o) => bandRuns(s.bands[o.band] as Band, (s.bands[o.band] as Band).o, hit));
+    const own = grow(minus(union(bandRuns(b, b.o, hit)), union(across)), 0.05);
+    const mine = flat(polygons(inter(rest, mouth)).filter((e) => inter(flat([e]), own).length > 0));
+    lay(mine, k);
+    rest = minus(rest, mine);
+  }
+  lay(rest, -1);
   const stone = grow(union(road, others), CURB_W);
-  return { asphalt, curb: polygons(inter(mine, stone)), slab: polygons(minus(mine, stone)), road: union(road, others), walks, buildings };
+  return { asphalt, asphaltOf, curb: polygons(inter(mine, stone)), slab: polygons(minus(mine, stone)), over, road: union(road, others), walks, buildings };
 }
 
 /** Toutes les cases d'une tuile qui ont quelque chose à ajouter, par clé `colonne,ligne`. */

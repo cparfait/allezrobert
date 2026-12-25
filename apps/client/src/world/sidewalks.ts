@@ -443,6 +443,8 @@ export function pushSidewalk(sink: MeshSink, edge: readonly number[], along: rea
     const startEnd = i === 0 || !has(i - 1);
     const stopEnd = i === n - 1 || !has(i + 1);
     if (!startEnd && !stopEnd) continue;
+    // Bout continué par un angle de rue (bevelSidewalkEnds, `joined`) : pas de face, elle se voyait en trait noir de loin.
+    if (fall[i] === 1) continue;
     const j = startEnd ? Math.min(i + 1, n - 1) : Math.max(i - 1, 0);
     if (j === i) continue;
     // Sens vers l'extérieur du bout : du profil voisin vers celui-ci.
