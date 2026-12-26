@@ -71,47 +71,26 @@ export interface SummaryActions {
   onFtpDecision?: (keepNew: boolean) => void;
 }
 
-/** Icônes au trait des blocs du bilan (24 × 24, couleur du texte), dans le carré `ab-ico`. */
-const svg = (d: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-const IC = {
-  distance: svg('<circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5"/>'),
-  time: svg('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5"/>'),
-  power: svg('<path d="M13 2 5 13.5h6L10 22l9-12h-6.5z"/>'),
-  speed: svg('<path d="M4 17a8 8 0 1 1 16 0"/><path d="m12 17 4-6"/><circle cx="12" cy="17" r="1.3"/>'),
-  level: svg('<path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z"/>'),
-  flag: svg('<path d="M5 21V4M5 4h12l-2.5 4L17 12H5"/>'),
-  cup: svg('<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20h7M10 17h4"/>'),
-  medal: svg('<circle cx="12" cy="15" r="5"/><path d="m9 10.8-3-7.3M15 10.8l3-7.3M9 3.5h6"/>'),
-  group: svg('<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.3"/><path d="M3 19a6 6 0 0 1 12 0M15.5 14.5A4.5 4.5 0 0 1 21 19"/>'),
-  camera: svg('<path d="M4 8h3l1.5-2.5h7L17 8h3v11H4z"/><circle cx="12" cy="13.5" r="3.2"/>'),
-  feel: svg('<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01"/>'),
-  user: svg('<circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>'),
-  share: svg('<circle cx="6" cy="12" r="2.5"/><circle cx="17.5" cy="6" r="2.5"/><circle cx="17.5" cy="18" r="2.5"/><path d="m8.2 10.8 7-3.6M8.2 13.2l7 3.6"/>'),
-  file: svg('<path d="M7 3h7l4 4v14H7zM14 3v4h4M12 11v6M9.5 14.5 12 17l2.5-2.5"/>'),
-  saved: svg('<path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6"/>'),
-};
-/** Bloc d'état du bilan : nom, état en un mot avec sa pastille, une ligne de détail, action éventuelle. */
-function statusBlock(id: string, icon: string, name: string, v: StateView, action = ''): string {
-  return `<div class="ab-tile sum-st is-${v.tone}" id="${id}"><span class="ab-ico sm">${icon}</span><span class="ab-name">${name}</span><span class="ab-state"><i></i><span data-word>${v.word}</span></span><span class="ab-detail" data-detail>${v.detail}</span>${action}</div>`;
+/** Ligne d'état du bilan : nom, état en un mot avec sa pastille, détail, action éventuelle. */
+function statusLine(id: string, name: string, v: StateView, action = ''): string {
+  return `<div class="sum-st is-${v.tone}" id="${id}"><span class="sum-st-n">${name}</span><span class="sum-st-w"><i></i><span data-word>${v.word}</span></span><span class="sum-st-d" data-detail>${v.detail}</span>${action}</div>`;
 }
 function setStatus(root: HTMLElement, id: string, v: StateView): void {
   const el = root.querySelector<HTMLElement>(`#${id}`);
   if (!el) return;
-  el.className = `ab-tile sum-st is-${v.tone}`;
+  el.className = `sum-st is-${v.tone}`;
   (el.querySelector('[data-word]') as HTMLElement).textContent = v.word;
   (el.querySelector('[data-detail]') as HTMLElement).textContent = v.detail;
 }
-/** Entête d'un bloc annexe : icône dans son carré et nom en gras. */
-const blockHead = (icon: string, title: string) => `<div class="sum-bh"><span class="ab-ico sm">${icon}</span><b class="ab-name">${title}</b></div>`;
 /** Sépare « 210 W » en valeur et unité (une valeur sans unité, comme « 1:39 », reste entière). */
 function splitUnit(v: string): [string, string] {
   const i = v.lastIndexOf(' ');
   return i > 0 && !/\d/.test(v.slice(i + 1)) ? [v.slice(0, i), v.slice(i + 1)] : [v, ''];
 }
-/** Bloc de chiffre : nom, grande valeur, détail ; avec une icône pour les quatre chiffres principaux. */
-function figureBlock(label: string, value: string, sub?: string, icon?: string): string {
+/** Un chiffre du bilan : nom, valeur, précision. Pas de cadre : la taille suffit à le détacher. */
+function figure(label: string, value: string, sub?: string): string {
   const [n, u] = splitUnit(value);
-  return `<div class="ab-tile sum-fig${icon ? '' : ' sum-fig-plain'}">${icon ? `<span class="ab-ico sm">${icon}</span>` : ''}<span class="ab-name">${label}</span><span class="ab-detail">${sub ? esc(sub) : ''}</span><span class="ab-val"><b>${n}</b>${u ? `<small>${u}</small>` : ''}</span></div>`;
+  return `<div class="sum-fig"><span class="sum-fig-n">${label}</span><span class="sum-fig-v"><b>${n}</b>${u ? `<small>${u}</small>` : ''}</span>${sub ? `<span class="sum-fig-s">${esc(sub)}</span>` : ''}</div>`;
 }
 
 const FEELINGS: Array<[RideFeedback, string, string]> = [
@@ -181,7 +160,7 @@ const S = strings(
     powerCurve: 'Courbe de puissance',
     thisRide: 'Cette sortie',
     yourRecordsBefore: 'Tes records (avant)',
-    profilePowerHeartRate: 'Profil · puissance · cardio',
+    profilePowerHeartRate: 'Le parcours',
     timeInZone: 'Temps par zone',
     segmentsAndRecords: 'Segments et records',
     imageCopiedPasteIt: 'Image copiée : colle-la dans ton message.',
@@ -266,7 +245,7 @@ const S = strings(
     powerCurve: 'Power curve',
     thisRide: 'This ride',
     yourRecordsBefore: 'Your records (before)',
-    profilePowerHeartRate: 'Profile · power · heart rate',
+    profilePowerHeartRate: 'Route',
     timeInZone: 'Time in zone',
     segmentsAndRecords: 'Segments and records',
     imageCopiedPasteIt: 'Image copied: paste it in your message.',
@@ -348,25 +327,25 @@ export function showRideSummary(root: HTMLElement, d: SummaryData, a: SummaryAct
     [S('energy'), `${Math.round(s.kcal)} kcal`],
     ...(vs !== null ? ([[vsTile[0], vsTile[1]]] as Array<[string, string]>) : []),
   ];
-  const minorHtml = `<div class="sum-minor">${minor.map(([k, v]) => `<span>${k} <b>${v}</b></span>`).join('')}</div>`;
-  const tilesHtml = (list: Array<[string, string, string?]>, icons: string[] = []) => list.map(([k, v, sub], i) => figureBlock(k, v, sub, icons[i])).join('');
-  // Pastilles du résumé : ce qui compte en un coup d'œil.
+  const minorHtml = `<dl class="sum-minor">${minor.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
+  const tilesHtml = (list: Array<[string, string, string?]>) => list.map(([k, v, sub]) => figure(k, v, sub)).join('');
+  // Sous le titre, ce que la sortie a rapporté : records, niveau, trophées, écart avec la dernière fois.
   const chips: string[] = [];
-  if (d.records.beaten.length) chips.push(`<span class="sum-chip gold">🏅 ${S(d.records.beaten.length > 1 ? 'beatenN' : 'beaten1').replace('{n}', String(d.records.beaten.length))}</span>`);
-  if (d.xp?.levelUp) chips.push(`<span class="sum-chip gold">🎉 ${S('level')} ${d.xp.level}</span>`);
-  if (d.trophies?.length) chips.push(`<span class="sum-chip gold">🏆 ${S(d.trophies.length > 1 ? 'trophyN' : 'trophy1').replace('{n}', String(d.trophies.length))}</span>`);
+  if (d.records.beaten.length) chips.push(`<span class="sum-chip gold">${S(d.records.beaten.length > 1 ? 'beatenN' : 'beaten1').replace('{n}', String(d.records.beaten.length))}</span>`);
+  if (d.xp?.levelUp) chips.push(`<span class="sum-chip gold">${S('level')} ${d.xp.level}</span>`);
+  if (d.trophies?.length) chips.push(`<span class="sum-chip gold">${S(d.trophies.length > 1 ? 'trophyN' : 'trophy1').replace('{n}', String(d.trophies.length))}</span>`);
   const ftpT = d.ftpTest;
   const fv = ftpT ? ftpReportView(ftpT, L) : null;
-  if (vs !== null && !ftpT) chips.push(`<span class="sum-chip ${vs >= 0 ? 'up' : 'down'}">${vs >= 0 ? '▲' : '▼'} ${num(Math.abs(vs), 1)} km/h ${S('vsLastTime2')}</span>`);
+  if (vs !== null && !ftpT) chips.push(`<span class="sum-chip ${vs >= 0 ? 'up' : 'down'}">${vs >= 0 ? '+' : '−'}${num(Math.abs(vs), 1)} km/h ${S('vsLastTime2')}</span>`);
   if (d.xp) chips.push(`<span class="sum-chip">+${d.xp.gained} XP</span>`);
   const segs = d.ride.segmentResults;
   const g = d.ride.group;
   const beaten = d.records.beaten;
-  // Ce qui vient d'être acquis, en trois blocs : le résultat, la sauvegarde, le FIT et le compte.
+  // Ce qui vient d'être acquis, en trois lignes : le résultat, la sauvegarde, le FIT et le compte.
   const savedNow: SaveState = d.guest ? 'guest' : typeof d.saved === 'string' ? d.saved : 'saving';
   const statusHtml = d.end
-    ? `<div class="sum-status">${statusBlock('s-st-end', IC.flag, S('result'), d.end)}${statusBlock('s-st-save', IC.saved, S('backup'), saveView(savedNow, L))}${
-        d.guest ? '' : statusBlock('s-st-acct', IC.file, S('fitAndAccount'), accountView(a.onlineBox ? 'checking' : 'signed_out', L), `<button type="button" class="ab-btn ab-chip" id="s-fit2">${S('downloadFit')}</button>`)
+    ? `<div class="sum-status">${statusLine('s-st-end', S('result'), d.end)}${statusLine('s-st-save', S('backup'), saveView(savedNow, L))}${
+        d.guest ? '' : statusLine('s-st-acct', S('fitAndAccount'), accountView(a.onlineBox ? 'checking' : 'signed_out', L), `<button type="button" class="sum-btn" id="s-fit2">${S('downloadFit')}</button>`)
       }</div>`
     : '';
   root.innerHTML = `<div class="sum">
@@ -375,43 +354,43 @@ export function showRideSummary(root: HTMLElement, d: SummaryData, a: SummaryAct
         <div><h1 class="ab-title">${fv ? fv.title : d.end?.title || S('wellDoneEmGreat')}</h1><p class="ab-sub">${fv ? esc(fv.subtitle) : esc(d.routeName)}</p>
           ${chips.length ? `<div class="sum-chips">${chips.join('')}</div>` : ''}</div></div>
       <nav class="sum-actions">
-        ${a.onResume ? `<button class="sum-btn ab-btn" id="s-resume">${S('resume')}</button>` : ''}
-        <button class="sum-btn accent ab-btn ab-go" id="s-new">${S('newRide')}</button>
-        <button class="sum-btn ab-btn" id="s-quit">${S('quit')}</button>
+        ${a.onResume ? `<button class="sum-btn" id="s-resume">${S('resume')}</button>` : ''}
+        <button class="sum-btn accent ab-go" id="s-new">${S('newRide')}</button>
+        <button class="sum-btn" id="s-quit">${S('quit')}</button>
       </nav>
     </header>
     <div class="sum-body">
       <aside class="sum-side">
         ${
           d.xp
-            ? `<section class="sum-card sum-level">${blockHead(IC.level, `${S('level')} ${d.xp.level}${d.xp.levelUp ? ' 🎉' : ''}`)}<div class="sum-lv"><i class="sum-xp"><i style="width:${(d.xp.progress * 100).toFixed(0)}%"></i></i></div>
-              <p>+${d.xp.gained} XP <span>(${esc(d.xp.detail)})</span>${d.xp.credits ? ` · <b class="sum-credits">+${d.xp.credits} ${S('credits')}</b>` : ''}</p>${d.xp.unlocked.length ? `<p class="sum-unlock">${S('unlocked')} : ${d.xp.unlocked.map(esc).join(', ')}</p>` : ''}${d.xp.won?.length ? `<p class="sum-unlock">🔧 ${S('workshop')} : ${d.xp.won.map(esc).join(', ')}</p>` : ''}</section>`
-            : `<section class="sum-card">${blockHead(IC.user, S('guest'))}<p class="sum-muted">${S('noRankingsXpOr')}</p></section>`
+            ? `<section class="sum-card sum-level"><h3>${`${S('level')} ${d.xp.level}`}</h3><div class="sum-lv"><i class="sum-xp"><i style="width:${(d.xp.progress * 100).toFixed(0)}%"></i></i></div>
+              <p>+${d.xp.gained} XP <span>(${esc(d.xp.detail)})</span>${d.xp.credits ? ` · <b class="sum-credits">+${d.xp.credits} ${S('credits')}</b>` : ''}</p>${d.xp.unlocked.length ? `<p class="sum-unlock">${S('unlocked')} : ${d.xp.unlocked.map(esc).join(', ')}</p>` : ''}${d.xp.won?.length ? `<p class="sum-unlock">${S('workshop')} : ${d.xp.won.map(esc).join(', ')}</p>` : ''}</section>`
+            : `<section class="sum-card"><h3>${S('guest')}</h3><p class="sum-muted">${S('noRankingsXpOr')}</p></section>`
         }
         ${
           d.challenge
-            ? `<section class="sum-card sum-challenge">${blockHead(IC.flag, `${S('challenge')} · ${esc(d.challenge.name)}`)}<span class="ab-val"><b>${hms(d.challenge.timeS)}</b></span><p>${
+            ? `<section class="sum-card sum-challenge"><h3>${`${S('challenge')} · ${esc(d.challenge.name)}`}</h3><span class="ab-val"><b>${hms(d.challenge.timeS)}</b></span><p>${
                 !d.challenge.counted
                   ? S('simulatedTime')
                   : d.challenge.isRecord
                   ? d.challenge.previousS === null
                     ? S('firstRecordSet')
-                    : `🏆 ${S('recordBeatenBy')} ${Math.round(d.challenge.previousS - d.challenge.timeS)} s`
+                    : `${S('recordBeatenBy')} ${Math.round(d.challenge.previousS - d.challenge.timeS)} s`
                   : `${S('best')} ${hms(d.challenge.previousS as number)} (+${Math.round(d.challenge.timeS - (d.challenge.previousS as number))} s)`
               }</p></section>`
             : ''
         }
-        ${d.notes?.length ? `<section class="sum-card">${blockHead(IC.flag, L ? 'Allure' : tx('Pace'))}${d.notes.map((n) => `<p>${esc(n)}</p>`).join('')}</section>` : ''}
+        ${d.notes?.length ? `<section class="sum-card"><h3>${L ? 'Allure' : tx('Pace')}</h3>${d.notes.map((n) => `<p>${esc(n)}</p>`).join('')}</section>` : ''}
         ${
           d.trophies?.length
-            ? `<section class="sum-card">${blockHead(IC.cup, S('trophies'))}${d.trophies
+            ? `<section class="sum-card"><h3>${S('trophies')}</h3>${d.trophies
                 .map((t) => `<div class="sum-row sum-trophy"><span><b>${esc(t.name)}</b><small>${esc(t.description)}</small></span><b></b><em>+${t.xp} XP</em></div>`)
                 .join('')}</section>`
             : ''
         }
         ${
           beaten.length
-            ? `<section class="sum-card">${blockHead(IC.medal, S('newRecords'))}${beaten
+            ? `<section class="sum-card"><h3>${S('newRecords')}</h3>${beaten
                 .map((dur) => {
                   const w = s.curve.find((p) => p.durationS === dur)?.watts ?? 0;
                   return `<div class="sum-row"><span>${durationLabel(dur)}</span><b>${Math.round(w)} W</b><em>+${Math.max(1, Math.round(w - (d.records.previous[dur] ?? 0)))} W</em></div>`;
@@ -421,7 +400,7 @@ export function showRideSummary(root: HTMLElement, d: SummaryData, a: SummaryAct
         }
         ${
           d.withGroup && (g.draftS > 0 || g.pulls > 0 || g.savedJ > 0)
-            ? `<section class="sum-card">${blockHead(IC.group, S('inTheGroup'))}
+            ? `<section class="sum-card"><h3>${S('inTheGroup')}</h3>
               <div class="sum-row"><span>${S('onAWheel')}</span><b>${hms(g.draftS)}</b></div>
               <div class="sum-row"><span>${S('energySaved')}</span><b>${Math.round(g.savedJ / 1000)} kJ</b></div>
               <div class="sum-row"><span>${S('pullsTaken')}</span><b>${g.pulls}</b></div></section>`
@@ -429,25 +408,25 @@ export function showRideSummary(root: HTMLElement, d: SummaryData, a: SummaryAct
         }
         ${
           d.ride.summitPhotos.length
-            ? `<section class="sum-card">${blockHead(IC.camera, S('summitPhotos'))}<div class="sum-photos">${d.ride.summitPhotos
+            ? `<section class="sum-card"><h3>${S('summitPhotos')}</h3><div class="sum-photos">${d.ride.summitPhotos
                 .map((src, i) => `<a href="${src}" download="allez-robert-sommet-${i + 1}.jpg" title="${S('saveThePhoto')}"><img src="${src}" alt="${S('summitPhoto')} ${i + 1}" /></a>`)
                 .join('')}</div></section>`
             : ''
         }
         ${
           a.onFeedback
-            ? `<section class="sum-card sum-feel">${blockHead(IC.feel, S('howDidItFeel'))}<div class="sum-feel-row">${FEELINGS.map(([id, f, e]) => `<button class="sum-btn" data-feel="${id}">${L ? f : tx(e)}</button>`).join('')}</div></section>`
+            ? `<section class="sum-card sum-feel"><h3>${S('howDidItFeel')}</h3><div class="sum-feel-row">${FEELINGS.map(([id, f, e]) => `<button class="sum-btn" data-feel="${id}">${L ? f : tx(e)}</button>`).join('')}</div></section>`
             : ''
         }
         ${
           localStorage.getItem('ar.skipLogin')
-            ? `<section class="sum-card sum-login">${blockHead(IC.user, S('keepThisRide'))}<p>${S('withoutAnAccountIt')}</p><button class="sum-btn" id="s-login">${S('signIn')}</button></section>`
+            ? `<section class="sum-card sum-login"><h3>${S('keepThisRide')}</h3><p>${S('withoutAnAccountIt')}</p><button class="sum-btn" id="s-login">${S('signIn')}</button></section>`
             : ''
         }
         <section class="sum-card sum-share">
-          ${blockHead(IC.share, S('rideCard'))}
+          <h3>${S('rideCard')}</h3>
           <p class="sum-muted">${S('anImageToPost')}</p>
-          <div class="sum-share-btns" id="s-card-stats" role="group" aria-label="${L ? 'Chiffres sur la carte' : tx('Numbers on the card')}">${CARD_STATS.map((k) => `<button type="button" class="sum-btn${cardStats.includes(k) ? ' on' : ''}" aria-pressed="${cardStats.includes(k)}" data-cstat="${k}" style="padding:4px 10px;font-size:13px;${cardStats.includes(k) ? 'background:#ffd23f;color:#1d1f22' : 'opacity:.7'}">${tx(CARD_STAT_LABEL[k][L ? 'fr' : 'en'])}</button>`).join('')}</div>
+          <div class="sum-share-btns sum-cstats" id="s-card-stats" role="group" aria-label="${L ? 'Chiffres sur la carte' : tx('Numbers on the card')}">${CARD_STATS.map((k) => `<button type="button" class="sum-btn${cardStats.includes(k) ? ' on' : ''}" aria-pressed="${cardStats.includes(k)}" data-cstat="${k}">${tx(CARD_STAT_LABEL[k][L ? 'fr' : 'en'])}</button>`).join('')}</div>
           <div class="sum-share-btns"><button class="sum-btn" id="s-card">${S('save')}</button>${a.cardBlob ? `<button class="sum-btn" id="s-card-copy">${S('copy')}</button><button class="sum-btn" id="s-card-share" hidden>${S('share')}</button>` : ''}</div>
           <div class="sum-online" id="s-online"></div>
           <p class="sum-share-msg" id="s-share-msg" role="status"></p>
@@ -456,7 +435,7 @@ export function showRideSummary(root: HTMLElement, d: SummaryData, a: SummaryAct
           d.guest
             ? ''
             : `<section class="sum-card sum-files">
-          ${blockHead(IC.file, S('rideFiles'))}
+          <h3>${S('rideFiles')}</h3>
           <p class="sum-muted">${S('fitForStravaAnd')}</p>
           <div class="sum-share-btns"><button class="sum-btn" id="s-fit">.fit</button><button class="sum-btn" id="s-gpx">.gpx</button></div>
         </section>`
@@ -467,7 +446,7 @@ export function showRideSummary(root: HTMLElement, d: SummaryData, a: SummaryAct
           ? `
         ${ftpResultCardHtml(ftpT, L)}
         <h3 class="sum-cap">${S('theTest')}</h3>
-        <div class="sum-tiles sum-heroes">${tilesHtml(fv.tiles)}</div>
+        <div class="sum-figs">${tilesHtml(fv.tiles)}</div>
         <section class="sum-card sum-chart ftprep-chart"><h3>${S('yourPowerAndThe')}</h3>${ftpTestChartSvg(ftpT, L)}</section>
         <div class="sum-charts ftprep-grid">
           ${ftpZonesHtml(ftpT, L)}
@@ -478,25 +457,27 @@ export function showRideSummary(root: HTMLElement, d: SummaryData, a: SummaryAct
         </div>`
           : `
         ${d.race ? raceReportHtml(d.race, L, d.ftp) : ''}
-        <div class="sum-tiles sum-heroes">${tilesHtml(heroTiles, [IC.distance, IC.time, IC.power, IC.speed])}</div>
+        <div class="sum-figs">${tilesHtml(heroTiles)}</div>
         ${minorHtml}
         <div class="sum-charts">
+          <section class="sum-card sum-chart sum-wide"><h3>${S('profilePowerHeartRate')}</h3>
+            <div class="sum-canvas tall"><canvas id="c-time"></canvas><div class="sum-tip" hidden></div></div></section>
           <section class="sum-card sum-chart"><h3>${S('powerCurve')}</h3>
             <div class="sum-legend"><span><i style="background:${C_RIDE}"></i>${S('thisRide')}</span><span><i class="dash" style="border-color:${C_RECORD}"></i>${S('yourRecordsBefore')}</span></div>
             <div class="sum-canvas"><canvas id="c-curve"></canvas><div class="sum-tip" hidden></div></div></section>
-          <section class="sum-card sum-chart"><h3>${S('profilePowerHeartRate')}</h3>
-            <div class="sum-canvas tall"><canvas id="c-time"></canvas><div class="sum-tip" hidden></div></div></section>
-          <section class="sum-card sum-chart${segs.length ? '' : ' sum-wide'}"><h3>${S('timeInZone')}</h3><div class="sum-zones" id="c-zones"></div></section>
+          <div class="sum-stack">
+          <section class="sum-card sum-chart"><h3>${S('timeInZone')}</h3><div class="sum-zones" id="c-zones"></div></section>
           ${
             segs.length
               ? `<section class="sum-card sum-chart"><h3>${S('segmentsAndRecords')}</h3>${segs
                   .map(
                     (r) =>
-                      `<div class="sum-row"><span>${r.seg.kind === 'kom' ? 'KOM' : 'Sprint'} · ${esc(r.seg.name)}</span><b>${hms(r.timeS)}</b><em>${Math.round(r.avgWatts)} W</em></div>`,
+                      `<div class="sum-row"><span>${esc(r.seg.name)} <small>${r.seg.kind === 'kom' ? 'KOM' : 'Sprint'}</small></span><b>${hms(r.timeS)}</b><em>${Math.round(r.avgWatts)} W</em></div>`,
                   )
                   .join('')}</section>`
               : ''
           }
+          </div>
         </div>`
       }
       </main>
@@ -516,9 +497,6 @@ export function showRideSummary(root: HTMLElement, d: SummaryData, a: SummaryAct
         const sel = cardStats.includes(x.dataset.cstat as CardStat);
         x.classList.toggle('on', sel);
         x.setAttribute('aria-pressed', String(sel));
-        x.style.background = sel ? '#ffd23f' : '';
-        x.style.color = sel ? '#1d1f22' : '';
-        x.style.opacity = sel ? '' : '.7';
       });
     }),
   );
@@ -611,17 +589,17 @@ export function showPastRide(root: HTMLElement, r: HistoryRide, o: { massKg: num
   root.innerHTML = `<div class="sum">
     <header class="sum-head">
       <div><h1>${esc(r.name)}</h1><p>${esc(date)} · ${num(r.distanceM / 1000, 1)} km${r.workoutName ? ` · ${esc(r.workoutName)}` : ''}${feel ? ` · ${L ? feel[1] : tx(feel[2])}` : ''}</p></div>
-      <nav class="sum-actions"><button class="sum-btn accent ab-btn ab-go" id="s-close">${S('backToHistory')}</button></nav>
+      <nav class="sum-actions"><button class="sum-btn accent ab-go" id="s-close">${S('backToHistory')}</button></nav>
     </header>
     <main class="sum-main">
-      <div class="sum-tiles sum-heroes">${tiles.map(([k, v, sub]) => figureBlock(k, v, sub)).join('')}</div>
+      <div class="sum-figs sum-figs-many">${tiles.map(([k, v, sub]) => figure(k, v, sub)).join('')}</div>
       <div class="sum-charts">
         <section class="sum-card sum-chart"><h3>${S('powerCurve')}</h3>
           <div class="sum-canvas"><canvas id="c-curve"></canvas><div class="sum-tip" hidden></div></div></section>
         <section class="sum-card sum-chart"><h3>${S('timeInZone')}</h3><div class="sum-zones" id="c-zones"></div></section>
         <section class="sum-card sum-chart sum-wide sum-exports"><h3>${S('filesAndExports')}</h3>${
           r.serverId && r.hasFit
-            ? `<p class="sum-muted">${S('fitOnAccount')} <a class="ab-btn ab-chip" href="${apiBase()}/activities/${encodeURIComponent(r.serverId)}/fit" download>${S('downloadFit')}</a></p><div class="rx" id="s-exports"></div>`
+            ? `<p class="sum-muted">${S('fitOnAccount')} <a class="sum-btn" href="${apiBase()}/activities/${encodeURIComponent(r.serverId)}/fit" download>${S('downloadFit')}</a></p><div class="rx" id="s-exports"></div>`
             : `<p class="sum-muted">${S('fitNotKept')}</p>`
         }</section>
       </div>
@@ -671,7 +649,7 @@ const PAD = { l: 44, r: 12, t: 10, b: 24 };
 
 function axisText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, align: CanvasTextAlign = 'center'): void {
   ctx.fillStyle = MUTED;
-  ctx.font = '11px system-ui, sans-serif';
+  ctx.font = "13px Inter, 'Segoe UI', system-ui, sans-serif";
   // Libellé centré qui déborderait du cadre : calé sur le bord.
   const half = ctx.measureText(text).width / 2;
   const w = ctx.canvas.width / (window.devicePixelRatio || 1);
@@ -760,7 +738,7 @@ function drawTimeline(ctx: CanvasRenderingContext2D, w: number, h: number, hx: n
   if (rec.length < 2) return null;
   const hasHr = rec.some((r) => (r.hr ?? 0) > 0);
   const lanes = hasHr ? 3 : 2;
-  const gap = 10;
+  const gap = 14;
   const laneH = (h - PAD.b - gap * (lanes - 1)) / lanes;
   const D = (rec.at(-1)?.distanceM ?? 1) || 1;
   const X = (dm: number) => PAD.l + (dm / D) * (w - PAD.l - PAD.r);
@@ -807,7 +785,7 @@ function drawTimeline(ctx: CanvasRenderingContext2D, w: number, h: number, hx: n
     axisText(ctx, `${Math.round(hi)}`, PAD.l - 6, top + 14, 'right');
     axisText(ctx, `${Math.round(lo)}`, PAD.l - 6, top + laneH - 2, 'right');
     ctx.fillStyle = INK;
-    ctx.font = '11px system-ui, sans-serif';
+    ctx.font = "13px Inter, 'Segoe UI', system-ui, sans-serif";
     ctx.textAlign = 'left';
     ctx.fillText(`${sr.label} (${sr.unit})`, PAD.l + 4, top + 12);
     ctx.beginPath();

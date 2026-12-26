@@ -1,181 +1,150 @@
-/* Écran de fin de sortie (au-dessus de la scène figée). */
-.sum { position: fixed; inset: 0; z-index: 30; overflow-y: auto; display: flex; flex-direction: column; background: radial-gradient(ellipse at 50% 0%, rgba(255, 210, 63, 0.1), transparent 55%), linear-gradient(180deg, rgba(10, 13, 20, 0.86) 0%, rgba(6, 9, 15, 0.94) 100%); backdrop-filter: blur(16px) saturate(1.15); color: var(--ar-fg); font-family: var(--font); padding: 14px 22px 16px; box-sizing: border-box; }
-.sum-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 10px; }
-.sum-head h1 { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.02em; }
-.sum-head h1 em { font-style: normal; color: var(--ar-accent); }
-.sum-head p { margin: 4px 0 0; color: #c3cddb; font-size: 14px; }
-.sum-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-.sum-btn { background: rgba(255, 255, 255, 0.16); border: 0; color: var(--ar-fg); border-radius: 12px; padding: 9px 16px; font: 700 14px var(--font); cursor: pointer; }
-.sum-btn:hover { background: rgba(255, 255, 255, 0.18); }
-.sum-btn.accent { background: var(--ar-accent); color: #0a0e16; }
-.sum-btn.accent:hover { filter: brightness(1.08); }
-.sum-body { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(220px, 280px) 1fr; gap: 12px; }
-.sum-side { display: flex; flex-direction: column; gap: 12px; }
-.sum-card { background: linear-gradient(180deg, rgba(18, 24, 36, 0.86), rgba(10, 14, 22, 0.82)); border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 18px; padding: 10px 14px; box-shadow: 0 12px 34px rgba(0, 0, 0, 0.3); }
-.sum-card h3 { margin: 0 0 8px; font-size: 11.5px; letter-spacing: 0.08em; text-transform: uppercase; color: #b9c4d3; font-weight: 700; }
-.sum-card:empty { display: none; }
-.sum-lv { display: flex; flex-direction: column; gap: 6px; }
-.sum-lv b { font-size: 26px; font-weight: 800; color: var(--ar-accent); }
-.sum-xp { display: block; height: 6px; background: rgba(255, 255, 255, 0.1); border-radius: 3px; overflow: hidden; }
-.sum-xp i { display: block; height: 100%; background: var(--ar-accent); border-radius: 3px; }
-.sum-level p { margin: 8px 0 0; font-size: 13px; }
-.sum-level p span, .sum-muted { color: #b9c4d3; font-size: 13px; margin: 0; }
-.sum-unlock { color: var(--ar-accent); }
-.sum-row { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: baseline; font-size: 13px; padding: 4px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.1); }
-.sum-row:last-child { border-bottom: 0; }
-.sum-row b { font-variant-numeric: tabular-nums; }
-.sum-row em { font-style: normal; color: #b9c4d3; font-size: 12px; font-variant-numeric: tabular-nums; }
-.sum-main { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
-.sum-tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
-.sum-tile { background: linear-gradient(180deg, rgba(18, 24, 36, 0.86), rgba(10, 14, 22, 0.82)); border: 1px solid rgba(255, 255, 255, 0.09); border-left: 3px solid var(--tc, var(--ar-accent)); border-radius: 14px; padding: 7px 12px; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.sum-tile span { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #b9c4d3; font-weight: 700; }
-.sum-tile b { color: #fff; font-size: 21px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sum-tile small { color: #c3cddb; font-size: 12px; }
-/* Les courbes prennent la hauteur libre de l'écran ; zones et segments gardent leur hauteur. */
-.sum-charts { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto; align-content: start; gap: 10px; }
-.sum-chart { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
-.sum-legend { display: flex; gap: 14px; font-size: 12px; color: #dbe3ed; margin-bottom: 6px; }
-.sum-legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
-.sum-legend i.dash { height: 0; border-top: 2px dashed; background: none; }
-.sum-canvas { position: relative; flex: none; height: clamp(120px, 20vh, 175px); }
-.sum-canvas.tall { height: clamp(130px, 22vh, 190px); }
-.sum-canvas canvas { position: absolute; inset: 0; cursor: crosshair; }
-.sum-tip { position: absolute; top: 6px; pointer-events: none; background: rgba(10, 14, 22, 0.95); border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 6px; padding: 6px 9px; font-size: 12px; display: flex; flex-direction: column; gap: 2px; white-space: nowrap; }
-.sum-tip i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
-.sum-zones { display: flex; flex-direction: column; gap: 6px; }
-.sum-zone { display: grid; grid-template-columns: 26px 1fr 52px 38px; gap: 8px; align-items: center; font-size: 12.5px; }
-.sum-zone span { color: #c7cfd9; font-weight: 700; }
-.sum-zone em { font-style: normal; color: #8d98a6; text-align: right; font-variant-numeric: tabular-nums; }
-.sum-zone b { text-align: right; font-variant-numeric: tabular-nums; }
-.sum-zbar { height: 12px; background: rgba(255, 255, 255, 0.06); border-radius: 6px; overflow: hidden; }
-.sum-zbar i { display: block; height: 100%; border-radius: 0 6px 6px 0; min-width: 2px; }
-/* Robert, le guide du tutoriel, dans l'espace libre de la colonne de gauche (planche robert-tuto.png, bouche fermée). */
-.sum-robert { display: block; height: min(190px, 22vh); aspect-ratio: 237 / 474; margin: auto auto 0; background: url('/robert-tuto.png') 100% 0 / 200% 100% no-repeat; filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.5)); }
+/*
+ * Bilan de fin de sortie et stats d'une sortie passée (summary.ts). Une page, pas un tableau de cartes : les chiffres sont à nu,
+ * les parties se séparent par l'espace et un filet. Le jaune va à la sortie (sa courbe), à l'action principale et à ce qui
+ * vient d'être gagné ; le vert et l'ambre ne disent que des états.
+ */
+.sum { --sum-doux: #b9c4d3; --sum-line: rgba(255, 255, 255, 0.13); --sum-bouton: #2a3543;
+  position: fixed; inset: 0; z-index: 30; box-sizing: border-box; overflow-y: auto; display: flex; flex-direction: column; padding: 28px 40px 56px; background: #0a0e14; color: var(--ar-fg); font-family: var(--font); font-size: 16px; line-height: 1.4; }
+.sum > * { flex: none; box-sizing: border-box; width: 100%; max-width: 1320px; margin-left: auto; margin-right: auto; }
+.sum h3, .sum .ab-section { margin: 0 0 14px; font-size: 19px; line-height: 1.25; font-weight: 700; letter-spacing: -0.01em; text-transform: none; color: var(--ar-fg); }
+.sum p { margin: 0; }
+.sum-muted { color: var(--sum-doux); font-size: 15px; }
+
+/* En-tête : Robert, le titre, ce que la sortie a rapporté ; les actions restent en haut pendant le défilement. */
+.sum-head { position: sticky; top: -28px; z-index: 2; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px 32px; padding: 28px 0 18px; margin-top: -28px; background: #0a0e14; box-shadow: 0 0 0 100vmax #0a0e14; clip-path: inset(0 -100vmax); }
+.sum-hero { display: flex; align-items: center; gap: 20px; min-width: 0; }
+/* Robert, le guide du tutoriel (planche robert-tuto.png, bouche fermée). */
+.sum-robert { flex: none; height: 104px; aspect-ratio: 237 / 474; background: url('/robert-tuto.png') 100% 0 / 200% 100% no-repeat; }
 :root[data-style="lowpoly"] .sum-robert { background-image: url('/robert-tuto-poly.webp'); }
-@media (max-width: 1100px) {
-  .sum-robert { display: none; }
-  .sum-body { grid-template-columns: 1fr; }
-  .sum-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .sum-charts { grid-template-columns: 1fr; grid-template-rows: none; }
-}
-.sum-tip[hidden] { display: none; }
-.sum-photos { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.sum-photos img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; display: block; border: 1px solid rgba(255, 255, 255, 0.1); }
-.sum-feel-row { display: flex; flex-wrap: wrap; gap: 6px; }
-.sum-feel-row .sum-btn { flex: 1 1 auto; padding: 6px 10px; font-size: 12.5px; }
-.sum-trophy span { display: flex; flex-direction: column; }
-.sum-trophy small { color: #8d98a6; font-size: 11.5px; }
-.sum-challenge b { font-size: 30px; font-weight: 800; color: var(--ar-accent); }
-.sum-challenge p { margin: 4px 0 0; font-size: 13px; }
+.sum-head h1 { margin: 0; font-size: 34px; line-height: 1.15; font-weight: 800; letter-spacing: -0.025em; }
+.sum-head h1 em { font-style: normal; color: inherit; }
+.sum-head p { margin: 3px 0 0; font-size: 17px; color: var(--sum-doux); }
+.sum-chips { display: flex; flex-wrap: wrap; gap: 2px 20px; margin-top: 8px; font-size: 16px; font-weight: 600; }
+.sum-chip.gold { color: var(--ar-accent); }
+.sum-chip.up { color: #7ee2a0; }
+.sum-chip.down { color: #fca5a5; }
+.sum-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
-/* Bloc « Partager » : carte de sortie, fichiers, compte et services. */
-.sum-share { display: flex; flex-direction: column; gap: 10px; }
-.sum-share-row { display: flex; flex-direction: column; gap: 8px; padding-bottom: 10px; border-bottom: 1px solid rgba(255, 255, 255, 0.1); }
-.sum-share-row b { display: block; font-size: 13.5px; }
-.sum-share-row small { color: #b9c4d3; font-size: 12px; }
-.sum-share-btns { display: flex; flex-wrap: wrap; gap: 6px; }
-.sum-share-btns .sum-btn { padding: 7px 12px; font-size: 13px; }
-.sum-sub { margin: 0 0 6px; font-size: 13.5px; font-weight: 700; }
-.sum-online .device { background: rgba(255, 255, 255, 0.06); border-radius: 10px; padding: 8px 10px; }
-.sum-online .meta { color: #c3cddb; }
-.sum-share-msg { margin: 0; min-height: 1.2em; font-size: 12.5px; color: var(--ar-accent); }
-.sum-share-msg:empty { display: none; }
+.sum-btn { appearance: none; display: inline-block; box-sizing: border-box; min-height: 42px; padding: 10px 16px; border: 0; border-radius: 8px; background: var(--sum-bouton); color: var(--ar-fg); font: 600 15px/1.4 var(--font); text-decoration: none; cursor: pointer; }
+.sum-btn:hover { background: #3a4859; }
+.sum-btn:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.sum-btn.accent { background: var(--ar-accent); color: #0a0e16; font-weight: 700; }
+.sum-btn.accent:hover { background: #ffdf70; }
+.sum-actions .sum-btn { min-height: 48px; padding: 12px 20px; font-size: 16px; }
+.sum-actions .sum-btn.accent { padding-inline: 28px; }
 
-/* En-tête : Robert à côté du titre, pastilles du résumé, titres des deux familles de chiffres. */
-.sum-hero { display: flex; align-items: center; gap: 14px; }
-.sum-hero .sum-robert { flex: none; height: 84px; margin: 0; }
-.sum-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.sum-chip { padding: 3px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 700; background: rgba(255, 255, 255, 0.14); color: #eef2f7; }
-.sum-chip.gold { background: rgba(255, 210, 63, 0.22); color: #ffe37a; }
-.sum-chip.up { background: rgba(34, 197, 94, 0.22); color: #86efac; }
-.sum-chip.down { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
-.sum-cap { margin: 2px 0 -4px; font-size: 11.5px; letter-spacing: 0.1em; text-transform: uppercase; color: #b9c4d3; font-weight: 700; }
+/* Ordre de lecture : résultat, chiffres, parcours, puis le reste. */
+.sum-body { display: flex; flex-direction: column; gap: 48px; }
+.sum-main { order: 1; display: flex; flex-direction: column; gap: 36px; min-width: 0; }
+.sum-side { order: 2; display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 40px 48px; align-items: start; padding-top: 32px; border-top: 1px solid var(--sum-line); }
 
-/* Lisibilité : contenu centré, quatre grands chiffres, chiffres secondaires sur une ligne, graphiques hauts,
-   blocs annexes (niveau, ressenti, partage…) en bandeau sous les graphiques. */
-.sum > * { width: 100%; max-width: 1480px; margin-left: auto; margin-right: auto; }
-.sum-head h1 { font-size: 28px; }
-.sum-head p { font-size: 15px; }
-.sum-body { grid-template-columns: 1fr; }
-.sum-main { order: 1; gap: 12px; }
-.sum-side { order: 2; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); align-items: start; }
-.sum-heroes { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-.sum-heroes .sum-tile { padding: 14px 18px; gap: 4px; border-radius: 16px; }
-.sum-heroes .sum-tile span { font-size: 13px; letter-spacing: 0.04em; text-transform: none; font-weight: 600; }
-.sum-heroes .sum-tile b { font-size: clamp(30px, 3.4vw, 46px); line-height: 1.05; }
-.sum-heroes .sum-tile small { font-size: 14px; }
-.sum-minor { display: flex; flex-wrap: wrap; gap: 6px 26px; padding: 0 4px; font-size: 15px; color: #b9c4d3; }
-.sum-minor b { color: #fff; font-weight: 700; font-variant-numeric: tabular-nums; }
-.sum-card h3 { font-size: 13px; letter-spacing: 0.04em; text-transform: none; color: #dbe3ed; }
-.sum-card { padding: 14px 16px; }
-.sum-canvas { height: clamp(190px, 30vh, 330px); }
-.sum-canvas.tall { height: clamp(190px, 30vh, 330px); }
+/* Les chiffres. */
+.sum-figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 24px 40px; }
+.sum-fig { display: flex; flex-direction: column; min-width: 0; }
+.sum-fig-n { font-size: 16px; font-weight: 500; color: var(--sum-doux); }
+.sum-fig-v { display: flex; align-items: baseline; gap: 7px; white-space: nowrap; }
+.sum-fig-v b { font-size: clamp(42px, 4.6vw, 66px); line-height: 1.08; font-weight: 700; letter-spacing: -0.045em; font-variant-numeric: tabular-nums; }
+.sum-fig-v small { font-size: 20px; font-weight: 500; color: var(--sum-doux); }
+.sum-fig-s { margin-top: 2px; font-size: 15px; color: var(--sum-doux); }
+.sum-figs-many { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.sum-figs-many .sum-fig-v b { font-size: clamp(28px, 2.7vw, 38px); letter-spacing: -0.03em; }
+.sum-figs-many .sum-fig-v small { font-size: 16px; }
+.sum-minor { display: flex; flex-wrap: wrap; gap: 14px 36px; margin: -8px 0 0; }
+.sum-minor dt { font-size: 14px; color: var(--sum-doux); }
+.sum-minor dd { margin: 0; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Ce qui est acquis : une ligne par état. */
+.sum-status { border-block: 1px solid var(--sum-line); }
+.sum-st { display: grid; grid-template-columns: 150px 210px minmax(0, 1fr) auto; align-items: center; gap: 2px 20px; min-height: 50px; padding: 4px 0; }
+.sum-st + .sum-st { border-top: 1px solid var(--sum-line); }
+.sum-st-n, .sum-st-d { color: var(--sum-doux); }
+.sum-st-w { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+.sum-st-w i { flex: none; width: 9px; height: 9px; border-radius: 50%; background: #60a5fa; }
+.sum-st.is-ok i { background: #22c55e; }
+.sum-st.is-warn i { background: #f59e0b; }
+.sum-st.is-bad i { background: #ef4444; }
+.sum-st.is-bad .sum-st-w { color: #fca5a5; }
+
+/* Graphiques. */
+.sum-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 56px; align-items: start; }
 .sum-wide { grid-column: 1 / -1; }
-.sum-row, .sum-level p, .sum-muted, .sum-level p span { font-size: 14px; }
-.sum-legend { font-size: 13px; }
-.sum-zstack { display: flex; height: 18px; border-radius: 9px; overflow: hidden; background: rgba(255, 255, 255, 0.06); gap: 2px; }
+.sum-stack { display: flex; flex-direction: column; gap: 36px; min-width: 0; }
+.sum-card { min-width: 0; }
+.sum-canvas { position: relative; height: 260px; }
+.sum-canvas.tall { height: clamp(300px, 40vh, 420px); }
+.sum-canvas canvas { position: absolute; inset: 0; cursor: crosshair; }
+.sum-tip { position: absolute; top: 6px; pointer-events: none; display: flex; flex-direction: column; gap: 2px; padding: 8px 11px; border-radius: 6px; background: #f5f7fa; color: #0a0e16; font-size: 14px; white-space: nowrap; }
+.sum-tip[hidden] { display: none; }
+.sum-tip i { display: inline-block; width: 9px; height: 9px; margin-right: 7px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(10, 14, 22, 0.35); }
+.sum-legend { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: -6px 0 10px; font-size: 14px; color: var(--sum-doux); }
+.sum-legend i { display: inline-block; width: 18px; height: 3px; margin-right: 8px; vertical-align: middle; }
+.sum-legend i.dash { height: 0; border-top: 2px dashed; background: none; }
+.sum-zstack { display: flex; gap: 2px; height: 22px; }
 .sum-zstack i { display: block; min-width: 3px; }
-.sum-zlegend { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-top: 10px; font-size: 14px; color: #c7cfd9; }
-.sum-zlegend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
-.sum-zlegend b { color: #fff; font-variant-numeric: tabular-nums; }
-.sum-zlegend em { font-style: normal; color: #9aa6b5; }
-@media (max-width: 1100px) {
-  .sum-heroes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
+.sum-zlegend { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 20px; margin-top: 14px; font-size: 15px; color: var(--sum-doux); }
+.sum-zlegend i { display: inline-block; width: 10px; height: 10px; margin-right: 8px; }
+.sum-zlegend b { color: var(--ar-fg); font-variant-numeric: tabular-nums; }
+.sum-zlegend em { font-style: normal; }
 
-/* Langage commun des gros blocs (ui/blocks.css) : chiffres en blocs, cartes et boutons au même aspect. */
-.sum-head .ab-title em { font-style: normal; color: var(--ar-accent); }
-.sum-actions { align-items: center; }
-.sum-btn { border-radius: 14px; padding: 10px 18px; font-size: 15px; }
-.sum-actions .sum-btn.ab-go { padding: 12px 28px; font-size: 17px; }
-.sum-heroes { gap: clamp(10px, 1.2vw, 16px); }
-/* Bloc de chiffre : icône et nom sur la première ligne, grande valeur dessous (plus compact que le bloc de capteur). */
-.sum-fig { grid-template-areas: 'ico name' 'ico detail' 'val val'; gap: 2px 14px; padding: 14px 18px 12px; align-content: start; }
-.sum-fig-plain { grid-template-columns: 1fr; grid-template-areas: 'name' 'detail' 'val'; }
-.sum-fig .ab-name { font-size: clamp(16px, 1.5vw, 20px); }
-.sum-fig .ab-detail { font-size: 13.5px; min-height: 1.35em; }
-.sum-fig .ab-val { min-height: 0; margin-top: 4px; }
-.sum-fig .ab-val b { font-size: clamp(30px, 3.2vw, 44px); white-space: nowrap; }
-.sum-card { border-radius: 22px; border: 2px solid rgba(255, 255, 255, 0.1); background: linear-gradient(180deg, rgba(22, 29, 43, 0.92), rgba(12, 16, 25, 0.9)); box-shadow: none; }
-.sum-card h3 { margin: 0 0 10px; font-size: 17px; font-weight: 800; letter-spacing: -0.01em; color: var(--ar-fg); }
-/* Blocs annexes : même gabarit pour tous (icône, nom, contenu, action en pied). */
-.sum-side { grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); align-items: stretch; }
-.sum-side > .sum-card { display: flex; flex-direction: column; gap: 8px; }
-.sum-side > .sum-card > .sum-share-btns, .sum-side > .sum-card > .sum-feel-row, .sum-side > .sum-card > .sum-btn { margin-top: auto; }
-.sum-bh { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.sum-bh .ab-name { font-size: 18px; line-height: 1.2; min-width: 0; }
-.sum-side p { margin: 0; font-size: 14px; line-height: 1.35; }
-.sum-lv b { font-size: inherit; color: inherit; }
-.sum-challenge .ab-val b { color: var(--ar-accent); }
-.sum-side > .sum-card > .sum-btn { align-self: flex-start; }
-.sum-share-btns .sum-btn, .sum-feel-row .sum-btn { padding: 8px 14px; font-size: 14px; border-radius: 12px; }
-.sum-feel-row .sum-btn.accent { background: var(--ar-accent); color: #0a0e16; }
-.sum-trophy small { font-size: 12.5px; color: #aeb7c3; }
-@media (max-width: 1100px) {
-  .sum-heroes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-/* Quatre blocs pour une sortie, cinq pour un test FTP ou une sortie de l'historique : la grille s'adapte au nombre. */
-.sum-heroes { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+/* Lignes « nom, valeur, écart ». */
+.sum-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 14px; align-items: baseline; padding: 8px 0; }
+.sum-row + .sum-row { border-top: 1px solid var(--sum-line); }
+.sum-row b { font-variant-numeric: tabular-nums; }
+.sum-row small { margin-left: 4px; font-size: 14px; color: var(--sum-doux); }
+.sum-row em { min-width: 3.6em; font-style: normal; font-size: 15px; text-align: right; color: var(--sum-doux); font-variant-numeric: tabular-nums; }
+.sum-trophy span { display: flex; flex-direction: column; }
+.sum-trophy small { margin: 0; }
 
-/* Les graphiques gardent leur hauteur et leur bloc grandit avec eux : sur un écran bas (1600 × 900), les colonnes
-   n'ont plus le droit de rétrécir sous leur contenu (min-height: 0 laissait les courbes déborder sur « Garde ta
-   sortie » et « Carte de sortie ») ; c'est l'écran entier (.sum, overflow-y: auto) qui défile. */
-.sum-body { flex: 1 0 auto; min-height: auto; }
-.sum-main, .sum-charts { flex: none; min-height: auto; }
-.sum-chart { min-height: auto; }
+/* Niveau, défi, ressenti, photos, partage. */
+.sum-side > .sum-card > p + p, .sum-side > .sum-card > p + .sum-btn { margin-top: 8px; }
+.sum-xp { display: block; height: 6px; margin-bottom: 12px; background: var(--sum-bouton); }
+.sum-xp i { display: block; height: 100%; background: var(--ar-accent); }
+.sum-level p span { color: var(--sum-doux); font-size: 15px; }
+.sum-unlock { color: var(--ar-accent); }
+.sum-challenge .ab-val { display: block; min-height: 0; }
+.sum-challenge .ab-val b { font-family: inherit; font-size: 38px; line-height: 1.1; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.sum-photos { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.sum-photos img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 4px; }
+.sum-share-btns, .sum-feel-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.sum-feel-row { margin-top: 0; }
+/* Chiffres de la carte : des cases à prendre, plus discrètes que les boutons. */
+.sum-cstats { gap: 6px; }
+.sum-cstats .sum-btn { min-height: 34px; padding: 5px 11px; border-radius: 6px; background: none; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.26); color: var(--sum-doux); font-size: 14px; }
+.sum-cstats .sum-btn:hover { box-shadow: inset 0 0 0 1px #fff; }
+.sum-cstats .sum-btn.on { background: #e6ebf2; box-shadow: none; color: #0a0e16; }
+.sum-share-msg { margin-top: 10px !important; font-size: 15px; color: var(--ar-accent); }
+.sum-share-msg:empty { display: none; }
+.sum-online:not(:empty) { margin-top: 22px; }
+.sum-sub { margin: 0 0 4px; font-size: 16px; font-weight: 700; }
+.sum-online .device-list { gap: 0; }
+.sum-online .device { padding: 10px 0; border-radius: 0; background: none; }
+.sum-online .device + .device { border-top: 1px solid var(--sum-line); }
+.sum-online .meta { font-size: 14px; color: var(--sum-doux); }
 
-/* Ce qui vient d'être acquis : résultat, sauvegarde, FIT et compte, en trois blocs d'état. */
-.sum-status { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: clamp(10px, 1.2vw, 16px); margin-bottom: 14px; }
-.sum-st.ab-tile { grid-template-columns: auto 1fr; grid-template-areas: 'ico name' 'ico state' 'detail detail' 'act act'; gap: 2px 14px; padding: 14px 16px; align-content: start; }
-.sum-st .ab-name { font-size: 15px; font-weight: 700; color: #c3cddb; align-self: end; }
-.sum-st .ab-state { font-size: clamp(18px, 1.6vw, 22px); font-weight: 800; align-self: start; }
-.sum-st.is-info .ab-state { color: #93c5fd; }
-.sum-st .ab-detail { margin-top: 8px; font-size: 14.5px; color: #dbe3ed; }
-.sum-st .ab-chip { grid-area: act; justify-self: start; margin-top: 10px; }
 /* Envois vers les services tiers : une ligne par service, état puis nouvel essai. */
-.rx { display: grid; gap: 8px; margin-top: 10px; }
+.rx { display: grid; margin-top: 10px; }
 .rx:empty { display: none; }
-.rx-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.05); font-size: 15px; }
+.rx-row { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 8px 0; font-size: 15px; }
 .rx-row b { min-width: 110px; }
 .rx-row .ab-chip { margin-left: auto; }
-.sum-exports a.ab-chip { display: inline-block; margin-left: 8px; text-decoration: none; }
+.sum-exports .sum-btn { margin-left: 12px; }
+
+/* Test FTP (ftpTestReport.ts) : mêmes chiffres à nu. */
+.sum .ftprep .ab-tile { padding: 0; border: 0; border-radius: 0; background: none; align-content: start; gap: 2px; }
+.sum .ftprep .ab-name { font-size: 16px; font-weight: 500; color: var(--sum-doux); }
+.sum .ftprep small { font-size: 15px; color: var(--sum-doux); }
+.sum .sum-cap { margin-bottom: -14px; }
+.sum .ftprep .ab-val b { font-family: inherit; font-weight: 700; letter-spacing: -0.04em; }
+.sum .ftprep-zone { border-radius: 0; }
+.sum .ftprep-main { overflow: visible; padding: 0; }
+
+@media (max-width: 1000px) {
+  .sum { padding: 20px 20px 40px; }
+  .sum-head { position: static; margin-top: 0; padding: 0 0 18px; }
+  .sum-head h1 { font-size: 27px; }
+  .sum-robert { display: none; }
+  .sum-figs, .sum-figs-many { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 24px; }
+  .sum-charts { grid-template-columns: minmax(0, 1fr); }
+  .sum-st { grid-template-columns: 110px minmax(0, 1fr); padding: 10px 0; }
+  .sum-st-d, .sum-st .sum-btn { grid-column: 2; justify-self: start; }
+}

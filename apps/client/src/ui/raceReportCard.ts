@@ -4,8 +4,7 @@ import './raceReport.css';
 import type { RaceReport } from '../game/raceReport.ts';
 
 /**
- * Bilan de course du résumé de fin de sortie (course locale : étape du tour, contre-la-montre), en gros blocs
- * (ui/blocks.css, référence « Prêt à rouler ? ») à lire de haut en bas : ma course en quatre blocs (place, temps,
+ * Bilan de course du résumé de fin de sortie (course locale : étape du tour, contre-la-montre), en chiffres sans cadre à lire de haut en bas : ma course en quatre chiffres (place, temps,
  * maillot vert, maillot à pois), l'arrivée (podium, puis les coureurs autour de moi avec l'écart en barre), mes
  * passages notés, mes efforts (W, W/kg, % de FTP) et mes tours.
  */
@@ -22,20 +21,8 @@ function clock(s: number): string {
 
 const ord = (n: number, fr: boolean) => (fr ? (n === 1 ? '1er' : `${n}e`) : ordinal(n));
 
-const svg = (d: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const jersey = (fill: string, dots = false) =>
   `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M12 6 L4 12 L8 20 L11 18 L11 36 L29 36 L29 18 L32 20 L36 12 L28 6 Q20 11 12 6 Z" fill="${dots ? '#f2f2ee' : fill}" stroke="rgba(0,0,0,.35)" stroke-width="1.2"/>${dots ? '<g fill="#d63a2f"><circle cx="15" cy="16" r="2.2"/><circle cx="24" cy="14" r="2.2"/><circle cx="19" cy="24" r="2.2"/><circle cx="26" cy="27" r="2.2"/><circle cx="14" cy="30" r="2.2"/></g>' : ''}</svg>`;
-const IC = {
-  medal: svg('<circle cx="12" cy="15" r="5"/><path d="m9 10.8-3-7.3M15 10.8l3-7.3M9 3.5h6"/>'),
-  time: svg('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5"/>'),
-  sprint: svg('<path d="M4 18h16M6 14l4-4 3 3 5-6"/><path d="M15 7h3v3"/>'),
-  climb: svg('<path d="M3 19 9.5 8l4 6 2.5-3.5L21 19z"/>'),
-  power: svg('<path d="M13 2 5 13.5h6L10 22l9-12h-6.5z"/>'),
-  attack: svg('<path d="M5 12h11M12 7l5 5-5 5"/><path d="M3 7v10"/>'),
-  flag: svg('<path d="M5 21V4M5 4h12l-2.5 4L17 12H5"/>'),
-  km: svg('<path d="M4 17h16M7 17V9M12 17V6M17 17v-5"/>'),
-};
-
 const T = {
   fr: {
     title: 'Ta course',
@@ -109,9 +96,9 @@ const T = {
   },
 };
 
-/** Bloc commun (ui/blocks.css) : icône, nom, détail, grande valeur, état. */
-function tile(o: { ico: string; name: string; detail: string; val: string; unit?: string; state?: string; tone?: 'ok' | 'info' | 'warn'; cls?: string }): string {
-  return `<div class="ab-tile${o.tone ? ` is-${o.tone}` : ''}${o.cls ? ` ${o.cls}` : ''}"><span class="ab-ico sm">${o.ico}</span><span class="ab-name">${o.name}</span><span class="ab-detail">${o.detail}</span><span class="ab-val"><b>${o.val}</b>${o.unit ? `<small>${o.unit}</small>` : ''}</span>${o.state ? `<span class="ab-state"><i></i>${o.state}</span>` : ''}</div>`;
+/** Un chiffre de la course : nom (précédé du maillot en jeu), grande valeur, détail, état. */
+function tile(o: { ico?: string; name: string; detail: string; val: string; unit?: string; state?: string; tone?: 'ok' | 'info' | 'warn'; cls?: string }): string {
+  return `<div class="ab-tile${o.tone ? ` is-${o.tone}` : ''}${o.cls ? ` ${o.cls}` : ''}"><span class="ab-name">${o.ico ?? ''}${o.name}</span><span class="ab-detail">${o.detail}</span><span class="ab-val"><b>${o.val}</b>${o.unit ? `<small>${o.unit}</small>` : ''}</span>${o.state ? `<span class="ab-state"><i></i>${o.state}</span>` : ''}</div>`;
 }
 
 export function raceReportHtml(r: RaceReport, fr: boolean, ftp = 0): string {
@@ -120,11 +107,11 @@ export function raceReportHtml(r: RaceReport, fr: boolean, ftp = 0): string {
   const me = r.rows.find((x) => x.me);
   const winner = r.rows[0];
   const nearest = me && me.rank > 1 ? r.rows[me.rank - 2] : null;
-  // 1. Ma course en quatre blocs.
+  // 1. Ma course en quatre chiffres.
   const placeState = me?.rank === 1 ? S.win : me && me.rank <= 3 ? S.podium : nearest && me ? S.behind(clock(me.timeS - nearest.timeS), esc(nearest.name)) : '';
   const head = [
-    tile({ ico: IC.medal, name: S.place, detail: S.of(r.field), val: me ? ord(me.rank, fr) : '—', ...(placeState ? { state: placeState } : {}), ...(me && me.rank <= 3 ? { tone: 'ok' as const } : {}), cls: 'rr-hero' }),
-    tile({ ico: IC.time, name: S.time, detail: S.timeDetail, val: me ? clock(me.timeS) : '—', ...(me && me.rank > 1 ? { state: `+${clock(me.gapS)}` } : {}) }),
+    tile({ name: S.place, detail: S.of(r.field), val: me ? ord(me.rank, fr) : '—', ...(placeState ? { state: placeState } : {}), ...(me && me.rank <= 3 ? { tone: 'ok' as const } : {}), cls: 'rr-hero' }),
+    tile({ name: S.time, detail: S.timeDetail, val: me ? clock(me.timeS) : '—', ...(me && me.rank > 1 ? { state: `+${clock(me.gapS)}` } : {}) }),
     tile({ ico: jersey('#3fa65a'), name: S.green, detail: S.greenDetail(r.points.finish, r.points.sprint), val: `+${r.points.finish + r.points.sprint}`, unit: S.pts, cls: 'rr-green' }),
     tile({ ico: jersey('', true), name: S.kom, detail: S.komDetail(r.marks.filter((m) => m.kind === 'kom' && m.place).length), val: `+${r.points.kom}`, unit: S.pts, cls: 'rr-kom' }),
   ].join('');
@@ -148,7 +135,6 @@ export function raceReportHtml(r: RaceReport, fr: boolean, ftp = 0): string {
     ? `<section class="rr-block-sec"><h3 class="ab-section">${S.marks}</h3><div class="ab-grid ab-grid-2">${r.marks
         .map((m) =>
           tile({
-            ico: m.kind === 'kom' ? IC.climb : IC.sprint,
             name: esc(m.name),
             detail: `${m.kind === 'kom' ? S.komKind(m.cat ?? 4) : S.sprintKind}${m.durationS ? ` · ${S.effortFor(clock(m.durationS))}` : ''}`,
             val: m.place ? ord(m.place, fr) : '—',
@@ -162,16 +148,15 @@ export function raceReportHtml(r: RaceReport, fr: boolean, ftp = 0): string {
     : '';
   // 4. Mes efforts.
   const meta = {
-    race: { ico: IC.power, name: S.race },
-    attack: { ico: IC.attack, name: S.attack },
-    sprint: { ico: IC.flag, name: S.sprintE },
-    lastKm: { ico: IC.km, name: S.lastKm },
+    race: { name: S.race },
+    attack: { name: S.attack },
+    sprint: { name: S.sprintE },
+    lastKm: { name: S.lastKm },
   };
   const effortsHtml = r.efforts.length
     ? `<section class="rr-block-sec"><h3 class="ab-section">${S.efforts}</h3><div class="ab-grid ab-grid-4">${r.efforts
         .map((e) =>
           tile({
-            ico: meta[e.key].ico,
             name: meta[e.key].name,
             detail: e.key === 'sprint' ? S.sprintDetail : e.key === 'attack' ? `${dec(e.wkg)} W/kg` : `${dec(e.wkg)} W/kg · ${clock(e.durationS)}`,
             val: String(Math.round(e.watts)),

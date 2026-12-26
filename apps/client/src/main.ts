@@ -3132,6 +3132,7 @@ async function startRide(scene: Scene3D, s: Settings, input: InputSource, extras
     const weather = weatherAt(rideWeather, elapsed);
     // En pleine course, « Terminer » = abandonner (classé DNF).
     showPause(ui, {
+      ride: { elapsedS: ride.elapsedS, distanceM: ride.state.distM - startD, climbM: ride.elevationGainM },
       onResume: togglePause,
       onFinish: finish,
       onCompanion: () => companionQr().show(),

@@ -1,5 +1,4 @@
 import { stravaCompatibleHtml } from './stravaLink.ts';
-import { phoneIcon } from './companionQr.ts';
 import { PAIR_WEATHERS, worldToWgs84, type ActivityRecord, type PairWeather, type RideKind } from '@allezrobert/shared';
 import { t, getLang, tx } from '../i18n/index.ts';
 import type { SummaryVideoPanel } from './summaryvideo.ts';
@@ -13,8 +12,6 @@ import { renderMusicControls, renderSoundSettings } from './soundSettings.ts';
 import { saveExport } from '../platform/desktop.ts';
 import { exportSaved } from './desktopUi.ts';
 import { activityTitle } from '../game/virtualRide.ts';
-import { ICONS } from './startCheck.ts';
-import './blocks.css';
 import './settingsPage.css';
 import './pauseMenu.css';
 
@@ -61,6 +58,8 @@ export function download(bytes: Uint8Array, filename: string, mime = 'applicatio
 }
 
 export interface PauseCallbacks {
+  /** Où en est la sortie : chrono arrêté, distance et dénivelé, en tête de l'écran. */
+  ride?: { elapsedS: number; distanceM: number; climbM: number };
   onResume(): void;
   onFinish(): void;
   /** Libellé du bouton de fin (ex. « Abandonner la course »). */
@@ -89,54 +88,36 @@ export interface PauseCallbacks {
   overlay?: { open: boolean; onToggle(): void };
 }
 
-/** Icône au trait de la pause (24 × 24). */
-const ico = (path: string): string => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
-
-const WEATHER_ICONS: Record<PairWeather, string> = {
-  sun: ico('<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>'),
-  cloudy: ico('<path d="M7 18h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 11.1 3.5 3.5 0 0 0 7 18z"/>'),
-  rain: ico('<path d="M7 14h10a3.6 3.6 0 0 0 .5-7.2A5.5 5.5 0 0 0 6.6 7.7 3.2 3.2 0 0 0 7 14zM8 17l-1 3M12.5 17l-1 3M17 17l-1 3"/>'),
-  fog: ico('<path d="M5 7h14M3 11h12M18 11h3M6 15h15M4 19h10"/>'),
-};
-
-const SEASON_ICONS: Record<Season, string> = {
-  spring: ico('<circle cx="12" cy="9" r="2"/><path d="M12 7a2.5 2.5 0 1 1 2 2 2.5 2.5 0 1 1-2 2 2.5 2.5 0 1 1-2-2 2.5 2.5 0 1 1 2-2zM12 14v7M12 19c2.5 0 4-1 4.5-3"/>'),
-  summer: ico('<path d="M12 12v9M8 21h8M3 12a9 9 0 0 1 18 0zM9 12c0-4 1-7 3-9 2 2 3 5 3 9"/>'),
-  autumn: ico('<path d="M5 19C4 10 9 5 20 4c0 11-5 16-13 14M4 21c2-5 5-8 10-11"/>'),
-  winter: ico('<path d="M12 2.5v19M3.8 7.2l16.4 9.6M20.2 7.2L3.8 16.8M9.5 4.5L12 7l2.5-2.5M9.5 19.5L12 17l2.5 2.5"/>'),
-};
-
 const clock = (hour: number): string => {
   const m = Math.floor(hour * 60) % (24 * 60);
   return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 };
 
-/** Heure et ciel : deux blocs réglables, ou lus seulement quand la salle les partage. */
+/** Une ligne de réglage : son nom (et son aide) à gauche, sa commande à droite. Toutes les pages de la pause en sont faites. */
+const row = (name: string, control: string, help = '', cls = ''): string =>
+  `<div class="pz-row${cls ? ` ${cls}` : ''}"><div class="pz-l"><b>${name}</b>${help ? `<small>${help}</small>` : ''}</div><div class="pz-c">${control}</div></div>`;
+
+/** Choix en mots, collés l'un à l'autre : un seul est pris. */
+const choices = (attr: string, name: string, current: string, list: ReadonlyArray<readonly [id: string, label: string]>): string =>
+  `<div class="pz-seg" role="group" aria-label="${name}">${list.map(([id, label]) => `<button type="button" class="${id === current ? 'on' : ''}" aria-pressed="${id === current}" ${attr}="${id}">${label}</button>`).join('')}</div>`;
+
+/** Heure et ciel : réglables, ou lus seulement quand la salle les partage. */
 function weatherHtml(weather: NonNullable<PauseCallbacks['weather']>, fr: boolean): string {
   const labels = fr ? { sun: 'Soleil', cloudy: 'Couvert', rain: 'Pluie', fog: 'Brouillard' }
     : { sun: tx('Sunny'), cloudy: tx('Cloudy'), rain: tx('Rain'), fog: tx('Fog') };
   const name = fr ? 'Heure dans le jeu' : tx('In-game time');
-  const time = `<div class="set-tile-t"><b>${name}</b><output id="p-weather-hourv">${clock(weather.hour)}</output></div>`;
+  const time = `<output id="p-weather-hourv">${clock(weather.hour)}</output>`;
   const sky = fr ? 'Météo' : tx('Weather');
   if (!weather.onHour || !weather.onPreset) {
-    return `<div class="set-tile pz-s2">${time}</div>
-      <div class="set-tile pz-s2"><div class="set-tile-t"><b>${sky}</b><output>${labels[weather.preset]}</output></div></div>
-      <p class="pz-note">${fr ? 'Conditions partagées par la salle.' : tx('Conditions shared by the room.')}</p>`;
+    return row(name, time, fr ? 'Conditions partagées par la salle.' : tx('Conditions shared by the room.')) + row(sky, `<output>${labels[weather.preset]}</output>`);
   }
   // Curseur à la souris sur toute la journée : 00:00 → 23:59, par pas de 1 minute.
-  return `<div class="set-tile pz-s4">${time}
-      <input class="set-sky" id="p-weather-hour" type="range" data-remote-step="15" aria-valuetext="${clock(weather.hour)}" aria-label="${name}" min="0" max="23.9833333333" step="0.0166666667" value="${Math.min(1439 / 60, Math.max(0, weather.hour))}"></div>
-    <h3>${sky}</h3>
-    ${PAIR_WEATHERS.map((preset) =>
-      `<button type="button" class="pz-btn${preset === weather.preset ? ' on' : ''}" aria-pressed="${preset === weather.preset}" data-weather="${preset}">${WEATHER_ICONS[preset]}${labels[preset]}</button>`,
-    ).join('')}`;
+  return row(name, `<input class="set-sky" id="p-weather-hour" type="range" data-remote-step="15" aria-valuetext="${clock(weather.hour)}" aria-label="${name}" min="0" max="23.9833333333" step="0.0166666667" value="${Math.min(1439 / 60, Math.max(0, weather.hour))}">${time}`)
+    + row(sky, choices('data-weather', sky, weather.preset, PAIR_WEATHERS.map((p) => [p, labels[p]] as const)));
 }
 
 function seasonHtml(current: Season): string {
-  return `<h3>${t('season')}</h3>
-    ${(['spring', 'summer', 'autumn', 'winter'] as const).map((s) =>
-      `<button type="button" class="pz-btn${s === current ? ' on' : ''}" aria-pressed="${s === current}" data-season="${s}">${SEASON_ICONS[s]}${t(s)}</button>`,
-    ).join('')}`;
+  return row(t('season'), choices('data-season', t('season'), current, (['spring', 'summer', 'autumn', 'winter'] as const).map((s) => [s, t(s)] as const)));
 }
 
 function bindSeason(root: HTMLElement, season: NonNullable<PauseCallbacks['season']>): void {
@@ -170,6 +151,13 @@ function bindWeather(root: HTMLElement, weather: NonNullable<PauseCallbacks['wea
   }));
 }
 
+/** Chrono de la sortie : « 31:20 », « 1:04:09 ». */
+function stopwatch(s: number): string {
+  const v = Math.floor(s);
+  const tail = `${String(Math.floor(v / 60) % 60).padStart(v >= 3600 ? 2 : 1, '0')}:${String(v % 60).padStart(2, '0')}`;
+  return v >= 3600 ? `${Math.floor(v / 3600)}:${tail}` : tail;
+}
+
 /** Panneaux de la sortie proposés dans la pause, avec les blocs du HUD qu'ils regroupent. */
 const PAUSE_PANELS: ReadonlyArray<[ids: string[], fr: string, en: string]> = [
   [['draft', 'wind', 'alt', 'lap'], 'Aspiration, vent, altitude', 'Draft, wind, altitude'],
@@ -184,7 +172,7 @@ export interface PauseEffects {
   onToggle(key: 'ao' | 'bloom' | 'taa'): void;
 }
 
-/** Raccourcis clavier de la sortie, rangés en trois blocs. */
+/** Raccourcis clavier de la sortie, rangés en trois listes. */
 function shortcutsHtml(fr: boolean): string {
   const groups: Array<[title: string, keys: Array<[string[], string, string]>]> = [
     [fr ? 'Sur la route' : tx('On the road'), [
@@ -212,13 +200,13 @@ function shortcutsHtml(fr: boolean): string {
       [['E'], '« Roule pour moi » (il roule devant toi)', '“Pull for me” (rides in front of you)'],
     ]],
   ];
-  return groups.map(([title, keys]) => `<div class="set-tile pz-s2 pz-keys"><div class="set-tile-t"><b>${title}</b></div><dl>${keys.map(([k, f, e]) => `<dt>${k.map((x) => `<kbd>${x}</kbd>`).join(' ')}</dt><dd>${fr ? f : tx(e)}</dd>`).join('')}</dl></div>`).join('');
+  return groups.map(([title, keys]) => `<section class="pz-keys"><h3>${title}</h3><dl>${keys.map(([k, f, e]) => `<dt>${k.map((x) => `<kbd>${x}</kbd>`).join(' ')}</dt><dd>${fr ? f : tx(e)}</dd>`).join('')}</dl></section>`).join('');
 }
 
 /**
- * Écran de pause, au style des Réglages (settingsPage.css) : en haut les gros boutons, toujours là (« Reprendre » seul en
- * jaune), les onglets, puis la page ouverte ; tout suit les mêmes quatre colonnes. Chaque page tient sans défiler sur un ordinateur, et
- * tout ce qui est montré agit sur la sortie en cours.
+ * Écran de pause. À gauche, ce qui ne change pas : la sortie arrêtée (chrono, distance, dénivelé) et les actions, « Reprendre »
+ * seul en jaune. À droite, les réglages, une ligne chacun, rangés en quatre pages. Chaque page tient sans défiler sur un
+ * ordinateur, et tout ce qui est montré agit sur la sortie en cours.
  */
 export function showPause(root: HTMLElement, cb: PauseCallbacks): void {
   const fr = getLang() === 'fr';
@@ -226,51 +214,63 @@ export function showPause(root: HTMLElement, cb: PauseCallbacks): void {
   const before = root.querySelector<HTMLElement>('.pz [data-pausecat].on')?.dataset.pausecat;
   const check = (attrs: string, on: boolean, name: string, help = ''): string =>
     `<label class="pz-toggle"><input type="checkbox" ${attrs} ${on ? 'checked' : ''}/><span><b>${name}</b>${help ? `<small>${help}</small>` : ''}</span></label>`;
-  const title = (name: string, help: string): string => `<h3>${name}<small>${help}</small></h3>`;
+  const checks = (list: string[]): string => `<div class="pz-checks">${list.join('')}</div>`;
 
-  const act = (id: string, cls: string, icon: string, name: string, detail: string, attrs = ''): string =>
-    `<button type="button" class="ab-tile pz-act ${cls}" id="${id}" ${attrs}><span class="ab-ico sm">${icon}</span><span class="ab-name">${name}</span><span class="ab-detail"><span>${detail}</span></span></button>`;
-  // Les gros boutons restent à l'écran quelle que soit la page ouverte.
+  const act = (id: string, cls: string, name: string, detail: string, attrs = ''): string =>
+    `<button type="button" class="pz-act ${cls}" id="${id}" ${attrs}><span class="pz-n">${name}</span><span class="pz-d">${detail}</span></button>`;
+  // Les actions restent à l'écran quelle que soit la page ouverte.
   const actions = `<div class="pz-actions">
-      ${act('p-resume', 'pz-go', ico('<path d="M8 5.5v13l11-6.5z" fill="currentColor"/>'), t('resume'), fr ? '<kbd>Espace</kbd> ou <kbd>Échap</kbd>' : tx('<kbd>Space</kbd> or <kbd>Esc</kbd>'), 'data-focus-first')}
-      ${cb.sensors ? act('p-sensors', `is-${cb.sensors.summary.tone}`, ICONS.trainer, fr ? 'Capteurs' : tx('Sensors'), cb.sensors.summary.text) : ''}
-      ${cb.onCompanion ? act('p-companion', '', phoneIcon(34), fr ? 'Appli compagnon' : tx('Companion app'), fr ? 'Affiche le code à scanner avec le téléphone.' : tx('Shows the code to scan with your phone.')) : ''}
-      ${act('p-finish', 'pz-quit', ico('<path d="M6 21V4"/><path d="M6 4h11l-2.2 4L17 12H6"/>'), cb.finishLabel ?? t('finish'), fr ? 'Arrête la sortie et affiche le bilan.' : tx('Ends the ride and shows the summary.'))}
+      ${act('p-resume', 'pz-go', t('resume'), `<kbd>${fr ? 'Espace' : tx('Space')}</kbd>`, 'data-focus-first')}
+      ${cb.sensors ? act('p-sensors', `is-${cb.sensors.summary.tone}`, fr ? 'Capteurs' : tx('Sensors'), cb.sensors.summary.text) : ''}
+      ${cb.onCompanion ? act('p-companion', '', fr ? 'Appli compagnon' : tx('Companion app'), fr ? 'Affiche le code à scanner avec le téléphone.' : tx('Shows the code to scan with your phone.')) : ''}
+      ${act('p-finish', 'pz-quit', cb.finishLabel ?? t('finish'), fr ? 'Arrête la sortie et affiche le bilan.' : tx('Ends the ride and shows the summary.'))}
     </div>`;
+  const now = cb.ride
+    ? `<p class="pz-clock">${stopwatch(cb.ride.elapsedS)}</p><p class="pz-done"><span><b>${(cb.ride.distanceM / 1000).toFixed(1).replace('.', fr ? ',' : tx('.'))}</b> km</span><span><b>${Math.round(cb.ride.climbM)}</b> m ${fr ? 'de dénivelé' : tx('climbing')}</span></p>`
+    : '';
 
-  const ride = `${cb.weather ? weatherHtml(cb.weather, fr) : ''}${cb.season ? seasonHtml(cb.season.value) : ''}<div class="pz-s4" id="p-friends"></div>`;
+  const ride = `${cb.weather ? weatherHtml(cb.weather, fr) : ''}${cb.season ? seasonHtml(cb.season.value) : ''}<div id="p-friends"></div>`;
 
   const fx: Array<['ao' | 'bloom' | 'taa', string, string]> = [
     ['ao', fr ? 'Ombrage des recoins' : tx('Ambient occlusion'), fr ? 'Ombres douces dans les creux' : tx('Soft shadows in corners')],
     ['bloom', fr ? 'Halo lumineux' : tx('Bloom'), fr ? 'Lueur autour des lumières' : tx('Glow around lights')],
     ['taa', fr ? 'Lissage' : tx('Anti-aliasing'), fr ? 'Contours moins crénelés' : tx('Smoother edges')],
   ];
-  const display = `
-      ${cb.display ? `${title(fr ? 'Panneaux' : tx('Panels'), fr ? 'Panneaux montrés pendant la sortie (H masque tout).' : tx('Panels shown while riding (H hides everything).'))}
-      ${PAUSE_PANELS.map(([ids, f, e], i) => check(`data-panel="${i}"`, ids.some((id) => !cb.display!.hidden.includes(id)), fr ? f : tx(e))).join('')}${cb.display.ghost ? check('id="p-ghost"', cb.display.ghost.shown, fr ? 'Fantôme (G)' : tx('Ghost (G)')) : ''}` : ''}
-      ${cb.effects ? `${title(fr ? 'Effets d’image' : tx('Image effects'), fr ? 'Appliqués tout de suite ; les couper rend le jeu plus fluide.' : tx('Applied at once; turning them off makes the game smoother.'))}
-      ${fx.map(([k, name, help]) => check(`data-fx="${k}"`, cb.effects!.on[k], name, help)).join('')}` : ''}
-      ${cb.overlay ? `${title(fr ? 'Overlay par-dessus une vidéo' : tx('Overlay on top of a video'), fr ? 'Petite fenêtre toujours devant, pour rouler en regardant une vidéo ou une série.' : tx('Small always-on-top window, to ride while watching a video.'))}
-      <button type="button" class="pz-btn pz-s2" id="p-overlay">${cb.overlay.open ? (fr ? 'Fermer l’overlay (O)' : tx('Close the overlay (O)')) : fr ? 'Afficher par-dessus une vidéo (O)' : tx('Show on top of a video (O)')}</button>` : ''}`;
+  const display = [
+    cb.display
+      ? row(fr ? 'Panneaux' : tx('Panels'), checks([
+          ...PAUSE_PANELS.map(([ids, f, e], i) => check(`data-panel="${i}"`, ids.some((id) => !cb.display!.hidden.includes(id)), fr ? f : tx(e))),
+          ...(cb.display.ghost ? [check('id="p-ghost"', cb.display.ghost.shown, fr ? 'Fantôme (G)' : tx('Ghost (G)'))] : []),
+        ]), fr ? 'Panneaux montrés pendant la sortie (H masque tout).' : tx('Panels shown while riding (H hides everything).'), 'pz-top')
+      : '',
+    cb.effects
+      ? row(fr ? 'Effets d’image' : tx('Image effects'), checks(fx.map(([k, name, help]) => check(`data-fx="${k}"`, cb.effects!.on[k], name, help))),
+          fr ? 'Appliqués tout de suite ; les couper rend le jeu plus fluide.' : tx('Applied at once; turning them off makes the game smoother.'), 'pz-top')
+      : '',
+    cb.overlay
+      ? row(fr ? 'Overlay par-dessus une vidéo' : tx('Overlay on top of a video'),
+          `<button type="button" class="pz-btn" id="p-overlay">${cb.overlay.open ? (fr ? 'Fermer l’overlay (O)' : tx('Close the overlay (O)')) : fr ? 'Afficher par-dessus une vidéo (O)' : tx('Show on top of a video (O)')}</button>`,
+          fr ? 'Petite fenêtre toujours devant, pour rouler en regardant une vidéo ou une série.' : tx('Small always-on-top window, to ride while watching a video.'), 'pz-top')
+      : '',
+  ].join('');
 
-  const soundIcon = '<path d="M4 10v4h4l5 4V6L8 10H4z"/>';
-  const muteHtml = (off: boolean): string =>
-    `${ico(`${soundIcon}${off ? '<path d="M16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11"/>' : '<path d="M16.5 9.5l5 5M21.5 9.5l-5 5"/>'}`)}<span>${off ? (fr ? 'Remettre le son' : tx('Turn the sound back on')) : fr ? 'Couper tout le son' : tx('Mute all sound')}</span>`;
-  // Tout est posé sur les quatre colonnes de la page : musique, huit volumes, puis roue libre, micro, sortie et souffle.
+  const muteText = (off: boolean): string => (off ? (fr ? 'Remettre le son' : tx('Turn the sound back on')) : fr ? 'Couper tout le son' : tx('Mute all sound'));
+  // Les contrôles communs (soundSettings.ts) : boutons de la musique, puis un curseur par ligne sur deux colonnes.
   const sound = `${cb.allSound ? '<button type="button" class="pz-btn pz-mute" id="p-mute"></button>' : ''}<div id="p-music"></div><div id="p-sound"></div>`;
 
-  const cats: Array<[id: string, name: string, icon: string, body: string]> = [
-    ['ride', fr ? 'Sortie' : tx('Riding'), ico('<circle cx="5.5" cy="16.5" r="3.5"/><circle cx="18.5" cy="16.5" r="3.5"/><path d="M5.5 16.5l3.5-7h6l3.5 7M9 9.5l3.5 7L15 9.5M14.5 6.5H17M7.5 7.5h3"/>'), ride],
-    ['display', fr ? 'Affichage' : tx('Display'), ico('<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>'), display],
-    ['sound', fr ? 'Son' : tx('Sound'), ico('<path d="M4 10v4h4l5 4V6L8 10H4z"/><path d="M16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11"/>'), sound],
-    ['keys', fr ? 'Raccourcis clavier' : tx('Keyboard shortcuts'), ico('<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/>'), shortcutsHtml(fr)],
+  const cats: Array<[id: string, name: string, body: string]> = [
+    ['ride', fr ? 'Sortie' : tx('Riding'), ride],
+    ['display', fr ? 'Affichage' : tx('Display'), display],
+    ['sound', fr ? 'Son' : tx('Sound'), sound],
+    ['keys', fr ? 'Raccourcis clavier' : tx('Keyboard shortcuts'), shortcutsHtml(fr)],
   ];
   const cur = cats.some(([id]) => id === before) ? before : 'ride';
   root.innerHTML = `<div class="pause-overlay"><section class="mm-panel mm-settings pz" role="dialog" aria-modal="true" aria-label="${t('pause')}">
-      <header class="pz-head"><h2>${t('pause')}</h2><p>${fr ? 'Le chrono et la distance attendent ton retour.' : tx('Time and distance wait for you.')}</p></header>
-      ${actions}
-      <nav class="pz-tabs" data-remote-tabs aria-label="${t('pause')}">${cats.map(([id, name, icon]) => `<button type="button" data-pausecat="${id}" class="${id === cur ? 'on' : ''}" aria-current="${id === cur}">${icon}${name}</button>`).join('')}</nav>
-      <div class="set-panes">${cats.map(([id, name, , body]) => `<div class="pz-page pz-page-${id}" data-pausepane="${id}" aria-label="${name}" ${id === cur ? '' : 'hidden'}>${body}</div>`).join('')}</div>
+      <div class="pz-side"><h2>${t('pause')}</h2>${now}${actions}</div>
+      <div class="pz-main">
+        <nav class="pz-tabs" data-remote-tabs aria-label="${t('pause')}">${cats.map(([id, name]) => `<button type="button" data-pausecat="${id}" class="${id === cur ? 'on' : ''}" aria-current="${id === cur}">${name}</button>`).join('')}</nav>
+        <div class="set-panes">${cats.map(([id, name, body]) => `<div class="pz-page pz-page-${id}" data-pausepane="${id}" aria-label="${name}" ${id === cur ? '' : 'hidden'}>${body}</div>`).join('')}</div>
+      </div>
     </section></div>`;
 
   const panes = root.querySelector<HTMLElement>('.set-panes')!;
@@ -314,7 +314,7 @@ export function showPause(root: HTMLElement, cb: PauseCallbacks): void {
   // « Terminer » en deux temps : le premier appui demande confirmation (4 s), le second termine. Évite d'arrêter
   // une longue sortie par un appui de trop sur la manette ou le cintre.
   const finishBtn = root.querySelector('#p-finish') as HTMLElement;
-  const finishTexts = [...finishBtn.querySelectorAll<HTMLElement>('.ab-name, .ab-detail')];
+  const finishTexts = [...finishBtn.querySelectorAll<HTMLElement>('.pz-n, .pz-d')];
   const finishBefore = finishTexts.map((x) => x.textContent ?? '');
   const ask = [fr ? 'Confirmer ?' : tx('Confirm?'), fr ? 'Appuie encore pour terminer la sortie.' : tx('Press again to end the ride.')];
   const setFinish = (texts: string[]): void => finishTexts.forEach((x, i) => (x.textContent = texts[i] ?? ''));
@@ -340,7 +340,7 @@ export function showPause(root: HTMLElement, cb: PauseCallbacks): void {
     const sound = cb.allSound;
     const draw = (): void => {
       const off = sound.off();
-      muteBtn.innerHTML = muteHtml(off);
+      muteBtn.textContent = muteText(off);
       muteBtn.classList.toggle('on', off);
     };
     muteBtn.onclick = () => {
